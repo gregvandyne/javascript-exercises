@@ -5,7 +5,7 @@
 // - a step is counted where it happens (a sign-up, a checkout, a webhook), never by watching a person move from page to
 //   page, so the report compares totals, not people;
 // - kid pages add only the guardrail totals (kid sign-ups, games played), which are the same daily totals.
-import { q, today } from '../db.js';
+import { today, qa } from '../db.js';
 
 /** The funnels, in order. Each step: [key, label]. Labels are admin-only English (the admin pages aren't translated). */
 export const FUNNELS = Object.freeze([
@@ -41,10 +41,10 @@ const KNOWN = new Set(STEPS);
 
 /** Adds n to a step's total for the day. Unknown steps are refused (a typo must not make a new row). Never throws: a
  *  count must never break a sign-up, a checkout or a webhook. -> true if counted */
-export function bump(step, n = 1, day = today()) {
+export async function bump(step, n = 1, day = today()) {
   if (!KNOWN.has(step) || !(n > 0)) return false;
   try {
-    q.run('INSERT INTO funnel_counts(day, step, n) VALUES (?,?,?) ON CONFLICT(day, step) DO UPDATE SET n=n+excluded.n', day, step, n | 0);
+    await qa.run('INSERT INTO funnel_counts(day, step, n) VALUES (?,?,?) ON CONFLICT(day, step) DO UPDATE SET n=n+excluded.n', day, step, n | 0);
     return true;
   } catch { return false; }
 }
@@ -57,7 +57,7 @@ export const viewStepOf = path => (PAGES.find(([re]) => re.test(String(path || '
 
 const DAY = 86400e3;
 const shift = (day, days) => today(Date.parse(day + 'T00:00:00Z') + days * DAY);
-const sums = (from, to) => Object.fromEntries(q.all('SELECT step, SUM(n) n FROM funnel_counts WHERE day>=? AND day<=? GROUP BY step', from, to).map(r => [r.step, r.n || 0]));
+const sums = async (from, to) => Object.fromEntries((await qa.all('SELECT step, SUM(n) n FROM funnel_counts WHERE day>=? AND day<=? GROUP BY step', from, to)).map(r => [r.step, r.n || 0]));
 /** A change in percent, or null when there was nothing before. */
 export const change = (now, before) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 
@@ -67,9 +67,9 @@ export const change = (now, before) => (before > 0 ? Math.round(((now - before) 
  *      change, rate }] }] }, where rate is this step's share of the step before it over the last 7 days (null for a
  *      first step, a guardrail, a tally of clicks (the home doors) or nothing before).
  */
-export function weekly(end = today()) {
+export async function weekly(end = today()) {
   const last = { from: shift(end, -6), to: end }, prev = { from: shift(end, -13), to: shift(end, -7) };
-  const a = sums(last.from, last.to), b = sums(prev.from, prev.to);
+  const a = await sums(last.from, last.to), b = await sums(prev.from, prev.to);
   return {
     last, prev,
     funnels: FUNNELS.map(f => ({

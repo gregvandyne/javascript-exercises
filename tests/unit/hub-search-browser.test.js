@@ -19,7 +19,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -40,34 +40,34 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUBSEARCH_SHOTS || '';
 const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `hubsearch-${name}.png`) }); };
 
-const boss = createUser({ username: 'HsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Search Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Search', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Search Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Search', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben']) S.addToClass(boss, cls.id, S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id);
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon, htmlText = `<title>${title}</title><h1>${title}</h1>`) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben']) await S.addToClass(boss, cls.id, (await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon, htmlText = `<title>${title}</title><h1>${title}</h1>`) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, htmlText, { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-made('Sum Racer', 'sum-racer', '🏎️');
-made('Word Hunt', 'word-hunt', '🔎');
-made('Sudoku', 'sudoku', '🔢');
-made('Typing Zoo', 'typing-zoo', '⌨️');
-made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));
-made('Algebra Builder', 'algebra-builder', '⚖️', fs.readFileSync('seed-games/algebra-builder.html', 'utf8'));
-made('Would You Rather Live', 'would-you-rather-live', '🤔', fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'));
+await made('Sum Racer', 'sum-racer', '🏎️');
+await made('Word Hunt', 'word-hunt', '🔎');
+await made('Sudoku', 'sudoku', '🔢');
+await made('Typing Zoo', 'typing-zoo', '⌨️');
+await made('Brain Board', 'brain-board', '🌟', fs.readFileSync('seed-games/brain-board.html', 'utf8'));
+await made('Algebra Builder', 'algebra-builder', '⚖️', fs.readFileSync('seed-games/algebra-builder.html', 'utf8'));
+await made('Would You Rather Live', 'would-you-rather-live', '🤔', fs.readFileSync('seed-games/would-you-rather-live.html', 'utf8'));
 // the teacher's own activity and a lesson plan
-const own = games.createGame(teacher.id, { title: 'Comet Count' });
-const ov = games.addVersion(own.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: teacher.id, safetyStatus: 'pass' });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", ov.id, ov.id, own.id);
-assert.ok(HL.saveLesson(teacher, { slug: 'algebra-builder', title: 'Balance practice', base: M.defaults('algebra-builder', 2) }).ok);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const own = await games.createGame(teacher.id, { title: 'Comet Count' });
+const ov = await games.addVersion(own.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: teacher.id, safetyStatus: 'pass' });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", ov.id, ov.id, own.id);
+assert.ok((await HL.saveLesson(teacher, { slug: 'algebra-builder', title: 'Balance practice', base: M.defaults('algebra-builder', 2) })).ok);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -79,7 +79,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(viewport, { touch = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`);
   await page.waitForSelector('.hr-desk[data-sid]');
@@ -165,7 +165,7 @@ test('laptop: no chips or grade menu; the search finds by title, subject, grade 
   await shot(T.page, '1280-none');
   await search(T.page, P, '');
   assert.deepEqual(await titles(T.page, P), all, 'cleared: back to the parts');
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
 });
@@ -201,7 +201,7 @@ test('phone (390): the sheet has the search and no chips; "live", "lesson plan" 
   got = await search(T.page, S, 'zzqxw');
   assert.equal(await T.page.isVisible(`${S} [data-cnone]`), true);
   await shot(T.page, '390-none');
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
 });
@@ -211,13 +211,13 @@ test('My library: saved boards and a worksheet with the activity, See all, Open,
   config.figures = true;
   const t0 = Date.now();
   for (const [i, [tool, title]] of [['rekenreks', 'How Many Beads?'], ['place-value-disks', 'Place Value Disks'], ['two-color-counters', 'Two-Color Counters']].entries()) {
-    const b = MB.saveBoard(teacher, { tool, title, state: {} });
+    const b = await MB.saveBoard(teacher, { tool, title, state: {} });
     assert.ok(b.board, JSON.stringify(b));
-    q.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - i * 1000, t0 - i * 1000, b.board.id);
+    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - i * 1000, t0 - i * 1000, b.board.id);
   }
-  const ws = Fig.createWorksheet(teacher, { title: 'Angles in triangles', items: [Fig.starterItem(Fig.KINDS[0].id)] });
+  const ws = await Fig.createWorksheet(teacher, { title: 'Angles in triangles', items: [Fig.starterItem(Fig.KINDS[0].id)] });
   assert.ok(ws && ws.id, 'a worksheet');
-  const beads = q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='How Many Beads?'", teacher.id).id;
+  const beads = (await qa.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='How Many Beads?'", teacher.id)).id;
   const T = await open({ width: 1280, height: 800 });
   const P = '#hr-panel', L = `${P} [data-csec="library"]`;
   const lib = await cards(T.page, L);
@@ -262,6 +262,6 @@ test('My library: saved boards and a worksheet with the activity, See all, Open,
   assert.ok(got.includes('How Many Beads?'), got);
   await Ph.page.evaluate(() => document.activeElement && document.activeElement.blur()); await Ph.page.waitForTimeout(400);
   await shot(Ph.page, '390-search-rekenrek');
-  assert.ok(await sideways(Ph.page) <= 0);
+  assert.ok((await sideways(Ph.page)) <= 0);
   await Ph.ctx.close();
 });

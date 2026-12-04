@@ -17,7 +17,7 @@ import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const F = await import('../../server/services/game-folders.js');
 const { libraryWorld, cookieOf, builderGame, officialGame } = await import('../support/my-library-seed.js');
 const TOOLS = await import('./_tools-plan.js');
@@ -32,15 +32,15 @@ const SHOTS = process.env.OVERVIEW_SHOTS || '';
 
 // Ana (a tester with the Teacher plan, so she has the chat), her class "4B Math" on the Overview (Homeroom), a folder
 // "Test" with her own "Rounding to the Nearest Ten" and an Oomba activity, and one of each thing My library holds.
-const w = libraryWorld();
-TOOLS.givePlan(w.ana.id);
+const w = await libraryWorld();
+await TOOLS.givePlan(w.ana.id);
 config.homeroom = true;
 config.homeroomUsers = [...(config.homeroomUsers || []), w.ana.username.toLowerCase()];
-q.run('UPDATE classrooms SET name=? WHERE id=?', '4B Math', w.cls.id);
-const rounding = builderGame(w.ana, 'Rounding to the Nearest Ten');
-const official = officialGame('arithmetic-lab', 'Arithmetic Lab');
-const folder = F.createFolder(w.ana, 'Test').folder;
-F.addGame(w.ana, folder.id, rounding.id); F.addGame(w.ana, folder.id, official.id);
+await qa.run('UPDATE classrooms SET name=? WHERE id=?', '4B Math', w.cls.id);
+const rounding = await builderGame(w.ana, 'Rounding to the Nearest Ten');
+const official = await officialGame('arithmetic-lab', 'Arithmetic Lab');
+const folder = (await F.createFolder(w.ana, 'Test')).folder;
+await F.addGame(w.ana, folder.id, rounding.id); await F.addGame(w.ana, folder.id, official.id);
 
 let server, BASE;
 test.before(async () => {
@@ -53,7 +53,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function pageFor(viewport, { wide = 0 } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'en' });
-  const c = cookieOf(w.ana.id), at = c.indexOf('=');
+  const c = await cookieOf(w.ana.id), at = c.indexOf('=');
   await ctx.addCookies([{ name: c.slice(0, at), value: c.slice(at + 1), url: BASE }]);
   // A width dragged earlier (companion.js widen(): localStorage oc-width:<user>).
   if (wide) await ctx.addInitScript(n => { try { localStorage.setItem(`oc-width:${document.body ? document.body.dataset.user : ''}`, String(n)); } catch { /* none */ } }, wide);
@@ -125,7 +125,7 @@ for (const width of [1280, 1440, 1680]) {
         assert.deepEqual(await brokenWords(page), [], `${where}: no word broken inside`);
         assert.equal(await sideScroll(page), false, `${where}: no sideways scroll`);
         assert.deepEqual(await smallButtons(page), [], `${where}: every row button at least 44px tall`);
-        if (await page.locator('.shelf-game, .ml-row').count()) assert.ok(await narrowestTitle(page) >= 150, `${where}: the title has room (${await narrowestTitle(page)}px)`);
+        if (await page.locator('.shelf-game, .ml-row').count()) assert.ok((await narrowestTitle(page)) >= 150, `${where}: the title has room (${await narrowestTitle(page)}px)`);
         if (width === 1440 && chat === 'open' && name === 'folder') await shot(page, 'overview-chat-1440-folder');
       }
       assert.deepEqual(errors, []);
@@ -161,7 +161,7 @@ for (const [label, url] of [['the class page', () => `/class/${w.cls.id}?view=li
     const gs = await groups(page);
     if (label === 'the class page') {
       assert.ok(gs.length >= 3, `rows with a toggle (${gs.length})`);
-      assert.ok(await page.locator('.ml-row .ml-toggle[data-ml-live]').count() >= 1, 'a board with Start live');
+      assert.ok((await page.locator('.ml-row .ml-toggle[data-ml-live]').count()) >= 1, 'a board with Start live');
     }
     for (const g of gs) {
       assert.ok(Math.abs(g.toggleMid - g.moreMid) <= 1, `${g.title}: the toggle and ⋯ on one centre line (${g.toggleMid} vs ${g.moreMid})`);

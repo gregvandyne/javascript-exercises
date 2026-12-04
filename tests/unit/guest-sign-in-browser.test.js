@@ -18,8 +18,8 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.BRB_SHOTS || '';
 
-const kid = createUser({ username: 'BrowserKid', password: 'rainbow-77', avatar: '🦊' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const kid = await createUser({ username: 'BrowserKid', password: 'rainbow-77', avatar: '🦊' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -33,7 +33,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 async function open(who, urlPath, width, lang = '') {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, deviceScaleFactor: 1 });
   const cookies = [];
-  if (who) { const [name, value] = cookieOf(who.id).split('='); cookies.push({ name, value, url: BASE }); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); cookies.push({ name, value, url: BASE }); }
   if (lang) cookies.push({ name: 'lang', value: lang, url: BASE });
   if (cookies.length) await ctx.addCookies(cookies);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
@@ -51,7 +51,7 @@ const fits = page => page.evaluate(() => {
 
 test('desktop: a guest\'s top bar says Sign in in words, never the guest name, and fits', async t => {
   if (skip) return t.skip(skip);
-  const guest = createGuest();
+  const guest = await createGuest();
   for (const [width, lang] of [[1366, ''], [1440, ''], [1200, ''], [1000, ''], [821, ''], [1366, 'de'], [821, 'ru'], [1000, 'fr']]) {
     const { ctx, page, errors } = await open(guest, '/learn', width, lang);
     const btn = page.locator('.topbar .me-btn[data-signin]');
@@ -77,7 +77,7 @@ test('desktop: a guest\'s top bar says Sign in in words, never the guest name, a
 
 test('390px: the round button and the tab bar\'s Sign in; Me works for a guest', async t => {
   if (skip) return t.skip(skip);
-  const guest = createGuest();
+  const guest = await createGuest();
   const { ctx, page, errors } = await open(guest, '/learn', 390);
   assert.ok(await page.locator('.topbar .me-btn[data-signin]').isVisible(), 'the round Sign in button');
   assert.equal(await page.locator('.topbar .me-btn[data-signin]').getAttribute('aria-label'), 'Sign in');

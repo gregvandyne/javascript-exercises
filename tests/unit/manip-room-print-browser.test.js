@@ -28,17 +28,19 @@ async function launch(type = 'chromium') {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'PrintBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const oak = S.createSchool(boss, { name: 'Print Oak' }).school;
-S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+const boss = await createUser({ username: 'PrintBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const oak = (await S.createSchool(boss, { name: 'Print Oak' })).school;
+await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
 const STEPS = [{ id: 's1', text: 'Show 7 on the top row.' }, { id: 's2', text: 'How many more make 10?' }];
 /** A Rekenreks session in a new class, started from a board with a Rekenrek and two steps; kids join. */
-function session(name, kids = []) {
-  const c = S.createClass(boss, oak.id, { name }).class;
-  const b = M.saveBoard(boss, { tool: 'rekenreks', title: 'Rekenreks session', state: { ...newBoard('rekenreks'), __steps: STEPS } }).board;
-  const s = M.createSession(boss, { classId: c.id, boardId: b.id }).session;
-  const users = kids.map(k => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: k }).user.id); S.addToClass(boss, c.id, u.id); assert.ok(M.join(u, { code: s.code }).ok); return u; });
+async function session(name, kids = []) {
+  const c = (await S.createClass(boss, oak.id, { name })).class;
+  const b = (await M.saveBoard(boss, { tool: 'rekenreks', title: 'Rekenreks session', state: { ...newBoard('rekenreks'), __steps: STEPS } })).board;
+  const s = (await M.createSession(boss, { classId: c.id, boardId: b.id })).session;
+  const users = await Promise.all(
+    kids.map(async k => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: k })).user.id); await S.addToClass(boss, c.id, u.id); assert.ok((await M.join(u, { code: s.code })).ok); return u; })
+  );
   return { s, users };
 }
 
@@ -54,7 +56,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(b, who, sid, opts = {}) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'en-US', ...opts });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives#live/${sid}`);
   await page.waitForSelector('.rm-area[data-key="t"] .mp-bead'); await page.waitForTimeout(600);
@@ -73,7 +75,7 @@ async function pixels(ctx, png) {
 }
 
 async function dragLeavesNoTrail(b, label) {
-  const { s } = session(`4B Math ${label}`);
+  const { s } = await session(`4B Math ${label}`);
   const { ctx, page, errors } = await open(b, boss, s.id);
   const desk = await page.locator('.rm-area[data-key="t"]').boundingBox();
   // The strip the desk's left edge (its border and shadow) moves out of: from just left of it to DX right of it.
@@ -126,7 +128,7 @@ test('the same drag in WebKit (Safari), when Playwright has it', async t => {
 
 test('Print with no student work prints the board and the task, with times in the browser\'s time zone', async t => {
   if (skip) return t.skip(skip);
-  const { s } = session('4B Math print');
+  const { s } = await session('4B Math print');
   const ZONE = 'Pacific/Auckland';   // UTC+13 on Nov 30: a time in UTC would read 13 hours early
   const { ctx, page, errors } = await open(browser, boss, s.id, { timezoneId: ZONE });
   // The Rekenrek in its current state: 7 beads on the top row.
@@ -149,7 +151,7 @@ test('Print with no student work prints the board and the task, with times in th
   assert.ok(p.beads >= 20, `the Rekenrek is drawn (${p.beads} beads)`); assert.equal(p.on, 7, 'in its current state');
   assert.equal(p.work, 0, 'no students: no work');
   assert.doesNotMatch(p.text, /No student work yet|UTC/);
-  const started = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: ZONE }).format(new Date(M.getSession(s.id).created_at));
+  const started = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: ZONE }).format(new Date((await M.getSession(s.id)).created_at));
   assert.ok(p.meta[1].includes(`Started ${started}`), `local time: "${p.meta[1]}" has "${started}"`);
   // In print, the printout is all there is: the room and the site's bars are not.
   await page.emulateMedia({ media: 'print' });
@@ -169,8 +171,8 @@ test('Print with no student work prints the board and the task, with times in th
 
 test('Print with students: the board first, their squares only when ticked, the work log in the browser\'s time zone', async t => {
   if (skip) return t.skip(skip);
-  const { s, users } = session('4B Math work', ['Ada Lovelace', 'Ben Okri']);
-  assert.ok(M.saveArea(users[0], s.id, users[0].id, { ...newBoard('rekenreks', { w: 600, h: 400 }) }).ok);
+  const { s, users } = await session('4B Math work', ['Ada Lovelace', 'Ben Okri']);
+  assert.ok((await M.saveArea(users[0], s.id, users[0].id, { ...newBoard('rekenreks', { w: 600, h: 400 }) })).ok);
   const { ctx, page, errors } = await open(browser, boss, s.id, { timezoneId: 'America/Los_Angeles' });
   await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
   await page.click('[data-rtool="menu"]'); await page.click('[data-rtool="print"]');
@@ -193,7 +195,7 @@ test('Print with students: the board first, their squares only when ticked, the 
   const r = await page.evaluate(async u => { const x = await fetch(u); return { status: x.status, text: await x.text() }; }, `/api/manipulatives/live/${s.id}/export.pdf?tz=America%2FLos_Angeles`);
   assert.equal(r.status, 200); assert.doesNotMatch(r.text, / UTC/);
   // (The title wraps onto two lines, so the time is checked on its own; Intl's narrow space before AM is a plain one.)
-  const at = new Date(M.getSession(s.id).created_at).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', timeStyle: 'short' }).replace(/[\u202f\u00a0]/g, ' ');
+  const at = new Date((await M.getSession(s.id)).created_at).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', timeStyle: 'short' }).replace(/[\u202f\u00a0]/g, ' ');
   assert.ok(r.text.includes(at), `the log's start time in the browser's zone (${at})`);
   assert.doesNotMatch(r.text, /\?[AP]M/, 'no unprintable space');
   assert.deepEqual(errors, []);
@@ -203,10 +205,10 @@ test('Print with students: the board first, their squares only when ticked, the 
 test('the work log has what is on the teacher\'s area now: a new room\'s rekenrek, a bead just moved and a text still being written', async t => {
   if (skip) return t.skip(skip);
   // A room started without a board (its area never saved: the page draws the tool's start), as in class 4B Math.
-  const c = S.createClass(boss, oak.id, { name: '4B Math log' }).class;
-  const s = M.createSession(boss, { classId: c.id, tool: 'rekenreks', title: 'Rekenreks' }).session;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Cleo Clay' }).user.id); S.addToClass(boss, c.id, kid.id); assert.ok(M.join(kid, { code: s.code }).ok);
-  assert.equal(M.getSession(s.id).room, '{}');
+  const c = (await S.createClass(boss, oak.id, { name: '4B Math log' })).class;
+  const s = (await M.createSession(boss, { classId: c.id, tool: 'rekenreks', title: 'Rekenreks' })).session;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Cleo Clay' })).user.id); await S.addToClass(boss, c.id, kid.id); assert.ok((await M.join(kid, { code: s.code })).ok);
+  assert.equal((await M.getSession(s.id)).room, '{}');
   const { ctx, page, errors } = await open(browser, boss, s.id, { timezoneId: 'America/New_York', acceptDownloads: true });
   // Seven beads on the top row, then a text, still being written (not committed) when Print opens.
   await page.click('.rm-area[data-key="t"] .mp-bead[data-r="0"][data-i="6"]');

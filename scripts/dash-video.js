@@ -47,31 +47,31 @@ function nextSchoolDay(h, m) {
 async function seedClass() {
   const { config } = await import('../server/config.js');
   config.anthropicKey = '';
-  const { q } = await import('../server/db.js');
+  const { q, qa } = await import('../server/db.js');
   const { createUser, getUser } = await import('../server/auth.js');
   const S = await import('../server/services/schools.js');
   const games = await import('../server/services/games.js');
-  const boss = createUser({ username: 'VideoBoss', password: 'video-secret-1', role: 'admin' });
-  const school = S.createSchool(boss, { name: 'Maple Grove Demo School' }).school;
-  const T = getUser(S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Haberle', role: 'teacher' }).user.id);
-  q.run("UPDATE users SET display_name='Ms. Haberle', avatar='🍎', color='#ec4899' WHERE id=?", T.id);
-  const C = S.createClass(T, school.id, { name: "Ms. Haberle's Class", grade: '4' }).class;
+  const boss = await createUser({ username: 'VideoBoss', password: 'video-secret-1', role: 'admin' });
+  const school = (await S.createSchool(boss, { name: 'Maple Grove Demo School' })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, school.id, { rosterName: 'Ms. Haberle', role: 'teacher' })).user.id);
+  await qa.run("UPDATE users SET display_name='Ms. Haberle', avatar='🍎', color='#ec4899' WHERE id=?", T.id);
+  const C = (await S.createClass(T, school.id, { name: "Ms. Haberle's Class", grade: '4' })).class;
   // Oomba names only: a dashboard never shows a student's real name (the roster names here are placeholders).
   const NAMES = ['CosmicPanda21', 'SwiftOtter34', 'BrightFox57', 'CozyKoala18', 'ShinyNewt62', 'MightyMaple45', 'ZippyLynx12', 'SunnyHeron73',
     'BraveBadger29', 'PixelPuffin66', 'JollyJaguar38', 'MistyMoose51', 'RocketRaven14', 'GentleGecko87', 'TurboTurtle25', 'LuckyLemur93',
     'CleverCrane40', 'NovaNarwhal16', 'HappyHedgehog72', 'StarrySeal58', 'QuickQuokka31', 'BouncyBison84'];
   const AVATARS = ['🐼', '🦦', '🦊', '🐨', '🦎', '🦌', '🐱', '🐦', '🦡', '🐧', '🐆', '🫎', '🐦‍⬛', '🦎', '🐢', '🐒', '🕊️', '🐳', '🦔', '🦭', '🐨', '🦬'];
   const COLORS = ['#2f6bff', '#16a34a', '#f59e0b', '#8b5cf6', '#ec4899', '#0ea5e9', '#ef4444', '#14b8a6'];
-  const kids = NAMES.map((n, i) => {
-    const u = S.createSchoolAccount(T, school.id, { rosterName: `Student ${i + 1}`, grade: '4' }).user;
-    S.addToClass(T, C.id, u.id);
-    q.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', n, n, AVATARS[i], COLORS[i % COLORS.length], u.id);
-    return getUser(u.id);
-  });
+  const kids = await Promise.all(NAMES.map(async (n, i) => {
+    const u = (await S.createSchoolAccount(T, school.id, { rosterName: `Student ${i + 1}`, grade: '4' })).user;
+    await S.addToClass(T, C.id, u.id);
+    await qa.run('UPDATE users SET username=?, display_name=?, avatar=?, color=? WHERE id=?', n, n, AVATARS[i], COLORS[i % COLORS.length], u.id);
+    return await getUser(u.id);
+  }));
   // A game to send to the class (public and published, so every student can open it).
-  const g = games.createGame(T.id, { title: 'Fraction Factory', icon: '🍕' });
-  const v = games.addVersion(g.id, '<title>Fraction Factory</title><canvas></canvas>');
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id);
+  const g = await games.createGame(T.id, { title: 'Fraction Factory', icon: '🍕' });
+  const v = await games.addVersion(g.id, '<title>Fraction Factory</title><canvas></canvas>');
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id || v, g.id);
   return { T, C, kids, game: g };
 }
 
@@ -200,10 +200,10 @@ async function main() {
   const t = tFor('en');
   const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
-  const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+  const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   // Her everyday screen: the starter layout with the day's plan and goal filled in, the one the class follows.
-  const every = D.ensureLayouts(T, C, 'Everyday')[0];
-  D.updateLayout(T, C, every.id, { widgets: every.widgets.map(w => w.type === 'text' ? { ...w, s: { ...w.s, title: 'Today', body: 'Spelling check\nFractions: comparing\nLibrary at 1:15\nReading logs due Friday' } }
+  const every = (await D.ensureLayouts(T, C, 'Everyday'))[0];
+  await D.updateLayout(T, C, every.id, { widgets: every.widgets.map(w => w.type === 'text' ? { ...w, s: { ...w.s, title: 'Today', body: 'Spelling check\nFractions: comparing\nLibrary at 1:15\nReading logs due Friday' } }
     : w.type === 'ican' ? { ...w, s: { ...w.s, goal: 'compare fractions with the same numerator.' } } : w) });
 
   const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'oomba-video-frames-'));
@@ -216,7 +216,7 @@ async function main() {
   try {
     // ---------- the teacher
     const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, timezoneId: TZ, locale: 'en-US', colorScheme: 'light', permissions: ['microphone'] });
-    const [cn, cv] = cookieFor(T.id).split('=');
+    const [cn, cv] = (await cookieFor(T.id)).split('=');
     await ctx.addCookies([{ name: cn, value: cv, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
     await frameable(ctx, BASE);
     // Fun break's video widget, as if she had pasted a link: the template's answer gets one, and the video host (never
@@ -286,7 +286,7 @@ async function main() {
       // The class checks in as they arrive.
       const moods = [0, 1, 0, 0, 2, 1, 0, 1, 0, 3, 0, 1, 1, 0, 2, 0];
       await S.pointer(1500, 600);
-      for (const [i, m] of moods.entries()) { D.setMood(kids[i], C, m); if (i % 4 === 3) await S.wait(1100); }
+      for (const [i, m] of moods.entries()) { await D.setMood(kids[i], C, m); if (i % 4 === 3) await S.wait(1100); }
       await S.wait(4200, 'morning');
       await S.click(widget('jobs').getByRole('button', { name: /Next week/ }));
       await S.wait(2600, 'jobs');
@@ -304,10 +304,10 @@ async function main() {
       await sh.waitFor({ state: 'detached' }).catch(() => {});
       const open = await openCheck();
       const answers = [0, 0, 1, 0, 0, 2, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 1];
-      for (const [i, a] of answers.entries()) { if (open) D.answerCheck(kids[i], C, open, a); if (i % 5 === 4) await S.wait(900); }
+      for (const [i, a] of answers.entries()) { if (open) await D.answerCheck(kids[i], C, open, a); if (i % 5 === 4) await S.wait(900); }
       // Hands up.
-      for (const i of [3, 9, 14]) D.helpAsk(kids[i], C, 'help');
-      for (const i of [1, 6]) D.helpAsk(kids[i], C, 'done');
+      for (const i of [3, 9, 14]) await D.helpAsk(kids[i], C, 'help');
+      for (const i of [1, 6]) await D.helpAsk(kids[i], C, 'done');
       await S.wait(4500, 'lesson');
       await S.click(widget('help').getByRole('button', { name: /Next$/ }));
       await S.wait(1500);
@@ -343,17 +343,17 @@ async function main() {
     }
     function widget(type) { return F.locator(`.dash-w[data-id^="${type}"]`).first(); }
     async function openCheck() {
-      const { q } = await import('../server/db.js');
-      return (q.get("SELECT id FROM dash_checks WHERE class_id=? ORDER BY created_at DESC LIMIT 1", C.id) || {}).id || null;
+      const { q, qa } = await import('../server/db.js');
+      return ((await qa.get("SELECT id FROM dash_checks WHERE class_id=? ORDER BY created_at DESC LIMIT 1", C.id)) || {}).id || null;
     }
     await ctx.close();
     // The lesson's quick check is over before the phone scene (else it sits on top of the student's screen).
-    { const id = await openCheck(); if (id) D.endCheck(T, C, id); }
+    { const id = await openCheck(); if (id) await D.endCheck(T, C, id); }
 
     // ---------- a student's own screen
     const sctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, timezoneId: TZ, locale: 'en-US', colorScheme: 'light' });
     const kid = kids[0];
-    const [sn, sv] = cookieFor(kid.id).split('=');
+    const [sn, sv] = (await cookieFor(kid.id)).split('=');
     await sctx.addCookies([{ name: sn, value: sv, url: BASE }, { name: 'theme', value: 'light', url: BASE }]);
     await frameable(sctx, BASE);
     const sp = await sctx.newPage();
@@ -380,7 +380,7 @@ async function main() {
     await P.pointer(null);
     await P.side('Send it to every screen', 'A game, a lesson or a link arrives on every student’s screen at once.');
     await P.wait(1200);
-    D.push(T, C, { kind: 'game', ref: game.id });
+    await D.push(T, C, { kind: 'game', ref: game.id });
     await SF.locator('#dash-banner:not([hidden])').waitFor({ timeout: 15_000 }).catch(() => {});
     await P.wait(4200, 'push');
     await P.endCard('Class dashboards', 'Free for every teacher in Oomba Academy.');

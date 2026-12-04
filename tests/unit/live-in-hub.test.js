@@ -17,7 +17,7 @@ const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
 config.liveClassroom = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const LS = await import('../../server/services/classlive-sessions.js');
@@ -30,8 +30,8 @@ TOOLS.plansOn();
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
-test.after(() => { for (const s of LS.openSessions()) LS.endSession(s.id); server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+test.after(async () => { for (const s of LS.openSessions()) await LS.endSession(s.id); server.close(); });
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function call(p, { body, cookie = '', headers = {} } = {}) {
   const h = { ...headers, ...(cookie ? { cookie } : {}) };
   if (body !== undefined) h['content-type'] = 'application/json';
@@ -39,26 +39,26 @@ async function call(p, { body, cookie = '', headers = {} } = {}) {
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json, location: r.headers.get('location') };
 }
-const as = who => (p, o = {}) => call(p, { ...o, cookie: `${who ? cookieFor(who.id) : ''}${o.cookie ? `; ${o.cookie}` : ''}` });
+const as = who => async (p, o = {}) => call(p, { ...o, cookie: `${who ? await cookieFor(who.id) : ''}${o.cookie ? `; ${o.cookie}` : ''}` });
 
-const boss = createUser({ username: 'LihBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Hub Live Oak' }).school;
-const staff = (n, role = 'teacher') => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n, role }).user.id);
-const reyes = staff('Ms Reyes'), kim = staff('Mr Kim'), nova = staff('Ms Nova'), plain = staff('Mr Plain'), head = staff('Dr Head', 'admin');
-for (const u of [reyes, kim]) TOOLS.givePlan(u.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: reyes.id }).class;
-const k1 = S.createClass(boss, oak.id, { name: 'Kim A', teacherId: kim.id, grade: '4' }).class;
-const k2 = S.createClass(boss, oak.id, { name: 'Kim B', teacherId: kim.id }).class;
-const pc = S.createClass(boss, oak.id, { name: 'Plain Room', teacherId: plain.id }).class;
-const kid = (n, c) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const ada = kid('Ada', cls);
-const outsider = createUser({ username: 'LihOutsider', password: 'secret123' });
+const boss = await createUser({ username: 'LihBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Hub Live Oak' })).school;
+const staff = async (n, role = 'teacher') => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n, role })).user.id);
+const reyes = await staff('Ms Reyes'), kim = await staff('Mr Kim'), nova = await staff('Ms Nova'), plain = await staff('Mr Plain'), head = await staff('Dr Head', 'admin');
+for (const u of [reyes, kim]) await TOOLS.givePlan(u.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: reyes.id })).class;
+const k1 = (await S.createClass(boss, oak.id, { name: 'Kim A', teacherId: kim.id, grade: '4' })).class;
+const k2 = (await S.createClass(boss, oak.id, { name: 'Kim B', teacherId: kim.id })).class;
+const pc = (await S.createClass(boss, oak.id, { name: 'Plain Room', teacherId: plain.id })).class;
+const kid = async (n, c) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const ada = await kid('Ada', cls);
+const outsider = await createUser({ username: 'LihOutsider', password: 'secret123' });
 Object.assign(config, { homeroom: true, homeroomUsers: [reyes, kim].map(u => u.username.toLowerCase()), manipulativesUsers: [reyes.username.toLowerCase()] });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
 {
-  const g = games.createGame(official.id, { title: 'Brain Board' });
-  const v = games.addVersion(g.id, fs.readFileSync('seed-games/brain-board.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='brain-board', icon='🌟' WHERE id=?", v.id, g.id);
+  const g = await games.createGame(official.id, { title: 'Brain Board' });
+  const v = await games.addVersion(g.id, fs.readFileSync('seed-games/brain-board.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='brain-board', icon='🌟' WHERE id=?", v.id, g.id);
 }
 const hub = (c, live) => `/class/${c.id}/hub?live=${encodeURIComponent(live)}`;
 const topnav = s => (/<nav class="topnav"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
@@ -66,7 +66,7 @@ const tabbar = s => (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
 
 test('no Live in the top bar or the phone tab bar for teachers and school admins; kids and students join on their Home', async () => {
   for (const u of [reyes, head]) {
-    const s = shellFor(getUser(u.id), {});
+    const s = await shellFor(await getUser(u.id), {});
     assert.ok(!s.top.some(([k]) => k === 'live') && !s.tabs.some(([k]) => k === 'live'), u.username);
     const page = (await as(u)('/teach')).text;
     assert.doesNotMatch(topnav(page) + tabbar(page), /href="\/live"/, `${u.username}: no Live link`);
@@ -145,7 +145,7 @@ test('the setup page in the Hub\'s layer: no "Anyone with the code", the class f
 });
 
 test('Share: the join link and QR for anyone; before it only the class joins, after it anyone with the code, with nicknames', async () => {
-  const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
+  const r = await LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
   assert.ok(r.ok, r.code);
   const s = r.session;
   const C = `/api/homeroom/${cls.id}`;
@@ -188,22 +188,22 @@ test('Share: the join link and QR for anyone; before it only the class joins, af
   assert.equal(LS.nameModeFor(s, 'player'), 'nicknames');
   const adaSeat = s.seats.get(s.byUser.get(ada.id));
   assert.equal(LS.nameFor(s, adaSeat, 'player'), adaSeat.nick);
-  LS.endSession(s.id);
+  await LS.endSession(s.id);
 });
 
 test('results: Back goes to the class\'s Overview > Progress (Live activities history), New game to the class\'s Hub flow', async () => {
-  const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
+  const r = await LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
   assert.ok(r.ok, r.code);
   const s = r.session;
   s.startedAt = Date.now() - 60e3;
-  LS.endSession(s.id, 'ended');
+  await LS.endSession(s.id, 'ended');
   const res = await as(reyes)(`/live/results/${s.id}`);
   assert.equal(res.status, 200, res.text.slice(0, 300));
   assert.match(res.text, new RegExp(`<a class="backlink" href="/class/${cls.id}/progress#live-games"><span class="flip" aria-hidden="true">←</span> Room 9</a>`));
   assert.match(res.text, new RegExp(`<a class="btn" id="lv-new-game" href="/live\\?class=${cls.id}">`));
   assert.doesNotMatch(res.text, /class="backlink" href="\/live"/);
   // the saved run too (from the database)
-  const saved = q.get('SELECT id FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT 1', cls.id);
+  const saved = await qa.get('SELECT id FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT 1', cls.id);
   if (saved && saved.id !== s.id) assert.match((await as(reyes)(`/live/results/${saved.id}`)).text, /class="backlink" href="\/class\/[^"]+\/progress#live-games"/);
 });
 
@@ -212,12 +212,12 @@ test('results: Back goes to the class\'s Overview > Progress (Live activities hi
 // class"; a teacher with classes sees them on "Which class?" and in the Hub's live layer; the invite page and the
 // projector QR's redirect to it still work.
 const CH = await import('../../server/services/classlive-cohost.js');
-const room = (host, c) => { const r = LS.createSession(host, { mode: 'board', audience: 'class', classId: c.id, starter: 'bank:board:a8:math+science', replace: true }); assert.ok(r.ok, r.code); return r.session; };
+const room = async (host, c) => { const r = await LS.createSession(host, { mode: 'board', audience: 'class', classId: c.id, starter: 'bank:board:a8:math+science', replace: true }); assert.ok(r.ok, r.code); return r.session; };
 
 test('co-host with no class: /live lists the invite (Accept / No thanks) with "Make a class" second; the invite page and the QR redirect work', async () => {
-  const s = room(reyes, cls);
+  const s = await room(reyes, cls);
   try {
-    assert.ok(CH.invite(s, reyes, nova.id).ok);
+    assert.ok((await CH.invite(s, reyes, nova.id)).ok);
     for (const p of ['/live', '/live?mode=board', '/live?in=hr']) {
       const r = await as(nova)(p);
       assert.equal(r.status, 200, p);
@@ -250,13 +250,13 @@ test('co-host with no class: /live lists the invite (Accept / No thanks) with "M
     const after = await as(nova)('/live');
     assert.match(after.text, /data-lv-page="start-none"/);
     assert.match(after.text, /<a class="btn btn-primary btn-big" id="lv-make-class"/);
-  } finally { LS.endSession(s.id); }
+  } finally { await LS.endSession(s.id); }
 });
 
 test('co-host with no class who co-hosts an open room: /live lists it with Open Teacher view', async () => {
-  const s = room(reyes, cls);
+  const s = await room(reyes, cls);
   try {
-    assert.ok(CH.invite(s, reyes, nova.id).ok);
+    assert.ok((await CH.invite(s, reyes, nova.id)).ok);
     const yes = await as(nova)(`/api/live/cohost/${s.id}/answer`, { body: { yes: true } });
     assert.equal(yes.json.redirect, `/live/host/${s.id}/dash`);
     // the invite page now goes to the Teacher view
@@ -269,15 +269,15 @@ test('co-host with no class who co-hosts an open room: /live lists it with Open 
     assert.doesNotMatch(r.text, /Invites to co-host/);
     assert.match(r.text, /id="lv-make-class"/);
     // the room ends: nothing to help run, a bare "Make a class"
-    LS.endSession(s.id);
+    await LS.endSession(s.id);
     assert.match((await as(nova)('/live')).text, /data-lv-page="start-none"/);
-  } finally { LS.endSession(s.id); }
+  } finally { await LS.endSession(s.id); }
 });
 
 test('a teacher with classes and an invite: "Which class?" lists it above the classes; one class: the Hub, whose live layer shows it', async () => {
-  const s = room(reyes, cls);
+  const s = await room(reyes, cls);
   try {
-    assert.ok(CH.invite(s, reyes, kim.id).ok);
+    assert.ok((await CH.invite(s, reyes, kim.id)).ok);
     const r = await as(kim)('/live?mode=board');
     assert.equal(r.status, 200);
     assert.match(r.text, /data-lv-page="start-pick"/);
@@ -286,14 +286,14 @@ test('a teacher with classes and an invite: "Which class?" lists it above the cl
     assert.match(r.text, new RegExp(`data-lv-cohost-invite="${s.id}"[\\s\\S]*?Ms Reyes invited you to co-host`));
     // the class cards still go to their Hubs with the preselect
     assert.ok(r.text.includes(hub(k1, 'mode=board').replace(/&/g, '&amp;')));
-  } finally { LS.endSession(s.id); }
+  } finally { await LS.endSession(s.id); }
   // one class (Reyes, invited into Kim's room): straight to the Hub as before; its live layer (?in=hr) shows the invite
-  const k = room(kim, k1);
+  const k = await room(kim, k1);
   try {
-    assert.ok(CH.invite(k, kim, reyes.id).ok);
+    assert.ok((await CH.invite(k, kim, reyes.id)).ok);
     assert.equal((await as(reyes)('/live')).location, hub(cls, '1'));
     const layer = await as(reyes)('/live?in=hr', { headers: { 'sec-fetch-dest': 'iframe' } });
     assert.equal(layer.status, 200);
     assert.match(layer.text, new RegExp(`class="notice good lv-cohost-invite" data-lv-cohost-invite="${k.id}"[\\s\\S]*?href="/live/cohost/${k.id}">See invite</a>`));
-  } finally { LS.endSession(k.id); }
+  } finally { await LS.endSession(k.id); }
 });

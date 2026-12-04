@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
@@ -31,46 +31,46 @@ TOOLS.plansOn();
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
 
-const boss = createUser({ username: 'Hr2cBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Overview Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff('Ms Rivera'), other = staff('Mr Other'), plain = staff('Mx Plain');
-for (const u of [rivera, other, plain]) TOOLS.givePlan(u.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 9C', teacherId: rivera.id }).class;
-const otherCls = S.createClass(boss, oak.id, { name: 'Room 9D', teacherId: other.id }).class;
-const plainCls = S.createClass(boss, oak.id, { name: 'Room 9E', teacherId: plain.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
+const boss = await createUser({ username: 'Hr2cBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Overview Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const rivera = await staff('Ms Rivera'), other = await staff('Mr Other'), plain = await staff('Mx Plain');
+for (const u of [rivera, other, plain]) await TOOLS.givePlan(u.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9C', teacherId: rivera.id })).class;
+const otherCls = (await S.createClass(boss, oak.id, { name: 'Room 9D', teacherId: other.id })).class;
+const plainCls = (await S.createClass(boss, oak.id, { name: 'Room 9E', teacherId: plain.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
 // Added out of alphabetical order on purpose.
-const zoe = kidIn(cls, 'Zoe Young'), ava = kidIn(cls, 'Ava Stone'), mia = kidIn(cls, 'Mia Lopez'), ben = kidIn(cls, 'ben Hill');
-const otherKid = kidIn(otherCls, 'Eli Moss');
-kidIn(plainCls, 'Pia Plain');
+const zoe = await kidIn(cls, 'Zoe Young'), ava = await kidIn(cls, 'Ava Stone'), mia = await kidIn(cls, 'Mia Lopez'), ben = await kidIn(cls, 'ben Hill');
+const otherKid = await kidIn(otherCls, 'Eli Moss');
+await kidIn(plainCls, 'Pia Plain');
 // Mx Plain is not on the Homeroom list: their class keeps today's pages.
 config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
 
-function made(owner, { title = 'G', slug = null, seed = true } = {}) {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source=?, shelf='learn' WHERE id=?`, v.id, seed ? 'seed' : 'user', g.id);
-  if (slug) q.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
-  return games.getGame(g.id);
+async function made(owner, { title = 'G', slug = null, seed = true } = {}) {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, source=?, shelf='learn' WHERE id=?`, v.id, seed ? 'seed' : 'user', g.id);
+  if (slug) await qa.run('UPDATE games SET slug=? WHERE id=?', slug, g.id);
+  return await games.getGame(g.id);
 }
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-const quest = made(official, { title: 'Number Hop', slug: 'number-hop' });
-const tiles = made(official, { title: 'Tile Town', slug: 'tile-town' });
-const pizza = made(official, { title: 'Pizza Parts', slug: 'pizza-parts' });
-const mine = made(rivera, { title: 'My Quiz Game', seed: false });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+const quest = await made(official, { title: 'Number Hop', slug: 'number-hop' });
+const tiles = await made(official, { title: 'Tile Town', slug: 'tile-town' });
+const pizza = await made(official, { title: 'Pizza Parts', slug: 'pizza-parts' });
+const mine = await made(rivera, { title: 'My Quiz Game', seed: false });
 const give = (who, body) => as(who)(`/api/homeroom/${cls.id}/handouts`, { body });
-const doneAll = (u, clId) => { for (const s of L.steps(L.getClassLesson(clId).lesson_id)) assert.ok(P.markDone(u, clId, s.id).ok); };
-const scoreOf = (u, clId, points, max = 10) => q.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-t', '{}', '[]', points, max, Date.now());
+const doneAll = async (u, clId) => { for (const s of await L.steps((await L.getClassLesson(clId)).lesson_id)) assert.ok((await P.markDone(u, clId, s.id)).ok); };
+const scoreOf = async (u, clId, points, max = 10) => await qa.run("INSERT OR REPLACE INTO rubric_scores(class_lesson_id, step_id, user_id, rubric_id, snapshot, picks, points, max_points, scored_at) VALUES (?,?,?,?,?,?,?,?,?)", clId, '', u.id, 'rb-t', '{}', '[]', points, max, Date.now());
 const DAY = 86400e3;
 
 test('the trend rule, bands and the month: plain and tested', () => {
@@ -89,25 +89,25 @@ test('the trend rule, bands and the month: plain and tested', () => {
 let hScore, hDone, hPrac, vA, vB;
 test('the overview: columns of the last 4 weeks, versions merged, alphabetical rows, cells per grading, trends and numbers', async () => {
   // Score: a game for the whole class; Completion: one for Stretch; Not graded: practice; and a lesson in two versions.
-  const room = H.roomOf(cls.id), [stretch, , building] = room.groups;
-  assert.ok(H.saveGroups(rivera, cls, { groups: room.groups, members: { [ava.id]: stretch.id, [zoe.id]: stretch.id, [mia.id]: building.id, [ben.id]: building.id } }).ok);
+  const room = await H.roomOf(cls.id), [stretch, , building] = room.groups;
+  assert.ok((await H.saveGroups(rivera, cls, { groups: room.groups, members: { [ava.id]: stretch.id, [zoe.id]: stretch.id, [mia.id]: building.id, [ben.id]: building.id } })).ok);
   hScore = (await give(rivera, { gameId: quest.id, to: { kind: 'all' }, grade: 'score' })).json.handouts.find(h => h.title === 'Number Hop');
   hDone = (await give(rivera, { gameId: tiles.id, to: { kind: 'group', id: stretch.id }, grade: 'completion' })).json.handouts.find(h => h.title === 'Tile Town');
   hPrac = (await give(rivera, { gameId: mine.id, to: { kind: 'all' }, grade: 'none' })).json.handouts.find(h => h.title === 'My Quiz Game');
   // A lesson's two versions handed out together (batch): Stretch gets version A, Building version B.
-  vA = HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'group', id: stretch.id }, grade: 'score' }).classLesson;
-  vB = HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'group', id: building.id }, grade: 'score' }).classLesson;
-  q.run("UPDATE homeroom_handouts SET hr_lesson='hl-1', batch='b-1' WHERE class_lesson_id IN (?,?)", vA.id, vB.id);
+  vA = (await HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'group', id: stretch.id }, grade: 'score' })).classLesson;
+  vB = (await HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'group', id: building.id }, grade: 'score' })).classLesson;
+  await qa.run("UPDATE homeroom_handouts SET hr_lesson='hl-1', batch='b-1' WHERE class_lesson_id IN (?,?)", vA.id, vB.id);
   // An old handout (5 weeks ago) is left out.
-  const old = HO.handOut(rivera, cls, { gameId: made(official, { title: 'Old One' }).id, to: { kind: 'all' }, grade: 'score' }).classLesson;
-  q.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', Date.now() - 35 * DAY, old.id);
+  const old = (await HO.handOut(rivera, cls, { gameId: (await made(official, { title: 'Old One' })).id, to: { kind: 'all' }, grade: 'score' })).classLesson;
+  await qa.run('UPDATE homeroom_handouts SET created_at=? WHERE class_lesson_id=?', Date.now() - 35 * DAY, old.id);
 
   // results: Number Hop scores, the lesson's versions scored on each version
-  doneAll(ava, hScore.id); scoreOf(ava, hScore.id, 9); doneAll(zoe, hScore.id); scoreOf(zoe, hScore.id, 4);
-  doneAll(mia, hScore.id); // done, nothing scored
-  doneAll(ava, hDone.id);
-  doneAll(ben, hPrac.id);
-  doneAll(ava, vA.id); scoreOf(ava, vA.id, 10); doneAll(zoe, vA.id); scoreOf(zoe, vA.id, 5); doneAll(mia, vB.id); scoreOf(mia, vB.id, 8);
+  await doneAll(ava, hScore.id); await scoreOf(ava, hScore.id, 9); await doneAll(zoe, hScore.id); await scoreOf(zoe, hScore.id, 4);
+  await doneAll(mia, hScore.id); // done, nothing scored
+  await doneAll(ava, hDone.id);
+  await doneAll(ben, hPrac.id);
+  await doneAll(ava, vA.id); await scoreOf(ava, vA.id, 10); await doneAll(zoe, vA.id); await scoreOf(zoe, vA.id, 5); await doneAll(mia, vB.id); await scoreOf(mia, vB.id, 8);
 
   const ov = await OV.overview(cls);
   assert.deepEqual(ov.columns.map(c => c.title), ['Pizza Parts', 'My Quiz Game', 'Tile Town', 'Number Hop'], 'newest first; the old one is out; the versions are one column');
@@ -167,19 +167,19 @@ test('the overview on Progress: Homeroom teachers of the class only; the gradebo
 
 test('changing how a handout is graded: every version together; the class\'s teachers only', async () => {
   for (const who of [ava, other, plain, null]) assert.equal((await as(who)(`/api/homeroom/${cls.id}/handouts/${vA.id}/grade`, { body: { grade: 'none' } })).status, 404);
-  assert.equal(L.gradeModeOf(vA.id), 'score');
+  assert.equal(await L.gradeModeOf(vA.id), 'score');
   const bad = await as(rivera)(`/api/homeroom/${cls.id}/handouts/${vA.id}/grade`, { body: { grade: 'stars' } });
   assert.equal(bad.status, 400); assert.equal(bad.json.code, 'badGrade');
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/handouts/nope/grade`, { body: { grade: 'none' } })).status, 404);
   const r = await as(rivera)(`/api/homeroom/${cls.id}/handouts/${vA.id}/grade`, { body: { grade: 'completion' } });
   assert.equal(r.status, 200, r.text); assert.deepEqual(r.json.ids.sort(), [vA.id, vB.id].sort());
-  assert.equal(L.gradeModeOf(vA.id), 'completion'); assert.equal(L.gradeModeOf(vB.id), 'completion');
+  assert.equal(await L.gradeModeOf(vA.id), 'completion'); assert.equal(await L.gradeModeOf(vB.id), 'completion');
   assert.equal((await OV.overview(cls)).columns[0].grade, 'completion');
   assert.equal((await OV.overview(cls)).students.find(s => s.id === ava.id).cells[0].state, 'done');
   // another class's handout through this class's address: not there
-  const oh = HO.handOut(other, otherCls, { gameId: quest.id, to: { kind: 'all' } }).classLesson;
+  const oh = (await HO.handOut(other, otherCls, { gameId: quest.id, to: { kind: 'all' } })).classLesson;
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/handouts/${oh.id}/grade`, { body: { grade: 'none' } })).status, 404);
-  assert.ok(q.get('SELECT 1 FROM audit_log WHERE action=? AND target=?', 'homeroom.grade', cls.id));
+  assert.ok(await qa.get('SELECT 1 FROM audit_log WHERE action=? AND target=?', 'homeroom.grade', cls.id));
   await as(rivera)(`/api/homeroom/${cls.id}/handouts/${vA.id}/grade`, { body: { grade: 'score' } });
 });
 
@@ -200,7 +200,7 @@ test('comments and stickers: on finished work, cleaned and limited, the class\'s
   assert.ok(r.json.desks[ava.id].find(x => x.id === hScore.id).fb, 'the teacher\'s board shows it on the card');
   await fb(rivera, hScore.id, { studentId: zoe.id, comment: 'Keep going', sticker: '' });
   // The student's desk: their own finished card has it; a classmate's never shows
-  const desk = HO.deskView(cls, ava).find(x => x.id === hScore.id);
+  const desk = (await HO.deskView(cls, ava)).find(x => x.id === hScore.id);
   assert.equal(desk.fb.sticker, 'star'); assert.match(desk.fb.comment, /^Great work on/);
   const page = await as(ava)(`/class/${cls.id}/desk`);
   assert.match(page.text, /oomba-1\.webp/); assert.doesNotMatch(page.text, /Keep going/);
@@ -213,14 +213,14 @@ test('comments and stickers: on finished work, cleaned and limited, the class\'s
   assert.match(zp.text, /Keep going/); assert.doesNotMatch(zp.text, /Great work on/);
   assert.doesNotMatch((await as(mia)(`/class/${cls.id}/lessons/${hScore.id}`)).text, /teacher-note/);
   // the poll's fingerprint moves when a note changes, so the desk gets it
-  const v1 = HO.deskVersion(HO.deskView(cls, ava));
+  const v1 = HO.deskVersion(await HO.deskView(cls, ava));
   await fb(rivera, hScore.id, { studentId: ava.id, comment: 'Even better', sticker: 'trophy' });
-  assert.notEqual(HO.deskVersion(HO.deskView(cls, ava)), v1);
+  assert.notEqual(HO.deskVersion(await HO.deskView(cls, ava)), v1);
   // both empty removes it
   r = await fb(rivera, hScore.id, { studentId: zoe.id, comment: '', sticker: '' });
-  assert.equal(r.json.feedback, null); assert.equal(HO.feedbackFor(hScore.id, zoe.id), null);
+  assert.equal(r.json.feedback, null); assert.equal(await HO.feedbackFor(hScore.id, zoe.id), null);
   // stored for the parents' view later; gone with the student leaving the class, and goes with the school
-  assert.ok(q.get('SELECT 1 FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', hScore.id, ava.id));
+  assert.ok(await qa.get('SELECT 1 FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', hScore.id, ava.id));
   assert.ok(SD.BY_CLASS.includes('homeroom_feedback'));
 });
 
@@ -233,27 +233,27 @@ test('team desks: make, move, split; a handout on a team goes to every member; t
   assert.equal(r.status, 200, r.text);
   const t1 = r.json.team;
   assert.deepEqual(t1.members, [ava.id, zoe.id]);
-  assert.deepEqual({ x: t1.x, y: t1.y }, H.roomOf(cls.id).seats[ava.id], 'where the first one sat');
+  assert.deepEqual({ x: t1.x, y: t1.y }, (await H.roomOf(cls.id)).seats[ava.id], 'where the first one sat');
   assert.equal((await team({ action: 'make', members: [zoe.id, mia.id] })).json.code, 'alreadyInTeam');
   r = await team({ action: 'move', id: t1.id, x: 1500, y: 900 });
   assert.equal(r.status, 200); assert.deepEqual([r.json.team.x, r.json.team.y], [1500, 900]);
   assert.equal((await team({ action: 'move', id: 'nope', x: 1, y: 1 })).json.code, 'noTeam');
 
   // a handout dropped on the team: every member, one assignment with exactly them
-  const g = made(official, { title: 'Team Maze' });
+  const g = await made(official, { title: 'Team Maze' });
   const give1 = await give(rivera, { gameId: g.id, to: { kind: 'team', id: t1.id }, grade: 'completion' });
   assert.equal(give1.status, 200, give1.text);
   const h = give1.json.handouts.find(x => x.title === 'Team Maze');
-  assert.equal(h.target, 'team'); assert.deepEqual(L.studentsOfLesson(h.id).sort(), [ava.id, zoe.id].sort());
+  assert.equal(h.target, 'team'); assert.deepEqual((await L.studentsOfLesson(h.id)).sort(), [ava.id, zoe.id].sort());
   assert.equal((await give(rivera, { gameId: g.id, to: { kind: 'team', id: 'nope' } })).json.code, 'noTeam');
 
   // the student's desk: "Team: names"; See the room shows the team desk once
-  const room = H.roomForStudent(cls, ava);
-  assert.deepEqual(room.team.names, [getUser(zoe.id).display_name], 'the others on the team, by the names classmates see');
+  const room = await H.roomForStudent(cls, ava);
+  assert.deepEqual(room.team.names, [(await getUser(zoe.id)).display_name], 'the others on the team, by the names classmates see');
   assert.equal(room.desks.some(d => d.id === ava.id || d.id === zoe.id), false, 'members are not drawn twice');
   assert.equal(room.teams.length, 1); assert.equal(room.teams[0].me, true);
-  assert.deepEqual(room.teams[0].names.sort(), [getUser(ava.id).display_name, getUser(zoe.id).display_name].sort());
-  const mroom = H.roomForStudent(cls, mia);
+  assert.deepEqual(room.teams[0].names.sort(), [(await getUser(ava.id)).display_name, (await getUser(zoe.id)).display_name].sort());
+  const mroom = await H.roomForStudent(cls, mia);
   assert.equal(mroom.team, null); assert.equal(mroom.teams[0].me, undefined);
   assert.equal(mroom.desks.length, 2, 'Mia and Ben alone, the team once');
   const page = await as(ava)(`/class/${cls.id}/desk`);
@@ -264,7 +264,7 @@ test('team desks: make, move, split; a handout on a team goes to every member; t
   r = await as(ava)(`/api/desk/${cls.id}/doodle`, { body: { strokes: [stroke(0.1)], base: 0 } });
   assert.equal(r.status, 200, r.text);
   const pv1 = r.json.pv;
-  assert.deepEqual(H.doodleOf(cls.id, zoe.id).length, 1, 'Zoe sees Ava\'s stroke');
+  assert.deepEqual((await H.doodleOf(cls.id, zoe.id)).length, 1, 'Zoe sees Ava\'s stroke');
   let s = await as(zoe)(`/api/desk/${cls.id}/state?pv=0`);
   assert.equal(s.json.pv, pv1); assert.equal(s.json.strokes.length, 1);
   s = await as(zoe)(`/api/desk/${cls.id}/state?pv=${pv1}`);
@@ -275,35 +275,35 @@ test('team desks: make, move, split; a handout on a team goes to every member; t
   const stale = await as(ava)(`/api/desk/${cls.id}/doodle`, { body: { strokes: [stroke(0.1), stroke(0.7)], base: pv1 } });
   assert.equal(stale.status, 409); assert.equal(stale.json.code, 'padChanged'); assert.equal(stale.json.strokes.length, 2);
   r = await as(ava)(`/api/desk/${cls.id}/doodle`, { body: { strokes: [...stale.json.strokes, stroke(0.7)], base: stale.json.pv } });
-  assert.equal(r.status, 200); assert.equal(H.doodleOf(cls.id, zoe.id).length, 3);
+  assert.equal(r.status, 200); assert.equal((await H.doodleOf(cls.id, zoe.id)).length, 3);
   // Mia (not on the team) keeps her own pad; her state has no team pad
-  assert.equal(H.doodleOf(cls.id, mia.id).length, 0);
+  assert.equal((await H.doodleOf(cls.id, mia.id)).length, 0);
   assert.equal((await as(mia)(`/api/desk/${cls.id}/state`)).json.pv, undefined);
   // the teacher's board has the team; the class page data too
-  assert.equal(H.roomOf(cls.id).teams.length, 1);
+  assert.equal((await H.roomOf(cls.id)).teams.length, 1);
   assert.match((await as(rivera)(`/class/${cls.id}/hub`)).text, new RegExp(`"teams":\\[\\{"id":"${t1.id}"`));
 
   // split: back at their own desks, the shared pad is gone
   r = await team({ action: 'split', id: t1.id });
   assert.equal(r.status, 200); assert.deepEqual(r.json.teams, []);
-  assert.equal(H.teamOf(cls.id, ava.id), null);
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE class_id=? AND user_id=?', cls.id, H.teamPadKey(t1.id)).n, 0);
-  assert.equal(H.roomForStudent(cls, ava).desks.length, 4);
+  assert.equal(await H.teamOf(cls.id, ava.id), null);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE class_id=? AND user_id=?', cls.id, H.teamPadKey(t1.id))).n, 0);
+  assert.equal((await H.roomForStudent(cls, ava)).desks.length, 4);
 
   // a student leaving the class leaves the team; a team left with one member is split
   const t2 = (await team({ action: 'make', members: [mia.id, ben.id, zoe.id] })).json.team;
-  const leaver = kidIn(cls, 'Lea Leaving');
+  const leaver = await kidIn(cls, 'Lea Leaving');
   const t3 = (await team({ action: 'make', members: [ava.id, leaver.id] })).json.team;
   await as(leaver)(`/api/desk/${cls.id}/doodle`, { body: { strokes: [stroke(0.2)], base: 0 } });
-  assert.ok(S.removeFromClass(boss, cls.id, leaver.id).ok);
-  const teams = H.roomOf(cls.id).teams;
+  assert.ok((await S.removeFromClass(boss, cls.id, leaver.id)).ok);
+  const teams = (await H.roomOf(cls.id)).teams;
   assert.deepEqual(teams.map(x => x.id), [t2.id], 'the two-person team is split');
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', H.teamPadKey(t3.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_doodles WHERE user_id=?', H.teamPadKey(t3.id))).n, 0);
   await team({ action: 'split', id: t2.id });
 });
 
 test('Also post to Google Classroom: asked for without a linked class, the handout is made and nothing is posted', async () => {
-  const g = made(official, { title: 'Quiet Post' });
+  const g = await made(official, { title: 'Quiet Post' });
   const r = await give(rivera, { gameId: g.id, to: { kind: 'all' }, gcPost: true });
   assert.equal(r.status, 200, r.text);
   assert.doesNotMatch(r.json.toast, /Google Classroom/);

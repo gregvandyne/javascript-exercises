@@ -31,10 +31,10 @@ const KIND_ICON = { quiz: '🧩', live: '📡', rubric: '📏', marks: '📏', t
 
 router.get('/class/:id/student/:uid', requireUser, async (req, res) => {
   const t = req.t, f = req.fmt;
-  const c = S.getClass(String(req.params.id));
-  if (!c || !S.canManageClass(req.user, c)) return notFound(req, res, t('progress.errors.notFound'));
+  const c = await S.getClass(String(req.params.id));
+  if (!c || !(await S.canManageClass(req.user, c))) return await notFound(req, res, t('progress.errors.notFound'));
   const rep = await studentReport(c.id, String(req.params.uid));
-  if (!rep) return notFound(req, res, t('progress.errors.notFound'));
+  if (!rep) return await notFound(req, res, t('progress.errors.notFound'));
   const p = rep.student, here = studentHref(c, p);
   // The roster name in two parts, so a print shows the first name alone unless the box is ticked. A student with no
   // roster name has only the name they use in games (never a real name), shown as it is.
@@ -50,10 +50,10 @@ router.get('/class/:id/student/:uid', requireUser, async (req, res) => {
   const notAssigned = html`<span class="muted gb-na" aria-hidden="true">–</span><span class="sr-only">${t('gradebook.notAssigned')}</span>`;
   const stepName = a => a.title || t(`lessons.kinds.${a.kind}`);
   // Flashcards this student shared with this class (services/flash-share.js): their titles, to open in the game.
-  const fg = getGameBySlug('flashcards'), shared = fg ? sharedByStudent(c, p.id, fg.id) : [];
+  const fg = await getGameBySlug('flashcards'), shared = fg ? await sharedByStudent(c, p.id, fg.id) : [];
   // Reading fluency (services/reading-fluency.js), only while READING_FLUENCY is on and for those the tool lets in: the
   // WCPM and accuracy charts, the newest reading, and a way to run another.
-  const rf = RF.mayClass(req.user, c) ? RF.historyOf(req.user, c, p.id) : null;
+  const rf = (await RF.mayClass(req.user, c)) ? await RF.historyOf(req.user, c, p.id) : null;
   const rfLast = rf && rf.length ? rf[rf.length - 1] : null;
   // the level from all the readings (an easy reading is a floor: "at least M"), never the newest reading's alone
   const rfLevel = rfLast ? RF.levelText(RF.levelOf(rf, rfLast.scale, c.grade), rfLast.scale, t) : '';
@@ -61,7 +61,7 @@ router.get('/class/:id/student/:uid', requireUser, async (req, res) => {
       ${rfLast && rfLast.numbers ? html`<p>${t('fluency.student.latest', { date: f.date(rfLast.readAt, SHORT), wcpm: Math.round(rfLast.numbers.wcpm), accuracy: Math.round(rfLast.numbers.accuracy * 100) })}${rfLevel ? html` ${rfLevel}` : ''}</p>
         <div class="rf-charts">${raw(RF.chartsHtml(rf, t, f))}</div><p class="small muted">${t('fluency.scale.estimate')}</p>` : html`<p class="muted">${t('fluency.student.none')}</p>`}
       <p class="noprint"><a class="btn btn-sm" href="/teach/reading-fluency?class=${encodeURIComponent(c.id)}&amp;student=${encodeURIComponent(p.id)}">${t('fluency.student.run')}</a></p></section>` : '';
-  const body = html`<div class="noprint">${classHeader(req, c, 'progress')}</div>
+  const body = html`<div class="noprint">${await classHeader(req, c, 'progress')}</div>
   <article class="printdoc sp-page" id="student-report">
     <div class="row printbar sp-tools"><a class="btn btn-sm" href="/class/${c.id}/progress">← ${t('gradebook.student.back')}</a>
       <label class="chk sp-fullname"><input type="checkbox" id="sp-full"> ${t('gradebook.student.printFull')}</label>
@@ -122,5 +122,5 @@ router.get('/class/:id/student/:uid', requireUser, async (req, res) => {
     ${rfSection}
   </article>`;
   res.set('Cache-Control', 'no-store');
-  page(req, res, { title: `${real ? first : gen} · ${c.name}`, active: 'classes', body, head: rf ? html`${CSS}${raw(`<link rel="stylesheet" href="/css/reading-fluency.css?v=${VERSION}">`)}` : CSS, scripts: ['/js/schools.js', '/js/print.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
+  await page(req, res, { title: `${real ? first : gen} · ${c.name}`, active: 'classes', body, head: rf ? html`${CSS}${raw(`<link rel="stylesheet" href="/css/reading-fluency.css?v=${VERSION}">`)}` : CSS, scripts: ['/js/schools.js', '/js/print.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
 });

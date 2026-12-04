@@ -33,13 +33,13 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.STUDIO_SHOTS || '';
 
-const boss = createUser({ username: 'CsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Studio Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'CsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Studio Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function teacherNow() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Reyes ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+async function teacherNow() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Reyes ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   config.manipulativesUsers = [...(config.manipulativesUsers || []), t.username.toLowerCase()];
   return t;
 }
@@ -58,10 +58,10 @@ agent.registerProvider('csshots', {
 const RAW = { shots: [], layout: ['phone-portrait', 'desktop', 'tablet-portrait'].map(key => ({ key, label: key, width: 390, height: 844, problems: [] })), errors: [], events: [] };
 let tuN = 0;
 const uses = (name, input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `tu_${++tuN}`, name, input }] });
-function gameOf(u) {
-  const g = games.createGame(u.id, { title: 'Fraction Pizza', icon: '🍕' });
-  games.addVersion(g.id, V1, { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
-  return games.getGame(g.id);
+async function gameOf(u) {
+  const g = await games.createGame(u.id, { title: 'Fraction Pizza', icon: '🍕' });
+  await games.addVersion(g.id, V1, { notes: 'First version', createdBy: u.id, safetyStatus: 'pass' });
+  return await games.getGame(g.id);
 }
 
 let server, BASE;
@@ -81,7 +81,7 @@ test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; autot
 
 async function open(viewport, scheme, user) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme });
-  const c = cookieOf(user.id);
+  const c = await cookieOf(user.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }]);
   const p = await ctx.newPage();
   const errors = [];
@@ -94,7 +94,7 @@ const visible = (p, sel) => p.evaluate(s => { const el = document.querySelector(
 test('a teacher\'s Studio: the docked chat instead of the Builder column; a change by message loads the big preview once', { skip, timeout: 240000 }, async () => {
   for (const [vp, tag] of [[{ width: 1280, height: 800 }, '1280x800'], [{ width: 390, height: 844 }, '390x844']]) {
     for (const scheme of ['light', 'dark']) {
-      const teacher = teacherNow(), g = gameOf(teacher);
+      const teacher = await teacherNow(), g = await gameOf(teacher);
       const { ctx, page: p, errors } = await open(vp, scheme, teacher);
       await p.goto(`${BASE}/studio/${g.id}`);
       await p.frameLocator('#st-frame').locator('h1').waitFor({ timeout: 15000 });
@@ -151,8 +151,8 @@ test('a teacher\'s Studio: the docked chat instead of the Builder column; a chan
 });
 
 test('a student\'s Studio is unchanged: the Builder column, no Oomba', { skip, timeout: 60000 }, async () => {
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Lin' }).user.id);
-  const g = gameOf(kid);
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Lin' })).user.id);
+  const g = await gameOf(kid);
   const { ctx, page: p, errors } = await open({ width: 1280, height: 800 }, 'light', kid);
   await p.goto(`${BASE}/studio/${g.id}`);
   await p.waitForSelector('#st-input');
@@ -170,8 +170,8 @@ test('a student\'s Studio is unchanged: the Builder column, no Oomba', { skip, t
 // The preview has a Laptop size (docs/decisions.md "Builder in the chat: the build card never goes back"): the
 // automatic playtest covers a laptop, so Studio shows one too, 1280x800 scaled to fit the stage, and it is remembered.
 test('Studio\'s preview has a Laptop size beside Phone, Tablet and Sideways, scaled to fit and remembered', { skip, timeout: 90000 }, async () => {
-  const teacher = teacherNow();
-  const g = gameOf(teacher);
+  const teacher = await teacherNow();
+  const g = await gameOf(teacher);
   for (const [vp, scheme] of [[{ width: 1280, height: 800 }, 'light'], [{ width: 390, height: 844 }, 'dark']]) {
     const { ctx, page: p, errors } = await open(vp, scheme, teacher);
     await p.goto(`${BASE}/studio/${g.id}`);

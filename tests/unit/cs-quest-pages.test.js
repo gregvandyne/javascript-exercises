@@ -15,16 +15,16 @@ const { createApp } = await import('../../server/app.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (path, { method = 'GET', body } = {}) => {
-  const headers = { cookie: cookieFor(who.id) }; if (body !== undefined) headers['content-type'] = 'application/json';
+  const headers = { cookie: await cookieFor(who.id) }; if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
-const boss = createUser({ username: 'CsqPageBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oak Pages' }).school;
-const ana = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
+const boss = await createUser({ username: 'CsqPageBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oak Pages' })).school;
+const ana = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
 const PAGES_STAGE = 'the Standards tab stage builds this page';
 
 test('the JSON the pages are built from: catalog (units, paths, library status, flags, Builder), one lesson, coverage, builder-status', async () => {
@@ -47,8 +47,8 @@ test('the JSON the pages are built from: catalog (units, paths, library status, 
 });
 
 const L = await import('../../server/services/lessons.js');
-const mia = S.createSchoolAccount(ana, oak.id, { rosterName: 'Mia Pupil' }).user;
-const cls = S.createClass(ana, oak.id, { name: 'Ana 4B' }).class; S.addToClass(ana, cls.id, mia.id);
+const mia = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Mia Pupil' })).user;
+const cls = (await S.createClass(ana, oak.id, { name: 'Ana 4B' })).class; await S.addToClass(ana, cls.id, mia.id);
 const KEY = T.templates({ band: '1B' })[0].key;
 const noNav = text => !/<nav[^>]+class="[^"]*\b(topnav|sitenav|navbar)\b/.test(text) && !/class="site-header/.test(text);
 
@@ -64,15 +64,15 @@ test('/teach/cs-quest: band toggle, units with lesson rows, Add to my library / 
   const kid = await as(mia)('/teach/cs-quest');
   assert.equal(kid.status, 404); assert.ok(!kid.text.includes('Before you start'));
   assert.equal((await fetch(base + '/teach/cs-quest', { redirect: 'manual' })).status, 302, 'signed out goes to sign in');
-  const eva = S.createSchoolAccount(boss, oak.id, { rosterName: 'Eva Teacher', role: 'teacher' }).user;
-  const es = await (await fetch(base + '/teach/cs-quest?lang=es', { headers: { cookie: cookieFor(eva.id) } })).text();
+  const eva = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Eva Teacher', role: 'teacher' })).user;
+  const es = await (await fetch(base + '/teach/cs-quest?lang=es', { headers: { cookie: await cookieFor(eva.id) } })).text();
   assert.ok(es.includes('Antes de empezar') && es.includes('lang="en"'), 'chrome is translated; lesson titles stay marked English');
 });
 
 test('the four path buttons add the right lessons (Core 10 = 1.2 1.3 2.1 2.2 3.1 3.2 4.1 4.2 5.2 6.1)', async () => {
   const cat = T.catalogue();
   for (const [i, p] of cat.paths.entries()) {
-    const who = S.createSchoolAccount(boss, oak.id, { rosterName: `Path Teacher ${i}`, role: 'teacher' }).user;
+    const who = (await S.createSchoolAccount(boss, oak.id, { rosterName: `Path Teacher ${i}`, role: 'teacher' })).user;
     const r = await as(who)(`/api/lessons/from-template/path/${p.id}`, { method: 'POST', body: { schoolId: oak.id, band: '1B' } });
     assert.equal(r.status, 200, p.id);
     const want = T.pathKeys(p.id, '1B');
@@ -156,7 +156,7 @@ test('/teachers/cs-quest (public, indexed): the promise, the Byte Crew try-it bu
 });
 
 test('/teach/lessons/:id: the editor banner "From CS Quest x.y (vN) · Open the plan page" on a materialised copy', async () => {
-  const r = T.materialise(ana, oak.id, KEY);
+  const r = await T.materialise(ana, oak.id, KEY);
   const p = await as(ana)(`/teach/lessons/${r.lesson.id}`);
   assert.equal(p.status, 200);
   assert.ok(p.text.includes(`From CS Quest ${T.getTemplate(KEY).n} (v`), 'the banner'); assert.ok(p.text.includes(`/teach/cs-quest/${KEY}`) && p.text.includes('Open the plan page'));

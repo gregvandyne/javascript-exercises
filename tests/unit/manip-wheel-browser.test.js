@@ -14,7 +14,7 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
@@ -22,8 +22,8 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const SHOTS = process.env.MANIP_SHOTS || '';
 
-const boss = createUser({ username: 'WheelBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'WheelBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -39,7 +39,7 @@ const PHONE = () => ({ ...devices['iPhone 13'], deviceScaleFactor: 2 });
 const LAPTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 };
 async function open(who, hash, ctxOpts = PHONE()) {
   const ctx = await browser.newContext(ctxOpts);
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   const cdp = ctxOpts.hasTouch ? await ctx.newCDPSession(page) : null;
@@ -48,7 +48,7 @@ async function open(who, hash, ctxOpts = PHONE()) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 /** A saved board opened through its share code, then fitted to the screen. */
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Wheel test', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Wheel test', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => /loaded|Loaded|Opened/.test(document.getElementById('mp-status')?.textContent || '') || document.querySelectorAll('#mp-content .mp-piece, #mp-content .mp-obj').length > 0);
@@ -362,16 +362,16 @@ test('the tools that keep their own taps still work, and none opens a wheel from
 });
 
 test('the live room on a phone: a student holds a counter in their own square, flips it (saved), and can\'t unlock what the teacher locked', { skip }, async () => {
-  const oak = S.createSchool(boss, { name: 'Wheel Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: 'Wheel 4A' }).class;
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' }).user.id); S.addToClass(boss, A.id, kid.id);
-  const s = M.createSession(boss, { classId: A.id, tool: 'two-color-counters', title: 'Zero pairs' }).session;
-  assert.ok(M.join(kid, { code: s.code }).ok);
+  const oak = (await S.createSchool(boss, { name: 'Wheel Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
+  const A = (await S.createClass(boss, oak.id, { name: 'Wheel 4A' })).class;
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ada Apple' })).user.id); await S.addToClass(boss, A.id, kid.id);
+  const s = (await M.createSession(boss, { classId: A.id, tool: 'two-color-counters', title: 'Zero pairs' })).session;
+  assert.ok((await M.join(kid, { code: s.code })).ok);
   // The teacher locks one counter in Ada's square; Ada has another of her own.
-  assert.ok(M.saveArea(boss, s.id, kid.id, { v: 2, objects: [], pieces: [counter('mine', true, 60, 60), { ...counter('tl', true, 160, 60), locked: true }] }).ok);
-  const saved = () => JSON.parse(q.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id).state);
-  assert.equal(saved().pieces.find(p => p.id === 'tl').lockBy, 't', 'the teacher\'s lock is the teacher\'s');
+  assert.ok((await M.saveArea(boss, s.id, kid.id, { v: 2, objects: [], pieces: [counter('mine', true, 60, 60), { ...counter('tl', true, 160, 60), locked: true }] })).ok);
+  const saved = async () => JSON.parse((await qa.get('SELECT state FROM manip_work WHERE session_id=? AND user_id=?', s.id, kid.id)).state);
+  assert.equal((await saved()).pieces.find(p => p.id === 'tl').lockBy, 't', 'the teacher\'s lock is the teacher\'s');
   const { ctx, page, errors, cdp } = await open(kid, `#live/${s.id}`);
   const rp = id => `.rm-area.mine .mp-piece[data-pid="${id}"]`;
   await page.waitForSelector(rp('mine')); await page.waitForTimeout(400);
@@ -380,16 +380,16 @@ test('the live room on a phone: a student holds a counter in their own square, f
   await shot(page, '08-room-phone-wheel');
   await page.locator('.mp-wheel .mp-wbtn[data-wk="flip"]').click();
   await page.waitForTimeout(1100);
-  assert.equal(saved().pieces.find(p => p.id === 'mine').kind, 'neg', 'the flip was saved for everyone');
+  assert.equal((await saved()).pieces.find(p => p.id === 'mine').kind, 'neg', 'the flip was saved for everyone');
   await tap(page, cdp, [20, 300]);
   // The teacher's lock: no wheel, a message.
   await hold(page, cdp, await centerOf(page, rp('tl')));
   assert.equal(await page.locator('.mp-wheel').count(), 0);
   assert.match(await page.textContent('#toasts'), /Your teacher locked this/);
   // Even a page that tries: the server keeps the teacher's lock and the piece where it was.
-  M.saveArea(kid, s.id, kid.id, { v: 2, objects: [], pieces: [counter('mine', false, 60, 60), { ...counter('tl', true, 300, 200), locked: false }] });
-  const tl = saved().pieces.find(p => p.id === 'tl'); assert.deepEqual([tl.locked, tl.lockBy, tl.x], [true, 't', 160]);
+  await M.saveArea(kid, s.id, kid.id, { v: 2, objects: [], pieces: [counter('mine', false, 60, 60), { ...counter('tl', true, 300, 200), locked: false }] });
+  const tl = (await saved()).pieces.find(p => p.id === 'tl'); assert.deepEqual([tl.locked, tl.lockBy, tl.x], [true, 't', 160]);
   assert.deepEqual(errors, []);
   await ctx.close();
-  M.end(boss, s.id);
+  await M.end(boss, s.id);
 });

@@ -3,7 +3,7 @@
 // their own set; a classmate finds it under "Shared by my class", studies it (Flip) and copies it into their own sets;
 // the teacher finds it under "Shared by students" and hides it from the class; the classmate no longer sees it.
 // FC_SHARE_SHOTS=<dir> saves the switch (390), the classmate's list (390) and the teacher's list (1366).
-import { reset, publish, official, teacher, mia, leo, cls, q, ctx, cookieFor } from './_live.js';
+import { reset, publish, official, teacher, mia, leo, cls, q, ctx, cookieFor, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,8 +16,8 @@ const G = await import('../../server/services/game-sets.js');
 const SHOTS = process.env.FC_SHARE_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/flashcards.html'), 'utf8');
-const GAME = publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
-q.run("UPDATE games SET shelf='learn' WHERE id=?", GAME.id);
+const GAME = await publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
+await qa.run("UPDATE games SET shelf='learn' WHERE id=?", GAME.id);
 const ITEMS = [{ t: 'Volcano words', c: [['magma', 'melted rock under the ground', '🌋'], ['lava', 'melted rock on the surface', '🔥'], ['crater', 'the bowl at the top of a volcano', '🕳️'], ['ash', 'tiny bits of rock in the air', '🌫️']], a: 't' }];
 const PHONE = { width: 390, height: 844 }, LAPTOP = { width: 1366, height: 768 };
 let browser;
@@ -26,7 +26,7 @@ async function open(user, url, viewport) {
   const { chromium } = await import('playwright-core');
   browser ||= await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   const c = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: viewport.width < 700 });
-  const [k, v] = cookieFor(user.id).split('='); await c.addCookies([{ name: k, value: v, url: ctx.base }]);
+  const [k, v] = (await cookieFor(user.id)).split('='); await c.addCookies([{ name: k, value: v, url: ctx.base }]);
   await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   const p = await c.newPage(); const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(ctx.base + url);
@@ -42,9 +42,9 @@ async function open(user, url, viewport) {
 
 test('a student shares a set; a classmate studies and copies it; the teacher sees it under "Shared by students" and hides it', { skip, timeout: 240_000 }, async () => {
   reset();
-  for (const u of [mia, leo]) q.run('DELETE FROM game_sets WHERE owner_id=?', u.id);
-  q.run('DELETE FROM flash_shares');
-  const id = G.save(GAME.id, mia.id, ITEMS, null, 'flashcards', { max: G.FLASH.ownSets }).id;
+  for (const u of [mia, leo]) await qa.run('DELETE FROM game_sets WHERE owner_id=?', u.id);
+  await qa.run('DELETE FROM flash_shares');
+  const id = (await G.save(GAME.id, mia.id, ITEMS, null, 'flashcards', { max: G.FLASH.ownSets })).id;
 
   // 1. Mia (390): her own set, "Share with my class" off by default, then on
   const A = await open(mia, `/play/flashcards?chapter=${id}&lock=1`, PHONE);
@@ -57,7 +57,7 @@ test('a student shares a set; a classmate studies and copies it; the teacher see
     await sw.click();
     await A.f.waitForSelector('#fc-shareme .fc-switch[aria-checked="true"]:not([disabled])');
     assert.match(await A.f.textContent('#fc-sharemsg'), /Shared with/);
-    assert.equal(q.get('SELECT COUNT(*) n FROM flash_shares WHERE set_id=? AND class_id=?', id, cls.id).n, 1);
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM flash_shares WHERE set_id=? AND class_id=?', id, cls.id)).n, 1);
     assert.equal(await A.noSideScroll(), true, 'no sideways scrolling at 390');
     await A.f.evaluate(() => document.getElementById('fc-shareme').scrollIntoView({ block: 'center' })); await A.shot('share-switch-390');
     assert.deepEqual(A.errors, []);
@@ -88,7 +88,7 @@ test('a student shares a set; a classmate studies and copies it; the teacher see
     await B.f.click('#fc-edit'); await B.on('build');
     await B.f.click('#fc-save');
     await B.f.waitForFunction(() => /Saved/.test(document.getElementById('fc-savemsg').textContent), null, { timeout: 20_000 });
-    const copy = q.get("SELECT id, items FROM game_sets WHERE owner_id=? AND game_id=?", leo.id, GAME.id);
+    const copy = await qa.get("SELECT id, items FROM game_sets WHERE owner_id=? AND game_id=?", leo.id, GAME.id);
     assert.ok(copy, 'a set of his own'); assert.equal(JSON.parse(copy.items)[0].t, 'Volcano words'); assert.notEqual(copy.id, id);
     assert.deepEqual(B.errors, []);
   } finally { await B.c.close(); }
@@ -104,8 +104,8 @@ test('a student shares a set; a classmate studies and copies it; the teacher see
     await T.f.evaluate(() => document.getElementById('fc-shared').scrollIntoView({ block: 'center' })); await T.shot('shared-by-students-1366');
     await T.f.click(`[data-hide="${id}"]`);
     await T.f.waitForSelector(`#fc-sharedlist li[data-shared="${id}"] .fc-sharetag.fc-off`);
-    assert.ok(q.get('SELECT hidden_at FROM flash_shares WHERE set_id=? AND class_id=?', id, cls.id).hidden_at, 'hidden from the class');
-    assert.equal(G.get(GAME.id, id).ownerId, mia.id, 'still Mia\'s');
+    assert.ok((await qa.get('SELECT hidden_at FROM flash_shares WHERE set_id=? AND class_id=?', id, cls.id)).hidden_at, 'hidden from the class');
+    assert.equal((await G.get(GAME.id, id)).ownerId, mia.id, 'still Mia\'s');
     assert.deepEqual(T.errors, []);
   } finally { await T.c.close(); }
 

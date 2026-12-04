@@ -29,11 +29,11 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 test.after(() => { CO.hooks.create = null; });
 test.beforeEach(() => RL._reset());
 
-const boss = createUser({ username: 'KnowBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Know Oak' }).school;
-const tu = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Knower', role: 'admin' }).user.id);
+const boss = await createUser({ username: 'KnowBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Know Oak' })).school;
+const tu = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Knower', role: 'admin' })).user.id);
 config.manipulativesUsers = [...config.manipulativesUsers, tu.username.toLowerCase()];
-const cls = S.createClass(boss, oak.id, { name: '4K', grade: '4', teacherId: tu.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: '4K', grade: '4', teacherId: tu.id })).class;
 
 /** Everything the chat is told, as text: the system prompt (from a stand-in AI), explainOomba, every tool's description
  *  and every how-to's steps (their {b:key} labels as teachers see them). */
@@ -44,13 +44,13 @@ async function guidance() {
     tools = p.tools || tools;
     return { model: p.model, usage: {}, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Okay.' }] };
   };
-  assert.ok(CO.send(tu, { text: 'How does the Hub work?', page: { type: 'class', classId: cls.id }, lang: 'en' }).ok);
+  assert.ok((await CO.send(tu, { text: 'How does the Hub work?', page: { type: 'class', classId: cls.id }, lang: 'en' })).ok);
   await C.allSettled();
-  CO.reset(tu);
+  await CO.reset(tu);
   const t = teacherT(tFor('en'));
   const steps = Object.values(H.HELP).flatMap(h => [h.title, ...h.steps.map(s => s.text.replace(/\{b:([A-Za-z0-9_.-]+)\}/g, (m, k) => t(k)))]);
   const desc = JSON.stringify(tools.map(x => [x.description, x.input_schema]));
-  return { sys, explain: CO.explainFor(tu), tools: desc, help: steps.join('\n') };
+  return { sys, explain: await CO.explainFor(tu), tools: desc, help: steps.join('\n') };
 }
 
 // ---------------------------------------------------------------- routes, read from the source
@@ -167,16 +167,16 @@ test('names that are gone stay out of the chat\'s guidance', async () => {
   assert.doesNotMatch(all, /header (shows|has) the (date|time|clock)/i);
 });
 
-test('the how-tos cover the features teachers ask about, including what students see', () => {
+test('the how-tos cover the features teachers ask about, including what students see', async () => {
   for (const task of ['student-home', 'student-desk', 'student-study', 'student-me', 'student-missing', 'oomba-settings', 'class-screen', 'live-questions', 'hub-helpers', 'hub-files', 'hub-tool-start', 'host-live']) {
     assert.ok(H.HELP[task], `a how-to for ${task}`);
   }
   // the names setting's how-to names the setting exactly as Settings shows it
-  const r = H.howTo(tu, 'oomba-settings', { lang: 'en' });
+  const r = await H.howTo(tu, 'oomba-settings', { lang: 'en' });
   assert.match(r.steps.join('\n'), /\[your Settings\]\(\/me\/settings\)[\s\S]*\*\*Oomba chat\*\*[\s\S]*\*\*Hide my students' names in Oomba's answers\*\*/);
   // a student-view how-to never links a student page (a teacher cannot open those)
   for (const task of ['student-home', 'student-desk', 'student-study', 'student-me', 'student-missing']) {
-    for (const l of H.howTo(tu, task, { lang: 'en' }).links || []) assert.ok(!/^\/(home|study|desk)\b/.test(l), `${task}: ${l}`);
+    for (const l of (await H.howTo(tu, task, { lang: 'en' })).links || []) assert.ok(!/^\/(home|study|desk)\b/.test(l), `${task}: ${l}`);
   }
 });
 
@@ -185,35 +185,35 @@ test('the how-tos cover the features teachers ask about, including what students
 test('the Hub windows guidance: only with HUB_WINDOWS on for that teacher; off, the how-tos are as before', async () => {
   const prev = { on: config.hubWindows, users: config.hubWindowsUsers, hub: config.homeroom, hubUsers: config.homeroomUsers, live: config.liveClassroom };
   const page = { classId: cls.id };
-  const text = task => H.howTo(tu, task, { lang: 'en', page }).steps.join('\n');
+  const text = async task => (await H.howTo(tu, task, { lang: 'en', page })).steps.join('\n');
   Object.assign(config, { homeroom: true, homeroomUsers: [tu.username.toLowerCase()], liveClassroom: true });
   try {
     // off: no how-to, no line, the layers as before
     Object.assign(config, { hubWindows: false, hubWindowsUsers: [] });
-    assert.ok(!H.tasksFor(tu).includes('hub-windows'));
-    assert.ok(H.howTo(tu, 'hub-windows', { lang: 'en', page }).error);
-    const offFiles = text('hub-files'), offLive = text('host-live'), offQuiet = text('hub-quiet');
+    assert.ok(!(await H.tasksFor(tu)).includes('hub-windows'));
+    assert.ok((await H.howTo(tu, 'hub-windows', { lang: 'en', page })).error);
+    const offFiles = await text('hub-files'), offLive = await text('host-live'), offQuiet = await text('hub-quiet');
     assert.match(offFiles, /\*\*Open big\*\* opens it over the whole board/);
     assert.match(offLive, /the chat minimizes/);
-    assert.doesNotMatch([offFiles, offLive, offQuiet, text('hub-handout'), text('hub-tool-start')].join('\n'), /window/i);
+    assert.doesNotMatch([offFiles, offLive, offQuiet, await text('hub-handout'), await text('hub-tool-start')].join('\n'), /window/i);
     let g = await guidance();
     assert.doesNotMatch(g.sys + g.explain + g.tools, /Hub windows|hub-windows/);
     // on for another teacher only (HUB_WINDOWS_USERS): still off for this one
     Object.assign(config, { hubWindows: true, hubWindowsUsers: ['someone-else'] });
-    assert.ok(!H.tasksFor(tu).includes('hub-windows'));
-    assert.equal(text('hub-files'), offFiles);
+    assert.ok(!(await H.tasksFor(tu)).includes('hub-windows'));
+    assert.equal(await text('hub-files'), offFiles);
     // on for every teacher
     Object.assign(config, { hubWindows: true, hubWindowsUsers: [] });
-    assert.ok(H.tasksFor(tu).includes('hub-windows'));
-    const hw = text('hub-windows');
+    assert.ok((await H.tasksFor(tu)).includes('hub-windows'));
+    const hw = await text('hub-windows');
     assert.match(hw, new RegExp(`/class/${cls.id}/hub`));
     for (const re of [/title bar/, /\*\*Minimize\*\*[\s\S]*\*\*Windows\*\*/, /\*\*Full screen\*\*[\s\S]*chat are hidden/, /\*\*Preview: nothing is saved\*\*/, /\*\*See it as a student\*\*/, /Up to 6 windows/, /\*\*Move\*\*/]) assert.match(hw, re);
-    assert.match(text('hub-files'), /\*\*Pop out to a window\*\* opens it in a window/);
-    assert.doesNotMatch(text('hub-files'), /over the whole board/);
-    assert.match(text('host-live'), /in a window beside the open chat/);
-    assert.doesNotMatch(text('host-live'), /the chat minimizes/);
-    assert.match(text('hub-quiet'), /its own window/);
-    assert.match(text('hub-handout'), /preview where nothing is saved/);
+    assert.match(await text('hub-files'), /\*\*Pop out to a window\*\* opens it in a window/);
+    assert.doesNotMatch(await text('hub-files'), /over the whole board/);
+    assert.match(await text('host-live'), /in a window beside the open chat/);
+    assert.doesNotMatch(await text('host-live'), /the chat minimizes/);
+    assert.match(await text('hub-quiet'), /its own window/);
+    assert.match(await text('hub-handout'), /preview where nothing is saved/);
     g = await guidance();
     assert.ok(g.sys.includes(CO.HUB_WINDOWS_LINE) && g.explain.includes(CO.HUB_WINDOWS_LINE));
     assert.match(g.tools, /hub-windows/);

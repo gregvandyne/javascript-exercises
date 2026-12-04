@@ -15,18 +15,18 @@ const { _reset: resetLimits } = await import('../../server/services/ratelimit.js
 
 const S = await import('../../server/services/schools.js');
 
-seed({ quiet: true });
-const kid = auth.createUser({ username: 'LiveEntryKid', password: 'a-long-password-1', displayName: 'Kid' });
-const boss = auth.createUser({ username: 'LiveEntryBoss', password: 'secret123', role: 'admin' });
-const school = S.createSchool(boss, { name: 'Entry Oak' }).school;
-const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user;
+await seed({ quiet: true });
+const kid = await auth.createUser({ username: 'LiveEntryKid', password: 'a-long-password-1', displayName: 'Kid' });
+const boss = await auth.createUser({ username: 'LiveEntryBoss', password: 'secret123', role: 'admin' });
+const school = (await S.createSchool(boss, { name: 'Entry Oak' })).school;
+const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user;
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-function cookieOf(u) { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
-const get = (path, u) => fetch(base + path, { headers: u ? { cookie: cookieOf(u) } : {}, redirect: 'manual' });
+async function cookieOf(u) { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; }
+const get = async (path, u) => fetch(base + path, { headers: u ? { cookie: await cookieOf(u) } : {}, redirect: 'manual' });
 
 test('every built-in live mode is a live game, with its mode and a solo game that exists', () => {
   assert.deepEqual(Object.keys(LIVE_GAMES).sort(), Object.values(MODES).sort());

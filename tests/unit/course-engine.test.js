@@ -33,14 +33,14 @@ function writeDeck(mutate) {
 }
 writeDeck(() => {});
 C.useDeckDir(tmp);
-seed({ quiet: true });
+await seed({ quiet: true });
 const csq = C.getCourse('cs-quest'), cd = C.getCourse('cyber-defenders');
 let server, base, n = 0;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', cookie: cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
-const newUser = (extra = {}) => auth.createUser({ username: `eng${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid', ...extra });
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0', cookie: await cookieFor(u.id) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
+const newUser = async (extra = {}) => await auth.createUser({ username: `eng${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid', ...extra });
 
 test('crop: a valid view passes, boxes and paths are remapped from original-picture % into the frame', () => {
   writeDeck(d => { d.slides[0].view = [10, 20, 50, 60]; });
@@ -69,7 +69,7 @@ test('crop: a focus box outside the view is a deck problem', () => {
 
 test('crop: the step page draws the region at the frame\'s aspect, the remapped tour and the whole-picture viewer', async () => {
   writeDeck(d => { d.slides[0].view = [0, 20, 50, 80]; d.slides[0].focus = [{ cue: 'Bolt starts here.', box: [10, 40, 10, 20], path: [[10, 40], [30, 60]] }]; });
-  const kid = newUser(); C.setBand(kid, csq, '1b');
+  const kid = await newUser(); await C.setBand(kid, csq, '1b');
   const page = await get('/courses/cs-quest/1b-1.1', kid);
   assert.equal(page.status, 200);
   assert.match(page.text, /<figure class="smedia gf crop" style="--ar:1.11;--fhr:0.9" data-gf>/, 'frame aspect = 50*1280 : 80*720');
@@ -89,7 +89,7 @@ test('crop: a whole-band view (whole: true) is drawn at its aspect with no expan
   // Number Quest's mission bands (scripts/nq-shots.js): the view IS the whole capture, so a corner button would open
   // nothing more and only sit on the game's words (the owner's 3.3 finding: a cream strip kept just for that button).
   writeDeck(d => { d.slides[0].view = [0, 0, 50, 100]; d.slides[0].whole = true; });
-  const kid = newUser(); C.setBand(kid, csq, '1b');
+  const kid = await newUser(); await C.setBand(kid, csq, '1b');
   const page = await get('/courses/cs-quest/1b-1.1', kid);
   assert.equal(page.status, 200);
   assert.match(page.text, /<img class="simg simg--crop" [^>]*style="width:200%;height:100%;left:0%;top:0%"/, 'the band fills the frame');
@@ -111,7 +111,7 @@ test('diagrams: the frame is the drawing\'s content band; boxes stay in the draw
   assert.ok(Math.abs(b[3] - 20 * 0.5625 / f.fh * 100) < 0.02);
 });
 
-test('diagrams: shapes are drawn shapes with their names, tiles mark several swapped tiles and share one text size', () => {
+test('diagrams: shapes are drawn shapes with their names, tiles mark several swapped tiles and share one text size', async () => {
   writeDeck(d => {
     d.slides[1].visual = { type: 'shapes', label: 'Four quadrilaterals', items: [{ shape: 'square', name: 'square', corners: true }, { shape: 'rhombus', name: 'rhombus' }, { shape: 'trapezoid', name: 'trapezoid' }, { shape: 'parallelogram', name: 'parallelogram' }] };
     d.slides[2].visual = { type: 'tiles', label: 'Two tiles swapped', values: ['12 seeds', '9:05', '3', '4'], bad: [0, 1] };
@@ -124,7 +124,7 @@ test('diagrams: shapes are drawn shapes with their names, tiles mark several swa
   assert.deepEqual(sl[2].visual.bad, [0, 1]);
   assert.equal(sl[3].visual, undefined, 'an unknown shape drops the visual');
   assert.ok(C.VISUAL_TYPES.includes('shapes'));
-  const html = String(V.stepPage({ course: csq, s: C.stateOf(null, csq, '1b-1.1'), total: 19, next: null, seed: 'x', result: null, signedIn: false }));
+  const html = String(V.stepPage({ course: csq, s: await C.stateOf(null, csq, '1b-1.1'), total: 19, next: null, seed: 'x', result: null, signedIn: false }));
   const shapes = html.slice(html.indexOf('id="slide-2"'), html.indexOf('id="slide-3"'));
   assert.equal((shapes.match(/<polygon /g) || []).length, 4, 'four drawn outlines');
   assert.ok(/<path d="M[^"]+" fill="none" stroke="#141414" stroke-width="0.5"\/>/.test(shapes), 'right-angle marks in the square');
@@ -135,21 +135,21 @@ test('diagrams: shapes are drawn shapes with their names, tiles mark several swa
   writeDeck(() => {});
 });
 
-test('the first-time deck: a Pro kid who finished no Explorer step reads slides_first_time', () => {
+test('the first-time deck: a Pro kid who finished no Explorer step reads slides_first_time', async () => {
   const step = { band: '2', slides: [{ title: 'Welcome back' }], slidesFirstTime: [{ title: 'Welcome' }] };
-  const fresh = newUser();
-  assert.equal(C.slidesFor(fresh, cd, step)[0].title, 'Welcome');
-  assert.equal(C.slidesFor(null, cd, step)[0].title, 'Welcome');
-  assert.equal(C.slidesFor(fresh, cd, { band: '2', slides: [{ title: 'Only' }] })[0].title, 'Only');
-  const vet = newUser();
+  const fresh = await newUser();
+  assert.equal((await C.slidesFor(fresh, cd, step))[0].title, 'Welcome');
+  assert.equal((await C.slidesFor(null, cd, step))[0].title, 'Welcome');
+  assert.equal((await C.slidesFor(fresh, cd, { band: '2', slides: [{ title: 'Only' }] }))[0].title, 'Only');
+  const vet = await newUser();
   const first = C.steps(cd, '1b')[0];
-  C.markRead(vet, cd, first); C.recordCheck(vet, cd, first, { score: 3, passed: true });
-  if (first.game) { C.markPlayed(vet, cd, first); C.markCompleted(vet, cd, first); }
-  assert.equal(C.slidesFor(vet, cd, step)[0].title, 'Welcome back', 'a kid who walked Explorer gets the year-later deck');
+  await C.markRead(vet, cd, first); await C.recordCheck(vet, cd, first, { score: 3, passed: true });
+  if (first.game) { await C.markPlayed(vet, cd, first); await C.markCompleted(vet, cd, first); }
+  assert.equal((await C.slidesFor(vet, cd, step))[0].title, 'Welcome back', 'a kid who walked Explorer gets the year-later deck');
 });
 
 test('the map: a "Start here" group, one icon style, Preview for staff, and the locked-step note', async () => {
-  const kid = newUser(); C.setBand(kid, csq, '1b');
+  const kid = await newUser(); await C.setBand(kid, csq, '1b');
   const r = await get('/courses/cs-quest/1b-1.2', kid);
   assert.equal(r.location, '/courses/cs-quest?locked=1b-1.2#step-1b-1.2');
   const map = await get(r.location.replace(/#.*/, ''), kid);
@@ -157,7 +157,7 @@ test('the map: a "Start here" group, one icon style, Preview for staff, and the 
   assert.doesNotMatch((await get('/courses/cs-quest', kid)).text, /id="cmap-locked"/, 'no note without the redirect');
   assert.match(map.text, /<span class="cmap-k cmap-k2"><span class="cmap-kl">🎮 Activity module<\/span><span class="cmap-gm" lang="en" dir="ltr">Sequences<\/span><\/span>/, 'label and chapter on two lines, no dangling dot');
   assert.doesNotMatch(map.text, /class="coverart/, 'unit headers are emoji tiles, never a game cover');
-  const admin = newUser({ role: 'admin' }); C.setBand(admin, csq, '1b');
+  const admin = await newUser({ role: 'admin' }); await C.setBand(admin, csq, '1b');
   const am = await get('/courses/cs-quest', admin);
   assert.match(am.text, /cstate-preview/, 'staff see Preview');
   assert.doesNotMatch(am.text.slice(am.text.indexOf('id="step-1b-1.2"')), /cstate-next/, 'not Next on every lesson');

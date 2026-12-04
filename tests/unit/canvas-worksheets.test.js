@@ -6,7 +6,7 @@
 // list to, the link that opens a worksheet for students, and printing one by its code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reset, call, publish, kid, teacher, teacher2, mia, mum, boss, q } from './_live.js';
+import { reset, call, publish, kid, teacher, teacher2, mia, mum, boss, q, qa } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import { canvasTag } from '../../server/services/canvaskit.js';
 import { cleanCanvasPrintDoc } from '../../server/services/canvas-print.js';
@@ -17,15 +17,15 @@ const DATA = {
   task: { title: 'Adding', say: 'Add the numbers.' }, problems: [], gen: { tool: 'digits.add', digits: 2 }, steps: {}, hints: {},
 };
 const page = (v = '1.4.0', data = DATA) => `<title>Adding</title>\n${canvasTag(v)}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(data)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
-const ACT = publish(teacher, page(), { title: 'Adding' });
-const SCREEN = publish(teacher, page('1.4.0', { ...DATA, config: { ...DATA.config, purpose: ['screen'] }, gen: null, problems: [{ tool: 'digits.add', a: 12, b: 34 }] }), { title: 'Screen only' });
-const OLD = publish(teacher, page('1.3.0'), { title: 'Old kit' });
-const ARCADE = publish(teacher, '<!doctype html><title>t</title><p>arcade</p>', { title: 'Arcade' });
+const ACT = await publish(teacher, page(), { title: 'Adding' });
+const SCREEN = await publish(teacher, page('1.4.0', { ...DATA, config: { ...DATA.config, purpose: ['screen'] }, gen: null, problems: [{ tool: 'digits.add', a: 12, b: 34 }] }), { title: 'Screen only' });
+const OLD = await publish(teacher, page('1.3.0'), { title: 'Old kit' });
+const ARCADE = await publish(teacher, '<!doctype html><title>t</title><p>arcade</p>', { title: 'Arcade' });
 const ITEMS = [{ tool: 'digits.add', a: 12, b: 34 }, { tool: 'digits.add', a: 56, b: 27 }, { tool: 'digits.add', a: 48, b: 19 }];
 const SORT = { tool: 'tiles.sort', items: [{ t: 'cat', bin: 0 }, { t: 'oak', bin: 1 }, { t: 'dog', bin: 0 }], bins: ['Animals', 'Plants'] };
 const CHOICE = { tool: 'figure.choice', q: 'Which is bigger?', choices: ['A cat', 'A dog'], answer: 1, work: ['A dog is bigger.', 'A dog'] };
 const base = g => `/api/games/${g.id}/sets`;
-const clear = () => q.run('DELETE FROM game_sets');
+const clear = async () => await qa.run('DELETE FROM game_sets');
 const save = async (g, items = ITEMS, user = teacher, extra = {}) => call(base(g), { method: 'POST', body: { items, ...extra }, user });
 const frameInit = async (g, user = null, query = '') => {
   const p = await call(`/play/${g.slug}${query}`, { user });
@@ -54,14 +54,14 @@ test('cleanCanvasItems: the kit\'s own problems, fields it does not read dropped
 });
 
 test('saving: school staff only; a student, a child, a guest and a family grown-up cannot; only activities on 1.4.0', async () => {
-  reset(); clear();
+  reset(); await clear();
   const r = await save(ACT, [...ITEMS, { ...ITEMS[0], extra: 1 }], teacher, { title: 'Unit 4 practice' });
   assert.equal(r.status, 200, r.text); assert.match(r.json.id, G.SET_ID);
-  const s = G.get(ACT.id, r.json.id);
+  const s = await G.get(ACT.id, r.json.id);
   assert.equal(s.ownerId, teacher.id); assert.equal(s.title, 'Unit 4 practice'); assert.deepEqual(s.items, [...ITEMS, ITEMS[0]]);
   assert.equal((await save(SCREEN, ITEMS.slice(0, 1))).status, 200, 'an activity for the screen only keeps worksheets too');
   for (const u of [mia, kid]) { const x = await save(ACT, ITEMS, u); assert.equal(x.status, 403, u.username); assert.equal(x.json.code, 'notAllowed'); }
-  const guest = createGuest();
+  const guest = await createGuest();
   assert.equal((await save(ACT, ITEMS, guest)).status, 403);
   assert.equal((await save(ACT, ITEMS, null)).status, 401);
   assert.notEqual((await save(ACT, ITEMS, mum)).status, 200, 'the fence keeps family grown-ups to playing');
@@ -69,11 +69,11 @@ test('saving: school staff only; a student, a child, a guest and a family grown-
   assert.equal((await save(ARCADE, ITEMS)).status, 404, 'an arcade game keeps none');
   const bad = await save(ACT, [{ tool: 'nope' }]); assert.equal(bad.status, 400); assert.equal(bad.json.code, 'bad');
   assert.equal((await save(ACT, ITEMS, boss)).status, 200, 'the platform admin may');
-  assert.equal(q.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id IN (?,?)', mia.id, kid.id).n, 0, 'no student or child data in any set');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_sets WHERE owner_id IN (?,?)', mia.id, kid.id)).n, 0, 'no student or child data in any set');
 });
 
 test('the list, rename, duplicate and delete: the owner only; anyone else\'s worksheet is a 404', async () => {
-  reset(); clear();
+  reset(); await clear();
   const id = (await save(ACT, ITEMS, teacher, { title: 'Warm-up' })).json.id;
   await save(ACT, ITEMS.slice(0, 1), teacher2);
   const list = await call(base(ACT), { user: teacher });
@@ -96,7 +96,7 @@ test('the list, rename, duplicate and delete: the owner only; anyone else\'s wor
 });
 
 test('the frame: My worksheets for school staff in the published activity; never a student; a worksheet link opens its questions', async () => {
-  reset(); clear();
+  reset(); await clear();
   const id = (await save(ACT, ITEMS)).json.id;
   const t = await frameInit(ACT, teacher);
   assert.equal(t.mySets, true); assert.equal(t.teach, true); assert.equal(t.set, undefined);
@@ -114,7 +114,7 @@ test('the frame: My worksheets for school staff in the published activity; never
 });
 
 test('printing a worksheet by its code: its own questions, its class code and link; anyone else\'s activity or a bad code is refused', async () => {
-  reset(); clear();
+  reset(); await clear();
   assert.deepEqual(cleanCanvasPrintDoc({ k: 'canvas', set: 's-abcdefghjk', n: 3 }), { ok: true, doc: { k: 'canvas', set: 's-abcdefghjk', n: 3, paper: 'a4', key: false } });
   for (const bad of [{ k: 'canvas', set: 's-abc', n: 3 }, { k: 'canvas', set: 's-abcdefghjk', seed: 4, n: 3 }, { k: 'canvas', set: 7, n: 3 }]) assert.equal(cleanCanvasPrintDoc(bad).ok, false);
   const id = (await save(ACT, ITEMS)).json.id;
@@ -129,6 +129,6 @@ test('printing a worksheet by its code: its own questions, its class code and li
   assert.equal(key.status, 403, 'the answer key is not for a student');
   assert.equal((await call(`/api/games/${ACT.id}/print`, { method: 'POST', body: { doc: { k: 'canvas', set: id, n: 3, key: true } }, user: teacher })).status, 200);
   assert.equal((await call(`/api/games/${ACT.id}/print`, { method: 'POST', body: { doc: { k: 'canvas', set: 's-zzzzzzzzzz', n: 3 } } })).status, 404);
-  const other = publish(teacher2, page(), { title: 'Other' });
+  const other = await publish(teacher2, page(), { title: 'Other' });
   assert.equal((await call(`/api/games/${other.id}/print`, { method: 'POST', body: { doc: { k: 'canvas', set: id, n: 3 } } })).status, 404, 'another activity\'s worksheet');
 });

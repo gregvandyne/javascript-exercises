@@ -19,7 +19,7 @@
 // default) is kept in the snapshot (hints: true). A hint needs the key, which never reaches the student's page, so the
 // server answers it (hintFor): the sentence with a mistake the student has not fixed yet, and its kind. Each hint is
 // counted here (step_progress.hints, at most HINTS_MAX) and the teacher sees the plain count per student, never a ranking.
-import { q, tx, audit } from '../db.js';
+import { audit, txa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as FS from './figures-steps.js';
@@ -38,7 +38,7 @@ export const HINTS_MAX = 99;
 export const SLUG = 'mistake-hunt';
 
 /** The official Mistake Hunt game row, or null. */
-export const proofGame = () => { const g = games.getGameBySlug(SLUG); return g && g.source === 'seed' ? g : null; };
+export const proofGame = async () => { const g = await games.getGameBySlug(SLUG); return g && g.source === 'seed' ? g : null; };
 
 // ---------------------------------------------------------------- snapshot and assign
 /** A set's passages as a step keeps them: [{ t, x, g, m: [{ a, b, w, k, y? }] }], tell, and hints (true only when the
@@ -49,27 +49,32 @@ export function snapshotOf(items, { hints = false } = {}) {
   return { tell: o.n === 'type' || o.n === 'none' ? o.n : 'total', ...(hints ? { hints: true } : {}), ...(typeof o.tap === 'boolean' ? { tap: o.tap } : {}), passages };
 }
 /** The teacher's own saved set, or null. */
-export function ownSet(u, setId) {
-  const g = proofGame(); if (!g || !u) return null;
-  const s = gameSets.get(g.id, String(setId || ''));
+export async function ownSet(u, setId) {
+  const g = await proofGame(); if (!g || !u) return null;
+  const s = await gameSets.get(g.id, String(setId || ''));
   return s && s.ownerId === u.id ? s : null;
 }
 const day = v => { if (v === null || v === undefined || v === '') return null; const s = String(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return undefined; const t = Date.parse(`${s}T00:00:00Z`); return Number.isFinite(t) ? t : undefined; };
 /** Who may assign: school staff (Mistake Hunt and Assign are free, like Crossword). */
-export const canAssign = u => !!u && !u.is_guest && !u.banned && S.isSchoolStaff(u);
+export const canAssign = async u => !!u && !u.is_guest && !u.banned && (await S.isSchoolStaff(u));
 /** Classes a teacher can assign a set to: the ones they teach (not archived). */
-export const classesFor = u => (canAssign(u) ? S.classesOf(u.id, 'teacher').filter(c => !c.archived_at) : []);
+export const classesFor = async u => ((await canAssign(u)) ? (await S.classesOf(u.id, 'teacher')).filter(c => !c.archived_at) : []);
 /**
  * Assign a passage set to one of the teacher's classes for a grade: a lesson "<set title>" (kind 'proofread') with one
  * proofread step (the snapshot), assigned with its dates. showAnswers: the fixes and why lines after the due date (needs
  * one). hints: students may ask for hints (off by default).
  * -> { ok, lesson, classLesson, step, class } | { ok: false, code: notFound | noClass | badDate | dueBeforeOpen | needsDue }
  */
-export function assignSet(u, setId, classId, { opensAt = null, dueAt = null, showAnswers = false, hints = false } = {}) {
-  if (!canAssign(u)) return fail('notFound');
-  const s = ownSet(u, setId); if (!s || !Array.isArray(s.items) || !s.items.length) return fail('notFound');
-  const c = S.getClass(String(classId || ''));
-  if (!c || c.archived_at || !S.teaches(u, c.id) || !S.isStaff(u)) return fail('noClass');
+export async function assignSet(
+  u,
+  setId,
+  classId,
+  { opensAt = null, dueAt = null, showAnswers = false, hints = false } = {}
+) {
+  if (!(await canAssign(u))) return fail('notFound');
+  const s = await ownSet(u, setId); if (!s || !Array.isArray(s.items) || !s.items.length) return fail('notFound');
+  const c = await S.getClass(String(classId || ''));
+  if (!c || c.archived_at || !(await S.teaches(u, c.id)) || !(await S.isStaff(u))) return fail('noClass');
   const o = day(opensAt), d = day(dueAt);
   if (o === undefined || d === undefined) return fail('badDate');
   if (o !== null && d !== null && d < o) return fail('dueBeforeOpen');
@@ -77,15 +82,15 @@ export function assignSet(u, setId, classId, { opensAt = null, dueAt = null, sho
   const snap = snapshotOf(s.items, { hints: hints === true });
   const title = (s.title || s.items[0].t || tEn('proof.assign.untitled')).slice(0, 100);
   const grade = Number.isInteger(s.items[0].g) ? (s.items[0].g === 0 ? 'K' : String(s.items[0].g)) : '';
-  try { return tx(() => {
-    const made = L.createLesson(u, c.school_id, { title, kind: PROOF_KIND, subject: '', grade });
+  try { return await txa(async () => {
+    const made = await L.createLesson(u, c.school_id, { title, kind: PROOF_KIND, subject: '', grade });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
-    const step = L.addProofStep(u, made.lesson.id, { title, setId: s.id, items: snap, showAnswers });
+    const step = await L.addProofStep(u, made.lesson.id, { title, setId: s.id, items: snap, showAnswers });
     if (!step.ok) throw Object.assign(new Error('step'), { r: step });
-    const a = L.assign(u, c.id, made.lesson.id, { opensAt: o === null ? null : new Date(o).toISOString().slice(0, 10), dueAt: d === null ? null : new Date(d).toISOString().slice(0, 10) });
+    const a = await L.assign(u, c.id, made.lesson.id, { opensAt: o === null ? null : new Date(o).toISOString().slice(0, 10), dueAt: d === null ? null : new Date(d).toISOString().slice(0, 10) });
     if (!a.ok) throw Object.assign(new Error('assign'), { r: a });
-    audit(u.id, 'proof.assign', c.id, { set: s.id, lesson: made.lesson.id, passages: snap.passages.length, show: !!showAnswers, hints: !!snap.hints });
-    return ok({ lesson: L.getLesson(made.lesson.id), classLesson: a.classLesson, step: step.step, class: c });
+    await audit(u.id, 'proof.assign', c.id, { set: s.id, lesson: made.lesson.id, passages: snap.passages.length, show: !!showAnswers, hints: !!snap.hints });
+    return ok({ lesson: await L.getLesson(made.lesson.id), classLesson: a.classLesson, step: step.step, class: c });
   }); } catch (e) { if (e && e.r) return e.r; throw e; }
 }
 

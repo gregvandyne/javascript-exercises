@@ -150,96 +150,96 @@ test('Oomba.__tune level 2: after 40 s of play the game clock speeds up with the
 
 // ---- the mock Builder with kit games -------------------------------------------------------------------------------
 let n = 0;
-const newUser = () => auth.createUser({ username: `Kit_${String.fromCharCode(97 + (n++ % 26))}${'xyz'[n % 3]}${n}`.slice(0, 16), password: 'secret1' });
+const newUser = async () => await auth.createUser({ username: `Kit_${String.fromCharCode(97 + (n++ % 26))}${'xyz'[n % 3]}${n}`.slice(0, 16), password: 'secret1' });
 async function turn(user, gameId, text) {
   const events = [];
   await runTurn({ user, gameId, text, emit: (name, data) => events.push([name, data]) });
   const of = name => events.filter(e => e[0] === name).map(e => e[1]);
   return { of, text: of('text').map(d => d.text).join('') };
 }
-const current = id => games.getVersion(games.getGame(id).current_version_id);
+const current = async id => await games.getVersion((await games.getGame(id)).current_version_id);
 
 test('mock: a kit game from a template, then "make the fox blue with a hat", a snowy world and a new name as spec edits', async () => {
-  const u = newUser(); const g = games.createGame(u.id, { title: 'Untitled' });
+  const u = await newUser(); const g = await games.createGame(u.id, { title: 'Untitled' });
   await turn(u, g.id, 'a two player duel game, just build it');
-  const v1 = current(g.id);
+  const v1 = await current(g.id);
   assert.ok(v1.html.includes(kitTag()), 'built on the kit'); assert.ok(hasKitLayer(v1.html)); assert.equal(v1.safety_status, 'pass');
   await turn(u, g.id, 'make the fox blue with a hat');
-  const v2 = current(g.id); assert.equal(v2.number, 2);
+  const v2 = await current(g.id); assert.equal(v2.number, 2);
   assert.deepEqual(readTune(v2.html).look.fox, { colors: { base: 'sky' }, outfit: { color: 'sky' }, wear: ['wizard-hat'] });
   assert.equal(v2.html.replace(/^BRB_TUNE\.look = .*$/m, ''), v1.html.replace(/^BRB_TUNE\.look = .*$/m, ''), 'one line changed');
   await turn(u, g.id, 'make the world snowy');
-  assert.equal(readTune(current(g.id).html).biome, 'snow');
+  assert.equal(readTune((await current(g.id)).html).biome, 'snow');
   await turn(u, g.id, 'call it Snow Snatch');
-  assert.deepEqual(readTune(current(g.id).html).name, ['Snack Snatch!', 'Snow Snatch']); assert.equal(games.getGame(g.id).title, 'Snow Snatch');
-  assert.equal(scanVersion(current(g.id).html).status, 'pass');
+  assert.deepEqual(readTune((await current(g.id)).html).name, ['Snack Snatch!', 'Snow Snatch']); assert.equal((await games.getGame(g.id)).title, 'Snow Snatch');
+  assert.equal(scanVersion((await current(g.id)).html).status, 'pass');
 });
 
 test('mock: "upgrade it" rebuilds an older game on the kit only when asked, keeping its title; a kit game is left alone', async () => {
-  const u = newUser(); const g = games.createGame(u.id, { title: 'Old Catch' });
+  const u = await newUser(); const g = await games.createGame(u.id, { title: 'Old Catch' });
   const old = withLayer(fallbackHtml(), { speed: 1.25 });
-  games.addVersion(g.id, old, { notes: 'An old game', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
+  await games.addVersion(g.id, old, { notes: 'An old game', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
   await turn(u, g.id, 'make it harder');
-  const v2 = current(g.id);
+  const v2 = await current(g.id);
   assert.ok(!v2.html.includes('/vendor/oomba-kit/'), 'an ordinary edit never moves an old game to the kit');
   assert.match(v2.html, /BRB_TUNE\.speed = 1\.56;/);
   await turn(u, g.id, 'upgrade it to the new look please');
-  const v3 = current(g.id);
+  const v3 = await current(g.id);
   assert.equal(v3.number, 3); assert.equal(v3.notes, 'Upgraded to the new Oomba look');
   assert.ok(v3.html.includes(kitTag())); assert.equal(v3.safety_status, 'pass');
   assert.equal(readTune(v3.html).speed, 1.56, 'its tune-ups come along');
   assert.match(v3.html, /<title>Old Catch<\/title>/); assert.equal(readTune(v3.html).name[1], 'Old Catch');
-  assert.equal(games.getVersion(games.listVersions(g.id).find(v => v.number === 2).id).html, v2.html, 'the old game stays in Versions');
+  assert.equal((await games.getVersion((await games.listVersions(g.id)).find(v => v.number === 2).id)).html, v2.html, 'the old game stays in Versions');
   const t = await turn(u, g.id, 'upgrade it');
-  assert.equal(current(g.id).number, 3, 'already on the kit: nothing to do'); assert.match(t.text, /already has the newest/);
+  assert.equal((await current(g.id)).number, 3, 'already on the kit: nothing to do'); assert.match(t.text, /already has the newest/);
 });
 
 test('mock: game ideas that only mention upgrades ("add an upgrade shop", "upgrade the hero\'s sword") never rebuild an older game', async () => {
-  const u = newUser(); const g = games.createGame(u.id, { title: 'Old Catch' });
+  const u = await newUser(); const g = await games.createGame(u.id, { title: 'Old Catch' });
   const old = withLayer(fallbackHtml(), { speed: 1.25 });
-  games.addVersion(g.id, old, { notes: 'An old game', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
+  await games.addVersion(g.id, old, { notes: 'An old game', createdBy: u.id, safetyStatus: 'pass', safetyReport: scanVersion(old) });
   for (const t of ['add an upgrade shop', "upgrade the hero's sword", 'give the player upgrades', 'can you upgrade the jump']) {
     await turn(u, g.id, t);
-    assert.ok(!current(g.id).html.includes('/vendor/oomba-kit/'), `"${t}" kept the old game`);
+    assert.ok(!(await current(g.id)).html.includes('/vendor/oomba-kit/'), `"${t}" kept the old game`);
   }
-  await turn(u, g.id, 'please upgrade my game'); assert.ok(current(g.id).html.includes(kitTag()), 'an unambiguous ask still upgrades');
+  await turn(u, g.id, 'please upgrade my game'); assert.ok((await current(g.id)).html.includes(kitTag()), 'an unambiguous ask still upgrades');
 });
 
 test('mock: fixing an older game\'s failed scan rebuilds it on its kit template with its title and speed (hero and colour mapped, never dropped)', async () => {
-  const u = newUser(); const g = games.createGame(u.id, { title: 'Old Catch' });
+  const u = await newUser(); const g = await games.createGame(u.id, { title: 'Old Catch' });
   const bad = withLayer(fallbackHtml().replace('</body>', '<p>retard</p></body>'), { speed: 1.25 });
-  games.addVersion(g.id, bad, { notes: 'bad', createdBy: u.id, safetyStatus: 'fail', safetyReport: scanVersion(bad) });
+  await games.addVersion(g.id, bad, { notes: 'bad', createdBy: u.id, safetyStatus: 'fail', safetyReport: scanVersion(bad) });
   await turn(u, g.id, 'fix it');
-  const v = current(g.id);
+  const v = await current(g.id);
   assert.equal(v.notes, 'Fixed the safety check'); assert.equal(v.safety_status, 'pass');
   assert.ok(v.html.includes(kitTag())); assert.equal(readTune(v.html).speed, 1.25); assert.equal(readTune(v.html).name[1], 'Old Catch');
 });
 
 test('the style check goes back to the model after a version; start_from_template makes any kit template', async () => {
-  const u = newUser(); const g = games.createGame(u.id, {});
-  const tb = toolbox({ user: u, gameId: g.id, emit() {}, state: {} });
+  const u = await newUser(); const g = await games.createGame(u.id, {});
+  const tb = await toolbox({ user: u, gameId: g.id, emit() {}, state: {} });
   const messy = `<title>T</title><div id="game"></div>\n${kitTag()}\n<script>\nOomba.game({}); ctx.font = 'bold 20px Arial'; setTimeout(go, 9);\n</script>`;
-  const r = tb.exec('write_game', { html: messy, notes: 'x' });
+  const r = await tb.exec('write_game', { html: messy, notes: 'x' });
   assert.equal(r.ok, true); assert.match(r.forModel, /style check/i); assert.match(r.forModel, /\(font\)/); assert.match(r.forModel, /\(timing\)/);
   assert.equal(styleTips(scanVersion(loadTemplate('quiz'))).length, 0);
   const s = await tb.exec('start_from_template', { template: 'quiz', notes: 'A quiz' });
   assert.equal(s.ok, true); assert.match(s.forModel, /CONFIG block/); assert.match(s.forModel, /WORDS/);
-  assert.ok(current(g.id).html.includes(kitTag()));
+  assert.ok((await current(g.id)).html.includes(kitTag()));
 });
 
-test('creative freedom: the rules say the builder\'s choices win, and the style check never undoes what they asked for', () => {
+test('creative freedom: the rules say the builder\'s choices win, and the style check never undoes what they asked for', async () => {
   // the rule is in the cached prompt (KIT_RULES), next to "play as me"
   assert.match(KIT_RULES, /builder's own choices always win/);
   assert.match(KIT_RULES, /made-up creatures/); assert.match(KIT_RULES, /plain look/);
   assert.match(KIT_RULES, /hero: 'me'/); assert.match(KIT_RULES, /Oomba\.avatar\(\)/);
   assert.match(KIT_RULES, /Unless\s+the builder asks, never draw your own characters/);
   // look notes reach the model as suggestions; a look the builder asked for never reaches it at all
-  const u = newUser(); const g = games.createGame(u.id, {});
+  const u = await newUser(); const g = await games.createGame(u.id, {});
   const messy = `<title>T</title><div id="game"></div>\n${kitTag()}\n<script>\nOomba.game({ theme: 'lava jelly' }); ctx.fillStyle = '#ff00ff'; ctx.font = 'bold 20px Arial'; setTimeout(go, 9);\n</script>`;
-  const plain = toolbox({ user: u, gameId: g.id, emit() {}, state: {} }).exec('write_game', { html: messy, notes: 'x' });
+  const plain = await (await toolbox({ user: u, gameId: g.id, emit() {}, state: {} })).exec('write_game', { html: messy, notes: 'x' });
   assert.match(plain.forModel, /Look suggestion, skip it if the builder asked for this look \(raw_hex\)/);
   assert.match(plain.forModel, /\(theme_name\)/); assert.match(plain.forModel, /choices always win/);
-  const asked = toolbox({ user: u, gameId: g.id, emit() {}, state: {}, requests: ['a lava jelly world', 'make it hot pink and use a funky font'] }).exec('write_game', { html: messy + ' ', notes: 'y' });
+  const asked = await (await toolbox({ user: u, gameId: g.id, emit() {}, state: {}, requests: ['a lava jelly world', 'make it hot pink and use a funky font'] })).exec('write_game', { html: messy + ' ', notes: 'y' });
   assert.doesNotMatch(asked.forModel, /\((raw_hex|font|theme_name)\)/, asked.forModel);
   assert.match(asked.forModel, /Style \(timing\)/, 'correctness notes still go');
   assert.deepEqual(styleTips(scanVersion(messy), 'pink, a font and a lava jelly world').map(x => x.match(/\((\w+)\)/)[1]), ['timing', 'dress_missing'], 'a bare world was not asked for: that suggestion stays');

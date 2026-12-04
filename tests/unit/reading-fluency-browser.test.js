@@ -17,7 +17,7 @@ config.anthropicKey = '';
 config.readingFluency = true;
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const RF = await import('../../server/services/reading-fluency.js');
 
@@ -28,13 +28,13 @@ let chromium = null, devices = {}; try { ({ chromium, devices } = await import('
 const SHOTS = process.env.RF_SHOTS || '';
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-const boss = createUser({ username: 'RfBrowserBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Fluency Browser School' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Reader', role: 'teacher' }).user.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 3', grade: '3', teacherId: teacher.id }).class;
-const pupil = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mia Lopez' }).user.id);
-S.addToClass(boss, cls.id, pupil.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'RfBrowserBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Fluency Browser School' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Reader', role: 'teacher' })).user.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 3', grade: '3', teacherId: teacher.id })).class;
+const pupil = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mia Lopez' })).user.id);
+await S.addToClass(boss, cls.id, pupil.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const PASSAGE = 'Sam and Pam went to camp. They saw a big brown bear by the lake.';
 // A PDF with a page and no text on it (a scan has only a picture): pdf.js finds nothing to read.
 const EMPTY_PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n';
@@ -66,7 +66,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
   try {
     for (const [label, opts] of [['laptop', { viewport: { width: 1280, height: 860 } }], ['phone', devices['iPhone 13'] ? { ...devices['iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 390, height: 844 } }]]) {
       const ctx = await browser.newContext({ ...opts, baseURL: base });
-      const [name, value] = cookieOf(teacher.id).split('=');
+      const [name, value] = (await cookieOf(teacher.id)).split('=');
       await ctx.addCookies([{ name, value, url: base }]);
       await ctx.addInitScript(fakes);
       const page = await ctx.newPage();
@@ -88,7 +88,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       assert.match(await page.textContent('#rf-count'), /15 words.*paper copy/);
       await page.click('#rf-save');
       await page.waitForSelector('.rf-passage-card');
-      const stored = q.get('SELECT * FROM reading_passages WHERE owner_id=? ORDER BY created_at DESC', teacher.id);
+      const stored = await qa.get('SELECT * FROM reading_passages WHERE owner_id=? ORDER BY created_at DESC', teacher.id);
       assert.equal(stored.body, PASSAGE); assert.equal(stored.source, 'text');
 
       // hand over: the student's screens cover everything
@@ -121,7 +121,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       assert.match(await page.textContent('.rf-tiles'), /Frustration/);
       await page.click('#rf-save-marks');
       await page.waitForFunction(() => document.getElementById('rf-save-marks').disabled);
-      const row = q.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
+      const row = await qa.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
       assert.equal(row.marked_by, 'teacher'); assert.equal(JSON.parse(row.marks).length, 2);
 
       // the fake mic's 6 s went to the transcriber, once (the page keeps no copy: checked below, nothing sent or stored)
@@ -130,7 +130,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
 
       // the scale: a level from a passage level, re-expressed without reading again
       RF.hooks.create = null;
-      q.run('UPDATE reading_fluency SET passage_levels=? WHERE id=?', JSON.stringify({ grade: 3, fp: 'N', lexile: '600L', atos: 3, dra: 30 }), row.id);
+      await qa.run('UPDATE reading_fluency SET passage_levels=? WHERE id=?', JSON.stringify({ grade: 3, fp: 'N', lexile: '600L', atos: 3, dra: 30 }), row.id);
       await page.reload(); await page.waitForSelector('#rf-history .rf-table');
       await page.click('[data-open]');
       await page.waitForSelector('.rf-review .rf-level-v');
@@ -138,7 +138,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       await page.selectOption('#rf-scale', 'lexile');
       await page.waitForFunction(v => document.querySelector('.rf-level-v') && document.querySelector('.rf-level-v').textContent !== v, fp);
       assert.match(await page.textContent('.rf-level-v'), /600L/);
-      assert.equal(RF.scaleOf(teacher), 'lexile');
+      assert.equal(await RF.scaleOf(teacher), 'lexile');
       await page.selectOption('#rf-scale', 'fp');
       await page.waitForFunction(() => /(^|\s)N(\s|$)/.test(document.querySelector('.rf-level-v').textContent));
       assert.match(await page.textContent('.rf-levels'), /estimate/i);
@@ -160,7 +160,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, `${label}: no sideways scroll`);
       assert.deepEqual(errors, [], `${label}: console errors`);
       // the next pass starts from no readings and the default scale
-      q.run('DELETE FROM reading_fluency'); RF.setScale(teacher, 'fp');
+      await qa.run('DELETE FROM reading_fluency'); await RF.setScale(teacher, 'fp');
       await ctx.close();
     }
   } finally { await browser.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
@@ -171,11 +171,11 @@ test('nothing heard: no score and nothing saved, "couldn\'t hear" with Try again
   await new Promise(r => server.once('listening', r));
   const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: exe });
-  const p = RF.addPassage(teacher, { title: 'A rather long passage title about bears at camp', text: PASSAGE, source: 'typed' }).passage;
+  const p = (await RF.addPassage(teacher, { title: 'A rather long passage title about bears at camp', text: PASSAGE, source: 'typed' })).passage;
   try {
     // a laptop, and a speech model that hears nothing (a silent room, a broken microphone)
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, baseURL: base });
-    const [name, value] = cookieOf(teacher.id).split('=');
+    const [name, value] = (await cookieOf(teacher.id)).split('=');
     await ctx.addCookies([{ name, value, url: base }]);
     await ctx.addInitScript(fakes);
     await ctx.addInitScript(() => { globalThis.__rfTest.transcriber.transcribe = async () => ({ text: ' you', words: [{ text: 'you', start: 2, end: 2.2 }] }); });
@@ -190,7 +190,7 @@ test('nothing heard: no score and nothing saved, "couldn\'t hear" with Try again
     await page.waitForSelector('#rf-again');
     assert.match(await page.textContent('.rf-stage'), /Oomba couldn't hear the reading\.[\s\S]*Check the microphone and try again\./);
     assert.equal(posts.length, 0, 'nothing sent to be scored');
-    assert.equal(q.get('SELECT COUNT(*) n FROM reading_fluency WHERE student_id=?', pupil.id).n, 0, 'nothing saved');
+    assert.equal((await qa.get('SELECT COUNT(*) n FROM reading_fluency WHERE student_id=?', pupil.id)).n, 0, 'nothing saved');
     await page.click('#rf-again');
     await page.waitForSelector('#rf-start');
     await page.click('#rf-back');
@@ -217,7 +217,7 @@ test('nothing heard: no score and nothing saved, "couldn\'t hear" with Try again
     const pb = await priv.boundingBox(), tab = await pp.evaluate(() => { const t = document.querySelector('.tabbar'); return t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : 844; });
     assert.ok(pb.y + pb.height <= tab, `the privacy line above the tab bar (${Math.round(pb.y + pb.height)} vs ${Math.round(tab)})`);
     await ph.close();
-  } finally { q.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
+  } finally { await qa.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
 });
 
 test('starters, passages by level and Try next: laptop and 390 px (docs/decisions.md "Reading fluency: starter passages, Try next, passages by level")', { skip, timeout: 180e3 }, async () => {
@@ -228,12 +228,12 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
   await new Promise(r => server.once('listening', r));
   const base = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: exe });
-  q.run('DELETE FROM reading_fluency'); RF.setScale(teacher, 'fp');
-  RF.addPassage(teacher, { title: 'Our own, not levelled', text: PASSAGE, source: 'typed' });
+  await qa.run('DELETE FROM reading_fluency'); await RF.setScale(teacher, 'fp');
+  await RF.addPassage(teacher, { title: 'Our own, not levelled', text: PASSAGE, source: 'typed' });
   try {
     for (const [label, opts] of [['laptop', { viewport: { width: 1280, height: 860 } }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
       const ctx = await browser.newContext({ ...opts, baseURL: base });
-      const [name, value] = cookieOf(teacher.id).split('=');
+      const [name, value] = (await cookieOf(teacher.id)).split('=');
       await ctx.addCookies([{ name, value, url: base }]);
       await ctx.addInitScript(fakes);
       // the fake speech model reads whatever passage the test says, every word right, quickly
@@ -304,7 +304,7 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.match(aiOff, /^AI marking is unavailable: AI isn't set up here\. The rate, words correct per minute, accuracy and level come from the app's own matching/, aiOff);
       assert.ok(!/reading level/.test(aiOff), 'never "the reading level is unavailable" beside a level');
       if (SHOTS && label === 'laptop') await shot('.rf-review', 'review-easy');
-      const row = q.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
+      const row = await qa.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
       assert.equal(row.starter_id, starter.id);
       await noSideways('review');
       const btn = page.locator('#rf-next-read');
@@ -342,8 +342,8 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.equal(await page.inputValue('#rf-text'), starter.text);
       await page.click('#rf-cancel');
       await page.waitForSelector('#rf-edit');
-      assert.ok(await page.$('.rf-passage-card .rf-info') && await page.$('.rf-passage-card .rf-credit-pop .rf-credit'), 'the copy keeps the credit, behind its info button');
-      const copy = q.get("SELECT * FROM reading_passages WHERE owner_id=? AND source='starter' ORDER BY created_at DESC", teacher.id);
+      assert.ok((await page.$('.rf-passage-card .rf-info')) && (await page.$('.rf-passage-card .rf-credit-pop .rf-credit')), 'the copy keeps the credit, behind its info button');
+      const copy = await qa.get("SELECT * FROM reading_passages WHERE owner_id=? AND source='starter' ORDER BY created_at DESC", teacher.id);
       assert.equal(JSON.parse(copy.credits).book, starter.credits.book);
       // the copy stands in for its starter: one entry in the picker and the suggestions, not two the same
       const picks = await page.$$eval('#rf-passage option', os => os.map(o => o.value));
@@ -351,8 +351,8 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.ok(!(await page.$(`#rf-suggest .rf-chip[data-pick="${starter.id}"]`)), `${label}: the starter is not suggested beside its copy`);
       await noSideways('after');
       assert.deepEqual(errors, [], `${label}: console errors`);
-      q.run('DELETE FROM reading_fluency'); q.run("DELETE FROM reading_passages WHERE source='starter'");
+      await qa.run('DELETE FROM reading_fluency'); await qa.run("DELETE FROM reading_passages WHERE source='starter'");
       await ctx.close();
     }
-  } finally { q.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
+  } finally { await qa.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
 });

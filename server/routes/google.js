@@ -53,7 +53,7 @@ export function signupLanding(user, as, next) {
 // a student of that class (services/homeroom-signin.js markGoogleDevice), and lands on their desk. Every other Google
 // sign-in is unchanged.
 export const classSignInHooks = { classFor: null, mark: null };
-router.get('/auth/google/start', on, (req, res) => {
+router.get('/auth/google/start', on, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const intent = ['join', 'link', 'signup'].includes(req.query.intent) ? req.query.intent : 'signin';
   const next = safeNext(req.query.next);
@@ -63,7 +63,7 @@ router.get('/auth/google/start', on, (req, res) => {
   let userId, as;
   if (intent === 'signup') {
     // Only signed out (or a guest), and only with the token the sign-up page's API gave after the "18 or older" box.
-    if (req.user && !req.user.is_guest) return res.redirect(303, homeFor(req.user));
+    if (req.user && !req.user.is_guest) return res.redirect(303, await homeFor(req.user));
     as = signupAsOf(req.query.t);
     if (!as) return res.redirect(303, `${SIGNUP_AS.includes(req.query.as) ? signupPage(req.query.as) : '/signup'}?gerr=expired`);
   }
@@ -73,7 +73,7 @@ router.get('/auth/google/start', on, (req, res) => {
     userId = req.user.id;
   }
   const f = newFlow(); const redirect = redirectUri(req);
-  const hr = intent === 'signin' && req.query.hr && classSignInHooks.classFor ? classSignInHooks.classFor(req.query.hr) : null;
+  const hr = intent === 'signin' && req.query.hr && classSignInHooks.classFor ? await classSignInHooks.classFor(req.query.hr) : null;
   writeFlow(res, { s: f.state, n: f.nonce, v: f.verifier, r: redirect, i: intent, nx: next, c: intent === 'join' ? code : undefined, u: userId, a: as, h: hr ? hr.id : undefined });
   res.redirect(302, authorizationUrl({ ...f, redirect }));
 });
@@ -94,7 +94,7 @@ router.get('/auth/google/callback', on, async (req, res) => {
   clearFlow(res);
   const flow = readFlow(auth.parseCookies(req));
   const state = typeof req.query.state === 'string' ? req.query.state : '';
-  if (!flow) return res.redirect(303, req.user && !req.user.is_guest ? homeFor(req.user) : back(null, 'expired'));
+  if (!flow) return res.redirect(303, req.user && !req.user.is_guest ? await homeFor(req.user) : back(null, 'expired'));
   if (!state || !safeEqual(state, flow.s) || !useState(flow.s)) { log('warn', 'google state mismatch'); return res.redirect(303, back(flow, 'expired')); }
   if (req.query.error) return res.redirect(303, back(flow, errorCode(req.query.error)));
   const code = typeof req.query.code === 'string' ? req.query.code : '';
@@ -116,7 +116,7 @@ router.get('/auth/google/callback', on, async (req, res) => {
   // A sign-up with Google may make an account only within the sign-up limits (routes/auth.js SIGNUP, the same buckets),
   // and a grown-up's only while parents' accounts are open.
   const signupAs = flow.i === 'signup' && count(`signup:${ip}`) < SIGNUP.perHour && (flow.a === 'teacher' || (flow.a === 'grownup' && familiesOn(req))) ? flow.a : null;
-  const r = G.resolveSignIn({ claims, flow, currentUser: req.user, ip, signupAs });
+  const r = await G.resolveSignIn({ claims, flow, currentUser: req.user, ip, signupAs });
   if (!r.ok) { if (REFUSED.has(r.code)) allow(failKey, LOGIN.ipFails, LOGIN.window); return res.redirect(303, back(flow, r.code)); }
   if (flow.i === 'link') return res.redirect(303, r.landing);
 
@@ -124,29 +124,29 @@ router.get('/auth/google/callback', on, async (req, res) => {
   const made = r.via === 'signup';
   if (made) {
     allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
-    if (signupAs === 'grownup') { ensureFamily(user); funnel.bump('parent.signup'); }
+    if (signupAs === 'grownup') { await ensureFamily(user); await funnel.bump('parent.signup'); }
   }
-  if (req.user) auth.endSession(req, res);
-  const sid = auth.startSession(res, user.id, req.headers['user-agent'], { method: made ? 'signup' : 'google', teacherWay: made && signupAs === 'teacher' });
-  const device = !made && flow.i === 'signin' && typeof flow.h === 'string' && classSignInHooks.mark ? classSignInHooks.mark(sid, user, flow.h) : null;
-  if (made && req.localeSource === 'cookie') saveUserLang(user, req.locale);
-  if (made && req.themeSource === 'cookie') saveUserTheme(user, req.theme);
+  if (req.user) await auth.endSession(req, res);
+  const sid = await auth.startSession(res, user.id, req.headers['user-agent'], { method: made ? 'signup' : 'google', teacherWay: made && signupAs === 'teacher' });
+  const device = !made && flow.i === 'signin' && typeof flow.h === 'string' && classSignInHooks.mark ? await classSignInHooks.mark(sid, user, flow.h) : null;
+  if (made && req.localeSource === 'cookie') await saveUserLang(user, req.locale);
+  if (made && req.themeSource === 'cookie') await saveUserTheme(user, req.theme);
   const was = auth.endedUser(req); auth.clearEnded(req, res);
   // A new account goes on to the sign-up's next step: the grown-up's own page they started from (?next, checked by
   // homeLanding) or "Add your kids"; the teacher's school step (the flow's next carries a trial along).
   const next = flow.i === 'signin' && (was === null || was === user.id) ? wantedNext(flow.nx)
     : made ? signupLanding(user, signupAs, wantedNext(flow.nx)) : null;
-  G.auditSignIn(user, r.via, claims.hd);
-  res.redirect(303, device || next || r.landing || homeFor(user));
+  await G.auditSignIn(user, r.via, claims.hd);
+  res.redirect(303, device || next || r.landing || (await homeFor(user)));
 });
 
 // ================================================================ Me page: connect / disconnect
 // The same limits as a password change (routes/auth.js; read per request because the two files import each other).
 const pwLimit = (req, res, next) => rateLimit('me-password', PASSWORD_CHANGE.tries, PASSWORD_CHANGE.window)(req, res, next);
-router.post('/api/me/google/connect', on, auth.requireAnyAccount, pwLimit, (req, res) => {
+router.post('/api/me/google/connect', on, auth.requireAnyAccount, pwLimit, async (req, res) => {
   const t = req.t, u = req.user;
-  if (!G.canConnect(u).ok) return res.status(403).json({ error: t('google.errors.schoolOnly') });
-  if (G.identityOf(u.id)) return res.status(400).json({ error: t('google.errors.alreadyLinked') });
+  if (!(await G.canConnect(u)).ok) return res.status(403).json({ error: t('google.errors.schoolOnly') });
+  if (await G.identityOf(u.id)) return res.status(400).json({ error: t('google.errors.alreadyLinked') });
   const failKey = `pw-change-fail:${u.id}`, lockKey = loginLockKey(u.username);
   if (count(failKey) >= PASSWORD_CHANGE.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('auth.api.tooManyTries') });
   const { current } = b(req);
@@ -157,33 +157,33 @@ router.post('/api/me/google/connect', on, auth.requireAnyAccount, pwLimit, (req,
   }
   res.json({ ok: true, redirect: `/auth/google/start?intent=link&t=${encodeURIComponent(auth.signToken({ p: 'glink', u: u.id, sh: sha16(req.sessionId) }, 300))}` });
 });
-router.post('/api/me/google/disconnect', on, auth.requireAnyAccount, (req, res) => {
+router.post('/api/me/google/disconnect', on, auth.requireAnyAccount, async (req, res) => {
   const t = req.t, u = req.user;
-  if (auth.accountKind(u) === 'student') return res.status(403).json({ error: t('google.me.schoolAccount') });
+  if ((await auth.accountKind(u)) === 'student') return res.status(403).json({ error: t('google.me.schoolAccount') });
   if (!u.password_hash) return res.status(400).json({ error: t('google.me.needCard') });
-  G.unlink(u.id, u.id, 'self');
+  await G.unlink(u.id, u.id, 'self');
   res.json({ ok: true, toast: t('google.me.disconnectedToast') });
 });
 
 // ================================================================ school: Google domains, staff invites
 const notFound = (req, res) => res.status(404).json({ error: req.t('school.errors.notFound') });
-const schoolApi = (req, res) => { const s = S.getSchool(req.params.id); if (!s || !S.canManageSchool(req.user, s.id)) { notFound(req, res); return null; } return s; };
-router.post('/api/schools/:id/google', on, auth.requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+const schoolApi = async (req, res) => { const s = await S.getSchool(req.params.id); if (!s || !(await S.canManageSchool(req.user, s.id))) { notFound(req, res); return null; } return s; };
+router.post('/api/schools/:id/google', on, auth.requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   const t = req.t; const p = S.parseDomains(b(req).domains);
   if (!p.ok) return res.status(400).json({ field: 'domains', error: t(`google.settings.${p.code}`, { value: p.value || '', max: S.MAX_DOMAINS }) });
   // One school per Google domain: otherwise another school could invite (and so claim) this school's students first.
-  const taken = G.domainTakenBy(s.id, p.domains);
+  const taken = await G.domainTakenBy(s.id, p.domains);
   if (taken) return res.status(400).json({ field: 'domains', error: t('google.settings.domainTaken', { value: taken }) });
-  const lost = G.lostWithDomains(s.id, p.domains);
-  const r = S.updateSchool(req.user, s.id, { settings: { googleDomains: p.domains } });
+  const lost = await G.lostWithDomains(s.id, p.domains);
+  const r = await S.updateSchool(req.user, s.id, { settings: { googleDomains: p.domains } });
   if (!r.ok) return res.status(400).json({ error: t(`school.errors.${r.code}`) });
   res.json({ ok: true, toast: lost ? t('google.settings.lostAccounts', { count: lost }) : t('school.settings.saved') });
 });
-router.post('/api/schools/:id/google-invites', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
+router.post('/api/schools/:id/google-invites', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
   const t = req.t; const { email, rosterName, role = 'teacher' } = b(req);
-  const r = G.createStaffInvite(req.user, s.id, { email, rosterName, role });
+  const r = await G.createStaffInvite(req.user, s.id, { email, rosterName, role });
   if (!r.ok) {
     if (r.code === 'rosterName') return res.status(400).json({ field: 'rosterName', error: t('school.errors.staffName') });
     if (r.code === 'notEmail') return res.status(400).json({ field: 'email', error: t('google.invites.notEmail', { line: String(email || '').slice(0, 60) }) });
@@ -192,21 +192,21 @@ router.post('/api/schools/:id/google-invites', on, auth.requireUser, rateLimit('
   }
   res.json({ ok: true, toast: t('google.staff.saved', { name: r.name, role: t(`school.roles.${r.role}`) }) });
 });
-router.post('/api/schools/:id/members/:uid/google', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
-  attachReply(req, res, G.attachInvite(req.user, s.id, null, req.params.uid, b(req).email), s);
+router.post('/api/schools/:id/members/:uid/google', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
+  attachReply(req, res, await G.attachInvite(req.user, s.id, null, req.params.uid, b(req).email), s);
 });
-router.post('/api/schools/:id/members/:uid/google/remove', on, auth.requireUser, (req, res) => {
-  const s = schoolApi(req, res); if (!s) return;
-  removeGoogle(req, res, s, req.params.uid, null);
+router.post('/api/schools/:id/members/:uid/google/remove', on, auth.requireUser, async (req, res) => {
+  const s = await schoolApi(req, res); if (!s) return;
+  await removeGoogle(req, res, s, req.params.uid, null);
 });
 
 // ================================================================ class: invites, attach, the class-code option
-const loadClass = (req, res) => { const c = S.getClass(req.params.id); if (!c || !S.canManageClass(req.user, c)) { notFound(req, res); return null; } return c; };
-router.post('/api/classes/:id/google-invites', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const t = req.t; const s = S.getSchool(c.school_id);
-  const r = G.createClassInvites(req.user, c, b(req).emails);
+const loadClass = async (req, res) => { const c = await S.getClass(req.params.id); if (!c || !(await S.canManageClass(req.user, c))) { notFound(req, res); return null; } return c; };
+router.post('/api/classes/:id/google-invites', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const t = req.t; const s = await S.getSchool(c.school_id);
+  const r = await G.createClassInvites(req.user, c, b(req).emails);
   if (!r.ok) {
     const domains = domainList(req, G.schoolDomains(s));
     if (r.code === 'badLines') {
@@ -220,34 +220,34 @@ router.post('/api/classes/:id/google-invites', on, auth.requireUser, rateLimit('
     k.renewed && t('google.invites.resultRenewed', { count: k.renewed }), k.already && t('google.invites.resultAlready', { count: k.already })].filter(Boolean);
   res.json({ ok: true, toast: parts.join(' · ') });
 });
-router.post('/api/classes/:id/students/:uid/google', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const m = S.classMember(c.id, req.params.uid);
+router.post('/api/classes/:id/students/:uid/google', on, auth.requireUser, rateLimit('google-invite', 30, 3600e3), async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const m = await S.classMember(c.id, req.params.uid);
   if (!m || m.role !== 'student') return notFound(req, res);
-  attachReply(req, res, G.attachInvite(req.user, c.school_id, c.id, m.user_id, b(req).email), S.getSchool(c.school_id));
+  attachReply(req, res, await G.attachInvite(req.user, c.school_id, c.id, m.user_id, b(req).email), await S.getSchool(c.school_id));
 });
-router.post('/api/classes/:id/students/:uid/google/remove', on, auth.requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
-  const m = S.classMember(c.id, req.params.uid);
-  if (!m || m.role !== 'student' || !S.canManageStudent(req.user, c.school_id, m.user_id)) return notFound(req, res);
-  removeGoogle(req, res, S.getSchool(c.school_id), m.user_id, c.id);
+router.post('/api/classes/:id/students/:uid/google/remove', on, auth.requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
+  const m = await S.classMember(c.id, req.params.uid);
+  if (!m || m.role !== 'student' || !(await S.canManageStudent(req.user, c.school_id, m.user_id))) return notFound(req, res);
+  await removeGoogle(req, res, await S.getSchool(c.school_id), m.user_id, c.id);
 });
-router.post('/api/classes/:id/google-join', on, auth.requireUser, (req, res) => {
-  const c = loadClass(req, res); if (!c) return;
+router.post('/api/classes/:id/google-join', on, auth.requireUser, async (req, res) => {
+  const c = await loadClass(req, res); if (!c) return;
   const v = b(req).on; const yes = v === true || v === '1' || v === 'on' || v === 'true';
-  if (yes && !G.schoolDomains(S.getSchool(c.school_id)).length) return res.status(400).json({ error: req.t('google.invites.noDomains') });
-  G.setGoogleJoin(req.user, c, yes);
+  if (yes && !G.schoolDomains(await S.getSchool(c.school_id)).length) return res.status(400).json({ error: req.t('google.invites.noDomains') });
+  await G.setGoogleJoin(req.user, c, yes);
   res.json({ ok: true, toast: req.t(yes ? 'google.classJoin.onToast' : 'google.classJoin.offToast') });
 });
 // Renew / remove an invite: class invites need the class, staff and People-tab invites the school.
-function loadInvite(req, res) {
-  const inv = G.getInvite(req.params.iid); const c = inv && inv.class_id ? S.getClass(inv.class_id) : null;
-  const okay = inv && (c ? S.canManageClass(req.user, c) : S.canManageSchool(req.user, inv.school_id));
+async function loadInvite(req, res) {
+  const inv = await G.getInvite(req.params.iid); const c = inv && inv.class_id ? await S.getClass(inv.class_id) : null;
+  const okay = inv && (c ? await S.canManageClass(req.user, c) : await S.canManageSchool(req.user, inv.school_id));
   if (!okay || inv.status !== 'open') { notFound(req, res); return null; }
   return inv;
 }
-router.post('/api/google-invites/:iid/renew', on, auth.requireUser, (req, res) => { const inv = loadInvite(req, res); if (!inv) return; G.renewInvite(req.user, inv); res.json({ ok: true, toast: req.t('google.invites.renewed') }); });
-router.post('/api/google-invites/:iid/revoke', on, auth.requireUser, (req, res) => { const inv = loadInvite(req, res); if (!inv) return; G.revokeInvite(req.user, inv); res.json({ ok: true, toast: req.t('google.invites.revoked') }); });
+router.post('/api/google-invites/:iid/renew', on, auth.requireUser, async (req, res) => { const inv = await loadInvite(req, res); if (!inv) return; await G.renewInvite(req.user, inv); res.json({ ok: true, toast: req.t('google.invites.renewed') }); });
+router.post('/api/google-invites/:iid/revoke', on, auth.requireUser, async (req, res) => { const inv = await loadInvite(req, res); if (!inv) return; await G.revokeInvite(req.user, inv); res.json({ ok: true, toast: req.t('google.invites.revoked') }); });
 
 function attachReply(req, res, r, s) {
   const t = req.t;
@@ -258,13 +258,13 @@ function attachReply(req, res, r, s) {
   return res.status(400).json({ error: t('google.attach.notSchoolAccount') });
 }
 /** Take Google off a school account. One with no password gets a login card at once, so it is never left without a way in. */
-function removeGoogle(req, res, s, userId, classId) {
-  const u = auth.getUser(userId); const m = u && S.membership(s.id, u.id);
+async function removeGoogle(req, res, s, userId, classId) {
+  const u = await auth.getUser(userId); const m = u && (await S.membership(s.id, u.id));
   if (!u || !m || u.managed_school !== s.id) return notFound(req, res);
-  if (m.role !== 'student' && !S.canManageSchool(req.user, s.id)) return notFound(req, res);
-  if (!G.unlink(req.user.id, u.id, S.canManageSchool(req.user, s.id) ? 'admin' : 'teacher')) return res.status(400).json({ error: req.t('google.attach.notConnected') });
+  if (m.role !== 'student' && !(await S.canManageSchool(req.user, s.id))) return notFound(req, res);
+  if (!(await G.unlink(req.user.id, u.id, (await S.canManageSchool(req.user, s.id)) ? 'admin' : 'teacher'))) return res.status(400).json({ error: req.t('google.attach.notConnected') });
   if (!u.password_hash) {
-    const r = S.resetSchoolPassword(req.user, s.id, u.id);
+    const r = await S.resetSchoolPassword(req.user, s.id, u.id);
     if (r.ok) return res.json({ ok: true, redirect: `/cards/${cardsHook.keep(req.user, [{ name: m.roster_name || u.display_name, username: r.username, password: r.password, role: m.role !== 'student' ? m.role : null }], { schoolId: s.id, classId })}` });
   }
   res.json({ ok: true, toast: req.t('google.attach.removed') });
@@ -274,7 +274,7 @@ export const cardsHook = { keep: () => '' };
 
 // ================================================================ /join (class code, then how you sign in)
 router.get('/join/:code', on, (req, res) => res.redirect(302, `/join?code=${encodeURIComponent(S.normCode(req.params.code))}`));
-router.get('/join', on, (req, res) => {
+router.get('/join', on, async (req, res) => {
   const t = req.t; const code = S.normCode(req.query.code); const u = req.user;
   const valid = CODE_RE.test(code);
   const jerr = JOIN_ERRORS.includes(req.query.jerr) ? html`<p class="notice warn" role="alert">${t(`school.errors.${req.query.jerr}`)}</p>` : '';
@@ -299,12 +299,12 @@ router.get('/join', on, (req, res) => {
       ${googleNotice(req)}${jerr}${bad}
       ${valid ? step2 : step1}
     </div></div>`;
-  page(req, res, { title: t('google.join.title'), active: 'me', body, back: '/' });
+  await page(req, res, { title: t('google.join.title'), active: 'me', body, back: '/' });
 });
 
 // ================================================================ /google-setup (for teachers and IT admins)
 const trustSteps = req => [1, 2, 3, 4, 5, 6].map(i => html`<li>${i === 3 ? tHtml(req.t, 'google.setup.step3', { id: clientIdBox(req) }) : req.t(`google.setup.step${i}`)}</li>`);
-router.get('/google-setup', on, (req, res) => {
+router.get('/google-setup', on, async (req, res) => {
   const t = req.t;
   const body = html`<div class="wrap narrow" style="padding:0"><h1>🔐 ${t('google.setup.heading')}</h1>
     <section class="panel"><h2>${t('google.setup.what.h')}</h2><p>${t('google.setup.what.p1')}</p></section>
@@ -312,7 +312,7 @@ router.get('/google-setup', on, (req, res) => {
     <section class="panel" id="trust"><h2>${t('google.setup.trust.h')}</h2><p>${t('google.setup.trust.p1')}</p><ol class="gsteps">${trustSteps(req)}</ol></section>
     <section class="panel"><h2>${t('google.setup.invite.h')}</h2><p>${t('google.setup.invite.p1')}</p><p>${t('google.setup.invite.p2')}</p></section>
     <section class="panel"><h2>${t('google.setup.privacy.h')}</h2><p>${t('google.setup.privacy.p1')}</p></section></div>`;
-  page(req, res, { title: t('google.setup.title'), back: '/', body });
+  await page(req, res, { title: t('google.setup.title'), back: '/', body });
 });
 const clientIdBox = req => html`<code dir="ltr" class="gclient">${config.googleClientId}</code> <button class="btn btn-sm" type="button" data-copy="${config.googleClientId}">📋 ${req.t('google.setup.copy')}</button>`;
 
@@ -348,10 +348,10 @@ export function loginGoogle(req, next) {
 export const loginJoinLink = req => (googleEnabled() ? html`<p class="center small">${tHtml(req.t, 'google.login.joinLink', { link: html`<a href="/join">${req.t('google.login.joinLinkText')}</a>` })}</p>` : '');
 
 /** The Me page's Google panel (#google). */
-export function meGooglePanel(req) {
+export async function meGooglePanel(req) {
   const t = req.t, u = req.user;
   if (!googleEnabled() || !u || u.is_guest) return '';
-  const ident = G.identityOf(u.id); const kind = auth.accountKind(u);
+  const ident = await G.identityOf(u.id); const kind = await auth.accountKind(u);
   const head = html`<h2 id="g-h"><span aria-hidden="true">🔐</span> ${t('google.me.heading')}</h2>`;
   const flash = req.query.google === 'connected' ? html`<p class="notice good" role="status">${t('google.me.connectedToast')}</p>` : '';
   const notice = googleNotice(req);
@@ -363,7 +363,7 @@ export function meGooglePanel(req) {
         <form data-api="/api/me/google/disconnect" data-reload data-confirm="${t('google.me.disconnectConfirm')}"><button class="btn" type="submit">${t('google.me.disconnect')}</button></form>`
       : html`<p class="small muted">${t(u.managed_school ? 'google.me.needCard' : 'google.me.noPasswordOwn')}</p>`}</section>`;
   }
-  if (!G.canConnect(u).ok) return notice ? html`<section class="panel" id="google" aria-labelledby="g-h">${head}${notice}</section>` : '';
+  if (!(await G.canConnect(u)).ok) return notice ? html`<section class="panel" id="google" aria-labelledby="g-h">${head}${notice}</section>` : '';
   return html`<section class="panel" id="google" aria-labelledby="g-h">${head}${notice}
     <p class="muted">${kind === 'staff' || kind === 'grownup' ? t('google.me.textStaff') : t('google.me.textStudent')}</p>
     <form class="pwform" data-api="/api/me/google/connect" novalidate>
@@ -373,9 +373,9 @@ export function meGooglePanel(req) {
       <button class="btn btn-primary" type="submit">${t('google.me.connect')}</button></form></section>`;
 }
 /** The password panel's text for an account that only signs in with Google ('' otherwise). */
-export function noPasswordText(req) {
-  if (!googleEnabled() || req.user.password_hash || !G.identityOf(req.user.id)) return '';
-  if (auth.accountKind(req.user) === 'student') return req.t('google.me.noPasswordStudent');
+export async function noPasswordText(req) {
+  if (!googleEnabled() || req.user.password_hash || !(await G.identityOf(req.user.id))) return '';
+  if ((await auth.accountKind(req.user)) === 'student') return req.t('google.me.noPasswordStudent');
   // An account of their own made with Google on the sign-up (a parent's, or a teacher's): no school admin to ask.
   return req.t(req.user.managed_school ? 'google.me.noPasswordStaff' : 'google.me.noPasswordOwn');
 }
@@ -399,11 +399,11 @@ function inviteList(req, list) {
 
 /** Students tab: invite by school Google email. extra: more Google ways in, at the panel's foot (the Google Classroom
  *  import, routes/gclassroom.js gcRosterHint), so they are one card and not a stray line between two. */
-export function classInvitesPanel(req, c, s, extra = '') {
+export async function classInvitesPanel(req, c, s, extra = '') {
   if (!googleEnabled()) return '';
   const t = req.t; const domains = G.schoolDomains(s);
   if (!domains.length) {
-    const link = S.canManageSchool(req.user, s.id) ? html`<a href="/school/${s.slug}?tab=settings#google">${t('google.invites.settingsLink')}</a>` : null;
+    const link = (await S.canManageSchool(req.user, s.id)) ? html`<a href="/school/${s.slug}?tab=settings#google">${t('google.invites.settingsLink')}</a>` : null;
     return html`<section class="panel" id="google-invites"><h2>🔐 ${t('google.invites.heading')}</h2>
       <p class="small muted">${link ? tHtml(t, 'google.invites.noDomainsAdmin', { link }) : t('google.invites.noDomainsTeacher')}</p>${extra}</section>`;
   }
@@ -415,7 +415,7 @@ export function classInvitesPanel(req, c, s, extra = '') {
         <span class="err" id="gi-e-err" aria-live="polite"></span><span class="hint">${t('google.invites.hint', { domains: domainList(req, domains) })}</span></div>
       <div class="formacts"><button class="btn btn-primary" type="submit">${t('google.invites.submit')}</button></div></form>
     <p class="small muted">${t('google.invites.howTo')} <a href="/google-setup">${t('google.invites.setupLink')}</a></p>
-    ${inviteList(req, G.invitesOfClass(c.id))}${extra}</section>`;
+    ${inviteList(req, await G.invitesOfClass(c.id))}${extra}</section>`;
 }
 /** The join-code panel's Google option (off by default, only once the school has Google domains). */
 export function classGoogleJoin(req, c, s) {
@@ -429,9 +429,9 @@ export function classGoogleJoin(req, c, s) {
       <p class="small muted">${tHtml(t, 'google.classJoin.address', { url: html`<bdi dir="ltr">${host}/join</bdi>` })}</p></form>`;
 }
 /** For a roster: { ids: Map userId -> identity, waiting: Map userId -> email }, or null while Google is off. */
-export function googleRosterInfo(ids) {
+export async function googleRosterInfo(ids) {
   if (!googleEnabled()) return null;
-  return { ids: G.identitiesOf(ids), waiting: G.pendingAttach(ids) };
+  return { ids: await G.identitiesOf(ids), waiting: await G.pendingAttach(ids) };
 }
 /** The small line under a name: "Google: ana@dwes.org" or "Google: waiting (ana@dwes.org)". */
 export function googleRosterLine(req, info, p) {
@@ -466,7 +466,7 @@ export function schoolGoogleSettings(req, s) {
     <p class="small"><a href="/google-setup">${t('google.settings.forward')}</a></p></section>`;
 }
 /** People tab: invite a teacher or school admin by school Google email. */
-export function staffGoogleInvites(req, s) {
+export async function staffGoogleInvites(req, s) {
   if (!googleEnabled()) return '';
   const t = req.t; const domains = G.schoolDomains(s); if (!domains.length) return '';
   return html`<section class="panel" id="google-staff"><h3>🔐 ${t('google.staff.heading')}</h3>
@@ -477,5 +477,5 @@ export function staffGoogleInvites(req, s) {
       <div class="field"><label for="gs-r">${t('school.people.role')}</label><select class="input" id="gs-r" name="role"><option value="teacher">${t('school.roles.teacher')}</option><option value="admin">${t('school.roles.admin')}</option></select></div>
       <p class="err form-err" aria-live="polite"></p>
       <div class="formacts"><button class="btn btn-primary" type="submit">${t('google.staff.submit')}</button></div></form>
-    ${inviteList(req, G.staffInvitesOf(s.id))}</section>`;
+    ${inviteList(req, await G.staffInvitesOf(s.id))}</section>`;
 }

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reset, open, hostSocket, player, publish, official, liveHtml, teacher, kid, mum, q, call, sleep, LS } from './_live.js';
+import { reset, open, hostSocket, player, publish, official, liveHtml, teacher, kid, mum, q, call, sleep, LS, qa } from './_live.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WYR_DIR = path.join(ROOT, 'scripts/data/would-you-rather');
@@ -20,9 +20,9 @@ const POLLS = await import('../../server/services/polls.js');
 const R = await import('../../server/services/classlive-results.js');
 
 const quizGame = liveHtml("live.on('question', () => {});", { quiz: true });
-publish(official, quizGame, { source: 'seed', slug: 'would-you-rather-live', title: 'Would You Rather Live' });
-publish(official, quizGame, { source: 'seed', slug: 'atlas-quest-live', title: 'Atlas Quest Live' });
-const pollGame = publish(official, '<!doctype html><title>w</title>', { source: 'seed', slug: 'would-you-rather', title: 'Would You Rather?' });
+await publish(official, quizGame, { source: 'seed', slug: 'would-you-rather-live', title: 'Would You Rather Live' });
+await publish(official, quizGame, { source: 'seed', slug: 'atlas-quest-live', title: 'Atlas Quest Live' });
+const pollGame = await publish(official, '<!doctype html><title>w</title>', { source: 'seed', slug: 'would-you-rather', title: 'Would You Rather?' });
 
 /** Start a session with these players and wait for the first question everywhere. */
 async function started(s, h, ps) {
@@ -131,7 +131,7 @@ test('Atlas questions: the region, the level and the kinds; choices are every co
 
 test('Would You Rather Live with 30 players: everyone votes, the split, no points, the poll counts each account once', async () => {
   reset();
-  const s = open(teacher, { mode: 'wyr', starter: 'wyr:mix:5:30', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'wyr', starter: 'wyr:mix:5:30', audience: 'open', lang: 'en' });
   assert.equal(s.items.length, 5); assert.ok(s.items.every(it => it.answer === -1));
   const h = await hostSocket(s, teacher);
   const signed = [await player(s, kid), await player(s, mum)];
@@ -156,7 +156,7 @@ test('Would You Rather Live with 30 players: everyone votes, the split, no point
   assert.equal(st.d.wyr.i, qm.i); assert.equal(st.d.wyr.n, 2); assert.equal(st.d.wyr.a, undefined);
   const id = s.items[0].wyr;
   // kid (seat order 0) voted B, mum A
-  assert.deepEqual(POLLS.totals(pollGame.id, id), { a: 1, b: 1, total: 2 });
+  assert.deepEqual(await POLLS.totals(pollGame.id, id), { a: 1, b: 1, total: 2 });
   // nobody needs help in a vote, nobody scored, nothing is "right"
   for (const seat of s.seats.values()) { assert.equal(seat.score, 0); assert.equal(seat.correct, 0); assert.equal(seat.wrongRun || 0, 0); }
   const sum = R.summary(s);
@@ -164,20 +164,20 @@ test('Would You Rather Live with 30 players: everyone votes, the split, no point
   assert.equal(sum.items[0].answer, -1); assert.deepEqual(sum.items[0].counts, [20, 10]);
   // play again with the same dilemmas: the same accounts don't count twice
   s.qz.cur = null;
-  const again = open(teacher, { mode: 'wyr', trusted: s.allItems, audience: 'open', lang: 'en', replace: true });
+  const again = await open(teacher, { mode: 'wyr', trusted: s.allItems, audience: 'open', lang: 'en', replace: true });
   assert.equal(again.items[0].wyr, id);
   const h2 = await hostSocket(again, teacher), k2 = await player(again, kid), m2 = await player(again, mum);
   const [q2] = await started(again, h2, [k2, m2]);
   k2.send({ t: 'an', i: q2.i, c: 0, e: 100 }); m2.send({ t: 'an', i: q2.i, c: 0, e: 100 });
   await h2.next('rv');
   await sleep(30);
-  assert.deepEqual(POLLS.totals(pollGame.id, id), { a: 1, b: 1, total: 2 }, 'once per account and dilemma');
+  assert.deepEqual(await POLLS.totals(pollGame.id, id), { a: 1, b: 1, total: 2 }, 'once per account and dilemma');
   for (const c of [h, h2, k2, m2, ...ps]) c.ws.close();
 });
 
 test('Atlas Quest Live with 30 players: taps scored by the server (right, near, far), the class map, small messages', async () => {
   reset();
-  const s = open(teacher, { mode: 'atlas', starter: 'atlas:eu:easy:flag:5:30', audience: 'open', lang: 'en' });
+  const s = await open(teacher, { mode: 'atlas', starter: 'atlas:eu:easy:flag:5:30', audience: 'open', lang: 'en' });
   const h = await hostSocket(s, teacher);
   const ps = [];
   for (let k = 0; k < 30; k++) ps.push(await player(s));
@@ -238,5 +238,5 @@ test('the landing offers both, with their own options; a form makes the right qu
   const sw = LS.get(w.json.sid);
   assert.equal(sw.items.length, 5); assert.ok(sw.items.every(it => it.wyr.startsWith('animals-') && it.secs === 10));
   // "Play the missed questions" makes no sense for a vote or a map
-  q.run('SELECT 1');
+  await qa.run('SELECT 1');
 });

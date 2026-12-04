@@ -52,7 +52,7 @@ export function cardRef(c) {
 }
 /** May a saved Flashcards set be read by the AI voice? Its owner is a grown-up who may host (never a student's or a
  *  child's own set, the game's private ones), still there and not banned. */
-export const voicedSet = s => { const owner = s && getUser(s.ownerId); return !!owner && !owner.banned && canHost(owner); };
+export const voicedSet = async s => { const owner = s && (await getUser(s.ownerId)); return !!owner && !owner.banned && (await canHost(owner)); };
 
 /**
  * The words to read for a card, or null (refused: the device's voice). game: the Flashcards game the request's token
@@ -60,14 +60,14 @@ export const voicedSet = s => { const owner = s && getUser(s.ownerId); return !!
  * opened by its id (a class code is a handout), as the play page opens it (routes/games.js setFor), but only a
  * grown-up's set is ever read here.
  */
-export function cardText(game, card) {
+export async function cardText(game, card) {
   const ref = cardRef(card);
   if (!game || game.slug !== SLUG || !ref) return null;
   let cards;
   if (ref.lib) cards = (libSet(ref.lib) || {}).c;
   else {
-    const s = gameSets.get(game.id, ref.set);
-    if (!s || !voicedSet(s)) return null;
+    const s = await gameSets.get(game.id, ref.set);
+    if (!s || !(await voicedSet(s))) return null;
     cards = s.items && s.items[0] && s.items[0].c;
   }
   const x = Array.isArray(cards) ? cards[ref.i] : null;

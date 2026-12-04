@@ -1,7 +1,7 @@
 // Sessions, passwords, guests and the kid-safe username rules. Reused from the starter, renamed and tightened.
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { q, uid, now, today, setting, tx, newFriendCode } from './db.js';
+import { uid, now, today, setting, newFriendCode, qa, txa } from './db.js';
 import { config } from './config.js';
 import { cleanName, cleanText } from './services/textfilter.js';
 import { tEn, tReq } from './i18n/index.js';
@@ -14,10 +14,10 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_COST);
 export const COOKIE = 'brb_session';
 // SESSION_SECRET, else one kept in the settings table (made on first boot). REQUIRE_SESSION_SECRET=1 forbids the fallback.
 if (!config.sessionSecret && config.requireSessionSecret) throw new Error('SESSION_SECRET is not set and REQUIRE_SESSION_SECRET=1: refusing to start. See scripts/export-session-secret.js to carry over the current one.');
-let SECRET = config.sessionSecret || setting('session_secret');
+let SECRET = config.sessionSecret || (await setting('session_secret'));
 /** Where the secret came from: 'env', 'database' or 'new' (just made and stored). */
 export const secretSource = config.sessionSecret ? 'env' : SECRET ? 'database' : 'new';
-if (!SECRET) { SECRET = crypto.randomBytes(32).toString('hex'); setting('session_secret', SECRET); }
+if (!SECRET) { SECRET = crypto.randomBytes(32).toString('hex'); await setting('session_secret', SECRET); }
 export const secret = () => SECRET;
 
 export const sign = v => crypto.createHmac('sha256', SECRET).update(String(v)).digest('base64url');
@@ -53,35 +53,37 @@ export const friendCode = () => newFriendCode();
 /** accountType: 'kid' (every player, guest and school account) or 'grownup' (a parent's account: docs/decisions.md
  *  "Paid plans"). Grown-ups get a friend code too, for connections with other grown-ups only (services/friends.js: a
  *  kid's code never finds a grown-up, and a grown-up's never finds a kid). */
-export function createUser({ username, password, displayName, role = 'player', isGuest = false, avatar, color, accountType = 'kid' }) {
+export async function createUser(
+  { username, password, displayName, role = 'player', isGuest = false, avatar, color, accountType = 'kid' }
+) {
   const id = uid(10);
   const hash = password ? bcrypt.hashSync(password, BCRYPT_COST) : null;
   const grownup = accountType === 'grownup' && !isGuest;
-  q.run('INSERT INTO users(id, username, display_name, password_hash, role, is_guest, avatar, color, friend_code, created_at, last_seen, account_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+  await qa.run('INSERT INTO users(id, username, display_name, password_hash, role, is_guest, avatar, color, friend_code, created_at, last_seen, account_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     id, username, displayName || username, hash, grownup ? 'player' : role, isGuest ? 1 : 0, avatar || (grownup ? GROWNUP_AVATAR : pick(AVATARS)), color || (grownup ? GROWNUP_COLOR : pick(COLORS)), friendCode(), now(), now(), grownup ? 'grownup' : 'kid');
-  return getUser(id);
+  return await getUser(id);
 }
 /** A grown-up account (users.account_type): it can play games, look after a family, build games and connect with other
  *  grown-ups, nothing else (server/routes/family.js). */
 export const isGrownup = u => !!u && !u.is_guest && u.account_type === 'grownup';
-export function createGuest() {
+export async function createGuest() {
   for (let i = 0; i < 40; i++) {
     const animal = pick(ANIMALS), n = Math.floor(100 + Math.random() * 900);
     const username = `${animal}${n}`;
-    if (q.get('SELECT 1 FROM users WHERE username=?', username)) continue;
-    return createUser({ username, displayName: `Guest ${animal}`, isGuest: true, avatar: AVATARS[ANIMALS.indexOf(animal)] || '🙂' });
+    if (await qa.get('SELECT 1 FROM users WHERE username=?', username)) continue;
+    return await createUser({ username, displayName: `Guest ${animal}`, isGuest: true, avatar: AVATARS[ANIMALS.indexOf(animal)] || '🙂' });
   }
   throw new Error('could not create guest');
 }
 /** Guest -> account upgrade: same user row, so saves, scores, likes and ratings all carry over. */
-export function upgradeGuest(userId, { username, password }) {
-  tx(() => {
-    q.run('UPDATE users SET username=?, display_name=?, password_hash=?, is_guest=0 WHERE id=? AND is_guest=1', username, username, bcrypt.hashSync(password, BCRYPT_COST), userId);
+export async function upgradeGuest(userId, { username, password }) {
+  await txa(async () => {
+    await qa.run('UPDATE users SET username=?, display_name=?, password_hash=?, is_guest=0 WHERE id=? AND is_guest=1', username, username, bcrypt.hashSync(password, BCRYPT_COST), userId);
   });
-  return getUser(userId);
+  return await getUser(userId);
 }
-export const getUser = id => (id ? q.get('SELECT * FROM users WHERE id=?', id) : null) || null;
-export const getUserByName = name => q.get('SELECT * FROM users WHERE username=? COLLATE NOCASE', String(name || '')) || null;
+export const getUser = async id => (id ? await qa.get('SELECT * FROM users WHERE id=?', id) : null) || null;
+export const getUserByName = async name => (await qa.get('SELECT * FROM users WHERE username=? COLLATE NOCASE', String(name || ''))) || null;
 /** The official account (its games are the launch games), and the names it had before: /u/<old name> redirects to it,
  *  and nobody can sign up with one. */
 export const OFFICIAL = 'OombaAcademy';
@@ -91,33 +93,33 @@ export const isOfficialOldName = name => OFFICIAL_OLD_NAMES.some(o => o.toLowerC
 /** A name nobody can sign up with: an official old name, or a deleted parent-made child's old name, reserved for a while
  *  (reserved_names; services/account-delete.js), so nobody can sign up as that child. Never used for profile
  *  redirects: a reserved name's /u/ page is the normal 404, so it tells nobody the name was a recently deleted account. */
-export const isRetiredName = name => isOfficialOldName(name)
-  || !!q.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', String(name || ''), now());
+export const isRetiredName = async name => isOfficialOldName(name)
+  || !!(await qa.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', String(name || ''), now()));
 // ---- A grown-up's own new username (routes/auth.js "Your name"; docs/decisions.md "Your name for grown-ups").
 // Who may is decided by the route (staff, the platform admin, grown-up accounts). Once every USERNAME_EVERY_DAYS; the old
 // name is kept from everyone else for USERNAME_HOLD_DAYS (reserved_names), so nobody can take it to pose as them.
 export const USERNAME_EVERY_DAYS = 7;
 export const USERNAME_HOLD_DAYS = 30;
 /** -> { ok: true, username } | { ok: false, code: 'same'|'chars'|'taken'|'tooSoon', error? (from the name rules) } */
-export function changeUsername(u, wanted, { cleanName, t } = {}) {
+export async function changeUsername(u, wanted, { cleanName, t } = {}) {
   const v = String(wanted || '').trim();
   if (!u || u.is_guest) return { ok: false, code: 'chars' };
   if (v === u.username) return { ok: false, code: 'same' };
   const n = cleanName(v, t, { realNames: true });
   if (!n.ok) return { ok: false, code: 'chars', error: n.error };
   // Only the letter case changing (RoxanaG -> roxanag) is their own name, not a taken one.
-  const other = q.get('SELECT id FROM users WHERE username=? COLLATE NOCASE', v);
-  if ((other && other.id !== u.id) || isRetiredName(v)) {
-    const ownHeld = q.get('SELECT 1 FROM audit_log WHERE action=? AND target=? AND details LIKE ?', 'user.username_change', u.id, `%"from":${JSON.stringify(v)}%`);
+  const other = await qa.get('SELECT id FROM users WHERE username=? COLLATE NOCASE', v);
+  if ((other && other.id !== u.id) || (await isRetiredName(v))) {
+    const ownHeld = await qa.get('SELECT 1 FROM audit_log WHERE action=? AND target=? AND details LIKE ?', 'user.username_change', u.id, `%"from":${JSON.stringify(v)}%`);
     if (other || !ownHeld) return { ok: false, code: 'taken' };
   }
-  const last = q.get('SELECT MAX(created_at) at FROM audit_log WHERE action=? AND target=?', 'user.username_change', u.id);
+  const last = await qa.get('SELECT MAX(created_at) at FROM audit_log WHERE action=? AND target=?', 'user.username_change', u.id);
   if (last && last.at && now() - last.at < USERNAME_EVERY_DAYS * 86400e3) return { ok: false, code: 'tooSoon' };
   const old = u.username;
-  q.run('UPDATE users SET username=?, display_name=CASE WHEN display_name=? THEN ? ELSE display_name END WHERE id=?', v, old, v, u.id);
-  if (old.toLowerCase() !== v.toLowerCase()) q.run('INSERT INTO reserved_names(name, until) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET until=excluded.until', old, now() + USERNAME_HOLD_DAYS * 86400e3);
-  q.run('DELETE FROM reserved_names WHERE name=?', v);
-  q.run('INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,?,?,?,?)', uid(), u.id, 'user.username_change', u.id, JSON.stringify({ from: old, to: v }), now());
+  await qa.run('UPDATE users SET username=?, display_name=CASE WHEN display_name=? THEN ? ELSE display_name END WHERE id=?', v, old, v, u.id);
+  if (old.toLowerCase() !== v.toLowerCase()) await qa.run('INSERT INTO reserved_names(name, until) VALUES (?,?) ON CONFLICT(name) DO UPDATE SET until=excluded.until', old, now() + USERNAME_HOLD_DAYS * 86400e3);
+  await qa.run('DELETE FROM reserved_names WHERE name=?', v);
+  await qa.run('INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,?,?,?,?)', uid(), u.id, 'user.username_change', u.id, JSON.stringify({ from: old, to: v }), now());
   return { ok: true, username: v };
 }
 export function verifyPassword(user, password) {
@@ -125,15 +127,15 @@ export function verifyPassword(user, password) {
   return !!(user && user.password_hash && ok);
 }
 /** signOutEverywhere: a changed password ends every session (off for the seed script's idempotent admin reset). */
-export function setPassword(userId, password, { signOutEverywhere = false } = {}) {
-  q.run('UPDATE users SET password_hash=?, password_short=0 WHERE id=?', bcrypt.hashSync(password, BCRYPT_COST), userId);
-  if (signOutEverywhere) endSessions(userId);
+export async function setPassword(userId, password, { signOutEverywhere = false } = {}) {
+  await qa.run('UPDATE users SET password_hash=?, password_short=0 WHERE id=?', bcrypt.hashSync(password, BCRYPT_COST), userId);
+  if (signOutEverywhere) await endSessions(userId);
 }
 /** At sign-in (the only time the password itself is known): staff and the platform admin whose password is shorter than
  *  STAFF_PASSWORD_MIN are asked to choose a longer one until they do (users.password_short, shown by views/layout.js). */
-export function notePasswordLength(u, password) {
-  const short = longPasswordKind(u) && String(password || '').length < STAFF_PASSWORD_MIN ? 1 : 0;
-  if (short !== (u.password_short || 0)) q.run('UPDATE users SET password_short=? WHERE id=?', short, u.id);
+export async function notePasswordLength(u, password) {
+  const short = (await longPasswordKind(u)) && String(password || '').length < STAFF_PASSWORD_MIN ? 1 : 0;
+  if (short !== (u.password_short || 0)) await qa.run('UPDATE users SET password_short=? WHERE id=?', short, u.id);
 }
 // The most common passwords: easy to guess, so not allowed.
 const COMMON = new Set(['123456', '1234567', '12345678', '123456789', '1234567890', '111111', '000000', '654321', '123123', '121212', '112233', 'password', 'password1', 'passw0rd', 'qwerty', 'qwerty123', 'qwertyuiop', 'abc123', 'abcdef', 'abcd1234', 'letmein', 'welcome', 'iloveyou', 'monkey', 'dragon', 'football', 'baseball', 'soccer', 'princess', 'sunshine', 'superman', 'batman', 'pokemon', 'minecraft', 'fortnite', 'roblox', 'secret', 'master', 'shadow', 'starwars', 'trustno1', 'hello1', 'hello123', 'computer', 'freedom', 'whatever', 'asdfgh', 'zxcvbn', 'aaaaaa', 'gaming', 'brbgaming', 'magiccup', 'magiccups', 'magic123', 'oomba123', 'oombaacademy', 'academy']);
@@ -182,14 +184,14 @@ export function isActivity(req) {
 }
 /** 'student' | 'staff' | 'grownup' | 'standard' (the rows of SESSION_RULES). Staff is the same test as
  *  services/schools.js isStaff, written out here because that module imports this one. */
-export function accountKind(u) {
+export async function accountKind(u) {
   if (!u || u.is_guest) return 'standard';
   if (u.account_type === 'grownup') return 'grownup';
-  if (u.role === 'admin' || q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id)) return 'staff';
+  if (u.role === 'admin' || (await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id))) return 'staff';
   return u.managed_school ? 'student' : 'standard';
 }
 /** School students' passwords are looked after by their teacher, and guests have none. */
-export const canChangePassword = u => !!u && !u.is_guest && accountKind(u) !== 'student';
+export const canChangePassword = async u => !!u && !u.is_guest && (await accountKind(u)) !== 'student';
 /** Staff and the platform admin can see children's data, and grown-ups look after a family, so their new passwords are
  *  longer. */
 export const STAFF_PASSWORD_MIN = 12;
@@ -217,7 +219,7 @@ function madeOfCommon(low) {
   return ok[low.length];
 }
 /** Accounts whose passwords must be at least STAFF_PASSWORD_MIN characters. */
-export const longPasswordKind = u => ['staff', 'grownup'].includes(accountKind(u));
+export const longPasswordKind = async u => ['staff', 'grownup'].includes(await accountKind(u));
 
 // The cookie outlives its session by a day, so a device that comes back to an ended sign-in (even the next morning) is
 // told so, and the next person to sign in there isn't sent to the last one's page.
@@ -225,7 +227,7 @@ const COOKIE_GRACE = 86400;
 /** How a sign-in happened, for the admin's user analytics (sign_ins.method). */
 export const SIGN_IN_METHODS = ['password', 'google', 'switch', 'signup'];
 /** A real account was used on this UTC day (user_days: "days active" and DAU / WAU / MAU on the admin pages). */
-export const noteActiveDay = (userId, t = now()) => q.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', userId, today(t));
+export const noteActiveDay = async (userId, t = now()) => await qa.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', userId, today(t));
 /** via: 'switch' for a sign-in a grown-up's Switch started (routes/family.js; req.sessionVia), else nothing. method: how
  *  they signed in (SIGN_IN_METHODS; default 'password'). Every real account's sign-in is noted for the admin's analytics
  *  (users.last_login_at, one sign_ins row with the method only: no IP, no browser); guests' never are. */
@@ -242,17 +244,22 @@ export const TEACHER_WAY_DAYS = 30;
 export const noteTeacherWay = res => setCookie(res, TEACHER_WAY, '1', TEACHER_WAY_DAYS * 86400);
 export const cameTeacherWay = req => parseCookies(req)[TEACHER_WAY] === '1';
 export function clearTeacherWay(req, res) { if (cameTeacherWay(req)) setCookie(res, TEACHER_WAY, '', 0); }
-export function startSession(res, userId, ua = '', { via = null, method = 'password', teacherWay = false } = {}) {
-  const id = uid(32); const t = now(); const u = getUser(userId); const { max } = SESSION_RULES[accountKind(u)];
+export async function startSession(
+  res,
+  userId,
+  ua = '',
+  { via = null, method = 'password', teacherWay = false } = {}
+) {
+  const id = uid(32); const t = now(); const u = await getUser(userId); const { max } = SESSION_RULES[await accountKind(u)];
   const first = !!u && !u.is_guest && !u.last_login_at;
-  q.run('INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active, via) VALUES (?,?,?,?,?,?,?)', id, userId, t, t + max, String(ua).slice(0, 200), t, via === 'switch' ? 'switch' : null);
+  await qa.run('INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active, via) VALUES (?,?,?,?,?,?,?)', id, userId, t, t + max, String(ua).slice(0, 200), t, via === 'switch' ? 'switch' : null);
   if (u && !u.is_guest) {
-    q.run('UPDATE users SET last_login_at=? WHERE id=?', t, userId);
-    q.run('INSERT INTO sign_ins(user_id, at, method) VALUES (?,?,?)', userId, t, via === 'switch' ? 'switch' : SIGN_IN_METHODS.includes(method) ? method : 'password');
-    noteActiveDay(userId, t);
+    await qa.run('UPDATE users SET last_login_at=? WHERE id=?', t, userId);
+    await qa.run('INSERT INTO sign_ins(user_id, at, method) VALUES (?,?,?)', userId, t, via === 'switch' ? 'switch' : SIGN_IN_METHODS.includes(method) ? method : 'password');
+    await noteActiveDay(userId, t);
   }
-  if (first) for (const fn of firstSignInListeners) { try { fn(getUser(userId), { teacherWay: !!teacherWay }); } catch { /* a welcome never blocks signing in */ } }
-  else if (u && !u.is_guest) for (const fn of signInListeners) { try { fn(getUser(userId)); } catch { /* nor here */ } }
+  if (first) for (const fn of firstSignInListeners) { try { await fn(await getUser(userId), { teacherWay: !!teacherWay }); } catch { /* a welcome never blocks signing in */ } }
+  else if (u && !u.is_guest) for (const fn of signInListeners) { try { await fn(await getUser(userId)); } catch { /* nor here */ } }
   setCookie(res, COOKIE, pack(id), Math.floor(max / 1000) + COOKIE_GRACE);
   return id;
 }
@@ -272,57 +279,57 @@ const endedListeners = [];
 /** fn({ sessionId }) after one session ended, or fn({ userId, except }) after all of a user's sessions (but except). */
 export function onSessionsEnded(fn) { endedListeners.push(fn); }
 function sessionsEnded(what) { for (const fn of endedListeners) { try { fn(what); } catch { /* a listener never stops a sign-out */ } } }
-export function endSession(req, res) {
+export async function endSession(req, res) {
   const id = unpack(parseCookies(req)[COOKIE]);
-  if (id) q.run('DELETE FROM sessions WHERE id=?', id);
+  if (id) await qa.run('DELETE FROM sessions WHERE id=?', id);
   setCookie(res, COOKIE, '', 0);
   if (id) sessionsEnded({ sessionId: id });
 }
 /** End someone's sessions on every device, or all but one (except: a session id). -> how many ended. They are marked
  *  ended rather than deleted, so a device that comes back to one still knows whose it was (see ENDED). */
-export function endSessions(userId, { except = null } = {}) {
+export async function endSessions(userId, { except = null } = {}) {
   const t = now();
-  const n = (except ? q.run('UPDATE sessions SET expires_at=? WHERE user_id=? AND expires_at>? AND id!=?', t, userId, t, except)
-    : q.run('UPDATE sessions SET expires_at=? WHERE user_id=? AND expires_at>?', t, userId, t)).changes;
+  const n = (except ? await qa.run('UPDATE sessions SET expires_at=? WHERE user_id=? AND expires_at>? AND id!=?', t, userId, t, except)
+    : await qa.run('UPDATE sessions SET expires_at=? WHERE user_id=? AND expires_at>?', t, userId, t)).changes;
   sessionsEnded({ userId, except });
   return n;
 }
 /** A session row and its user when the sign-in still counts: not ended, not past its idle limit or its maximum length,
  *  and the user is not banned. -> { s, u } or { s } (s: the row, if any). */
-function liveSession(id, t) {
-  const s = q.get('SELECT * FROM sessions WHERE id=?', id);
-  const u = s && s.expires_at > t ? getUser(s.user_id) : null;
-  const rule = u && SESSION_RULES[accountKind(u)];
+async function liveSession(id, t) {
+  const s = await qa.get('SELECT * FROM sessions WHERE id=?', id);
+  const u = s && s.expires_at > t ? await getUser(s.user_id) : null;
+  const rule = u && SESSION_RULES[await accountKind(u)];
   return u && !u.banned && !(rule.idle && t - (s.last_active || s.created_at) > rule.idle) && t - s.created_at <= rule.max ? { s, u } : { s };
 }
 /** The user signed in with a session id, by the same rules as every request (sessionMiddleware), or null. Read-only:
  *  it never ends a session or counts as activity (builder/live.js re-checks open streams with it). */
-export function sessionUser(id) { return id ? liveSession(id, now()).u || null : null; }
+export async function sessionUser(id) { return id ? (await liveSession(id, now())).u || null : null; }
 /** The sign-in a request's cookie names, by the same rules as every request. Read-only (no cookie, no activity):
  *  sessionMiddleware uses it, and so does the live speech to text socket (services/stt-live.js), which has no response
  *  to set cookies on. -> { id, s, u }: the session id (null without a valid cookie), its row, and the user if it counts. */
-export function userFromRequest(req, t = now()) {
+export async function userFromRequest(req, t = now()) {
   const id = unpack(parseCookies(req)[COOKIE]);
-  return id ? { id, ...liveSession(id, t) } : { id: null, s: null, u: null };
+  return id ? { id, ...(await liveSession(id, t)) } : { id: null, s: null, u: null };
 }
 let lastSweep = 0;
-export function sessionMiddleware(req, res, next) {
+export async function sessionMiddleware(req, res, next) {
   const t = now();
   // Ended sessions are kept a day (as long as their cookie), then swept.
-  if (t - lastSweep > 3600e3) { lastSweep = t; q.run('DELETE FROM sessions WHERE expires_at<?', t - COOKIE_GRACE * 1000); }
+  if (t - lastSweep > 3600e3) { lastSweep = t; await qa.run('DELETE FROM sessions WHERE expires_at<?', t - COOKIE_GRACE * 1000); }
   req.user = null; req.sessionId = null; req.sessionEnded = false; req.endedDevice = null; req.sessionVia = null; req.madeCardOk = false;
-  const { id, s, u } = userFromRequest(req, t);
+  const { id, s, u } = await userFromRequest(req, t);
   if (id) {
     if (u) {
       req.user = u; req.sessionId = id; req.sessionVia = s.via || null; req.madeCardOk = !!s.made_card_ok;
-      if (t - s.last_active > ACTIVITY_EVERY && isActivity(req)) q.run('UPDATE sessions SET last_active=? WHERE id=?', t, id);
+      if (t - s.last_active > ACTIVITY_EVERY && isActivity(req)) await qa.run('UPDATE sessions SET last_active=? WHERE id=?', t, id);
       if (t - u.last_seen > 60e3) {
-        q.run('UPDATE users SET last_seen=? WHERE id=?', t, u.id);
-        if (!u.is_guest && today(t) !== today(u.last_seen)) noteActiveDay(u.id, t);   // the first visit of a UTC day
+        await qa.run('UPDATE users SET last_seen=? WHERE id=?', t, u.id);
+        if (!u.is_guest && today(t) !== today(u.last_seen)) await noteActiveDay(u.id, t);   // the first visit of a UTC day
       }
     } else {
       // Timed out, or ended from another device: signed out from here on, and pages can say so (once: the cookie goes).
-      if (s) q.run('DELETE FROM sessions WHERE id=?', id);
+      if (s) await qa.run('DELETE FROM sessions WHERE id=?', id);
       setCookie(res, COOKIE, '', 0);
       req.sessionEnded = true; req.endedUser = s ? s.user_id : '-';
       // (a class's shared-device sign-in, services/homeroom-signin.js: which class, so its desk can go back to /hr)

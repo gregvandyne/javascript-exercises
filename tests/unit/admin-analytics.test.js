@@ -6,7 +6,15 @@ import './_setup.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.BRB_SNAPSHOTS = '0';
-const { q, db, uid, now, today, MIGRATIONS } = await import('../../server/db.js');
+const {
+  db,
+  uid,
+  now,
+  today,
+  MIGRATIONS,
+  qa,
+  txa
+} = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const AA = await import('../../server/services/admin-analytics.js');
@@ -17,106 +25,106 @@ const { createApp } = await import('../../server/app.js');
 
 const DAY = 86400e3;
 let n = 0;
-const mk = (p = 'An', o = {}) => auth.createUser({ username: `${p}${++n}`, ...o });
-const admin = mk('Boss', { role: 'admin', password: 'secret123' });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const mk = async (p = 'An', o = {}) => await auth.createUser({ username: `${p}${++n}`, ...o });
+const admin = await mk('Boss', { role: 'admin', password: 'secret123' });
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const fakeRes = { append() {} };
 const dayOf = t => today(t);
-const addPlay = (userId, gameId, t = now(), seconds = 30) => q.run('INSERT INTO plays(id, game_id, user_id, started_at, ended_at, seconds) VALUES (?,?,?,?,?,?)', uid(12), gameId, userId, t, t + seconds * 1000, seconds);
-const addTurns = (userId, day, turns) => q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', userId, day, turns);
-const row = (f, id) => AA.listUsers(AA.cleanFilters(f), { perPage: 5000 }).rows.find(r => r.id === id);
+const addPlay = async (userId, gameId, t = now(), seconds = 30) => await qa.run('INSERT INTO plays(id, game_id, user_id, started_at, ended_at, seconds) VALUES (?,?,?,?,?,?)', uid(12), gameId, userId, t, t + seconds * 1000, seconds);
+const addTurns = async (userId, day, turns) => await qa.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', userId, day, turns);
+const row = async (f, id) => (await AA.listUsers(AA.cleanFilters(f), { perPage: 5000 })).rows.find(r => r.id === id);
 const course = C.getCourse('cs-quest');
 const gameStep = C.steps(course, '1b').find(s => s.game), plainStep = C.steps(course, '1b').find(s => !s.game);
 
 let server, base;
 before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
-const req = (path, { user } = {}) => fetch(base + path, { redirect: 'manual', headers: user ? { cookie: cookieFor(user.id) } : {} });
+const req = async (path, { user } = {}) => fetch(base + path, { redirect: 'manual', headers: user ? { cookie: await cookieFor(user.id) } : {} });
 
 // ---------------------------------------------------------------- where the numbers come from
-test('last login: every real sign-in is noted with how (never the IP or browser); guests never are', () => {
-  const u = mk('Login');
+test('last login: every real sign-in is noted with how (never the IP or browser); guests never are', async () => {
+  const u = await mk('Login');
   assert.equal(u.last_login_at, 0, 'a new account has not signed in');
   const t0 = now();
-  auth.startSession(fakeRes, u.id, 'Mozilla/5.0 secret-ua', { method: 'google' });
-  const got = auth.getUser(u.id);
+  await auth.startSession(fakeRes, u.id, 'Mozilla/5.0 secret-ua', { method: 'google' });
+  const got = await auth.getUser(u.id);
   assert.ok(got.last_login_at >= t0);
-  const s = q.all('SELECT * FROM sign_ins WHERE user_id=?', u.id);
+  const s = await qa.all('SELECT * FROM sign_ins WHERE user_id=?', u.id);
   assert.equal(s.length, 1); assert.equal(s[0].method, 'google');
   assert.deepEqual(Object.keys(s[0]).sort(), ['at', 'method', 'user_id'], 'no IP, no browser');
-  auth.startSession(fakeRes, u.id, '', { via: 'switch' });
-  assert.equal(q.get('SELECT method FROM sign_ins WHERE user_id=? ORDER BY at DESC, rowid DESC LIMIT 1', u.id).method, 'switch');
-  assert.ok(q.get('SELECT 1 FROM user_days WHERE user_id=? AND day=?', u.id, today()), 'signing in is a day of use');
+  await auth.startSession(fakeRes, u.id, '', { via: 'switch' });
+  assert.equal((await qa.get('SELECT method FROM sign_ins WHERE user_id=? ORDER BY at DESC, rowid DESC LIMIT 1', u.id)).method, 'switch');
+  assert.ok(await qa.get('SELECT 1 FROM user_days WHERE user_id=? AND day=?', u.id, today()), 'signing in is a day of use');
   // Sessions are deleted at sign-out; the last login stays.
-  q.run('DELETE FROM sessions WHERE user_id=?', u.id);
-  assert.ok(row({}, u.id).last_login_at >= t0);
-  const guest = auth.createGuest(); auth.startSession(fakeRes, guest.id);
-  assert.equal(auth.getUser(guest.id).last_login_at, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', guest.id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', guest.id).n, 0);
+  await qa.run('DELETE FROM sessions WHERE user_id=?', u.id);
+  assert.ok((await row({}, u.id)).last_login_at >= t0);
+  const guest = await auth.createGuest(); await auth.startSession(fakeRes, guest.id);
+  assert.equal((await auth.getUser(guest.id)).last_login_at, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', guest.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', guest.id)).n, 0);
 });
 
 test('days active: the first signed-in request of a UTC day counts the day (once)', async () => {
-  const u = mk('Days', { password: 'secret123' });
-  const cookie = cookieFor(u.id);
-  q.run('DELETE FROM user_days WHERE user_id=?', u.id);
-  q.run('UPDATE users SET last_seen=? WHERE id=?', now() - 2 * DAY, u.id);
+  const u = await mk('Days', { password: 'secret123' });
+  const cookie = await cookieFor(u.id);
+  await qa.run('DELETE FROM user_days WHERE user_id=?', u.id);
+  await qa.run('UPDATE users SET last_seen=? WHERE id=?', now() - 2 * DAY, u.id);
   await fetch(base + '/me', { headers: { cookie }, redirect: 'manual' });
   await fetch(base + '/me', { headers: { cookie }, redirect: 'manual' });
-  assert.deepEqual(q.all('SELECT day FROM user_days WHERE user_id=?', u.id).map(r => r.day), [today()]);
+  assert.deepEqual((await qa.all('SELECT day FROM user_days WHERE user_id=?', u.id)).map(r => r.day), [today()]);
   // Days in the last 30 count; older ones don't.
-  for (const d of [1, 5, 29, 30, 45]) auth.noteActiveDay(u.id, now() - d * DAY);
-  assert.equal(row({}, u.id).days30, 4, 'today, 1, 5 and 29 days ago');
-  assert.equal(AA.userAnalytics(u.id).totals.days30, 4);
+  for (const d of [1, 5, 29, 30, 45]) await auth.noteActiveDay(u.id, now() - d * DAY);
+  assert.equal((await row({}, u.id)).days30, 4, 'today, 1, 5 and 29 days ago');
+  assert.equal((await AA.userAnalytics(u.id)).totals.days30, 4);
 });
 
-test('the migration backfills last login, sign-ins and days active from what is stored', () => {
-  const u = mk('Back'); const made = mk('BackMade');
+test('the migration backfills last login, sign-ins and days active from what is stored', async () => {
+  const u = await mk('Back'); const made = await mk('BackMade');
   const t = now() - 3 * DAY;
-  q.run("INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active, via) VALUES (?,?,?,?,'',?,NULL)", uid(32), u.id, t, t + 10 * DAY, t + DAY);
-  addTurns(u.id, dayOf(t - 5 * DAY), 2);
-  q.run("UPDATE users SET made_by='someone', last_login_at=0 WHERE id=?", made.id);
-  q.run('UPDATE users SET last_login_at=0 WHERE id=?', u.id);
-  for (const id of [u.id, made.id]) { q.run('DELETE FROM user_days WHERE user_id=?', id); q.run('DELETE FROM sign_ins WHERE user_id=?', id); }
+  await qa.run("INSERT INTO sessions(id, user_id, created_at, expires_at, ua, last_active, via) VALUES (?,?,?,?,'',?,NULL)", uid(32), u.id, t, t + 10 * DAY, t + DAY);
+  await addTurns(u.id, dayOf(t - 5 * DAY), 2);
+  await qa.run("UPDATE users SET made_by='someone', last_login_at=0 WHERE id=?", made.id);
+  await qa.run('UPDATE users SET last_login_at=0 WHERE id=?', u.id);
+  for (const id of [u.id, made.id]) { await qa.run('DELETE FROM user_days WHERE user_id=?', id); await qa.run('DELETE FROM sign_ins WHERE user_id=?', id); }
   const [, sql] = MIGRATIONS.find(m => m[0] === '0056_user_analytics');
   db.exec(sql.replace(/ALTER TABLE users ADD COLUMN last_login_at[^;]*;/, ''));
-  assert.equal(auth.getUser(u.id).last_login_at, t, 'from the newest stored session');
-  assert.equal(auth.getUser(made.id).last_login_at, 0, 'an account a grown-up made that never signed in');
-  assert.equal(q.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id).n, 1);
-  const days = q.all('SELECT day FROM user_days WHERE user_id=? ORDER BY day', u.id).map(r => r.day);
+  assert.equal((await auth.getUser(u.id)).last_login_at, t, 'from the newest stored session');
+  assert.equal((await auth.getUser(made.id)).last_login_at, 0, 'an account a grown-up made that never signed in');
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id)).n, 1);
+  const days = (await qa.all('SELECT day FROM user_days WHERE user_id=? ORDER BY day', u.id)).map(r => r.day);
   for (const d of [dayOf(t - 5 * DAY), dayOf(t), dayOf(t + DAY)]) assert.ok(days.includes(d), d);
-  assert.equal(row({}, made.id).never_active, true);
+  assert.equal((await row({}, made.id)).never_active, true);
 });
 
-test('each metric on seeded data: plays and distinct games, builds, Builder messages, course steps, live games, popularity', () => {
-  const p = mk('Metric'); const other = mk('MetricMaker');
-  const g1 = games.createGame(other.id, { title: 'One' }), g2 = games.createGame(other.id, { title: 'Two' });
-  addPlay(p.id, g1.id); addPlay(p.id, g1.id); addPlay(p.id, g2.id, now() - 2 * DAY, 120);
-  const mine = games.createGame(p.id, { title: 'Mine' }), mine2 = games.createGame(p.id, { title: 'Mine too' }), gone = games.createGame(p.id, { title: 'Gone' });
-  const v = games.addVersion(mine.id, '<title>x</title>');
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, published_at=?, plays=41 WHERE id=?", v.id, now(), mine.id);
-  q.run('UPDATE games SET plays=1 WHERE id=?', mine2.id);
-  q.run("UPDATE games SET status='deleted', plays=500 WHERE id=?", gone.id);
-  addTurns(p.id, today(), 3); addTurns(p.id, dayOf(now() - 40 * DAY), 2);
+test('each metric on seeded data: plays and distinct games, builds, Builder messages, course steps, live games, popularity', async () => {
+  const p = await mk('Metric'); const other = await mk('MetricMaker');
+  const g1 = await games.createGame(other.id, { title: 'One' }), g2 = await games.createGame(other.id, { title: 'Two' });
+  await addPlay(p.id, g1.id); await addPlay(p.id, g1.id); await addPlay(p.id, g2.id, now() - 2 * DAY, 120);
+  const mine = await games.createGame(p.id, { title: 'Mine' }), mine2 = await games.createGame(p.id, { title: 'Mine too' }), gone = await games.createGame(p.id, { title: 'Gone' });
+  const v = await games.addVersion(mine.id, '<title>x</title>');
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, published_at=?, plays=41 WHERE id=?", v.id, now(), mine.id);
+  await qa.run('UPDATE games SET plays=1 WHERE id=?', mine2.id);
+  await qa.run("UPDATE games SET status='deleted', plays=500 WHERE id=?", gone.id);
+  await addTurns(p.id, today(), 3); await addTurns(p.id, dayOf(now() - 40 * DAY), 2);
   // Course steps: a step without a game is done when read and checked; a step with a game only once the game is won.
-  const ins = (step, completed) => q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', p.id, 'cs-quest', step, '1b', now(), now(), 3, now(), completed);
-  ins(plainStep.key, null); ins(gameStep.key, null);
-  q.run("INSERT INTO course_progress(user_id, course, step, band, read_at) VALUES (?, 'cs-quest', '1b-9.9', '1b', ?)", p.id, now());
+  const ins = async (step, completed) => await qa.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,?,?,?)', p.id, 'cs-quest', step, '1b', now(), now(), 3, now(), completed);
+  await ins(plainStep.key, null); await ins(gameStep.key, null);
+  await qa.run("INSERT INTO course_progress(user_id, course, step, band, read_at) VALUES (?, 'cs-quest', '1b-9.9', '1b', ?)", p.id, now());
   const runId = uid(10);
-  q.run("INSERT INTO live_runs(id, host_id, audience, mode, title, started_at, ended_at) VALUES (?,?, 'class', 'quiz', 'Fractions', ?, ?)", runId, other.id, now(), now());
-  q.run('INSERT INTO live_run_scores(run_id, user_id, score) VALUES (?,?,10)', runId, p.id);
-  let r = row({}, p.id);
+  await qa.run("INSERT INTO live_runs(id, host_id, audience, mode, title, started_at, ended_at) VALUES (?,?, 'class', 'quiz', 'Fractions', ?, ?)", runId, other.id, now(), now());
+  await qa.run('INSERT INTO live_run_scores(run_id, user_id, score) VALUES (?,?,10)', runId, p.id);
+  let r = await row({}, p.id);
   assert.equal(r.plays, 3); assert.equal(r.distinct_games, 2);
   assert.equal(r.games_made, 2, 'deleted games do not count'); assert.equal(r.games_public, 1);
   assert.equal(r.plays_of_games, 42);
   assert.equal(r.ai_messages, 5);
   assert.equal(r.course_steps, 1, 'the game step is not done until its game is won');
   assert.equal(r.live_joined, 1);
-  q.run('UPDATE course_progress SET completed_at=? WHERE user_id=? AND step=?', now(), p.id, gameStep.key);
-  r = row({}, p.id);
+  await qa.run('UPDATE course_progress SET completed_at=? WHERE user_id=? AND step=?', now(), p.id, gameStep.key);
+  r = await row({}, p.id);
   assert.equal(r.course_steps, 2);
   // The same numbers on the detail.
-  const a = AA.userAnalytics(p.id);
+  const a = await AA.userAnalytics(p.id);
   assert.equal(a.totals.plays, 3); assert.equal(a.totals.distinctGames, 2); assert.equal(a.totals.minutes, 3);
   assert.equal(a.totals.built, 2); assert.equal(a.totals.public, 1); assert.equal(a.totals.ai, 5); assert.equal(a.totals.ai30, 3);
   assert.equal(a.totals.courseSteps, 2); assert.equal(a.totals.liveJoined, 1); assert.equal(a.totals.playsOfGames, 42);
@@ -127,22 +135,22 @@ test('each metric on seeded data: plays and distinct games, builds, Builder mess
   const kinds = new Set(a.timeline.map(e => e.kind));
   for (const k of ['joined', 'built', 'published', 'played', 'ai', 'course', 'live']) assert.ok(kinds.has(k), k);
   assert.ok(a.timeline.every((e, i) => i === 0 || a.timeline[i - 1].at >= e.at), 'newest first');
-  const host = AA.userAnalytics(other.id);
+  const host = await AA.userAnalytics(other.id);
   assert.equal(host.totals.liveHosted, 1); assert.equal(host.totals.playsOfGames, 0);
 });
 
 // ---------------------------------------------------------------- the table: sorting, filters, paging
-test('every column sorts both ways; filters for type, active, never active, joined range and search; paging', () => {
+test('every column sorts both ways; filters for type, active, never active, joined range and search; paging', async () => {
   const t = now();
-  const fresh = mk('SortFresh'), old = mk('SortOld'), idle = mk('SortIdle'), never = mk('SortNever'), grown = mk('SortGrown', { accountType: 'grownup' });
-  q.run('UPDATE users SET created_at=?, last_seen=?, last_login_at=? WHERE id=?', t - 100 * DAY, t - 3 * DAY, t - 3 * DAY, old.id);
-  q.run('UPDATE users SET created_at=?, last_seen=?, last_login_at=? WHERE id=?', t - 200 * DAY, t - 60 * DAY, t - 60 * DAY, idle.id);
-  q.run('UPDATE users SET created_at=? WHERE id=?', Date.parse('2026-01-15T10:00:00Z'), never.id);
-  q.run("UPDATE users SET made_by='x' WHERE id=?", never.id);
-  auth.startSession(fakeRes, fresh.id);
+  const fresh = await mk('SortFresh'), old = await mk('SortOld'), idle = await mk('SortIdle'), never = await mk('SortNever'), grown = await mk('SortGrown', { accountType: 'grownup' });
+  await qa.run('UPDATE users SET created_at=?, last_seen=?, last_login_at=? WHERE id=?', t - 100 * DAY, t - 3 * DAY, t - 3 * DAY, old.id);
+  await qa.run('UPDATE users SET created_at=?, last_seen=?, last_login_at=? WHERE id=?', t - 200 * DAY, t - 60 * DAY, t - 60 * DAY, idle.id);
+  await qa.run('UPDATE users SET created_at=? WHERE id=?', Date.parse('2026-01-15T10:00:00Z'), never.id);
+  await qa.run("UPDATE users SET made_by='x' WHERE id=?", never.id);
+  await auth.startSession(fakeRes, fresh.id);
   for (const [k] of Object.entries(AA.SORTS)) {
     for (const dir of ['asc', 'desc']) {
-      const rows = AA.listUsers(AA.cleanFilters({ sort: k, dir }), { perPage: 5000 }).rows;
+      const rows = (await AA.listUsers(AA.cleanFilters({ sort: k, dir }), { perPage: 5000 })).rows;
       assert.ok(rows.length > 5, k);
       const col = { name: 'username', type: 'type', joined: 'created_at', login: 'last_login_at', active: 'active_sort', days: 'days30', plays: 'plays', distinct: 'distinct_games', built: 'games_made', public: 'games_public', ai: 'ai_messages', courses: 'course_steps', live: 'live_joined', popularity: 'plays_of_games', status: 'banned' }[k];
       const val = r => (k === 'name' ? r.username.toLowerCase() : typeof r[col] === 'boolean' ? +r[col] : r[col]);
@@ -152,28 +160,28 @@ test('every column sorts both ways; filters for type, active, never active, join
       }
     }
   }
-  const ids = f => AA.listUsers(AA.cleanFilters(f), { perPage: 5000 }).rows.map(r => r.id);
-  assert.ok(ids({ active: '1d' }).includes(fresh.id)); assert.ok(!ids({ active: '1d' }).includes(old.id));
-  assert.ok(ids({ active: '7d' }).includes(old.id)); assert.ok(!ids({ active: '30d' }).includes(idle.id));
-  assert.ok(ids({ active: 'idle' }).includes(idle.id)); assert.ok(!ids({ active: 'idle' }).includes(fresh.id));
-  assert.ok(ids({ active: 'never' }).includes(never.id)); assert.ok(!ids({ active: 'never' }).includes(fresh.id));
-  assert.ok(!ids({ active: '1d' }).includes(never.id), 'made today by someone else, never used: not active');
-  assert.ok(ids({ type: 'grownup' }).includes(grown.id)); assert.ok(!ids({ type: 'grownup' }).includes(fresh.id));
-  assert.deepEqual(ids({ from: '2026-01-15', to: '2026-01-15' }).filter(id => id === never.id), [never.id], 'joined range is inclusive (UTC days)');
-  assert.ok(!ids({ from: '2026-01-16' }).includes(never.id)); assert.ok(!ids({ to: '2026-01-14' }).includes(never.id));
-  assert.ok(ids({ joined: '30d' }).includes(fresh.id)); assert.ok(!ids({ joined: '30d' }).includes(old.id));
-  assert.deepEqual(ids({ q: 'SortIdle' }), [idle.id]);
-  assert.equal(AA.listUsers(AA.cleanFilters({ q: '_' })).total, 0, 'LIKE wildcards are literal');
+  const ids = async f => (await AA.listUsers(AA.cleanFilters(f), { perPage: 5000 })).rows.map(r => r.id);
+  assert.ok((await ids({ active: '1d' })).includes(fresh.id)); assert.ok(!(await ids({ active: '1d' })).includes(old.id));
+  assert.ok((await ids({ active: '7d' })).includes(old.id)); assert.ok(!(await ids({ active: '30d' })).includes(idle.id));
+  assert.ok((await ids({ active: 'idle' })).includes(idle.id)); assert.ok(!(await ids({ active: 'idle' })).includes(fresh.id));
+  assert.ok((await ids({ active: 'never' })).includes(never.id)); assert.ok(!(await ids({ active: 'never' })).includes(fresh.id));
+  assert.ok(!(await ids({ active: '1d' })).includes(never.id), 'made today by someone else, never used: not active');
+  assert.ok((await ids({ type: 'grownup' })).includes(grown.id)); assert.ok(!(await ids({ type: 'grownup' })).includes(fresh.id));
+  assert.deepEqual((await ids({ from: '2026-01-15', to: '2026-01-15' })).filter(id => id === never.id), [never.id], 'joined range is inclusive (UTC days)');
+  assert.ok(!(await ids({ from: '2026-01-16' })).includes(never.id)); assert.ok(!(await ids({ to: '2026-01-14' })).includes(never.id));
+  assert.ok((await ids({ joined: '30d' })).includes(fresh.id)); assert.ok(!(await ids({ joined: '30d' })).includes(old.id));
+  assert.deepEqual(await ids({ q: 'SortIdle' }), [idle.id]);
+  assert.equal((await AA.listUsers(AA.cleanFilters({ q: '_' }))).total, 0, 'LIKE wildcards are literal');
   // Guests, the team account and removed accounts are never listed.
-  const guest = auth.createGuest(); const all = ids({});
-  assert.ok(!all.includes(guest.id)); assert.ok(!AA.listUsers(AA.DEFAULTS, { perPage: 5000 }).rows.some(r => r.username === auth.OFFICIAL));
-  const tomb = mk('Tomb'); q.run("UPDATE users SET username=?, banned=1, password_hash=NULL WHERE id=?", `deleted_${tomb.id}`, tomb.id);
-  assert.ok(!ids({}).includes(tomb.id));
+  const guest = await auth.createGuest(); const all = await ids({});
+  assert.ok(!all.includes(guest.id)); assert.ok(!(await AA.listUsers(AA.DEFAULTS, { perPage: 5000 })).rows.some(r => r.username === auth.OFFICIAL));
+  const tomb = await mk('Tomb'); await qa.run("UPDATE users SET username=?, banned=1, password_hash=NULL WHERE id=?", `deleted_${tomb.id}`, tomb.id);
+  assert.ok(!(await ids({})).includes(tomb.id));
   // Paging: pages don't overlap and cover everything.
-  const p1 = AA.listUsers(AA.cleanFilters({ sort: 'name', dir: 'asc' }), { perPage: 3 }), p2 = AA.listUsers(AA.cleanFilters({ sort: 'name', dir: 'asc', page: 2 }), { perPage: 3 });
+  const p1 = await AA.listUsers(AA.cleanFilters({ sort: 'name', dir: 'asc' }), { perPage: 3 }), p2 = await AA.listUsers(AA.cleanFilters({ sort: 'name', dir: 'asc', page: 2 }), { perPage: 3 });
   assert.equal(p1.rows.length, 3); assert.equal(p2.page, 2); assert.ok(p1.pages > 2);
   assert.ok(!p2.rows.some(r => p1.rows.some(x => x.id === r.id)));
-  assert.equal(AA.listUsers(AA.cleanFilters({ page: 99999 }), { perPage: 3 }).page, p1.pages, 'a page past the end shows the last one');
+  assert.equal((await AA.listUsers(AA.cleanFilters({ page: 99999 }), { perPage: 3 })).page, p1.pages, 'a page past the end shows the last one');
   // Unknown values fall back to the defaults.
   assert.deepEqual(AA.cleanFilters({ sort: 'password_hash', dir: 'x', active: 'evil', joined: '1;DROP', from: '2026-13-99', type: 'root' }), { ...AA.DEFAULTS });
   // No secrets in rows.
@@ -187,23 +195,23 @@ test('quick views and the old New users tab', () => {
 });
 
 // ---------------------------------------------------------------- DAU / WAU / MAU
-test('DAU / WAU / MAU, new vs returning, active per day and the most active people', () => {
+test('DAU / WAU / MAU, new vs returning, active per day and the most active people', async () => {
   const at = now() + 2000 * DAY;   // a day in the future, so only these rows count
-  const newbie = mk('Dau'), regular = mk('Dau'), monthly = mk('Dau'), lapsed = mk('Dau'), guest = auth.createGuest();
-  q.run('UPDATE users SET created_at=? WHERE id=?', at - 2 * DAY, newbie.id);
-  for (const id of [regular.id, monthly.id, lapsed.id]) q.run('UPDATE users SET created_at=? WHERE id=?', at - 300 * DAY, id);
-  const on = (u, d) => q.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', u.id, today(at - d * DAY));
-  on(newbie, 0); on(newbie, 1); for (const d of [0, 1, 2, 3, 8, 9]) on(regular, d); on(monthly, 20); on(lapsed, 40);
-  q.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', guest.id, today(at));
-  const a = AA.activeCounts(at);
+  const newbie = await mk('Dau'), regular = await mk('Dau'), monthly = await mk('Dau'), lapsed = await mk('Dau'), guest = await auth.createGuest();
+  await qa.run('UPDATE users SET created_at=? WHERE id=?', at - 2 * DAY, newbie.id);
+  for (const id of [regular.id, monthly.id, lapsed.id]) await qa.run('UPDATE users SET created_at=? WHERE id=?', at - 300 * DAY, id);
+  const on = async (u, d) => await qa.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', u.id, today(at - d * DAY));
+  await on(newbie, 0); await on(newbie, 1); for (const d of [0, 1, 2, 3, 8, 9]) await on(regular, d); await on(monthly, 20); await on(lapsed, 40);
+  await qa.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', guest.id, today(at));
+  const a = await AA.activeCounts(at);
   assert.equal(a.dau, 2); assert.equal(a.wau, 2); assert.equal(a.mau, 3);
   assert.equal(a.newThisWeek, 1); assert.equal(a.returningThisWeek, 1);
   assert.equal(a.wauBefore, 1, 'the week before: the regular');
   assert.equal(a.stickiness, 67);
-  const per = AA.activeByDay(30, at);
+  const per = await AA.activeByDay(30, at);
   assert.equal(per.length, 30); assert.equal(per.at(-1).active, 2); assert.equal(per.at(-4).active, 1); assert.equal(per.at(-5).active, 0);
-  addPlay(regular.id, games.createGame(newbie.id, { title: 'P' }).id, at - DAY);
-  const busy = AA.mostActive(7, 10, at);
+  await addPlay(regular.id, (await games.createGame(newbie.id, { title: 'P' })).id, at - DAY);
+  const busy = await AA.mostActive(7, 10, at);
   assert.deepEqual(busy.map(b => b.id), [regular.id, newbie.id]);
   assert.equal(busy[0].days, 4); assert.equal(busy[0].plays, 1);
 });
@@ -211,11 +219,11 @@ test('DAU / WAU / MAU, new vs returning, active per day and the most active peop
 // ---------------------------------------------------------------- pages, CSV and admin-only
 test('All users, a person\'s Activity and Stats render for the admin, are 404 for everyone else and show no secrets', async () => {
   resetLimits();
-  const kid = mk('PgKid', { password: 'secret123' }), grown = mk('PgGrown', { accountType: 'grownup', password: 'secret123' });
-  const boss = mk('PgBoss', { role: 'admin' }); const school = S.createSchool(boss, { name: 'Pg School' }).school;
-  const teacher = S.createSchoolAccount(boss, school.id, { rosterName: 'Pg Teacher', role: 'teacher' }).user;
-  const target = mk('PgTarget'); q.run("UPDATE users SET display_name='=HYPERLINK(\"x\")' WHERE id=?", target.id);
-  addTurns(target.id, today(), 4);
+  const kid = await mk('PgKid', { password: 'secret123' }), grown = await mk('PgGrown', { accountType: 'grownup', password: 'secret123' });
+  const boss = await mk('PgBoss', { role: 'admin' }); const school = (await S.createSchool(boss, { name: 'Pg School' })).school;
+  const teacher = (await S.createSchoolAccount(boss, school.id, { rosterName: 'Pg Teacher', role: 'teacher' })).user;
+  const target = await mk('PgTarget'); await qa.run("UPDATE users SET display_name='=HYPERLINK(\"x\")' WHERE id=?", target.id);
+  await addTurns(target.id, today(), 4);
   const paths = ['/admin?tab=people', '/admin?tab=people&sort=ai&dir=asc&active=7d', '/admin?tab=newusers&range=all', `/admin?tab=users&username=${target.username}`, '/admin/stats', '/admin/users.csv', '/admin/new-users.csv'];
   for (const user of [kid, grown, teacher, null]) {
     for (const path of paths) assert.equal((await req(path, { user })).status, 404, `${path} as ${user ? user.username : 'nobody'}`);
@@ -241,40 +249,42 @@ test('All users, a person\'s Activity and Stats render for the admin, are 404 fo
   assert.match(line, /'=HYPERLINK/, 'a formula is never run');
   assert.equal(line.split(',')[head.split(',').indexOf('ai_builder_messages')], '4');
   assert.doesNotMatch(csv, /\$2[aby]\$/);
-  assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='admin.export_users' AND details LIKE ?", `%${target.username}%`));
+  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='admin.export_users' AND details LIKE ?", `%${target.username}%`));
 });
 
 test('deleting an account removes its sign-ins and active days', async () => {
   const { deleteAccount } = await import('../../server/services/account-delete.js');
-  const u = mk('Del', { password: 'secret123' }); auth.startSession(fakeRes, u.id);
-  assert.ok(q.get('SELECT 1 FROM sign_ins WHERE user_id=?', u.id));
-  assert.equal(deleteAccount(u.id, null, { by: 'admin', parentMade: false }).ok, true);
-  assert.equal(q.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id).n, 0);
-  assert.equal(q.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id).n, 0);
+  const u = await mk('Del', { password: 'secret123' }); await auth.startSession(fakeRes, u.id);
+  assert.ok(await qa.get('SELECT 1 FROM sign_ins WHERE user_id=?', u.id));
+  assert.equal((await deleteAccount(u.id, null, { by: 'admin', parentMade: false })).ok, true);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id)).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id)).n, 0);
 });
 
-test('retention: sign-ins and active days older than 400 days go', () => {
-  const u = mk('Old'); const at = now();
-  q.run('INSERT INTO sign_ins(user_id, at, method) VALUES (?,?,?)', u.id, at - 401 * DAY, 'password');
-  q.run('INSERT INTO sign_ins(user_id, at, method) VALUES (?,?,?)', u.id, at - 10 * DAY, 'password');
-  auth.noteActiveDay(u.id, at - 401 * DAY); auth.noteActiveDay(u.id, at - 10 * DAY);
-  AA.retention(at);
-  assert.equal(q.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id).n, 1);
-  assert.equal(q.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id).n, 1);
+test('retention: sign-ins and active days older than 400 days go', async () => {
+  const u = await mk('Old'); const at = now();
+  await qa.run('INSERT INTO sign_ins(user_id, at, method) VALUES (?,?,?)', u.id, at - 401 * DAY, 'password');
+  await qa.run('INSERT INTO sign_ins(user_id, at, method) VALUES (?,?,?)', u.id, at - 10 * DAY, 'password');
+  await auth.noteActiveDay(u.id, at - 401 * DAY); await auth.noteActiveDay(u.id, at - 10 * DAY);
+  await AA.retention(at);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM sign_ins WHERE user_id=?', u.id)).n, 1);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM user_days WHERE user_id=?', u.id)).n, 1);
 });
 
 // ---------------------------------------------------------------- performance
 test('5,000 accounts with 60,000 plays: the table sorts and the page renders in well under a second', async tc => {
   const times = [];
   const t = now(); const N = 5000;
-  const owner = mk('PerfOwner');
-  const gameIds = Array.from({ length: 200 }, (_, i) => games.createGame(owner.id, { title: `Perf ${i}` }).id);
+  const owner = await mk('PerfOwner');
+  const gameIds = await Promise.all(
+    Array.from({ length: 200 }, async (_, i) => (await games.createGame(owner.id, { title: `Perf ${i}` })).id)
+  );
   const insU = db.prepare("INSERT INTO users(id, username, display_name, created_at, last_seen, last_login_at, friend_code) VALUES (?,?,?,?,?,?,NULL)");
   const insP = db.prepare('INSERT INTO plays(id, game_id, user_id, started_at, seconds) VALUES (?,?,?,?,30)');
   const insD = db.prepare('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)');
   const insB = db.prepare('INSERT OR IGNORE INTO builder_usage(user_id, day, turns) VALUES (?,?,?)');
   const insG = db.prepare("INSERT INTO games(id, slug, owner_id, title, status, visibility, plays, created_at, updated_at) VALUES (?,?,?,?,'published','public',?,?,?)");
-  db.transaction(() => {
+  await txa(async () => {
     for (let i = 0; i < N; i++) {
       const id = `perf${i}`; const made = t - (i % 400) * DAY;
       insU.run(id, `Perf_${i}`, `Perf ${i}`, made, t - (i % 50) * DAY, i % 7 ? t - (i % 50) * DAY : 0);
@@ -283,10 +293,10 @@ test('5,000 accounts with 60,000 plays: the table sorts and the page renders in 
       if (i % 3 === 0) insB.run(id, today(t - (i % 20) * DAY), 1 + (i % 9));
       if (i % 10 === 0) insG.run(`pg${i}`, `perf-game-${i}`, id, `Made ${i}`, i % 100, made, made);
     }
-  })();
+  });
   for (const sort of ['joined', 'plays', 'days', 'ai', 'login', 'name']) {
     const t0 = performance.now();
-    const r = AA.listUsers(AA.cleanFilters({ sort }));
+    const r = await AA.listUsers(AA.cleanFilters({ sort }));
     const ms = performance.now() - t0;
     assert.equal(r.rows.length, 50); assert.ok(r.total >= N);
     times.push(`${sort} ${Math.round(ms)}ms`); assert.ok(ms < 1000, `sort by ${sort}: ${Math.round(ms)} ms`);

@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardTools } from './_hub-tools.js';
 
+import { forEachAsync } from '../../server/db/each.js';
+
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
@@ -20,7 +22,7 @@ const HV = await import('../../server/services/homeroom-live.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
-let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
+let pw = null;try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
@@ -28,20 +30,25 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUB_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
-const boss = createUser({ username: 'HlyBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Layout Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HlyBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Layout Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id })).class;
 const NAMES = ['RocketPanda', 'BlueOtter', 'ZippyFox', 'MintyOwl', 'SunnyBadger', 'CleverCrab', 'HappyPanda', 'QuietMoose'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 /** The class at their desks (as their desks' pulses say), two hands up. */
-function atDesks({ hands = true } = {}) {
-  kids.slice(0, 7).forEach(k => HV.pulse(k, cls, { where: 'desk', idle: 2 }));
-  if (hands) { HV.raiseHand(kids[1], cls, 'help'); HV.raiseHand(kids[5], cls, 'question'); }
+async function atDesks({ hands = true } = {}) {
+  await forEachAsync(
+    kids.slice(0, 7),
+    async k => await HV.pulse(k, cls, { where: 'desk', idle: 2 })
+  );
+  if (hands) { await HV.raiseHand(kids[1], cls, 'help'); await HV.raiseHand(kids[5], cls, 'question'); }
 }
 
 let server, BASE;
@@ -54,8 +61,8 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 async function open(viewport, { dark = false, ctx: keep = null } = {}) {
-  const ctx = keep || await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' });
-  if (!keep) { const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  const ctx = keep || (await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: dark ? 'dark' : 'light' }));
+  if (!keep) { const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`);
   await page.waitForSelector('#hr-rail [data-hrrail="lessons"]');
@@ -111,7 +118,7 @@ test('the rail opens one drawer at a time, kept after a reload; the dock: Start 
   await page.reload(); await page.waitForSelector('#hr-rail [data-hrrail="plan"][aria-pressed="true"]');
   assert.deepEqual(await openDrawers(page), ['plan']);
   // Start class: the dock's End class, the status in the shared bar
-  atDesks({ hands: false });
+  await atDesks({ hands: false });
   await page.click('#hr-dock [data-hr="golive"]');
   await page.waitForSelector('#hr-dock [data-hr="end"]');
   await page.waitForSelector('#hr-live:not([hidden])');
@@ -128,14 +135,14 @@ test('the rail opens one drawer at a time, kept after a reload; the dock: Start 
   await page.click('#hr-dock [data-hr="end"]');
   await page.click('dialog.ob-dialog [data-ob="ok"]');
   await page.waitForSelector('#hr-dock [data-hr="golive"]');
-  assert.equal(H.liveOf(cls.id), null);
+  assert.equal(await H.liveOf(cls.id), null);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('the Oomba chat floats over the board in the Hub: the board keeps its width, the chat ends above the dock', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start'); atDesks();
+  await H.setLive(teacher, cls, 'start'); await atDesks();
   const { ctx, page, errors } = await open({ width: 1440, height: 900 });
   await page.waitForSelector('#hr-dock .hr-dockb.hot[data-hrpanel="hands"]');
   assert.equal(await page.locator('#hr-dock [data-hrpanel="hands"] .hr-count').innerText(), '2');
@@ -165,7 +172,7 @@ test('the Oomba chat floats over the board in the Hub: the board keeps its width
   await page.waitForFunction(() => !document.body.classList.contains('oc-float'));
   assert.deepEqual(errors, []);
   await ctx.close();
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
 });
 
 // Board tools on the rail, Supports at the foot of Today (docs/decisions.md "Hub: Board tools on the rail, Supports in
@@ -174,7 +181,7 @@ test('the Oomba chat floats over the board in the Hub: the board keeps its width
 for (const [name, vp] of [['laptop', { width: 1366, height: 768 }], ['phone', { width: 390, height: 844 }]]) {
   test(`${name}: Board tools has its own rail button in Supports' place; Supports opens from the foot of Today`, { timeout: 180000 }, async t => {
     if (skip) return t.skip(skip);
-    H.saveArea(teacher, cls, { ann: { strokes: [] }, shapes: [], ink: [] });
+    await H.saveArea(teacher, cls, { ann: { strokes: [] }, shapes: [], ink: [] });
     const { ctx, page, errors } = await open(vp);
     const phone = vp.width < 900;
     const rail = await page.$$eval('#hr-rail [data-hrrail]', bs => bs.map(b => [b.dataset.hrrail, b.textContent.trim()]));
@@ -184,7 +191,7 @@ for (const [name, vp] of [['laptop', { width: 1366, height: 768 }], ['phone', { 
     // (the Activities drawer no longer holds the tools)
     assert.equal(await page.locator('#hr-panel #hr-tools').count(), 0, 'not in Activities');
     // Board tools: every tool there
-    if (await page.getAttribute('#hr-rail [data-hrrail="tools"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="tools"]');
+    if ((await page.getAttribute('#hr-rail [data-hrrail="tools"]', 'aria-pressed')) !== 'true') await page.click('#hr-rail [data-hrrail="tools"]');
     assert.deepEqual(await openDrawers(page), ['tools']);
     assert.equal(await page.textContent('#hr-dr-tools-h'), 'Board tools');
     for (const m of ['move', 'note', 'text', 'pen', 'erase', 'shape']) assert.ok(await page.isVisible(`#hr-dr-tools [data-hrmode="${m}"]`), `${name}: ${m}`);
@@ -295,7 +302,7 @@ for (const vp of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { wi
 for (const [name, vp, dark] of [['hub-1024-live', { width: 1024, height: 768 }, false], ['hub-768-live', { width: 768, height: 1024 }, false], ['hub-390-live', { width: 390, height: 844 }, false], ['hub-1440-dark-live', { width: 1440, height: 900 }, true]]) {
   test(`${name}: the dock whole (or scrolling inside itself), nothing sideways`, { timeout: 120000 }, async t => {
     if (skip) return t.skip(skip);
-    H.setLive(teacher, cls, 'start'); atDesks();
+    await H.setLive(teacher, cls, 'start'); await atDesks();
     const { ctx, page, errors } = await open(vp, { dark });
     await page.waitForSelector('#hr-dock [data-hr="end"]');
     // (1024: no drawer, the whole dock; 1440 dark: Today open)
@@ -320,6 +327,6 @@ for (const [name, vp, dark] of [['hub-1024-live', { width: 1024, height: 768 }, 
     await shot(page, name);
     assert.deepEqual(errors, []);
     await ctx.close();
-    H.setLive(teacher, cls, 'end');
+    await H.setLive(teacher, cls, 'end');
   });
 }

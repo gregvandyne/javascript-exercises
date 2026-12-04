@@ -17,25 +17,25 @@ const C = await import('../../server/services/oomba-chat.js');
 const RL = await import('../../server/services/ratelimit.js');
 const games = await import('../../server/services/games.js');
 const GF = await import('../../server/services/game-folders.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 
 test.after(() => { CO.hooks.create = null; });
 test.beforeEach(() => RL._reset());
-const boss = createUser({ username: 'ViewBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'View Oak' }).school;
-const t1 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Viewer', role: 'teacher' }).user.id);
-const t2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Other', role: 'teacher' }).user.id);
+const boss = await createUser({ username: 'ViewBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'View Oak' })).school;
+const t1 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Viewer', role: 'teacher' })).user.id);
+const t2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Other', role: 'teacher' })).user.id);
 config.manipulativesUsers = [...config.manipulativesUsers, t1.username.toLowerCase(), t2.username.toLowerCase()];
-const mine = S.createClass(boss, oak.id, { name: '4V', grade: '4', teacherId: t1.id }).class;
-const theirs = S.createClass(boss, oak.id, { name: '5X', grade: '5', teacherId: t2.id }).class;
-const ava = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ava Applewood' }).user;
-S.addToClass(boss, mine.id, ava.id, 'student');
-const ben = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ben Brightwater' }).user;
-S.addToClass(boss, theirs.id, ben.id, 'student');
+const mine = (await S.createClass(boss, oak.id, { name: '4V', grade: '4', teacherId: t1.id })).class;
+const theirs = (await S.createClass(boss, oak.id, { name: '5X', grade: '5', teacherId: t2.id })).class;
+const ava = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ava Applewood' })).user;
+await S.addToClass(boss, mine.id, ava.id, 'student');
+const ben = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ben Brightwater' })).user;
+await S.addToClass(boss, theirs.id, ben.id, 'student');
 // One assignment for Ava's class (an Oomba activity, as Assign makes it).
-const g = games.createGame(boss.id, { title: 'Word Hunt', source: 'seed', slug: 'word-hunt' });
-const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
-q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+const g = await games.createGame(boss.id, { title: 'Word Hunt', source: 'seed', slug: 'word-hunt' });
+const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
+await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 
 function standIn(script, reply = 'Okay.') {
   const calls = [];
@@ -52,16 +52,16 @@ const sys = p => (Array.isArray(p.system) ? p.system.map(x => x.text || '').join
 const userText = p => { const m = p.messages[0]; return typeof m.content === 'string' ? m.content : m.content.map(x => x.text || '').join(' '); };
 const results = calls => calls.flatMap(p => p.messages.flatMap(m => (Array.isArray(m.content) ? m.content.filter(c => c.type === 'tool_result') : []))).map(c => JSON.parse(c.content));
 async function ask(who, text, page = { type: 'class', classId: mine.id }) {
-  const r = CO.send(who, { text, page, lang: 'en' });
+  const r = await CO.send(who, { text, page, lang: 'en' });
   assert.ok(r.ok, JSON.stringify(r));
   await C.allSettled();
-  return CO.current(who).chat;
+  return (await CO.current(who)).chat;
 }
-const reset = async who => { await C.allSettled(); CO.reset(who); };
+const reset = async who => { await C.allSettled(); await CO.reset(who); };
 
 test('"What does Ava see on her Home?": classProgress with her placeholder reads her To do, desk and points for the teacher\'s own class; her name never goes to the AI', async () => {
   // Assign an activity as Learn's Assign does (services/game-folders.js assignGame).
-  assert.ok(GF.assignGame(t1, mine.id, g.id).ok);
+  assert.ok((await GF.assignGame(t1, mine.id, g.id)).ok);
   const calls = standIn(p => { const m = /\[student \d+\]/.exec(userText(p)); return p.messages.length === 1 && m ? ['classProgress', { student: m[0] }] : null; }, 'They have one thing to do.');
   await ask(t1, 'What does Ava Applewood see on her Home?');
   const sent = JSON.stringify(calls);
@@ -118,23 +118,23 @@ test('"Why is the desk greyed out?" and "How do students see the class goal?": t
   // The chat sets it: doAction setClassGoal plans a card; nothing changes until Do it.
   const c3 = standIn(p => (p.messages.length === 1 ? ['doAction', { action: 'setClassGoal', params: { name: 'a pajama day', target: 30 } }] : null), 'Tap Do it.');
   await ask(t1, 'Set a class goal: a pajama day at 30 points');
-  assert.equal(D.goalView(S.getClass(mine.id)), null, 'nothing set before the tap');
+  assert.equal(await D.goalView(await S.getClass(mine.id)), null, 'nothing set before the tap');
   assert.ok(results(c3).length);
   await reset(t1);
 });
 
 test('the chat dates things as the screens do: the goal\'s "since" in the school\'s time zone, a due date as its stored day', async () => {
   // 10:42 PM on Mon 30 Nov in New York is already 1 Dec in UTC: every screen says "since Mon, Nov 30".
-  S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
-  const c = S.getClass(mine.id);
-  D.goalAction(t1, c, { action: 'set', name: 'a pajama day', target: 30 });
-  D.restoreGoal(c, { ...D.goalRaw(c), at: Date.UTC(2026, 11, 1, 3, 42) });
-  q.run('UPDATE class_lessons SET due_at=? WHERE class_id=?', Date.UTC(2026, 11, 4), mine.id);   // due Fri 4 Dec (a stored day)
+  await S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
+  const c = await S.getClass(mine.id);
+  await D.goalAction(t1, c, { action: 'set', name: 'a pajama day', target: 30 });
+  await D.restoreGoal(c, { ...(await D.goalRaw(c)), at: Date.UTC(2026, 11, 1, 3, 42) });
+  await qa.run('UPDATE class_lessons SET due_at=? WHERE class_id=?', Date.UTC(2026, 11, 4), mine.id);   // due Fri 4 Dec (a stored day)
   const calls = standIn(p => { const m = /\[student \d+\]/.exec(userText(p)); return p.messages.length === 1 && m ? ['classProgress', { student: m[0] }] : null; }, 'Okay.');
   await ask(t1, 'What does Ava Applewood see on her Home?');
   const r = results(calls).at(-1);
   assert.equal(r.home.classGoal.since, 'Mon, Nov 30', 'the school\'s day as the screens write it, not UTC\'s Dec 1 and never an ISO date');
   assert.ok(r.home.toDo.every(x => x.due === '2026-12-04'), 'a due date is its own calendar day in any time zone');
   await reset(t1);
-  D.goalAction(t1, c, { action: 'clear' });
+  await D.goalAction(t1, c, { action: 'clear' });
 });

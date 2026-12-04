@@ -4,7 +4,7 @@
 // game scores bank no lobby time; one seat per account (results and the gradebook keep the best); unsolicited pongs
 // don't change the answer timing; removing the last player who hadn't answered reveals at once; snapshot rows carry
 // their age.
-import { reset, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, config, teacher, cls, mia, kid, battle, publish, liveHtml } from './_live.js';
+import { reset, call, socket, open, hostSocket, player, sleep, cookieFor, LS, q, config, teacher, cls, mia, kid, battle, publish, liveHtml, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,10 +15,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 test.beforeEach(() => reset());
 
 test('a removed signed-in player cannot come back as a guest (or as themselves) in an open room', async () => {
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Open room' }).id, audience: 'open' });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Open room' })).id, audience: 'open' });
   const first = await call('/api/live/join', { method: 'POST', body: { code: s.code }, user: kid });
   assert.equal(first.status, 200, first.text);
-  assert.ok(LS.kick(s, first.json.seat));
+  assert.ok(await LS.kick(s, first.json.seat));
   const asGuest = await call('/api/live/join', { method: 'POST', body: { code: s.code, asGuest: true }, user: kid });
   assert.equal(asGuest.status, 403); assert.equal(asGuest.json.code, 'removed');
   const again = await call('/api/live/join', { method: 'POST', body: { code: s.code }, user: kid });
@@ -27,7 +27,7 @@ test('a removed signed-in player cannot come back as a guest (or as themselves) 
 });
 
 test("players' events carry only the game's own words; the host's state and events pass the text filter", async () => {
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Words' }).id, audience: 'open' });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Words' })).id, audience: 'open' });
   assert.ok(s.words.has('pick') && s.words.has('red-gem'));
   assert.ok(!s.words.has('add_me_on_snap'), 'a declared word that fails the text filter is dropped');
   const h = await hostSocket(s, teacher);
@@ -75,7 +75,7 @@ test('codes and frame tokens stay out of the request log; a frame token is not a
   assert.equal(logPath('/join/1234567'), '/join/:code');
   assert.equal(logPath('/live/frame/abc.def'), '/live/frame/:token');
   assert.equal(logPath('/live/play/xyz'), '/live/play/xyz');
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Frames' }).id, audience: 'open' });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Frames' })).id, audience: 'open' });
   const a = await player(s);
   const thief = socket();
   await thief.opened; thief.send({ t: 'hello', v: 1, tok: a.wel.frame });
@@ -85,12 +85,12 @@ test('codes and frame tokens stay out of the request log; a frame token is not a
 });
 
 test('game scores: lobby, loading and countdown time banks nothing, and the cap is maxScorePerSec per second of play', async () => {
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Scores' }).id, audience: 'open' });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Scores' })).id, audience: 'open' });
   let clock = Date.now(); const was = LS.hooks.now; LS.hooks.now = () => clock;
   try {
-    const seat = LS.join(s, null).seat;
+    const seat = (await LS.join(s, null)).seat;
     clock += 5 * 60e3;   // five minutes in the lobby
-    LS.hostAction(s, 'start');
+    await LS.hostAction(s, 'start');
     for (let i = 0; i < 50 && s.phase !== 'playing'; i++) await sleep(20);
     assert.equal(s.phase, 'playing');
     LS.score(s, seat, 1000000);
@@ -98,33 +98,33 @@ test('game scores: lobby, loading and countdown time banks nothing, and the cap 
     for (let i = 1; i <= 20; i++) { clock += 500; LS.score(s, seat, 1000000); }
     assert.equal(seat.score, 10 * s.cfg.maxScorePerSec, '10 s of play: 10 s of score, not 3x');
     // A pause banks nothing either.
-    LS.hostAction(s, 'pause'); clock += 60e3; LS.score(s, seat, 1000000); LS.hostAction(s, 'resume');
+    await LS.hostAction(s, 'pause'); clock += 60e3; LS.score(s, seat, 1000000); await LS.hostAction(s, 'resume');
     clock += 1000; LS.score(s, seat, 1000000);
     assert.equal(seat.score, 11 * s.cfg.maxScorePerSec);
   } finally { LS.hooks.now = was; }
 });
 
-test('one seat per account: a student whose seat was freed gets it back; results and the gradebook keep the best', () => {
-  const g = publish(teacher, liveHtml(), { title: 'Class game' });
-  const s = open(teacher, { mode: 'game', gameId: g.id, audience: 'class', classId: cls.id });
-  const r1 = LS.join(s, mia); assert.ok(r1.ok, r1.code);
+test('one seat per account: a student whose seat was freed gets it back; results and the gradebook keep the best', async () => {
+  const g = await publish(teacher, liveHtml(), { title: 'Class game' });
+  const s = await open(teacher, { mode: 'game', gameId: g.id, audience: 'class', classId: cls.id });
+  const r1 = await LS.join(s, mia); assert.ok(r1.ok, r1.code);
   r1.seat.score = 4000; r1.seat.leftAt = Date.now() - 61e3;
-  LS.sweep();
+  await LS.sweep();
   assert.equal(s.seats.size, 0, 'freed after 60 s offline');
-  const r2 = LS.join(s, mia);
+  const r2 = await LS.join(s, mia);
   assert.ok(r2.ok); assert.equal(r2.seat.no, r1.seat.no, 'the same seat'); assert.equal(r2.seat.score, 4000, 'score and all');
   assert.notEqual(r2.token, r1.token, 'old tokens die');
   // Even if two seats did end up in one run, the saved score is the better one.
   (s.gone || (s.gone = [])).push({ ...r2.seat, no: 99, score: 1500, items: new Map(), nonce: 'x' });
   s.startedAt = Date.now();
-  const sum = LS.endSession(s.id);
+  const sum = await LS.endSession(s.id);
   assert.ok(sum);
-  const row = q.get('SELECT score FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id);
+  const row = await qa.get('SELECT score FROM live_run_scores WHERE run_id=? AND user_id=?', s.id, mia.id);
   assert.equal(row.score, 4000);
 });
 
 test('unsolicited pongs do not change the answer timing', async () => {
-  const s = open(teacher, { mode: 'game', gameId: publish(teacher, liveHtml(), { title: 'Pongs' }).id, audience: 'open' });
+  const s = await open(teacher, { mode: 'game', gameId: (await publish(teacher, liveHtml(), { title: 'Pongs' })).id, audience: 'open' });
   const a = await player(s);
   for (let i = 0; i < 5; i++) { a.ws.pong(); await sleep(20); }
   await sleep(50);
@@ -133,7 +133,7 @@ test('unsolicited pongs do not change the answer timing', async () => {
 });
 
 test('removing the last player who had not answered reveals the question at once', async () => {
-  const s = open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
+  const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   const h = await hostSocket(s, teacher);
   const a = await player(s), b = await player(s);
   h.send({ t: 'h', a: 'start' });

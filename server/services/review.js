@@ -25,7 +25,7 @@ async function reviewImages(version) {
   if (!snapshot.enabled()) return [];
   try {
     // Reuse the cover we already took for this version, if any (no second browser run).
-    if (shots.shotAt(version.id)) {
+    if (await shots.shotAt(version.id)) {
       const buf = await blob.get(shots.keyFor(version.id));
       if (buf) return [imageBlock(buf)];
     }
@@ -68,14 +68,14 @@ export async function reviewVersion(game, version) {
   let scan = {}; try { scan = JSON.parse(version.safety_report || '{}'); } catch { /* ignore */ }
   if (version.safety_status === 'flag') return unavailable('The safety scan flagged something, so a person will check it.');
   if (version.safety_status === 'fail') return { verdict: 'blocked', reasons: ['The safety check found a problem. Ask the Builder to fix it first.'], by: 'scanner' };
-  const client = anthropic(); if (!client) return unavailable('Model review is not configured; waiting for a human.');
+  const client = await anthropic(); if (!client) return unavailable('Model review is not configured; waiting for a human.');
   const html = String(version.html || '');
   // Small games are sent in full; only large ones are trimmed to head + tail.
   const codeLabel = html.length <= FULL_CODE_BYTES ? 'Code:' : 'Code excerpt (start and end; the middle was left out):';
   const excerpt = html.length <= FULL_CODE_BYTES ? html : html.slice(0, 8000) + '\n…\n' + html.slice(-4000);
   // Pictures first, time-boxed; the budget may run out while we waited, so re-check before the call.
   const images = await reviewImages(version);
-  if (!aiBudget.ok()) return unavailable('Model review is unavailable right now; waiting for a human.');
+  if (!(await aiBudget.ok())) return unavailable('Model review is unavailable right now; waiting for a human.');
   const body = `<game>
 Title: ${game.title}
 Description: ${game.description}
@@ -94,7 +94,7 @@ ${excerpt}
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
       messages: [{ role: 'user', content: [{ type: 'text', text: body }, ...images] }],
     }, { timeout: 60000, maxRetries: 1 });
-    aiBudget.recordUsage(res.model || REVIEW_MODEL(), res.usage);
+    await aiBudget.recordUsage(res.model || REVIEW_MODEL(), res.usage);
     if (res.stop_reason === 'refusal') return { verdict: 'blocked', reasons: ['This game is not right for Oomba Academy.'], by: REVIEW_MODEL() };
     const block = (res.content || []).find(b => b.type === 'text');
     const out = JSON.parse(block ? block.text : '');

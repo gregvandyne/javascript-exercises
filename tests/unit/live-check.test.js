@@ -35,11 +35,11 @@ test('warnings never block: text inputs, data written as HTML, 3D without a 2D p
   void kitTag;
 });
 
-test('a stored version is checked once and cached; an unknown one is not ready', () => {
-  const g = publish(teacher, liveHtml(), { title: 'Cached' });
-  assert.equal(C.liveCheck(g.published_version_id).ready, true);
-  assert.equal(C.gameReady(g), true);
-  assert.equal(C.liveCheck('nope').ready, false);
+test('a stored version is checked once and cached; an unknown one is not ready', async () => {
+  const g = await publish(teacher, liveHtml(), { title: 'Cached' });
+  assert.equal((await C.liveCheck(g.published_version_id)).ready, true);
+  assert.equal(await C.gameReady(g), true);
+  assert.equal((await C.liveCheck('nope')).ready, false);
 });
 
 test('teams: ready({ teams: true }) is read; a team shown by colour alone is warned about (never blocks)', () => {

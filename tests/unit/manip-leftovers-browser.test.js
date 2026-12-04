@@ -19,8 +19,8 @@ const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p)
 let chromium = null; try { ({ chromium } = await import('playwright-core')); } catch { /* not installed */ }
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
-const boss = createUser({ username: 'LeftBoss', password: 'secret123', role: 'admin' });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'LeftBoss', password: 'secret123', role: 'admin' });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE, browser;
 test.before(async () => {
@@ -33,7 +33,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(hash) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-  const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/manipulatives${hash}`);
   await page.waitForSelector('#mp-board');
@@ -41,7 +41,7 @@ async function open(hash) {
 }
 /** A saved board opened through its share code, the board at the top of the window, everything fitted into it. */
 async function load(page, tool, state) {
-  const code = M.saveBoard(boss, { tool, title: 'Leftovers', state: { v: 2, ...state } }).board.code;
+  const code = (await M.saveBoard(boss, { tool, title: 'Leftovers', state: { v: 2, ...state } })).board.code;
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-obj').length > 0);
@@ -164,7 +164,7 @@ test('a tap on the grid\'s edge or a few px outside it plots the nearest point o
 test('the task box: Preview and Assign side by side at one height (equal columns on a phone), then one row of matching quiet links', { skip }, async () => {
   for (const [w, h] of [[390, 844], [1280, 800]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-    const [name, value] = cookieOf(boss.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+    const [name, value] = (await cookieOf(boss.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
     await page.goto(`${BASE}/manipulatives#fraction-tiles`); await page.waitForSelector('#mp-tasks .mp-task .mp-taskacts');
     const L = await page.$eval('#mp-tasks', box => {

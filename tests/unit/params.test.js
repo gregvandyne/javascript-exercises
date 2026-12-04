@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const PP = await import('../../server/services/play-params.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, readToken } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { createApp } = await import('../../server/app.js');
@@ -20,13 +20,13 @@ const cleanParams = new Function(sdk.slice(start, end) + '\nreturn cleanParams;'
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
-const owner = createUser({ username: 'ParamsOwner', password: 'secret123' });
-function liveGame(title = 'Robo Route test') {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  return games.getGame(g.id);
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const owner = await createUser({ username: 'ParamsOwner', password: 'secret123' });
+async function liveGame(title = 'Robo Route test') {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  return await games.getGame(g.id);
 }
 
 test('grammar: five keys, [a-z0-9-]{1,16}, band 1b|2, level 1-30, lock 0|1; unknown keys and bad values dropped', () => {
@@ -90,8 +90,8 @@ test('SDK: BRB.params is built from init.params alone, keys allow-listed, level 
 });
 
 test('/play signs the allow-listed params into the token; /frame copies them into init.params; nothing when absent', async () => {
-  const g = liveGame();
-  const cookie = cookieFor(owner.id);
+  const g = await liveGame();
+  const cookie = await cookieFor(owner.id);
   const tokenOf = async qs => {
     const page = await (await fetch(`${base}/play/${g.slug}${qs}`, { headers: { cookie } })).text();
     const m = page.match(/\/frame\/([A-Za-z0-9_.\-]+)/); assert.ok(m, 'a frame token'); return m[1];
@@ -126,7 +126,7 @@ test('style (the Oomba Kit art style): ink or pixel only, a sixth token part onl
   assert.equal(PP.cleanOptions('level=9&lock=1&style=pixel'), 'level=9&lock=1&style=pixel');
   assert.deepEqual(cleanParams({ style: 'pixel', level: 2 }), { level: 2, style: 'pixel' });
   assert.deepEqual(cleanParams({ style: 'neon' }), {});
-  const g = liveGame('Style param test'), cookie = cookieFor(owner.id);
+  const g = await liveGame('Style param test'), cookie = await cookieFor(owner.id);
   const page = await (await fetch(`${base}/play/${g.slug}?level=10&mode=add&lock=1&style=pixel`, { headers: { cookie } })).text();
   const tok = page.match(/\/frame\/([A-Za-z0-9_.\-]+)/)[1];
   const frame = await (await fetch(`${base}/frame/${tok}`, { headers: { cookie } })).text();

@@ -14,10 +14,12 @@
 // The right answers never leave the server: the reader sends a choice and hears right or wrong (and the page to look at).
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { q, now, audit, uid } from '../db.js';
+import { now, audit, uid, qa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as P from './progress.js';
+
+import { filterAsync, flatMapAsync } from '../db/each.js';
 
 const MANIFEST = fileURLToPath(new URL('../library/manifest.json', import.meta.url));
 const ok = (extra = {}) => ({ ok: true, ...extra });
@@ -67,11 +69,11 @@ export const forReader = b => ({
 });
 
 // ---------------------------------------------------------------- a reader's progress
-export const readOf = (userId, bookId) => (userId ? q.get('SELECT * FROM story_reads WHERE user_id=? AND book_id=?', userId, bookId) || null : null);
+export const readOf = async (userId, bookId) => (userId ? (await qa.get('SELECT * FROM story_reads WHERE user_id=? AND book_id=?', userId, bookId)) || null : null);
 /** This reader's books with progress, newest first: [{ book, read }]. */
-export function myReads(userId, limit = 12) {
+export async function myReads(userId, limit = 12) {
   if (!userId) return [];
-  return q.all('SELECT * FROM story_reads WHERE user_id=? ORDER BY updated_at DESC LIMIT ?', userId, limit).map(r => ({ book: getBook(r.book_id), read: r })).filter(x => x.book);
+  return (await qa.all('SELECT * FROM story_reads WHERE user_id=? ORDER BY updated_at DESC LIMIT ?', userId, limit)).map(r => ({ book: getBook(r.book_id), read: r })).filter(x => x.book);
 }
 /** State a book card shows: 'new' | 'reading' (page n) | 'quiz' (read to the end, questions left) | 'done'. */
 export function stateOf(read, b) {
@@ -83,44 +85,44 @@ export function stateOf(read, b) {
 
 /** The class assignment a reader opened the book from (cl + step), checked: a student of that class, an open
  *  assignment whose step is this book. -> { clId, stepId } | null (anything else just isn't counted for a class). */
-export function assignmentCtx(u, b, clId, stepId) {
+export async function assignmentCtx(u, b, clId, stepId) {
   if (!u || !clId || !stepId) return null;
   // A Homeroom Reading handout is read on the desk, with its quiz and notes (services/homeroom-reading.js): the library's
   // own reader never counts it for the class.
-  if (q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', String(clId))) return null;
-  const c = P.context(u, String(clId), String(stepId));
+  if (await qa.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', String(clId))) return null;
+  const c = await P.context(u, String(clId), String(stepId));
   return c.ok && c.step.kind === 'story' && c.step.story_id === b.id ? { clId: c.cl.id, stepId: c.step.id } : null;
 }
 /** An assigned book is read again from the start (the owner's rule): the first time the student opens it from the
  *  assignment (no class row yet), their own earlier reading of that book is cleared, so a book finished before it was
  *  assigned does not count. Once the class row exists, reading carries on where they stopped. */
-export function freshForAssignment(u, b, ctx) {
+export async function freshForAssignment(u, b, ctx) {
   if (!u || !ctx) return;
-  if (q.get('SELECT 1 FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', ctx.clId, ctx.stepId, u.id)) return;
-  q.run('DELETE FROM story_reads WHERE user_id=? AND book_id=?', u.id, b.id);
+  if (await qa.get('SELECT 1 FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', ctx.clId, ctx.stepId, u.id)) return;
+  await qa.run('DELETE FROM story_reads WHERE user_id=? AND book_id=?', u.id, b.id);
 }
 
-function upsertRead(u, b, fields) {
-  const old = readOf(u.id, b.id), t = now();
+async function upsertRead(u, b, fields) {
+  const old = await readOf(u.id, b.id), t = now();
   const row = { page: 0, aloud: 0, marks: '', solved: '', finished_at: null, quiz_at: null, ...(old || {}), ...fields, pages: b.pages.length };
-  if (!old) q.run(`INSERT INTO story_reads(user_id, book_id, page, pages, aloud, marks, solved, finished_at, quiz_at, started_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+  if (!old) await qa.run(`INSERT INTO story_reads(user_id, book_id, page, pages, aloud, marks, solved, finished_at, quiz_at, started_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     u.id, b.id, row.page, row.pages, row.aloud, row.marks, row.solved, row.finished_at, row.quiz_at, t, t);
-  else q.run('UPDATE story_reads SET page=?, pages=?, aloud=?, marks=?, solved=?, finished_at=?, quiz_at=?, updated_at=? WHERE user_id=? AND book_id=?',
+  else await qa.run('UPDATE story_reads SET page=?, pages=?, aloud=?, marks=?, solved=?, finished_at=?, quiz_at=?, updated_at=? WHERE user_id=? AND book_id=?',
     row.page, row.pages, row.aloud, row.marks, row.solved, row.finished_at, row.quiz_at, t, u.id, b.id);
-  return readOf(u.id, b.id);
+  return await readOf(u.id, b.id);
 }
 
 /** The reader turned to page n (1-based) and/or used Read to me. Keeps the furthest page. With an assignment, starts the
  *  class's row (and, for a book this reader had already finished with its questions, marks it done). -> { ok, read } */
-export function progress(u, bookId, { page, aloud = false } = {}, ctx = null) {
+export async function progress(u, bookId, { page, aloud = false } = {}, ctx = null) {
   const b = getBook(bookId); if (!b) return fail('notFound');
   if (!u) return ok({ read: null });
   const n = Math.max(0, Math.min(b.pages.length, Math.floor(+page || 0)));
-  freshForAssignment(u, b, ctx);
-  const old = readOf(u.id, b.id);
-  const r = upsertRead(u, b, { page: Math.max(n, old ? old.page : 0), aloud: aloud || (old && old.aloud) ? 1 : 0,
+  await freshForAssignment(u, b, ctx);
+  const old = await readOf(u.id, b.id);
+  const r = await upsertRead(u, b, { page: Math.max(n, old ? old.page : 0), aloud: aloud || (old && old.aloud) ? 1 : 0,
     finished_at: (old && old.finished_at) || (n >= b.pages.length ? now() : null) });
-  if (ctx) P.storyStep(u, ctx.clId, ctx.stepId, r.quiz_at ? { bookId: b.id, done: true, marks: r.marks, aloud: !!r.aloud } : { bookId: b.id, aloud: !!r.aloud });
+  if (ctx) await P.storyStep(u, ctx.clId, ctx.stepId, r.quiz_at ? { bookId: b.id, done: true, marks: r.marks, aloud: !!r.aloud } : { bookId: b.id, aloud: !!r.aloud });
   return ok({ read: r });
 }
 
@@ -131,56 +133,59 @@ export function progress(u, bookId, { page, aloud = false } = {}, ctx = null) {
  * page first. A visitor (no account) gets the same answers, with nothing saved.
  * -> { ok, right, page, solved: [bool], done, marks? }
  */
-export function answer(u, bookId, i, c, ctx = null) {
+export async function answer(u, bookId, i, c, ctx = null) {
   const b = getBook(bookId); if (!b) return fail('notFound');
   const qs = b.questions;
   if (!Number.isInteger(i) || i < 0 || i >= qs.length || !Number.isInteger(c) || c < 0 || c >= qs[i].choices.length) return fail('badRequest');
   const right = c === qs[i].answer;
   const reply = { right, page: right ? null : qs[i].page };
   if (!u) return ok({ ...reply, solved: null, done: false });
-  freshForAssignment(u, b, ctx);
-  const old = readOf(u.id, b.id);
+  await freshForAssignment(u, b, ctx);
+  const old = await readOf(u.id, b.id);
   if (!old || old.page < b.pages.length) return fail('readFirst');
   const pad = s => String(s || '').padEnd(qs.length, '-').slice(0, qs.length);
   let marks = pad(old.marks), solved = pad(old.solved);
   if (marks[i] === '-') marks = marks.slice(0, i) + (right ? '1' : '0') + marks.slice(i + 1);
   if (right) solved = solved.slice(0, i) + '1' + solved.slice(i + 1);
   const done = !solved.includes('-');
-  const r = upsertRead(u, b, { marks, solved, quiz_at: old.quiz_at || (done ? now() : null) });
-  if (ctx && done) P.storyStep(u, ctx.clId, ctx.stepId, { bookId: b.id, done: true, marks: r.marks, aloud: !!r.aloud });
+  const r = await upsertRead(u, b, { marks, solved, quiz_at: old.quiz_at || (done ? now() : null) });
+  if (ctx && done) await P.storyStep(u, ctx.clId, ctx.stepId, { bookId: b.id, done: true, marks: r.marks, aloud: !!r.aloud });
   return ok({ ...reply, solved: [...solved].map(x => x === '1'), done, marks: done ? r.marks : undefined });
 }
 
 // ---------------------------------------------------------------- teachers: assigning a book to a class
 /** The class's open assignment of this book, if any. */
-export const assignmentOf = (classId, bookId) => q.get(`SELECT cl.* FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.lesson_id=l.id
-  WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='story' AND s.kind='story' AND s.story_id=? LIMIT 1`, classId, bookId) || null;
+export const assignmentOf = async (classId, bookId) => (await qa.get(`SELECT cl.* FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id JOIN lesson_steps s ON s.lesson_id=l.id
+  WHERE cl.class_id=? AND cl.removed_at IS NULL AND l.kind='story' AND s.kind='story' AND s.story_id=? LIMIT 1`, classId, bookId)) || null;
 /** The classes this person may assign to (the same rule as assigning a game). */
-export function assignClasses(u) {
-  const mine = S.classesOf(u.id, 'teacher');
-  const more = S.adminSchools(u).flatMap(s => S.classesOfSchool(s.id)).filter(c => !mine.some(m => m.id === c.id));
-  return [...mine, ...more].filter(c => !c.archived_at && S.canManageClass(u, c));
+export async function assignClasses(u) {
+  const mine = await S.classesOf(u.id, 'teacher');
+  const more = (await flatMapAsync(await S.adminSchools(u), async s => await S.classesOfSchool(s.id))).filter(c => !mine.some(m => m.id === c.id));
+  return await filterAsync(
+    [...mine, ...more],
+    async c => !c.archived_at && (await S.canManageClass(u, c))
+  );
 }
 /** Assign a book to a class (optionally due on a day): a 'story' lesson with the book as its one step. The same book is
  *  never in a class twice. -> { ok, classLesson, class, book } | { ok: false, code, className? } */
-export function assignStory(u, classId, bookId, { dueAt = null, opensAt = null } = {}) {
-  const c = S.getClass(String(classId || ''));
-  if (!c || c.archived_at || !S.canManageClass(u, c)) return fail('notFound');
+export async function assignStory(u, classId, bookId, { dueAt = null, opensAt = null } = {}) {
+  const c = await S.getClass(String(classId || ''));
+  if (!c || c.archived_at || !(await S.canManageClass(u, c))) return fail('notFound');
   const b = getBook(bookId); if (!b) return fail('pickStory');
-  if (assignmentOf(c.id, b.id)) return { ok: false, code: 'alreadyAssigned', className: c.name };
-  const made = L.createLesson(u, c.school_id, { title: b.title.slice(0, 100), kind: 'story' });
+  if (await assignmentOf(c.id, b.id)) return { ok: false, code: 'alreadyAssigned', className: c.name };
+  const made = await L.createLesson(u, c.school_id, { title: b.title.slice(0, 100), kind: 'story' });
   if (!made.ok) return made;
   const stepId = uid(10);
-  q.run('INSERT INTO lesson_steps(id, lesson_id, position, kind, title, body, game_id, minutes, created_at, story_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  await qa.run('INSERT INTO lesson_steps(id, lesson_id, position, kind, title, body, game_id, minutes, created_at, story_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
     stepId, made.lesson.id, 0, 'story', b.title.slice(0, 100), '', null, 0, now(), b.id);
-  const r = L.assign(u, c.id, made.lesson.id, { dueAt, opensAt });
-  if (!r.ok) { L.deleteLesson(u, made.lesson.id); return r; }
-  audit(u.id, 'lesson.assignStory', made.lesson.id, { book: b.id, class: c.id });
+  const r = await L.assign(u, c.id, made.lesson.id, { dueAt, opensAt });
+  if (!r.ok) { await L.deleteLesson(u, made.lesson.id); return r; }
+  await audit(u.id, 'lesson.assignStory', made.lesson.id, { book: b.id, class: c.id });
   return ok({ classLesson: r.classLesson, class: c, book: b });
 }
 /** The book of an assigned lesson ('story' kind), or null. */
-export function storyOfLesson(lessonId) {
-  const s = q.get("SELECT id, story_id FROM lesson_steps WHERE lesson_id=? AND kind='story' ORDER BY position LIMIT 1", lessonId);
+export async function storyOfLesson(lessonId) {
+  const s = await qa.get("SELECT id, story_id FROM lesson_steps WHERE lesson_id=? AND kind='story' ORDER BY position LIMIT 1", lessonId);
   return s ? { stepId: s.id, book: getBook(s.story_id) } : null;
 }
 
@@ -191,11 +196,11 @@ export function storyOfLesson(lessonId) {
  * The page reached and Read to me come from the student's own story_reads (the same book, read anywhere); done and the
  * marks come from the class's row, so a teacher sees the first time the questions were finished.
  */
-export function results(cl) {
-  const st = storyOfLesson(cl.lesson_id); if (!st || !st.book) return null;
-  const b = st.book, students = S.roster(cl.class_id).filter(p => p.role === 'student');
-  const rows = new Map(q.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, st.stepId).map(r => [r.user_id, r]));
-  const reads = students.length ? new Map(q.all(`SELECT * FROM story_reads WHERE book_id=? AND user_id IN (${students.map(() => '?').join(',')})`, b.id, ...students.map(p => p.id)).map(r => [r.user_id, r])) : new Map();
+export async function results(cl) {
+  const st = await storyOfLesson(cl.lesson_id); if (!st || !st.book) return null;
+  const b = st.book, students = (await S.roster(cl.class_id)).filter(p => p.role === 'student');
+  const rows = new Map((await qa.all('SELECT * FROM step_progress WHERE class_lesson_id=? AND step_id=?', cl.id, st.stepId)).map(r => [r.user_id, r]));
+  const reads = students.length ? new Map((await qa.all(`SELECT * FROM story_reads WHERE book_id=? AND user_id IN (${students.map(() => '?').join(',')})`, b.id, ...students.map(p => p.id))).map(r => [r.user_id, r])) : new Map();
   const total = b.questions.length, misses = new Array(total).fill(0);
   const list = students.map(p => {
     const row = rows.get(p.id) || null, rd = reads.get(p.id) || null;

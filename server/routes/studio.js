@@ -39,12 +39,12 @@ import * as live from '../builder/live.js';
 import * as turns from '../builder/turns.js';
 import { allowanceFor, counter, familyOf, trustedMaker } from '../builder/usage.js';
 import { isSchoolStaff, classesOf as classesOfUser } from '../services/schools.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 /** Pro quality only because the server gives it to everyone (BUILDER_FULL_FOR_ALL), not as a teacher. */
-const isTrustedOnlyAsAll = u => !!config.builderFullForAll && !classesOfUser(u.id, 'teacher').length;
+const isTrustedOnlyAsAll = async u => !!config.builderFullForAll && !(await classesOfUser(u.id, 'teacher')).length;
 /** The lesson build step this game is a student's work for (their own): its title and the way back to it, or null. */
-function lessonStepOf(u, gameId) {
-  const r = q.get(`SELECT p.class_lesson_id cl, p.step_id sid, s.title, c.class_id cid FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
+async function lessonStepOf(u, gameId) {
+  const r = await qa.get(`SELECT p.class_lesson_id cl, p.step_id sid, s.title, c.class_id cid FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
     JOIN class_lessons c ON c.id=p.class_lesson_id WHERE p.user_id=? AND p.game_id=? AND c.removed_at IS NULL ORDER BY p.updated_at DESC LIMIT 1`, u.id, gameId);
   return r ? { title: r.title || '', href: `/class/${r.cid}/lessons/${r.cl}#step-${r.sid}` } : null;
 }
@@ -74,34 +74,34 @@ export const shareText = (t = tEn, grownup = false) => ({ private: t('studio.sha
 export const ICONS = ['🎮', '🦈', '🐉', '🦖', '🤖', '🦄', '🚀', '👽', '🐱', '🐶', '🦊', '🐧', '🐰', '🐸', '🐙', '🐝', '🐠', '🐵', '🦁', '🐼', '👻', '🏴‍☠️', '👸', '🧙', '🥷', '🦋', '🐢', '🦉', '🐻', '🍕', '🧁', '🍎', '⚽', '🏀', '🚗', '🚂', '⛄', '⭐', '🌈', '🌸', '🏆', '🎲', '🧩', '🔤', '❓', '🎵', '💎', '🏰'];
 
 /** One plain-words status for a builder's own game. code: hidden|suspended|in_review|rejected|draft|live */
-export function studioStatus(g, t = tEn) {
+export async function studioStatus(g, t = tEn) {
   if (g.hidden_reason) return { code: 'hidden', label: `⚠️ ${t('studio.status.hidden')}`, tone: 'bad', live: false };
   if (g.status === 'suspended') return { code: 'suspended', label: `⛔ ${t('studio.status.suspended')}`, tone: 'bad', live: false };
   if (g.status === 'in_review') return { code: 'in_review', label: `⏳ ${t('status.inReview')}`, tone: 'warn', live: false };
   if (g.status === 'rejected') return { code: 'rejected', label: `✏️ ${t('status.needsChanges')}`, tone: 'warn', live: false };
   if (g.status !== 'published' || !g.published_version_id) return { code: 'draft', label: `📝 ${t('status.draft')}`, tone: '', live: false };
-  return { code: 'live', label: t('studio.status.live', { who: visLabel(g.visibility, t, g.visibility === 'class' ? games.liveClasses(g.id).length : 1, { grownup: isGrownup(getUser(g.owner_id)), official: g.source === 'seed' }) }), tone: 'good', live: true };
+  return { code: 'live', label: t('studio.status.live', { who: visLabel(g.visibility, t, g.visibility === 'class' ? (await games.liveClasses(g.id)).length : 1, { grownup: isGrownup(await getUser(g.owner_id)), official: g.source === 'seed' }) }), tone: 'good', live: true };
 }
 
 /** The share dialog's class choices for a game's owner (see docs/decisions.md, "Share with my classes"):
  *  classes: the owner's classes now ({ id, name, school, chosen: on the game's list, removed: a teacher took the game
  *  off it, so it can't be picked }); multiSchool: show school names; live: the classes a 'class' game reaches now;
  *  lost: classes on the list that no longer count (the owner left, or the class was archived). */
-export function classShare(g, ownerId) {
-  const mine = shareableClasses(ownerId);
-  const chosen = new Set(gameClassIds(g.id)), removed = new Set(removedClassIds(g.id)), have = new Set(mine.map(c => c.id));
+export async function classShare(g, ownerId) {
+  const mine = await shareableClasses(ownerId);
+  const chosen = new Set(await gameClassIds(g.id)), removed = new Set(await removedClassIds(g.id)), have = new Set(mine.map(c => c.id));
   return {
     classes: mine.map(c => ({ id: c.id, name: c.name, school: c.school_name, chosen: chosen.has(c.id), removed: removed.has(c.id) })),
     multiSchool: new Set(mine.map(c => c.school_id)).size > 1,
-    live: g.visibility === 'class' ? games.liveClasses(g.id).map(c => ({ id: c.id, name: c.name })) : [],
+    live: g.visibility === 'class' ? (await games.liveClasses(g.id)).map(c => ({ id: c.id, name: c.name })) : [],
     lost: [...chosen].filter(id => !have.has(id)).length,
   };
 }
 
-function loadEditable(req, res, { api = true } = {}) {
-  const g = games.getGame(req.params.id);
+async function loadEditable(req, res, { api = true } = {}) {
+  const g = await games.getGame(req.params.id);
   if (!g || !games.canEdit(req.user, g)) {
-    if (api) res.status(404).json({ error: req.t('game.api.notFound') }); else notFound(req, res, req.t('studio.notYours'));
+    if (api) res.status(404).json({ error: req.t('game.api.notFound') }); else await notFound(req, res, req.t('studio.notYours'));
     return null;
   }
   return g;
@@ -110,7 +110,7 @@ function loadEditable(req, res, { api = true } = {}) {
 /** May the daily-limit card say "A grown-up can link to your account" (Me › For grown-ups)? Only for a kid's own
  *  account with no grown-up linked or asked yet, and only while family pages are on for this visitor. Never a plan,
  *  price or /plans link: this is a kid's page. */
-export const grownUpLinkHint = (req, user) => !!req && familiesOn(req) && isChildAccount(user) && !liveRowOf(user.id);
+export const grownUpLinkHint = async (req, user) => !!req && familiesOn(req) && (await isChildAccount(user)) && !(await liveRowOf(user.id));
 /** The kit theme the game uses now (theme: 'snow' or theme: { name: 'snow' } in its code; an alias counts), or ''. */
 export function themeOf(src) {
   const m = /\btheme\s*:\s*(?:\{\s*name\s*:\s*)?(['"])([A-Za-z][A-Za-z _-]{1,24})\1/.exec(String(src || '').slice(0, 300000));
@@ -147,17 +147,17 @@ function themePicker(t, current, k2, hasGame) {
 const playedOf = v => { const r = playthroughResult(v); return r.status === 'pass' ? (r.report && r.report.endless ? 'endless' : 'pass') : r.status; };
 /** Everything the Studio client needs, as JSON. t: the reader's language (labels, share texts, preview language).
  *  req: the request, for what depends on the visitor (grownUpLink). */
-export function studioState(user, gameId, t = tEn, req = null) {
-  const g = games.getGame(gameId);
-  const versions = games.listVersions(g.id);
-  const cur = g.current_version_id ? games.getVersion(g.current_version_id) : null;
+export async function studioState(user, gameId, t = tEn, req = null) {
+  const g = await games.getGame(gameId);
+  const versions = await games.listVersions(g.id);
+  const cur = g.current_version_id ? await games.getVersion(g.current_version_id) : null;
   const num = id => { const v = versions.find(x => x.id === id); return v ? v.number : null; };
   let report = {}; try { report = cur ? JSON.parse(cur.safety_report || '{}') : {}; } catch { /* ignore */ }
-  const chat = loadChat(g.id);
-  const owner = getUser(g.owner_id), grownup = isGrownup(owner);
+  const chat = await loadChat(g.id);
+  const owner = await getUser(g.owner_id), grownup = isGrownup(owner);
   return {
     game: { id: g.id, slug: g.slug, title: g.title, icon: g.icon, description: g.description, category: g.category, tags: g.tags, orientation: g.orientation, players_max: g.players_max, cover: g.cover, visibility: g.visibility, status: g.status, review_note: [g.review_reason && REVIEW_REASONS.includes(g.review_reason) ? t(`review.reasons.${g.review_reason}`) : '', g.review_note].filter(Boolean).join(' '), hidden_reason: g.hidden_reason },
-    status: studioStatus(g, t),
+    status: await studioStatus(g, t),
     versions: versions.map(v => ({ id: v.id, number: v.number, notes: v.notes, safety: v.safety_status, review: v.review_status, at: v.created_at, live: v.id === g.published_version_id, pending: v.id === g.pending_version_id, current: v.id === g.current_version_id })),
     theme: themeOf(cur && cur.html),
     // The game's Kit 2 world and hero (builder/kit2.js), or null for a game on the old kit or no game yet.
@@ -169,30 +169,30 @@ export function studioState(user, gameId, t = tEn, req = null) {
     pending: g.pending_version_id ? { number: num(g.pending_version_id), id: g.pending_version_id, visibility: g.pending_visibility || 'public' } : null,
     preview: cur ? previewUrl(cur, g, user.id, t.locale) : null,
     chat: chat.messages,
-    ...counter(user), dailyTurns: allowanceFor(user).daily, provider: providerName(allowanceFor(user).pool), resting: restingUntil(allowanceFor(user).pool), busy: isBusy(g.id),
+    ...(await counter(user)), dailyTurns: (await allowanceFor(user)).daily, provider: await providerName((await allowanceFor(user)).pool), resting: await restingUntil((await allowanceFor(user)).pool), busy: await isBusy(g.id),
     // The running build as this viewer sees it (its message and what it said so far), and how the last one ended.
-    turn: publicTurn(g.id, user), lastTurn: lastTurn(g.id, user),
-    shareText: shareText(t, grownup), shareUrl: `/g/${g.slug}`, shareOptions: [...sharingOptions(owner, g), ...(games.legacyWide(g) && g.status === 'published' ? [g.visibility] : [])], publicGames: config.publicGames, shareDefault: shareDefault(owner), classShare: classShare(g, g.owner_id),
+    turn: await publicTurn(g.id, user), lastTurn: await lastTurn(g.id, user),
+    shareText: shareText(t, grownup), shareUrl: `/g/${g.slug}`, shareOptions: [...(await sharingOptions(owner, g)), ...(games.legacyWide(g) && g.status === 'published' ? [g.visibility] : [])], publicGames: config.publicGames, shareDefault: shareDefault(owner), classShare: await classShare(g, g.owner_id),
     // A grown-up builder's game: "My grown-up connections" for 'friends', a hint under each choice, and the name a public
     // game is credited to (shown to the grown-up only; never their children's names).
     // seePlans: the out-of-messages card links to /plans only while that page is open (family pages on) and this grown-up's
     // own family plan doesn't already cover their Builder messages.
-    grownup: grownup ? { name: owner.display_name, seePlans: !!req && familiesOn(req) && isGrownup(user) && !familyOf(user.id) } : null,
-    uploads: { limits: LIMITS, used: listUploads(g.id).length },
+    grownup: grownup ? { name: owner.display_name, seePlans: !!req && familiesOn(req) && isGrownup(user) && !(await familyOf(user.id)) } : null,
+    uploads: { limits: LIMITS, used: (await listUploads(g.id)).length },
     // Speech to text (services/stt.js): only when the owner turned it on; the page hides the mic otherwise.
     // Not while the Builder is off for this account (a grown-up or teacher turned it off): no voice leaves the site then.
     // live: words show while the kid speaks (services/stt-live.js), unless STT_LIVE=0; the page records and uploads otherwise.
     // The preview may listen for loudness (services/mic-games.js): any version the builder makes can start using it.
     loud: builderMicOn(),
     mic: sttEnabled() && user.builder_enabled ? { maxMs: config.sttMaxSeconds * 1000, maxBytes: config.sttMaxBytes, live: liveEnabled(), ...(liveEnabled() ? { rate: RATE[config.sttProvider] } : {}) } : null,
-    grownUpLink: grownUpLinkHint(req, user),
+    grownUpLink: await grownUpLinkHint(req, user),
     // The daily-limit card's offer (builder/upsell.js): a plan or a Spark Pack, asked of a child's grown-up; never a price.
-    upsell: upsellFor(user, req),
+    upsell: await upsellFor(user, req),
     // Oomba Live: the Studio's one live line for the current version (liveClassState). Read again after every build and
     // every new version (public/js/studio.js), so it always says where this version stands.
-    liveClass: liveOn() && cur ? liveClassState(user, g, cur, t, chat.state) : null,
+    liveClass: liveOn() && cur ? await liveClassState(user, g, cur, t, chat.state) : null,
     // A classroom activity (Oomba Canvas): one line under the safety line, with its fixed switch (canvasLineState).
-    canvasLine: cur ? canvasLineState(cur, t, chat.state, { game: CB.docksIn(user, g) }) : null,
+    canvasLine: cur ? canvasLineState(cur, t, chat.state, { game: await CB.docksIn(user, g) }) : null,
     // The Activity panel (public/js/activity-panel/): a classroom activity's data, edited without a Builder message.
     activity: cur ? activityPanelState(user, g, cur, t) : null,
   };
@@ -218,9 +218,9 @@ export function activityPanelState(user, g, cur, t) {
  * (public/js/studio.js renderActs: one "📡 Live game" button in Spark yellow for the first three, plain for 'off')
  * state: the Builder's saved state (state.play: the setup steps' "How will it be played?" and the kind of game).
  */
-export function liveClassState(user, g, cur, t, state = {}) {
+export async function liveClassState(user, g, cur, t, state = {}) {
   const chk = checkLiveHtml(cur.html), first = chk.issues.find(i => i.level === 'fail');
-  const loads = /\/packs\/live\.js/.test(cur.html), published = gameLiveReady(g), canHost = liveCanHost(user);
+  const loads = /\/packs\/live\.js/.test(cur.html), published = await gameLiveReady(g), canHost = await liveCanHost(user);
   const play = (state && state.play) || null;
   // (the arcade side off: a plain classroom game has no live play; a game made on the Oomba Kit before still can)
   // (a class game on the canvas, plan.js columnGame, says what any classroom game says, not "Classroom activities...")
@@ -272,15 +272,15 @@ const buildChip = (st, t) => (st ? html`<span class="stchip ${BUILD_TONE[st]}">$
  * the context routes/game-shelf.js draws My library, the folders and Find Oomba from. One context for both pages, so
  * Teaching tools shows exactly what Build showed (docs/decisions.md "Teaching tools holds Build and My library").
  */
-export function buildShelfCtx(req, base = '/build') {
+export async function buildShelfCtx(req, base = '/build') {
   const t = req.t;
-  const news = turns.buildStatus(req.user.id);
+  const news = await turns.buildStatus(req.user.id);
   // A game nothing was built in yet (no version and nothing ever sent to its Builder: "I'll just describe it" left before
   // the first message) is not a draft to list; it shows once a build has started (docs/decisions.md "Builder in the chat
   // and Studio: audit 6").
-  const mine = games.myGames(req.user.id, 100, { started: true });
-  const staff = S.isSchoolStaff(req.user);
-  const status = g => { const s = studioStatus(g, t); return html`<div class="mg-status"><span class="stchip ${s.tone}">${s.label}</span>${buildChip(news.get(g.id), t)}${g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''}</div>
+  const mine = await games.myGames(req.user.id, 100, { started: true });
+  const staff = await S.isSchoolStaff(req.user);
+  const status = async g => { const s = await studioStatus(g, t); return html`<div class="mg-status"><span class="stchip ${s.tone}">${s.label}</span>${buildChip(news.get(g.id), t)}${g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''}</div>
         ${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}
         <p class="small muted">${t('build.changed', { when: req.fmt.ago(g.updated_at) })}</p>`; };
   // The folder shelf (docs/decisions.md "Folders in a sidebar, on Build and the class page"), for every builder, kids and
@@ -292,50 +292,49 @@ export function buildShelfCtx(req, base = '/build') {
   // an update waiting, the reviewer's note.
   const chips = g => { const c = [buildChip(news.get(g.id), t), g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''];
     return c.some(x => String(x)) || g.review_note ? html`<div class="mg-status ml-chips">${c}</div>${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}` : ''; };
-  return { kind: 'build', base, folders: true, staff, adult: shelfOn(req.user), mine, allCount: mine.length, status, chips,
+  return { kind: 'build', base, folders: true, staff, adult: await shelfOn(req.user), mine, allCount: mine.length, status, chips,
     top: base === '/build' ? html`<p class="build-hero build-hero-compact"><b>${t('build.hero.heading')}</b> <span>${t('build.hero.text')}</span></p>` : '' };
 }
 
-router.get('/build', requireBuilder, (req, res) => {
+router.get('/build', requireBuilder, async (req, res) => {
   const t = req.t;
   // School staff have no Build page: Teaching tools holds it (routes/tools-home.js; docs/decisions.md "Teaching tools
   // holds Build and My library"). Its address, bookmarks and links already sent keep working: /build opens Make, and
   // /build?view=library, ?view=oomba and ?folder= open the same view there, with the rest of the query kept.
-  if (S.isSchoolStaff(req.user)) {
+  if (await S.isSchoolStaff(req.user)) {
     const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
     return res.redirect(302, qs ? `/tools?${qs}` : '/tools');
   }
   // Students and kids: Study tools holds what they make (routes/study.js; docs/decisions.md "Students: Home, Study tools,
   // Me (30 Nov)"): /build opens My activities there, its query (?folder=, ?view=) kept.
-  if (studyFor(req.user)) {
+  if (await studyFor(req.user)) {
     const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
     return res.redirect(302, qs ? `/study/mine?${qs}` : '/study/mine');
   }
   const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
-  const ctx = buildShelfCtx(req);
-  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
+  const ctx = await buildShelfCtx(req);
+  if (shelfRedirect(req, res, ctx) || (await shelfReply(req, res, ctx))) return;
   // School staff build lessons (build.titleForTeachers, docs/decisions.md "Teachers say lessons"); kids build games.
-  const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${shelf(req, ctx)}`;
-  page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });
+  const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${await shelf(req, ctx)}`;
+  await page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });
 });
 
 /** Studio's Back link: "← My library" (Teaching tools' My library tab) for school staff, "← My activities" (Study
  *  tools) for students and kids, "← My games" (Build) for everyone else. */
-const studioBack = req => (S.isSchoolStaff(req.user) ? { back: '/tools?view=library', backLabel: req.t('myLibrary.title') }
-  : studyFor(req.user) ? { back: '/study/mine', backLabel: req.t('study.tabs.mine') } : { back: '/build', backLabel: req.t('home.rails.mine') });
-router.get('/studio/:id', requireBuilder, (req, res) => {
+const studioBack = async req => ((await S.isSchoolStaff(req.user)) ? { back: '/tools?view=library', backLabel: req.t('myLibrary.title') } : (await studyFor(req.user)) ? { back: '/study/mine', backLabel: req.t('study.tabs.mine') } : { back: '/build', backLabel: req.t('home.rails.mine') });
+router.get('/studio/:id', requireBuilder, async (req, res) => {
   const t = req.t;
-  const g = loadEditable(req, res, { api: false }); if (!g) return;
-  if (req.user.id === g.owner_id) turns.markSeen(g.id);   // the owner sees how the last build ended: no more "Ready" news
-  const state = studioState(req.user, g.id, t, req);
+  const g = await loadEditable(req, res, { api: false }); if (!g) return;
+  if (req.user.id === g.owner_id) await turns.markSeen(g.id);   // the owner sees how the last build ended: no more "Ready" news
+  const state = await studioState(req.user, g.id, t, req);
   // A teacher who builds in the Oomba chat, on their own game: the chat docks in place of the Builder column (one chat
   // per page; docs/decisions.md "Builder in the chat (phase 3): Oomba in Studio"). Kids and everyone else: unchanged.
-  const dock = CB.docksIn(req.user, g);
+  const dock = await CB.docksIn(req.user, g);
   if (dock) state.dock = true;
   // Pro quality for everyone (a student included): "for teachers" only when they are one.
-  const proKey = isSchoolStaff(req.user) || !isTrustedOnlyAsAll(req.user) ? 'studio.chat.proIncluded' : 'studio.chat.proIncludedAll';
+  const proKey = (await isSchoolStaff(req.user)) || !(await isTrustedOnlyAsAll(req.user)) ? 'studio.chat.proIncluded' : 'studio.chat.proIncludedAll';
   // Opened from a lesson's build step: a strip back to that lesson (where Hand in is).
-  const step = lessonStepOf(req.user, g.id);
+  const step = await lessonStepOf(req.user, g.id);
   // The microphone is allowed on this page only (the game frame never gets it): for speech to text, and for the preview's
   // loudness (a game that uses BRB.loudness: this page listens after a tap and passes the preview one number at a time).
   if (state.mic || state.loud) res.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(), interest-cohort=()');
@@ -362,7 +361,7 @@ router.get('/studio/:id', requireBuilder, (req, res) => {
         <div class="st-chat-head">
           <span class="st-bot" aria-hidden="true">${ico('🤖', { size: 24 })}</span><b>${t('studio.chat.builder')}</b>
           <span class="st-turns" id="st-turns"${t.own('js.studio.turnsLeftToday') ? '' : html` data-class-en`}></span>
-          ${trustedMaker(req.user)
+          ${(await trustedMaker(req.user))
             ? html`<span class="st-pro st-pro-incl" id="st-pro-incl" title="${t(proKey)}">${ico('✨', { size: 18 })} ${t('studio.chat.pro')} <span aria-hidden="true">✓</span><span class="sr-only">: ${t(proKey)}</span></span>`
             : html`<button class="st-pro" type="button" id="st-pro" aria-pressed="false" title="${t('studio.chat.proTitle')}">${ico('✨', { size: 18 })} ${t('studio.chat.pro')}</button>`}
         </div>
@@ -398,16 +397,16 @@ router.get('/studio/:id', requireBuilder, (req, res) => {
     </div>
   </div>
   ${jsonData('page-data', { ...state, icons: ICONS, categories: games.CATEGORIES.map(([k, i]) => [k, i, categoryLabel(k, t)]), covers: games.COVERS })}`;
-  page(req, res, { title: t('studio.title', { title: g.title }), active: 'build', ...studioBack(req),  body, bodyClass: dock ? 'studio-page studio-docked' : 'studio-page', ...(dock ? { companion: 'studio' } : {}), head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/activity-panel.css?v=${VERSION}">`), scripts: ['/js/studio.js'], i18n: ['js.activityPanel', ...(state.loud ? ['js.loudness'] : [])] });
+  await page(req, res, { title: t('studio.title', { title: g.title }), active: 'build', ...(await studioBack(req)),  body, bodyClass: dock ? 'studio-page studio-docked' : 'studio-page', ...(dock ? { companion: 'studio' } : {}), head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/activity-panel.css?v=${VERSION}">`), scripts: ['/js/studio.js'], i18n: ['js.activityPanel', ...(state.loud ? ['js.loudness'] : [])] });
 });
 
 // ---------------------------------------------------------------- APIs
 // "Ask my grown-up" on the daily-limit card (builder/upsell.js askTarget): a child with a linked grown-up and no message
 // left today asks for more building; the grown-up sees it on /family. One open ask per child (services/sparks.js).
-router.post('/api/studio/ask-grownup', requireBuilder, rateLimit('builder-ask', 6, 3600e3), (req, res) => {
-  const target = askTarget(req.user, req);
+router.post('/api/studio/ask-grownup', requireBuilder, rateLimit('builder-ask', 6, 3600e3), async (req, res) => {
+  const target = await askTarget(req.user, req);
   if (!target) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  const r = sparks.ask(req.user, target.fid, target.kind);
+  const r = await sparks.ask(req.user, target.fid, target.kind);
   if (!r.ok) return res.status(404).json({ error: req.t('errors.api.notFound') });
   res.json({ ok: true, already: r.already });
 });
@@ -428,30 +427,30 @@ router.post('/api/studio/new', requireBuilder, rateLimit('studio-new', 30, 3600e
   // version 1 of a "Classroom activity" (Equivalent fractions) draft before (docs/decisions.md "Builder in the chat and
   // Studio: audit 6").
   if (String((req.body || {}).describe || '') === 'activity' && !key) {
-    const g = games.createGame(req.user.id, { title: t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
-    saveChat(g.id, req.user.id, { messages: [], state: { start: { kind: 'activity', chat: true } } });
-    audit(req.user.id, 'game.create', g.id, { describe: 'activity' });
+    const g = await games.createGame(req.user.id, { title: t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
+    await saveChat(g.id, req.user.id, { messages: [], state: { start: { kind: 'activity', chat: true } } });
+    await audit(req.user.id, 'game.create', g.id, { describe: 'activity' });
     return res.json({ ok: true, id: g.id, url: `/studio/${g.id}` });
   }
   if (!key) {
-    const g = games.createGame(req.user.id, { title: t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
-    audit(req.user.id, 'game.create', g.id, {});
+    const g = await games.createGame(req.user.id, { title: t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
+    await audit(req.user.id, 'game.create', g.id, {});
     return res.json({ ok: true, id: g.id, url: `/studio/${g.id}` });
   }
   const w = world ? worldById(world) : null, wTitle = w ? t(`studio.worlds.names.${w.id}`) : '';
   const info = w ? { ...(await templateInfo(key)), title: wTitle, description: '', icon: worldLook(w.id)[0], cover: worldLook(w.id)[1] } : await templateInfo(key);
   const { html: tpl } = await templateHtml(key, w ? { world: w.id, hero: heroFor(w.id, ''), title: wTitle } : undefined);
-  const g = games.createGame(req.user.id, { title: info.title, icon: info.icon, cover: info.cover, category: info.category, description: info.description, players_max: info.players || 1, tags: w ? `3d,${w.id}` : key });
+  const g = await games.createGame(req.user.id, { title: info.title, icon: info.icon, cover: info.cover, category: info.category, description: info.description, players_max: info.players || 1, tags: w ? `3d,${w.id}` : key });
   const { html: clean } = sanitizeGameHtml(tpl);
   const report = scanVersion(clean);
-  games.addVersion(g.id, clean, { notes: t('studio.startedFrom', { title: info.title }), createdBy: req.user.id, safetyStatus: report.status, safetyReport: report });
-  audit(req.user.id, 'game.create', g.id, { template: key });
+  await games.addVersion(g.id, clean, { notes: t('studio.startedFrom', { title: info.title }), createdBy: req.user.id, safetyStatus: report.status, safetyReport: report });
+  await audit(req.user.id, 'game.create', g.id, { template: key });
   res.json({ ok: true, id: g.id, url: `/studio/${g.id}` });
 });
 
-router.get('/api/studio/:id', requireBuilder, (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
-  res.json(studioState(req.user, g.id, req.t, req));
+router.get('/api/studio/:id', requireBuilder, async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
+  res.json(await studioState(req.user, g.id, req.t, req));
 });
 
 // The Builder chat. Body: { text, pro, uploads, cid, continueOf?, detach?, plan? }.
@@ -467,7 +466,7 @@ router.get('/api/studio/:id', requireBuilder, (req, res) => {
 //     build, ending after 'done'. A game that is already building answers builder.errors.busy, as it always did.
 // The build never stops when the request does: a page closed while its POST is on the way still gets its message built.
 router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e3, 'studio.api.builderBreak'), async (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
+  const g = await loadEditable(req, res); if (!g) return;
   const b = req.body || {};
   // Shutting down: nothing is stored, and the page keeps the message (runner.drain).
   if (builderLife.draining) return res.status(503).json({ error: req.t('studio.api.restarting'), code: 'restarting' });
@@ -478,21 +477,21 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   // the Oomba chat; one version for a first build (3 Dec 2026)"). Later builds keep a version per save, as before.
   const opts = { user: req.user, game: g, text: b.text, pro: !!b.pro, uploadIds: b.uploads, cid: b.cid, continueOf: b.continueOf, t: req.t, plan: b.plan, one: !g.current_version_id };
   if (b.detach) {
-    const first = !g.current_version_id && !isBusy(g.id) && !b.continueOf;
+    const first = !g.current_version_id && !(await isBusy(g.id)) && !b.continueOf;
     const r = await submit(opts);
-    if (first && r.status === 202 && r.job && !r.retried) chatFollows(req, g, r.job);
+    if (first && r.status === 202 && r.job && !r.retried) await chatFollows(req, g, r.job);
     return res.status(r.status).json(r.body);
   }
   live.sseHeaders(res);
   const send = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
   try {
     const r = await submit({ ...opts, compat: true });
-    if (r.job) { live.open(req, res, g, { compat: true, job: r.job }); return; }   // ends after 'done' (or at sign-out)
+    if (r.job) { await live.open(req, res, g, { compat: true, job: r.job }); return; }   // ends after 'done' (or at sign-out)
     send('error', { message: r.body.error });
   } catch {
     send('error', { message: req.t('studio.api.wentWrong') });
   }
-  send('done', counter(req.user.id)); res.end();
+  send('done', await counter(req.user.id)); res.end();
 });
 
 /** A game's first build started here (/build/new's Open the Builder), for a teacher whose Oomba chat docks in Studio:
@@ -500,24 +499,24 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
  *  in the Oomba chat; one version for a first build (3 Dec 2026)"). Without the chat (kids, a teacher without the
  *  Teacher plan, building in the chat off) nothing changes: Studio shows the build as it always did. Never fails the
  *  build: if the chat cannot take it (Oomba is answering, too many cards), Studio's own progress still shows. */
-function chatFollows(req, g, job) {
+async function chatFollows(req, g, job) {
   try {
-    if (!CB.docksIn(req.user, g)) return;
-    const r = CO.reset(req.user); if (!r.ok) return;
-    CO.ensureChat(req.user);
-    CB.followBuild(req.user, g.id, job, req.locale || 'en');
+    if (!(await CB.docksIn(req.user, g))) return;
+    const r = await CO.reset(req.user); if (!r.ok) return;
+    await CO.ensureChat(req.user);
+    await CB.followBuild(req.user, g.id, job, req.locale || 'en');
   } catch (e) { log('error', 'studio build not followed in the chat', { game: g.id, error: e.message }); }
 }
 
 // The live view of this game's builds for one Studio tab (builder/live.js): hello { now, turn }, the replay of the running
 // build, caughtup, then live events; it stays open between builds. A background request: it never keeps a sign-in awake.
-router.get('/api/studio/:id/live', requireBuilder, rateLimit('studio-live', 40, 60e3), (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
-  live.open(req, res, g);
+router.get('/api/studio/:id/live', requireBuilder, rateLimit('studio-live', 40, 60e3), async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
+  await live.open(req, res, g);
 });
 
-router.post('/api/studio/:id/meta', requireBuilder, rateLimit('studio-meta', 60, 60e3), (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
+router.post('/api/studio/:id/meta', requireBuilder, rateLimit('studio-meta', 60, 60e3), async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
   const t = req.t;
   const b = req.body || {}; const f = {};
   for (const [k, max] of [['title', 60], ['description', 600]]) {
@@ -535,35 +534,35 @@ router.post('/api/studio/:id/meta', requireBuilder, rateLimit('studio-meta', 60,
   if (b.cover !== undefined) { if (!games.COVERS.includes(b.cover)) return res.status(400).json({ error: t('studio.api.pickCover') }); f.cover = b.cover; }
   if (b.orientation !== undefined) { if (!games.ORIENTATIONS.includes(b.orientation)) return res.status(400).json({ error: t('studio.api.pickDirection') }); f.orientation = b.orientation; }
   if (b.players_max !== undefined) f.players_max = Math.max(1, Math.min(8, Math.round(+b.players_max || 1)));
-  games.updateMeta(g.id, f);
-  res.json({ ok: true, state: studioState(req.user, g.id, t, req) });
+  await games.updateMeta(g.id, f);
+  res.json({ ok: true, state: await studioState(req.user, g.id, t, req) });
 });
 
 // Delete from "My games". Starter (seed) games stay: they belong to the site, not a builder.
-router.post('/api/studio/:id/delete', requireBuilder, rateLimit('studio-delete', 20, 60e3), (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
+router.post('/api/studio/:id/delete', requireBuilder, rateLimit('studio-delete', 20, 60e3), async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
   if (g.source === 'seed') return res.status(400).json({ error: req.t('studio.api.cantDeleteStarter') });
-  games.deleteGame(g.id);
+  await games.deleteGame(g.id);
   cancelBuild(g.id, 'deleted');   // a build in this game stops at once
-  audit(req.user.id, 'game.delete', g.id, { title: g.title, wasLive: g.status === 'published' });
+  await audit(req.user.id, 'game.delete', g.id, { title: g.title, wasLive: g.status === 'published' });
   res.json({ ok: true });
 });
 
 // Restore and Save version wait while the Builder works, so its edits never land on a swapped version.
-const builderWorking = (req, res, g) => { if (!isBusy(g.id)) return false; res.status(409).json({ error: req.t('studio.api.builderWorking') }); return true; };
-router.post('/api/studio/:id/restore', requireBuilder, rateLimit('studio-restore', 30, 60e3), (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
-  if (builderWorking(req, res, g)) return;
-  const v = games.restoreVersion(g.id, String((req.body || {}).versionId || ''), req.user.id);
+const builderWorking = async (req, res, g) => { if (!(await isBusy(g.id))) return false; res.status(409).json({ error: req.t('studio.api.builderWorking') }); return true; };
+router.post('/api/studio/:id/restore', requireBuilder, rateLimit('studio-restore', 30, 60e3), async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
+  if (await builderWorking(req, res, g)) return;
+  const v = await games.restoreVersion(g.id, String((req.body || {}).versionId || ''), req.user.id);
   if (!v) return res.status(404).json({ error: req.t('studio.api.versionNotFound') });
-  res.json({ ok: true, message: req.t('studio.api.restored', { number: v.number }), state: studioState(req.user, g.id, req.t, req) });
+  res.json({ ok: true, message: req.t('studio.api.restored', { number: v.number }), state: await studioState(req.user, g.id, req.t, req) });
 });
 
 // "Save version": a named checkpoint (a copy of the current version with the builder's note). History is never rewritten.
-router.post('/api/studio/:id/save', requireBuilder, rateLimit('studio-save', 30, 60e3), (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
-  if (builderWorking(req, res, g)) return;
-  const cur = games.getVersion(g.current_version_id);
+router.post('/api/studio/:id/save', requireBuilder, rateLimit('studio-save', 30, 60e3), async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
+  if (await builderWorking(req, res, g)) return;
+  const cur = await games.getVersion(g.current_version_id);
   const t = req.t;
   if (!cur) return res.status(400).json({ error: t('studio.api.buildFirst') });
   const c = cleanText((req.body || {}).note || '', 80, t); if (!c.ok) return res.status(400).json({ error: c.error });
@@ -574,9 +573,9 @@ router.post('/api/studio/:id/save', requireBuilder, rateLimit('studio-save', 30,
   // playing 1.5.0 (docs/decisions.md "Builder: audit 5 fixes").
   const up = upgradeCanvas(cur.html), html = up ? sanitizeGameHtml(up).html : null, report = html ? scanVersion(html) : null;
   const v = html && report.status !== 'fail'
-    ? games.addVersion(g.id, html, { notes, createdBy: req.user.id, safetyStatus: report.status, safetyReport: report })
-    : games.addVersion(g.id, cur.html, { notes, createdBy: req.user.id, safetyStatus: cur.safety_status, safetyReport: JSON.parse(cur.safety_report || '{}') });
-  res.json({ ok: true, message: t('studio.api.saved', { number: v.number }), state: studioState(req.user, g.id, t, req) });
+    ? await games.addVersion(g.id, html, { notes, createdBy: req.user.id, safetyStatus: report.status, safetyReport: report })
+    : await games.addVersion(g.id, cur.html, { notes, createdBy: req.user.id, safetyStatus: cur.safety_status, safetyReport: JSON.parse(cur.safety_report || '{}') });
+  res.json({ ok: true, message: t('studio.api.saved', { number: v.number }), state: await studioState(req.user, g.id, t, req) });
 });
 
 /** { visibility, classIds } from a publish/visibility request. classIds: for 'class' only, and then required (an array
@@ -591,16 +590,16 @@ function shareRequest(req) {
 }
 // "Publish anyway" after the playthrough did not reach the end: an admin only (services/publish.js checks the role too).
 const overrideOf = req => !!(req.body && req.body.override === true && req.user.role === 'admin');
-const shareReply = (req, res, g, r) => res.status(r.ok ? 200 : 400).json({ ...r, game: undefined, error: r.ok ? undefined : r.message, state: studioState(req.user, g.id, req.t, req) });
+const shareReply = async (req, res, g, r) => res.status(r.ok ? 200 : 400).json({ ...r, game: undefined, error: r.ok ? undefined : r.message, state: await studioState(req.user, g.id, req.t, req) });
 // Publish the version being edited. Body: { visibility, classIds? } (classIds: the chosen classes, for 'class').
 router.post('/api/studio/:id/publish', requireBuilder, rateLimit('studio-publish', 20, 60e3), async (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
+  const g = await loadEditable(req, res); if (!g) return;
   const sr = shareRequest(req); if (sr.error) return res.status(400).json({ error: sr.error });
-  shareReply(req, res, g, await publish(req.user, g.id, sr.vis, { t: req.t, classIds: sr.classIds, override: overrideOf(req) }));
+  await shareReply(req, res, g, await publish(req.user, g.id, sr.vis, { t: req.t, classIds: sr.classIds, override: overrideOf(req) }));
 });
 // Update an already-live game to the version being edited, at its current sharing level (a 'class' game keeps its classes).
 router.post('/api/studio/:id/update', requireBuilder, rateLimit('studio-publish', 20, 60e3), async (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
+  const g = await loadEditable(req, res); if (!g) return;
   const t = req.t;
   if (g.status !== 'published' || !g.published_version_id) return res.status(400).json({ error: t('studio.api.notLive') });
   // A request to share more widely is waiting (pending_visibility: public, school or class) while the game is live at
@@ -611,16 +610,16 @@ router.post('/api/studio/:id/update', requireBuilder, rateLimit('studio-publish'
   if (r.ok && want) {
     const p = await publish(req.user, g.id, want, { t, override: overrideOf(req) });
     // A grown-up's family or connections game: "more people" (their family or connections already have the update).
-    const wide = want !== 'public' || g.visibility === 'family' || (g.visibility === 'friends' && isGrownup(getUser(g.owner_id)));
+    const wide = want !== 'public' || g.visibility === 'family' || (g.visibility === 'friends' && isGrownup(await getUser(g.owner_id)));
     r = { ...p, ok: true, message: p.state === 'live' ? p.message : t(wide ? 'studio.api.updatedNowWaiting' : g.visibility === 'friends' ? 'studio.api.updatedFriends' : 'studio.api.updatedYou') };
   }
-  shareReply(req, res, g, r);
+  await shareReply(req, res, g, r);
 });
 // Change who can play a live game (keeps the live version). Body: { visibility, classIds? } as for publish.
 router.post('/api/studio/:id/visibility', requireBuilder, rateLimit('studio-publish', 20, 60e3), async (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
+  const g = await loadEditable(req, res); if (!g) return;
   const sr = shareRequest(req); if (sr.error) return res.status(400).json({ error: sr.error });
-  shareReply(req, res, g, await setVisibility(req.user, g.id, sr.vis, req.t, sr.classIds, { override: overrideOf(req) }));
+  await shareReply(req, res, g, await setVisibility(req.user, g.id, sr.vis, req.t, sr.classIds, { override: overrideOf(req) }));
 });
 
 // ---- Speech to text (services/stt.js). Raw body: one recorded clip (WebM, MP4/AAC or Ogg), at most
@@ -638,11 +637,11 @@ const sttBody = (req, res, next) => express.raw({ type: () => true, limit: confi
   const big = err.status === 413;
   res.status(big ? 413 : 400).json({ error: big ? tooLong(req) : req.t('studio.mic.failed'), code: big ? 'too_big' : 'bad' });
 });
-router.post('/api/studio/:id/transcribe', requireBuilder, (req, res, next) => {
+router.post('/api/studio/:id/transcribe', requireBuilder, async (req, res, next) => {
   if (!sttEnabled()) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'off' });
   // The Builder is off for this account: the voice is never sent to the outside service.
   if (!req.user.builder_enabled) return res.status(403).json({ error: req.t('studio.api.buildingOff'), code: 'builder_off' });
-  const g = loadEditable(req, res); if (!g) return;   // the owner (or an admin) only, before the clip is read
+  const g = await loadEditable(req, res); if (!g) return;   // the owner (or an admin) only, before the clip is read
   if (!MIMES.includes(baseMime(req.get('content-type')))) return res.status(415).json({ error: req.t('studio.mic.failed'), code: 'type' });
   const hdr = req.get('x-clip-ms'); const ms = Number(hdr);
   if (!hdr || !Number.isFinite(ms) || ms < 0) return res.status(400).json({ error: req.t('studio.mic.failed'), code: 'bad' });
@@ -650,12 +649,12 @@ router.post('/api/studio/:id/transcribe', requireBuilder, (req, res, next) => {
   // X-Live-Id: the clip of a live session that failed (services/stt-live.js), uploaded once instead. That session was
   // already counted as a clip (and its minute's turn), so this upload isn't; its seconds are, as the audio really goes
   // to the service again. A used, unknown or someone else's id is ignored: the upload counts like any other.
-  req.sttFromLive = !!req.get('x-live-id') && consumeFallback(req.get('x-live-id'), req.user.id, g.id);
+  req.sttFromLive = !!req.get('x-live-id') && (await consumeFallback(req.get('x-live-id'), req.user.id, g.id));
   // Clips a minute (fixed window, in memory), then the day's caps (kept in the database), before the clip is read.
   if (!req.sttFromLive && !allow(`stt:${req.user.id}`, config.sttPerMinute, 60e3)) return res.status(429).json({ error: req.t('studio.mic.tooFast'), code: 'fast' });
   // A fallback skips the builder's own daily cap (its clip was counted when the session opened), never the site's.
-  const pool = allowanceFor(req.user).pool;
-  const why = req.sttFromLive ? sttUsage.siteBlocked(pool) : sttUsage.blocked(req.user.id, pool);
+  const pool = (await allowanceFor(req.user)).pool;
+  const why = req.sttFromLive ? await sttUsage.siteBlocked(pool) : await sttUsage.blocked(req.user.id, pool);
   if (why === 'daily') return res.status(429).json({ error: req.t('studio.mic.daily'), code: 'daily' });
   if (why) return res.status(503).json({ error: req.t('studio.mic.busy'), code: 'site' });
   next();
@@ -668,8 +667,8 @@ router.post('/api/studio/:id/transcribe', requireBuilder, (req, res, next) => {
   if (real != null && real > config.sttMaxSeconds + 2) { bytes = null; return res.status(413).json({ error: tooLong(req), code: 'too_long' }); }
   // Counted at its real length, or (when that can't be read) at an estimate from its size that errs long.
   const seconds = countedSeconds(bytes, +req.get('x-clip-ms'));
-  if (req.sttFromLive) sttUsage.addSeconds(req.user.id, seconds, config.sttProvider, allowanceFor(req.user).pool);
-  else sttUsage.record(req.user.id, seconds, config.sttProvider, allowanceFor(req.user).pool);
+  if (req.sttFromLive) await sttUsage.addSeconds(req.user.id, seconds, config.sttProvider, (await allowanceFor(req.user)).pool);
+  else await sttUsage.record(req.user.id, seconds, config.sttProvider, (await allowanceFor(req.user)).pool);
   try {
     const r = await transcribe({ bytes, locale: req.locale || 'en' });
     bytes = null;
@@ -687,7 +686,7 @@ router.post('/api/studio/:id/transcribe', requireBuilder, (req, res, next) => {
 // ---- Uploads (inspiration pictures and files). Raw body: the file bytes; ?name= the file name.
 router.post('/api/studio/:id/uploads', requireBuilder, rateLimit('studio-upload', 30, 60e3, 'uploads.tooFast'),
   express.raw({ type: () => true, limit: '6mb', inflate: false }), async (req, res) => {
-    const g = loadEditable(req, res); if (!g) return;
+    const g = await loadEditable(req, res); if (!g) return;
     try {
       const u = await saveUpload({ user: req.user, game: g, name: String(req.query.name || 'file'), bytes: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), t: req.t });
       res.json({ ok: true, upload: u });
@@ -697,8 +696,8 @@ router.post('/api/studio/:id/uploads', requireBuilder, rateLimit('studio-upload'
     }
   });
 router.get('/api/studio/:id/uploads/:uid', requireBuilder, async (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
-  const u = getUpload(req.params.uid);
+  const g = await loadEditable(req, res); if (!g) return;
+  const u = await getUpload(req.params.uid);
   if (!u || u.game_id !== g.id) return res.status(404).json({ error: req.t('errors.api.notFound') });
   let bytes = null; try { bytes = await readUpload(u); } catch { /* unreadable: as gone */ }
   if (!bytes) return res.status(404).json({ error: req.t('errors.api.notFound') });
@@ -709,10 +708,10 @@ router.get('/api/studio/:id/uploads/:uid', requireBuilder, async (req, res) => {
   });
   res.send(bytes);
 });
-router.delete('/api/studio/:id/uploads/:uid', requireBuilder, (req, res) => {
-  const g = loadEditable(req, res); if (!g) return;
-  const u = getUpload(req.params.uid);
+router.delete('/api/studio/:id/uploads/:uid', requireBuilder, async (req, res) => {
+  const g = await loadEditable(req, res); if (!g) return;
+  const u = await getUpload(req.params.uid);
   if (!u || u.game_id !== g.id) return res.status(404).json({ error: req.t('errors.api.notFound') });
   if (u.used_at) return res.status(400).json({ error: req.t('uploads.alreadySent') });
-  deleteUpload(u); res.json({ ok: true });
+  await deleteUpload(u); res.json({ ok: true });
 });

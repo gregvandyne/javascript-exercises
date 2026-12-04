@@ -13,6 +13,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { forEachAsync } from '../../server/db/each.js';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const C = await import('../../server/services/courses.js');
@@ -239,8 +241,8 @@ test('the Sorting Game serves hands-on items as counters, Tally progress, and no
   assert.equal(built.manip.tens * 10 + built.manip.extra, built.answer);
   // A live run's public items carry progress (served/total) and the manip payload, never a key.
   const auth = await import('../../server/auth.js');
-  const u = auth.createUser({ username: `par${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid' });
-  const out = P.startRun(u, { grade: 'K', kind: 'placement' });
+  const u = await auth.createUser({ username: `par${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid' });
+  const out = await P.startRun(u, { grade: 'K', kind: 'placement' });
   assert.ok(out.current.progress.total > 0);
   assert.ok(out.current.progress.served >= 1);
   assert.ok(!('answer' in out.current.item) && !('answerIndex' in out.current.item));
@@ -419,20 +421,20 @@ test('the path tells the truth: a full lap ring for Lap 1, and started is not me
   const { pathPage } = await import('../../server/views/number-quest-path.js');
   const NQP = await import('../../server/services/number-quest-progress.js');
   const auth = await import('../../server/auth.js');
-  const kid = auth.createUser({ username: `par2${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid' });
-  C.setBand(kid, course, 'explorer');
-  const finish = key => {
+  const kid = await auth.createUser({ username: `par2${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid' });
+  await C.setBand(kid, course, 'explorer');
+  const finish = async key => {
     const step = C.getStep(course, key);
-    C.markRead(kid, course, step); C.recordCheck(kid, course, step, { score: 3, passed: true });
-    if (step.game) { C.markPlayed(kid, course, step); C.markCompleted(kid, course, step); }
+    await C.markRead(kid, course, step); await C.recordCheck(kid, course, step, { score: 3, passed: true });
+    if (step.game) { await C.markPlayed(kid, course, step); await C.markCompleted(kid, course, step); }
   };
-  ['explorer-0.1', 'explorer-1.1', 'explorer-1.2', 'explorer-1.3'].forEach(finish);
-  NQP.completeLap(kid, course, 'explorer', 1, 1);
-  C.markRead(kid, course, C.getStep(course, 'explorer-2.1')); // begun, not finished
-  const ov = C.overview(kid, course, 'explorer');
+  await forEachAsync(['explorer-0.1', 'explorer-1.1', 'explorer-1.2', 'explorer-1.3'], finish);
+  await NQP.completeLap(kid, course, 'explorer', 1, 1);
+  await C.markRead(kid, course, C.getStep(course, 'explorer-2.1')); // begun, not finished
+  const ov = await C.overview(kid, course, 'explorer');
   const html = String(pathPage({ course, ov, units: C.numberQuestCatalogue().units,
-    marks: NQP.totalMarks(kid, course), daily: NQP.dailyStatus(kid, course),
-    laps: Object.fromEntries(NQP.lapsForTier(kid, course, 'explorer').map(l => [l.unit, l])),
+    marks: await NQP.totalMarks(kid, course), daily: await NQP.dailyStatus(kid, course),
+    laps: Object.fromEntries((await NQP.lapsForTier(kid, course, 'explorer')).map(l => [l.unit, l])),
     placement: null, testedOut: [], canPick: true, bandSet: true, hasProgress: true }));
   assert.match(html, /--ring:100%/, 'Lap 1 done fills the ring: it is every lap there is to play');
   assert.match(html, /nqp-medal is-complete/, 'the finished workshop celebrates');
@@ -470,24 +472,24 @@ test('repair 3: every Sum Racer track maps to a scene that exists (the Rounding 
 
 test('repair 3: placement keeps the earlier workshops open, and the way forward starts at the placed start', async () => {
   const auth = await import('../../server/auth.js');
-  const kid = auth.createUser({ username: `par3${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid' });
-  C.setBand(kid, course, 'explorer');
+  const kid = await auth.createUser({ username: `par3${Date.now() % 1e6}`, password: 'correct-horse-12', displayName: 'Kid' });
+  await C.setBand(kid, course, 'explorer');
   // No placement yet: purely sequential, only the first step is open.
-  let list = C.states(kid, course, 'explorer');
+  let list = await C.states(kid, course, 'explorer');
   assert.equal(list[0].open, true);
   assert.equal(list[1].open, false);
   // Placed at Unit 4's door: everything up to and including the start is open, the next step is not.
-  P.overrideStartNode(kid, 'explorer-4.1');
-  list = C.states(kid, course, 'explorer');
+  await P.overrideStartNode(kid, 'explorer-4.1');
+  list = await C.states(kid, course, 'explorer');
   const idx = list.findIndex(s => s.step.key === 'explorer-4.1');
   assert.ok(idx > 4, 'the start sits well down the street');
   for (let i = 0; i <= idx; i++) assert.equal(list[i].open, true, `${list[i].step.key} is open`);
   assert.equal(list[idx + 1].open, false, 'the step after the start still waits for the start');
   // Finishing the start (and only the start) opens the next step: the way forward runs from there.
   const start = C.getStep(course, 'explorer-4.1');
-  C.markRead(kid, course, start); C.recordCheck(kid, course, start, { score: 3, passed: true });
-  if (start.game) { C.markPlayed(kid, course, start); C.markCompleted(kid, course, start); }
-  list = C.states(kid, course, 'explorer');
+  await C.markRead(kid, course, start); await C.recordCheck(kid, course, start, { score: 3, passed: true });
+  if (start.game) { await C.markPlayed(kid, course, start); await C.markCompleted(kid, course, start); }
+  list = await C.states(kid, course, 'explorer');
   assert.equal(list[idx + 1].open, true, 'completing the placed start opens what follows it');
 });
 

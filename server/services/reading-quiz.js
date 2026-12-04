@@ -10,7 +10,7 @@
 //      itself with right answers that are certain (its title, words that are in it, how it starts), never cached, so the
 //      AI can write the real quiz next time. A student who started on one kind keeps it (homeroom_reading.quiz_src).
 // The right answers never leave the server.
-import { q, now } from '../db.js';
+import { now, qa } from '../db.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { config } from '../config.js';
@@ -27,23 +27,23 @@ export function libraryItems(b) {
   return list.length >= 3 ? list.map(x => ({ q: x.q, choices: x.choices, answer: x.answer, page: x.page || null })) : null;
 }
 /** The AI's cached quiz for a book, or null. */
-export function cachedItems(bookId) {
-  const r = q.get('SELECT items FROM reading_quizzes WHERE book_id=?', String(bookId || ''));
+export async function cachedItems(bookId) {
+  const r = await qa.get('SELECT items FROM reading_quizzes WHERE book_id=?', String(bookId || ''));
   if (!r) return null;
   try { const x = JSON.parse(r.items); return Array.isArray(x) && x.length >= QUIZ.min ? x : null; } catch { return null; }
 }
 /** The quiz a book has without asking anyone: { source, items } | null (it needs the AI or the retell questions). */
-export function quizOf(b) {
+export async function quizOf(b) {
   if (!b) return null;
   const lib = libraryItems(b); if (lib) return { source: 'library', items: lib };
-  const ai = cachedItems(b.id); if (ai) return { source: 'ai', items: ai };
+  const ai = await cachedItems(b.id); if (ai) return { source: 'ai', items: ai };
   return null;
 }
 /** The items of a given source for a book (a student keeps the kind they started on). null when it is not there. */
-export function itemsOf(b, source) {
+export async function itemsOf(b, source) {
   if (!b || !SOURCES.includes(source)) return null;
   if (source === 'library') return libraryItems(b);
-  if (source === 'ai') return cachedItems(b.id);
+  if (source === 'ai') return await cachedItems(b.id);
   return retell(b);
 }
 
@@ -143,9 +143,9 @@ const pending = new Map();
  * stand-in client for tests (null: the AI is off). -> { source: 'library' | 'ai' | 'retell', items }
  */
 export async function ensureQuiz(b, { client } = {}) {
-  const have = quizOf(b); if (have) return have;
+  const have = await quizOf(b); if (have) return have;
   if (!b) return { source: 'retell', items: [] };
-  const ai = client === undefined ? anthropic() : client;
+  const ai = client === undefined ? await anthropic() : client;
   if (!ai) return { source: 'retell', items: retell(b) };
   if (!pending.has(b.id)) pending.set(b.id, (async () => {
     const t0 = Date.now();
@@ -155,12 +155,12 @@ export async function ensureQuiz(b, { client } = {}) {
         output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
         messages: [{ role: 'user', content: bookPrompt(b) }],
       }, { timeoutMs: 45e3 });
-      aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+      await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
       const block = (res.content || []).find(c => c.type === 'text');
       let d; try { d = JSON.parse(block ? block.text : '{}'); } catch { d = null; }
       const items = validate(d, b);
       if (!items) { logAiFail('reading quiz: the answer did not pass the checks', { tool: 'reading-quiz', book: b.id }, new SyntaxError('invalid'), t0); return null; }
-      q.run('INSERT INTO reading_quizzes(book_id, source, items, created_at) VALUES (?,?,?,?) ON CONFLICT(book_id) DO UPDATE SET source=excluded.source, items=excluded.items, created_at=excluded.created_at',
+      await qa.run('INSERT INTO reading_quizzes(book_id, source, items, created_at) VALUES (?,?,?,?) ON CONFLICT(book_id) DO UPDATE SET source=excluded.source, items=excluded.items, created_at=excluded.created_at',
         b.id, 'ai', JSON.stringify(items), now());
       return items;
     } catch (e) { logAiFail('reading quiz: the AI call failed', { tool: 'reading-quiz', book: b.id }, e, t0); return null; }

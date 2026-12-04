@@ -24,16 +24,16 @@ import * as GLL from '../services/grammar-lab-listing.js';
 import { searchCard as glSearchCard } from '../views/grammar-lab.js';
 /** A student in a class: "Your class" at the top of Home: a live game their teacher just opened, else the next lesson to
  *  do (soonest due) with Continue, so Home never pulls them away from what's assigned. '' for everyone else. */
-export function classStrip(req) {
+export async function classStrip(req) {
   const t = req.t, f = req.fmt, u = req.user;
-  if (!u || u.is_guest || isStaff(u)) return '';
-  const mine = classesOf(u.id, 'student'); if (!mine.length) return '';
+  if (!u || u.is_guest || (await isStaff(u))) return '';
+  const mine = await classesOf(u.id, 'student'); if (!mine.length) return '';
   for (const c of mine) {
     const s = liveOn() ? openForClass(c.id) : null;
     if (s && s.phase !== 'ended') return html`<section class="notice good home-class" id="home-class" aria-label="${t('home.class.h')}"><b>${ico('📡', { size: 18 })} ${t('classes.live.title')}</b> <span>${s.title}</span> <a class="btn btn-primary" href="/join#${s.code}">${t('classes.live.join')}</a></section>`;
   }
   for (const c of mine) {
-    const todo = toDoFor(c.id, u.id); if (!todo.length) continue;
+    const todo = await toDoFor(c.id, u.id); if (!todo.length) continue;
     const n = todo[0];
     return html`<section class="panel home-class" id="home-class" aria-labelledby="home-class-h"><h2 id="home-class-h">${ico('🏫', { size: 28 })} ${t('home.class.h')} <span class="small muted">${c.name}</span></h2>
       <p><b dir="auto">${n.title}</b>${n.due_at ? html` · <span class="chip-s">${ico('📅', { size: 18 })} ${t('lessons.class.dueOn', { date: f.day(n.due_at) })}</span>` : ''} <span class="small muted">${t('home.class.todo', { count: todo.length })}</span></p>
@@ -56,12 +56,12 @@ export function buildBanner(req) {
 }
 
 // My favorites: every game this player tapped ❤️ on.
-router.get('/favorites', requireUser, (req, res) => {
+router.get('/favorites', requireUser, async (req, res) => {
   const t = req.t;
-  const favs = games.favorites(req.user, req.user.id, 200);
+  const favs = await games.favorites(req.user, req.user.id, 200);
   const body = html`<div class="pagehead"><h1>${ico('❤️', { size: 36 })} ${t('favorites.title')}</h1></div>
-  ${favs.length ? cardGrid(favs, {}) : emptyState({ emoji: '🤍', title: t('favorites.emptyTitle'), text: t('favorites.emptyText'), action: { href: '/', label: t('favorites.emptyAction') } })}`;
-  page(req, res, { title: t('favorites.title'), active: 'me', body, back: '/me', backLabel: t('nav.me') });
+  ${favs.length ? await cardGrid(favs, {}) : emptyState({ emoji: '🤍', title: t('favorites.emptyTitle'), text: t('favorites.emptyText'), action: { href: '/', label: t('favorites.emptyAction') } })}`;
+  await page(req, res, { title: t('favorites.title'), active: 'me', body, back: '/me', backLabel: t('nav.me') });
 });
 
 // '/' is the Learn page for everyone who lands on it (routes/teachers.js learnPage; layout.js landingFor). /play was the
@@ -106,9 +106,9 @@ export function topicOf(g) {
   return subj || CATEGORY_TOPIC[g.category] || 'more';
 }
 /** -> { sections: [{ id, key, emoji, games }] } from the official games this viewer may open, each in one section. */
-export function focusSections(u) {
+export async function focusSections(u) {
   // Course-owned games are reached through their course, never listed here.
-  const all = games.listVisible(u, { official: true, order: 'plays', limit: 100 }).filter(g => !courseOwned(g));
+  const all = (await games.listVisible(u, { official: true, order: 'plays', limit: 100 })).filter(g => !courseOwned(g));
   const sections = TOPICS.map(sec => ({ ...sec, games: all.filter(g => topicOf(g) === sec.id) })).filter(sec => sec.games.length);
   return { hero: null, sections };
 }
@@ -148,46 +148,46 @@ export function doorTarget(req, door) {
 // Older links through /go/ (the doors used to go through it) still count and redirect; /go/ is disallowed in robots.txt
 // and answers noindex. Counted once per click, for people's browsers only (not robots, link previews or scripts): one
 // daily total per door, nothing about who clicked.
-router.get('/go/:door', (req, res) => {
+router.get('/go/:door', async (req, res) => {
   const step = DOORS.get(req.params.door);
-  if (!step) return notFound(req, res);
-  if (req.method === 'GET' && countable(req)) funnel.bump(step);
+  if (!step) return await notFound(req, res);
+  if (req.method === 'GET' && countable(req)) await funnel.bump(step);
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
   res.redirect(302, doorTarget(req, req.params.door));
 });
 // The doors' and Play now's beacon (they are plain links): counts only, same rules, same-origin only (csrfCheck in
 // app.js turns away other sites).
-router.post('/go/:door', rateLimit('door', 30, 60e3), (req, res) => {
+router.post('/go/:door', rateLimit('door', 30, 60e3), async (req, res) => {
   const step = DOORS.get(req.params.door);
   if (!step) return res.status(404).end();
-  if (req.headers['sec-fetch-site'] === 'same-origin' && countable(req)) funnel.bump(step);
+  if (req.headers['sec-fetch-site'] === 'same-origin' && countable(req)) await funnel.bump(step);
   res.set('Cache-Control', 'no-store').status(204).end();
 });
 
-function searchResults(req) {
+async function searchResults(req) {
   const t = req.t;
   const u = req.user;
   const text = String(req.query.q || '').slice(0, 60);
   const cat = games.CATEGORY_KEYS.includes(req.query.cat) ? req.query.cat : null;
   const sort = ['relevance', 'popular', 'rated', 'new', 'playing'].includes(req.query.sort) ? req.query.sort : (text ? 'relevance' : 'popular');
-  const list = games.search(u, { text, category: cat, order: sort, limit: 60 });
+  const list = await games.search(u, { text, category: cat, order: sort, limit: 60 });
   // Children's names never reach a signed-out page (search engines included): signed out, only the official account.
-  const builders = text ? games.searchBuilders(u, text).filter(b => u || b.username === OFFICIAL) : [];
+  const builders = text ? (await games.searchBuilders(u, text)).filter(b => u || b.username === OFFICIAL) : [];
   // Grammar Lab, where it lets this visitor in (services/grammar-lab-listing.js): its card when the words are a grammar
   // search, with the units they name; never with a category picked (it is not a game of one).
-  const gl = text && !cat && GLL.listedFor(u) && GLL.matches(text, t, u) ? { units: GLL.unitsFor(text, u, { t }) } : null;
+  const gl = text && !cat && (await GLL.listedFor(u)) && (await GLL.matches(text, t, u)) ? { units: await GLL.unitsFor(text, u, { t }) } : null;
   const markup = html`
     ${gl ? glSearchCard({ t, units: gl.units, text, meta: GLL.metaLine(t) }) : ''}
     ${builders.length ? html`<section aria-labelledby="bh" style="margin-bottom:20px"><h2 id="bh" class="small muted" style="text-transform:uppercase;letter-spacing:.05em">${t('search.builders')}</h2>
       <div class="cardgrid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${builders.map(b => { const inner = html`${avatar(b, 48)}<span style="flex:1;min-width:0"><span class="nm">${b.display_name}</span><br><span class="sub"><bdi>@${b.username}</bdi> · ${t('search.gameCount', { count: b.games })}</span></span>`; return isGrownup(u) ? html`<div class="person panel" style="padding:12px">${inner}</div>` : html`<a class="person panel" style="padding:12px" href="/u/${b.username}">${inner}</a>`; })}</div></section>` : ''}
-    ${list.length ? html`<h2 class="sr-only">${t('search.games')}</h2>${cardGrid(list, { user: u, category: cat })}` : gl ? '' :
+    ${list.length ? html`<h2 class="sr-only">${t('search.games')}</h2>${await cardGrid(list, { user: u, category: cat })}` : gl ? '' :
       html`${emptyState({ emoji: '🔭', title: text ? t('search.noMatch', { text }) : t('search.noneYet'), text: t('search.tryCategory') })}
       <div class="chips" style="justify-content:center">${games.CATEGORIES.map(([k, e]) => html`<a class="chip" href="/search?cat=${k}">${e} ${categoryLabel(k, t)}</a>`)}</div>`}`;
   return { text, cat, sort, list, builders, gl, markup };
 }
-router.get('/search', (req, res) => {
+router.get('/search', async (req, res) => {
   const t = req.t;
-  const r = searchResults(req);
+  const r = await searchResults(req);
   // While the arcade is hidden there are no Popular / Top rated / New orders to pick (docs/decisions.md "Play by topic").
   const sortBtns = arcadeHidden() ? [] : ['relevance', 'popular', 'rated', 'new', 'playing'].filter(k => k !== 'relevance' || r.text);
   const body = html`
@@ -204,10 +204,10 @@ router.get('/search', (req, res) => {
   ${sortBtns.length ? html`<div class="row" style="margin-bottom:18px"><span class="small muted" style="font-weight:700">${t('search.sortLabel')}</span>
     <div class="seg" role="group" aria-label="${t('search.sort')}">${sortBtns.map(k => html`<button type="button" data-sort="${k}" aria-pressed="${r.sort === k}">${t(`search.sorts.${k}`)}</button>`)}</div></div>` : ''}
   <div id="results" aria-live="polite">${r.markup}</div>`;
-  page(req, res, { title: r.text ? t('search.titleQuery', { text: r.text }) : t('search.title'), active: 'search', body, scripts: ['/js/search.js'] });
+  await page(req, res, { title: r.text ? t('search.titleQuery', { text: r.text }) : t('search.title'), active: 'search', body, scripts: ['/js/search.js'] });
 });
-router.get('/api/search', rateLimit('search', 120, 60e3), (req, res) => {
-  const r = searchResults(req);
+router.get('/api/search', rateLimit('search', 120, 60e3), async (req, res) => {
+  const r = await searchResults(req);
   res.json({ html: String(r.markup), count: r.list.length, builders: r.builders.length, courses: r.gl ? 1 : 0 });
 });
 router.get('/api/live', (req, res) => {

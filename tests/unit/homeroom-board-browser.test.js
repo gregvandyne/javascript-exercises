@@ -29,14 +29,14 @@ const SHOTS = process.env.HRFIX_SHOTS || '';
 const browsers = [];   // [{ name, browser }]
 let skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HrEdBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Homeroom Edit Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Reed', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrEdBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Homeroom Edit Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Mr Reed', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: '4B Math', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -49,11 +49,11 @@ test.before(async () => {
 });
 test.after(async () => { for (const b of browsers) await b.browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
-const reset = () => H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
-const area = () => H.roomOf(cls.id).area;
+const reset = async () => await H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
+const area = async () => (await H.roomOf(cls.id)).area;
 async function open(browser, viewport = { width: 1366, height: 768 }, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`); await page.waitForSelector('.hr-desk'); await page.waitForTimeout(400);
   const b = await page.locator('.hr-area').boundingBox();
@@ -61,7 +61,7 @@ async function open(browser, viewport = { width: 1366, height: 768 }, touch = fa
   return { ctx, page, errors, at, box: b };
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `hrfix-${name}.png`) }); };
-const until = async (fn, what) => { for (let i = 0; i < 40; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
+const until = async (fn, what) => { for (let i = 0; i < 40; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
 async function drag(page, from, to, steps = 8) { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps }); await page.mouse.up(); }
 const center = async loc => { const r = await loc.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
 const empty = at => at(0.95, 0.9);   // a corner of the teacher's area with nothing in it
@@ -69,15 +69,15 @@ const empty = at => at(0.95, 0.9);   // a corner of the teacher's area with noth
 test('text: write it, let go, tap it, tap again and type where tapped; saved and kept after a reload', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors, at } = await open(browser);
     await boardTools(page); await page.click('[data-hrmode="text"]');
     const p = at(0.1, 0.5); await page.mouse.click(p.x, p.y);
     await page.keyboard.type('Hello class');
     await shot(page, `${name}-text-editing`);
     await page.keyboard.press('Escape');
-    await until(() => (area().__ann.texts || []).length === 1, 'text saved');
-    const x0 = area().__ann.texts[0];
+    await until(async () => ((await area()).__ann.texts || []).length === 1, 'text saved');
+    const x0 = (await area()).__ann.texts[0];
     assert.equal(x0.text, 'Hello class', name);
     assert.ok(x0.w > 0 && x0.h > 0, `${name}: a text is a box (width and height)`);
     assert.equal(await page.locator('[data-hrmode="move"][aria-pressed="true"]').count(), 1, `${name}: back on Select after placing it`);
@@ -92,13 +92,13 @@ test('text: write it, let go, tap it, tap again and type where tapped; saved and
     await page.mouse.click(tb.x + 2, tb.y + tb.height / 2);
     await page.keyboard.type('Oh, ');
     await page.keyboard.press('Escape');
-    await until(() => area().__ann.texts[0].text === 'Oh, Hello class', `${name}: edited text saved (${area().__ann.texts[0].text})`);
+    await until(async () => (await area()).__ann.texts[0].text === 'Oh, Hello class', `${name}: edited text saved (${(await area()).__ann.texts[0].text})`);
     // a double-click on it edits too; the Delete key does nothing while typing
     await page.mouse.click(e.x, e.y);
     await page.mouse.dblclick(tb.x + tb.width - 4, tb.y + tb.height / 2);
     await page.keyboard.press('End'); await page.keyboard.type('!'); await page.keyboard.press('Backspace'); await page.keyboard.type('?');
     await page.keyboard.press('Escape');
-    await until(() => area().__ann.texts[0].text === 'Oh, Hello class?', `${name}: double-click edit (${area().__ann.texts[0].text})`);
+    await until(async () => (await area()).__ann.texts[0].text === 'Oh, Hello class?', `${name}: double-click edit (${(await area()).__ann.texts[0].text})`);
     await page.reload(); await page.waitForSelector('.hr-desk');
     assert.equal(await page.locator('.hr-area [data-text]', { hasText: 'Oh, Hello class?' }).count(), 1);
     assert.deepEqual(errors, [], name);
@@ -109,26 +109,26 @@ test('text: write it, let go, tap it, tap again and type where tapped; saved and
 test('sticky note: resized in width and in height from its handles, moved by dragging; saved', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors, at } = await open(browser);
     await boardTools(page); await page.click('[data-hrmode="note"]');
     const p = at(0.2, 0.2); await page.mouse.click(p.x, p.y);
     await page.keyboard.type('Resize me');
     await page.click('#hr-seltools [data-hrsel="done"]');
-    await until(() => (area().__ann.notes || []).length === 1 && area().__ann.notes[0].text === 'Resize me', 'note saved');
-    const n0 = area().__ann.notes[0], w0 = n0.w, h0 = n0.h;
+    await until(async () => ((await area()).__ann.notes || []).length === 1 && (await area()).__ann.notes[0].text === 'Resize me', 'note saved');
+    const n0 = (await area()).__ann.notes[0], w0 = n0.w, h0 = n0.h;
     await drag(page, await center(page.locator('.hr-h-e')), { ...(await center(page.locator('.hr-h-e'))), x: (await center(page.locator('.hr-h-e'))).x + 80 });
-    await until(() => area().__ann.notes[0].w > w0 + 60, `${name}: wider`);
+    await until(async () => (await area()).__ann.notes[0].w > w0 + 60, `${name}: wider`);
     const c = await center(page.locator('.hr-h-s'));
     await drag(page, c, { x: c.x, y: c.y + 50 });
-    await until(() => area().__ann.notes[0].h > h0 + 40, `${name}: taller`);
+    await until(async () => (await area()).__ann.notes[0].h > h0 + 40, `${name}: taller`);
     await shot(page, `${name}-sticky-selected`);
     const wide = await page.locator('.hr-area [data-note]').boundingBox();
     assert.ok(wide.width > 200 * 0.3, `${name}: drawn wider`);
     // move it
-    const x0 = area().__ann.notes[0].x, m = await center(page.locator('.hr-area [data-note]'));
+    const x0 = (await area()).__ann.notes[0].x, m = await center(page.locator('.hr-area [data-note]'));
     await drag(page, m, { x: m.x + 60, y: m.y + 10 });
-    await until(() => area().__ann.notes[0].x > x0, `${name}: moved`);
+    await until(async () => (await area()).__ann.notes[0].x > x0, `${name}: moved`);
     assert.deepEqual(errors, [], name);
     await ctx.close();
   }
@@ -137,11 +137,11 @@ test('sticky note: resized in width and in height from its handles, moved by dra
 test('an oval: drawn, then selected by its outline (not a new one), resized and deleted', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors, at } = await open(browser);
     await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="circle"]');
     await drag(page, at(0.3, 0.2), at(0.5, 0.8));
-    await until(() => (area().shapes || []).length === 1, 'oval saved');
+    await until(async () => ((await area()).shapes || []).length === 1, 'oval saved');
     const e = empty(at); await page.mouse.click(e.x, e.y);
     assert.equal(await page.locator('#hr-seltools:not([hidden])').count(), 0);
     // its outline's left end, a few pixels outside the line
@@ -150,16 +150,16 @@ test('an oval: drawn, then selected by its outline (not a new one), resized and 
     assert.equal(await page.locator('#hr-seltools [data-hrpop="line"]').count(), 1, `${name}: its outline`);
     // a press inside it moves it instead of drawing another
     const mid = at(0.4, 0.5); await drag(page, mid, { x: mid.x + 30, y: mid.y });
-    await until(() => area().shapes[0].x > 0.3 + 0.005, `${name}: moved`);
-    assert.equal(area().shapes.length, 1, `${name}: no new shape`);
+    await until(async () => (await area()).shapes[0].x > 0.3 + 0.005, `${name}: moved`);
+    assert.equal((await area()).shapes.length, 1, `${name}: no new shape`);
     await shot(page, `${name}-oval-selected`);
-    const s0 = area().shapes[0], c = await center(page.locator('.hr-h-se'));
+    const s0 = (await area()).shapes[0], c = await center(page.locator('.hr-h-se'));
     await drag(page, c, { x: c.x + 60, y: c.y - 30 });
-    await until(() => area().shapes[0].x2 > s0.x2 + 0.01, `${name}: resized`);
+    await until(async () => (await area()).shapes[0].x2 > s0.x2 + 0.01, `${name}: resized`);
     await page.click('#hr-seltools [data-hrpop="line"]'); await page.click('#hr-pop [data-hrset="c:#1F9D63"]');
-    await until(() => area().shapes[0].c === '#1F9D63', `${name}: recolored`);
+    await until(async () => (await area()).shapes[0].c === '#1F9D63', `${name}: recolored`);
     await page.click('#hr-seltools [data-hrsel="delete"]');
-    await until(() => area().shapes.length === 0, `${name}: deleted`);
+    await until(async () => (await area()).shapes.length === 0, `${name}: deleted`);
     assert.deepEqual(errors, [], name);
     await ctx.close();
   }
@@ -168,37 +168,37 @@ test('an oval: drawn, then selected by its outline (not a new one), resized and 
 test('a pen line: selected by tapping near it, scaled from a corner, deleted with the Delete key; on a tablet too', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors, at } = await open(browser);
     await boardTools(page); await page.click('[data-hrmode="pen"]');
     await drag(page, at(0.6, 0.3), at(0.8, 0.6), 12);
-    await until(() => (area().__ann.strokes || []).length === 1, 'pen line saved');
+    await until(async () => ((await area()).__ann.strokes || []).length === 1, 'pen line saved');
     await boardTools(page); await page.click('[data-hrmode="move"]');
     const m = at(0.7, 0.45); await page.mouse.click(m.x + 4, m.y - 3);
     assert.equal(await page.locator('#hr-seltools [data-hrsel="delete"]').count(), 1, `${name}: the line is selected`);
     assert.equal(await page.locator('.hr-sel .hr-h').count(), 4, `${name}: corner handles`);
-    const before = JSON.stringify(area().__ann.strokes[0].pts), c = await center(page.locator('.hr-h-se'));
+    const before = JSON.stringify((await area()).__ann.strokes[0].pts), c = await center(page.locator('.hr-h-se'));
     await drag(page, c, { x: c.x + 40, y: c.y + 20 });
-    await until(() => JSON.stringify(area().__ann.strokes[0].pts) !== before, `${name}: scaled`);
+    await until(async () => JSON.stringify((await area()).__ann.strokes[0].pts) !== before, `${name}: scaled`);
     await page.keyboard.press('Delete');
-    await until(() => area().__ann.strokes.length === 0, `${name}: deleted`);
+    await until(async () => (await area()).__ann.strokes.length === 0, `${name}: deleted`);
     assert.deepEqual(errors, [], name);
     await ctx.close();
   }
   // a tablet: tap a sticky to select it, tap again to type
-  reset();
+  await reset();
   const { ctx, page, errors, at } = await open(browsers[0].browser, { width: 1180, height: 820 }, true);
   await boardTools(page); await page.click('[data-hrmode="note"]');
   const p = at(0.3, 0.3); await page.touchscreen.tap(p.x, p.y);
   await page.keyboard.type('Tablet');
   const e = empty(at); await page.touchscreen.tap(e.x, e.y);
-  await until(() => (area().__ann.notes[0] || {}).text === 'Tablet', 'tablet note');
+  await until(async () => ((await area()).__ann.notes[0] || {}).text === 'Tablet', 'tablet note');
   const n = await center(page.locator('.hr-area [data-note]'));
   await page.touchscreen.tap(n.x, n.y); await page.waitForTimeout(150);
   assert.equal(await page.locator('#hr-seltools [data-hrsel="edit"]').count(), 1, 'tablet: selected');
   await page.touchscreen.tap(n.x, n.y); await page.keyboard.press('End'); await page.keyboard.type(' 2');
   await page.touchscreen.tap(e.x, e.y);
-  await until(() => area().__ann.notes[0].text === 'Tablet 2', `tablet: typed (${area().__ann.notes[0].text})`);
+  await until(async () => (await area()).__ann.notes[0].text === 'Tablet 2', `tablet: typed (${(await area()).__ann.notes[0].text})`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -223,7 +223,7 @@ test('the dock\'s More opens fully inside the screen: phone, a narrow window (wr
       const sh = await page.evaluate(() => { const r = document.querySelector('.sheet').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1; });
       assert.ok(sh, `${name} ${vp.width}: the K-2 desks sheet is inside the screen`);
       await page.keyboard.press('Escape');
-      if (live) { H.setLive(teacher, cls, 'end'); }
+      if (live) { await H.setLive(teacher, cls, 'end'); }
       assert.deepEqual(errors, [], name);
       await ctx.close();
     }
@@ -231,12 +231,12 @@ test('the dock\'s More opens fully inside the screen: phone, a narrow window (wr
 });
 
 // A class with no desks yet: its board used to end a little under the teacher's desk (a wall for the pen and shapes).
-const empty4 = S.createClass(boss, oak.id, { name: '4E Empty', teacherId: teacher.id }).class;
-const resetE = () => H.saveArea(teacher, empty4, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
-const areaE = () => H.roomOf(empty4.id).area;
+const empty4 = (await S.createClass(boss, oak.id, { name: '4E Empty', teacherId: teacher.id })).class;
+const resetE = async () => await H.saveArea(teacher, empty4, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
+const areaE = async () => (await H.roomOf(empty4.id)).area;
 async function openE(browser, viewport = { width: 1366, height: 768 }) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${empty4.id}/hub`); await page.waitForSelector('.hr-area'); await page.waitForTimeout(400);
   const toScreen = (bx, by) => page.evaluate(([x, y]) => { const w = document.getElementById('hr-world'); const r = w.getBoundingClientRect(), z = r.width / w.offsetWidth; return { x: r.left + x * z, y: r.top + y * z }; }, [bx, by]);
@@ -246,7 +246,7 @@ async function openE(browser, viewport = { width: 1366, height: 768 }) {
 
 test('no wall: with no desks yet, a pen line and a shape go below where the board used to end, and the board grows', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  resetE();
+  await resetE();
   const { ctx, page, errors, toScreen, worldH } = await openE(browsers[0].browser, { width: 1366, height: 900 });
   const h0 = await worldH();
   // zoom out so the old end of the board is on the screen with room under it
@@ -259,15 +259,15 @@ test('no wall: with no desks yet, a pen line and a shape go below where the boar
   assert.ok(y > end.y + 20, `room under the old end of the board (end ${Math.round(end.y)}, line ${Math.round(y)})`);
   await boardTools(page); await page.click('[data-hrmode="pen"]');
   await drag(page, { x: end.x - 100, y }, { x: end.x + 100, y: y + 30 }, 10);
-  await until(() => (areaE().ink || []).length === 1, 'board ink saved');
-  const maxY = Math.max(...areaE().ink[0].pts.map(p => p.y));
+  await until(async () => ((await areaE()).ink || []).length === 1, 'board ink saved');
+  const maxY = Math.max(...(await areaE()).ink[0].pts.map(p => p.y));
   assert.ok(maxY > h0 + 20, `the line goes past the old end (${maxY} > ${h0})`);
   await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
   await drag(page, { x: end.x + 160, y: y - 10 }, { x: end.x + 260, y: y + 40 });
-  await until(() => (areaE().shapes || []).length === 1, 'shape saved');
-  const s = areaE().shapes[0], y2 = 40 + Math.max(s.y, s.y2) * 380;
+  await until(async () => ((await areaE()).shapes || []).length === 1, 'shape saved');
+  const s = (await areaE()).shapes[0], y2 = 40 + Math.max(s.y, s.y2) * 380;
   assert.ok(y2 > h0 + 20, `the shape goes past the old end (${Math.round(y2)} > ${h0})`);
-  assert.ok(await worldH() > h0, 'the board grew to hold them');
+  assert.ok((await worldH()) > h0, 'the board grew to hold them');
   await shot(page, 'no-wall');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -275,13 +275,13 @@ test('no wall: with no desks yet, a pen line and a shape go below where the boar
 
 test('a shape dragged to the edge of the screen: the board follows it; deleted with the Delete key, then Undo brings it back', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  resetE();
+  await resetE();
   const { ctx, page, errors, toScreen } = await openE(browsers[0].browser);
   await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
   const bx = await page.locator('#hr-board').boundingBox(), a = { x: bx.x + bx.width * 0.45, y: bx.y + bx.height * 0.45 };
   await drag(page, a, { x: a.x + 120, y: a.y + 90 });
-  await until(() => (areaE().shapes || []).length === 1, 'shape saved');
-  const s0 = { ...areaE().shapes[0] };
+  await until(async () => ((await areaE()).shapes || []).length === 1, 'shape saved');
+  const s0 = { ...(await areaE()).shapes[0] };
   const bb = await page.locator('#hr-board').boundingBox(), view0 = await page.evaluate(() => document.getElementById('hr-world').getBoundingClientRect().top);
   // press inside it and hold it near the right edge of the board for a moment
   const m = { x: a.x + 60, y: a.y + 45 };
@@ -292,26 +292,26 @@ test('a shape dragged to the edge of the screen: the board follows it; deleted w
   await page.mouse.up();
   const zoom = await page.evaluate(() => { const w = document.getElementById('hr-world'); return w.getBoundingClientRect().width / w.offsetWidth; });
   const moved = (bb.x + bb.width - 12 - m.x) / zoom / 1560;
-  await until(() => areaE().shapes[0] && areaE().shapes[0].x > s0.x + moved + 0.05, `moved further than the pointer did (${areaE().shapes[0].x} vs ${s0.x + moved})`);
-  assert.ok(Math.abs(await page.evaluate(() => document.getElementById('hr-world').getBoundingClientRect().top) - view0) < 2, 'the board did not move up or down');
+  await until(async () => (await areaE()).shapes[0] && (await areaE()).shapes[0].x > s0.x + moved + 0.05, `moved further than the pointer did (${(await areaE()).shapes[0].x} vs ${s0.x + moved})`);
+  assert.ok(Math.abs((await page.evaluate(() => document.getElementById('hr-world').getBoundingClientRect().top)) - view0) < 2, 'the board did not move up or down');
   // still selected: Delete, then Undo
   await page.keyboard.press('Delete');
-  await until(() => areaE().shapes.length === 0, 'deleted');
+  await until(async () => (await areaE()).shapes.length === 0, 'deleted');
   await page.waitForSelector('.mp-undo:not([hidden]) .mp-undobtn');
   await shot(page, 'deleted-undo');
   await page.click('.mp-undo .mp-undobtn');
-  await until(() => areaE().shapes.length === 1, 'back after Undo');
+  await until(async () => (await areaE()).shapes.length === 1, 'back after Undo');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('the server keeps a sticky note\'s and a text box\'s width and height, within limits', () => {
-  const r = H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Hi', x: 0.1, y: 0.1, w: 300, h: 150 }, { id: 'n2', text: '', x: 0.2, y: 0.2, w: 9999, h: 1 }, { id: 'n3', text: 'old', x: 0.3, y: 0.3 }],
+test('the server keeps a sticky note\'s and a text box\'s width and height, within limits', async () => {
+  const r = await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Hi', x: 0.1, y: 0.1, w: 300, h: 150 }, { id: 'n2', text: '', x: 0.2, y: 0.2, w: 9999, h: 1 }, { id: 'n3', text: 'old', x: 0.3, y: 0.3 }],
     texts: [{ id: 'x1', text: 'Hello', x: 0.5, y: 0.5, w: 400, h: 90 }], strokes: [] }, shapes: [] });
   assert.ok(r.ok);
-  const [a, b, c] = area().__ann.notes;
+  const [a, b, c] = (await area()).__ann.notes;
   assert.deepEqual([a.w, a.h], [300, 150]);
   assert.deepEqual([b.w, b.h], [600, 60], 'clamped');
   assert.ok(!('w' in c) && !('h' in c), 'an older note keeps no size');
-  assert.deepEqual([area().__ann.texts[0].w, area().__ann.texts[0].h], [400, 90]);
+  assert.deepEqual([(await area()).__ann.texts[0].w, (await area()).__ann.texts[0].h], [400, 90]);
 });

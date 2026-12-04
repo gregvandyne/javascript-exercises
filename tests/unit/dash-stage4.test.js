@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.arcade = true; config.courses = true;   // the arcade games and courses this file tests (both hidden on the site by default)
 config.anthropicKey = '';
-const { q, MIGRATIONS } = await import('../../server/db.js');
+const { MIGRATIONS, qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const games = await import('../../server/services/games.js');
@@ -29,9 +29,9 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body, headers: extra = {} } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}), ...extra };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...extra };
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
@@ -40,22 +40,22 @@ const as = who => async (p, { method = 'GET', body, headers: extra = {} } = {}) 
 const POST = (body = {}) => ({ method: 'POST', body });
 const pageData = html => JSON.parse(/<script[^>]*id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)[1].replace(/\\u003c/g, '<'));
 
-const boss = createUser({ username: 'Dash4Boss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'Dash4Boss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `Dash4 Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' }).user.id);
-  const A1 = S.createClass(T, oak.id, { name: '5A' }).class, B1 = S.createClass(T2, oak.id, { name: '5B' }).class;
-  const kid = (name, c) => { const u = S.createSchoolAccount(T, oak.id, { rosterName: name }).user; if (c) S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-  const a1 = kid('Ada Apple', A1), a2 = kid('Abe Acorn', A1), b1 = kid('Bea Bloom', B1);
-  const stranger = createUser({ username: `Dash4Str${k}`, password: 'secret123' });
+  const oak = (await S.createSchool(boss, { name: `Dash4 Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user.id);
+  const A1 = (await S.createClass(T, oak.id, { name: '5A' })).class, B1 = (await S.createClass(T2, oak.id, { name: '5B' })).class;
+  const kid = async (name, c) => { const u = (await S.createSchoolAccount(T, oak.id, { rosterName: name })).user; if (c) await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+  const a1 = await kid('Ada Apple', A1), a2 = await kid('Abe Acorn', A1), b1 = await kid('Bea Bloom', B1);
+  const stranger = await createUser({ username: `Dash4Str${k}`, password: 'secret123' });
   return { oak, T, T2, A: A1, B: B1, a1, a2, b1, stranger, REAL: /Ada Apple|Abe Acorn|Bea Bloom|Tia Teacher/ };
 }
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
@@ -419,11 +419,11 @@ test('"Make a question from it": every tool with one right answer makes a quick 
 });
 
 test('a question made from a tool goes out as an ordinary quick check: the class\'s teacher only, students see it, totals only', async () => {
-  const w = world(), An = w.A.id;
+  const w = await world(), An = w.A.id;
   await as(w.T)(`/class/${An}/dashboard`);
   // The first visit's Morning start pins class jobs, whose crew (students' Oomba names, which may hold "right") students
   // see by design; follow Quiet work (nothing pinned) so the live answer holds only the check.
-  D.useLayout(w.T, w.A, D.layoutsOf(An, w.T.id).find(l => l.name === 'Quiet work').id);
+  await D.useLayout(w.T, w.A, (await D.layoutsOf(An, w.T.id)).find(l => l.name === 'Quiet work').id);
   const reg = D.registryFor(tFor('en'), 'teacher');
   const made = A.questionFor('angle', { a: 135 }, wordsOf(reg, 'angle'), reg.ask, 'en');
   const r = await as(w.T)(`/api/dash/${An}/checks`, POST({ kind: 'choice', question: made.q, options: made.options }));
@@ -440,20 +440,20 @@ test('a question made from a tool goes out as an ordinary quick check: the class
 });
 
 test('"Practice it": only official games every student of the class can open; nothing when there is no clean match', async () => {
-  const w = world();
-  const official = q.get('SELECT * FROM users WHERE username=?', OFFICIAL) || createUser({ username: OFFICIAL, password: 'secret123', role: 'admin' });
-  const make = (owner, slug, title, visibility = 'public', source = 'seed') => {
-    const g = games.createGame(owner.id, { title, icon: '🎮' }); const v = games.addVersion(g.id, '<title>G</title><canvas></canvas>');
-    q.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
-    q.run("UPDATE games SET slug=?, source=?, status='published', visibility=?, published_version_id=? WHERE id=?", slug, source, visibility, v.id || v, g.id);
-    return games.getGame(g.id);
+  const w = await world();
+  const official = (await qa.get('SELECT * FROM users WHERE username=?', OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'secret123', role: 'admin' }));
+  const make = async (owner, slug, title, visibility = 'public', source = 'seed') => {
+    const g = await games.createGame(owner.id, { title, icon: '🎮' }); const v = await games.addVersion(g.id, '<title>G</title><canvas></canvas>');
+    await qa.run('DELETE FROM games WHERE slug=? AND id<>?', slug, g.id);
+    await qa.run("UPDATE games SET slug=?, source=?, status='published', visibility=?, published_version_id=? WHERE id=?", slug, source, visibility, v.id || v, g.id);
+    return await games.getGame(g.id);
   };
-  assert.deepEqual(D.practiceFor(w.A), {}, 'no games yet: no links');
-  make(official, 'balance-bridge', 'Balance Bridge');
-  make(official, 'fraction-factory', 'Fraction Factory', 'private');      // not every student can open it
-  make(w.T2, 'atlas-quest', 'Atlas Quest (a copy)', 'public', 'studio');  // the right name, not the official game
-  make(official, 'launch-lab', 'Launch Lab');
-  const p = D.practiceFor(w.A);
+  assert.deepEqual(await D.practiceFor(w.A), {}, 'no games yet: no links');
+  await make(official, 'balance-bridge', 'Balance Bridge');
+  await make(official, 'fraction-factory', 'Fraction Factory', 'private');      // not every student can open it
+  await make(w.T2, 'atlas-quest', 'Atlas Quest (a copy)', 'public', 'studio');  // the right name, not the official game
+  await make(official, 'launch-lab', 'Launch Lab');
+  const p = await D.practiceFor(w.A);
   assert.deepEqual(p.balance, [{ title: 'Balance Bridge', icon: '🎮', href: '/play/balance-bridge' }]);
   assert.deepEqual(p.chance.map(x => x.href), ['/play/launch-lab']);
   for (const tool of ['fractions', 'map', 'organizer', 'fdp', 'area', 'board']) assert.ok(!(tool in p), tool);
@@ -470,7 +470,7 @@ test('"Practice it": only official games every student of the class can open; no
 });
 
 test('sending a stage 4 tool: the teacher\'s own tool, its state rebuilt; each student gets their own copy; nothing comes back', async () => {
-  const w = world(), An = w.A.id;
+  const w = await world(), An = w.A.id;
   await layout(w, [{ id: 'og1', type: 'organizer', s: { state: { kind: 'tchart', boxes: [{ t: 'Pros' }, { t: 'Cons' }] } } }, { id: 'mp1', type: 'map' }, { id: 'lt1', type: 'letters' }]);
   const r = await as(w.T)(`/api/dash/${An}/pushes`, POST({ kind: 'tool', ref: 'og1', state: { kind: 'kwl', title: 'Frogs‮', boxes: [{ t: 'jump\u0007' }], spy: 1 } }));
   assert.equal(r.status, 200, r.text);
@@ -485,7 +485,7 @@ test('sending a stage 4 tool: the teacher\'s own tool, its state rebuilt; each s
   assert.equal(mine.status, 200, mine.text);
   assert.equal(mine.json.state.widgets[0].s.state.boxes[0].t, 'my secret idea');
   for (const who of [w.a2, w.T]) { const txt = (await as(who)(`/class/${An}/dashboard`)).text + (await as(who)(`/api/dash/${An}/live`)).text; assert.ok(!txt.includes('my secret idea') && !txt.includes('my house'), who.username); }
-  assert.ok(!JSON.stringify(D.pinsOf(An)).includes('my secret idea'));
+  assert.ok(!JSON.stringify(await D.pinsOf(An)).includes('my secret idea'));
 });
 
 test('safety: no AI, no network or storage in the tools, no prices, no "Pro", no real names, students never type to each other', async () => {
@@ -511,7 +511,7 @@ test('safety: no AI, no network or storage in the tools, no prices, no "Pro", no
     if (l.tools) assert.doesNotMatch(JSON.stringify(l.tools), money, code);
   }
   // A student's screen with a sent tool and practice links carries no real names and no prices.
-  const w = world();
+  const w = await world();
   await layout(w, [{ id: 'cn', type: 'coins' }, { id: 'og', type: 'organizer' }]);
   await as(w.T)(`/api/dash/${w.A.id}/pushes`, POST({ kind: 'tool', ref: 'cn', state: { cur: 'usd', counts: [1, 1] } }));
   for (const who of [w.a1, w.a2]) { const page = (await as(who)(`/class/${w.A.id}/dashboard`)).text; assert.doesNotMatch(page, w.REAL); assert.doesNotMatch(page, money); }

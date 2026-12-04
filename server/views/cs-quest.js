@@ -313,9 +313,9 @@ export function coverageBody(req, d) {
 
 // ---------------------------------------------------------------- the lesson editor banner (/teach/lessons/:id)
 /** "From CS Quest 1.2 (v1) · Open the plan page" with Reset (P21) when a newer catalogue version exists. */
-export function editorBanner(req, l, tpl, { edit = false } = {}) {
+export async function editorBanner(req, l, tpl, { edit = false } = {}) {
   const t = req.t;
-  const newer = tpl.version > (l.template_version || 0), ready = T.pendingGames(l, tpl).length;
+  const newer = tpl.version > (l.template_version || 0), ready = (await T.pendingGames(l, tpl)).length;
   return html`<div class="notice csq-notice-line ${newer || ready ? 'warn' : ''}"><span>${ico('💻', { size: 18 })} ${t('cs.editor.from', { n: tpl.n, version: l.template_version || tpl.version })}${newer ? ` · ${t('cs.editor.newer', { version: tpl.version })}` : ''}${ready ? ` · ${t('cs.plan.gamesReady', { count: ready })}` : ''}</span>
     <a class="btn btn-sm" href="${lessonUrl(tpl.key)}">${ico('📋', { size: 18 })} ${t('cs.editor.plan')}</a>
     ${edit && ready ? html`<form data-api="/api/lessons/${l.id}/switch-on-games" data-reload><button class="btn btn-sm btn-primary" type="submit">▶ ${t('cs.state.switchOn')}</button></form>` : ''}

@@ -23,7 +23,7 @@
 //   recordActivity and completeLap write nothing for a guest account. A win a guest earns is kept as a
 //   pending fact by the course layer (services/courses.js) and honoured — marks and lap included —
 //   when the student signs in.
-import { q, uid, now, today } from '../db.js';
+import { uid, now, today, qa } from '../db.js';
 import { onAccountMerge } from './schools.js';
 
 /** The one course this layer serves. */
@@ -64,10 +64,10 @@ const isUnit = unit => Number.isInteger(unit) && unit >= 1 && unit <= UNITS_PER_
 /** Record one distinct activity for the day (idempotent per day + ref) and say whether it was new today.
  *  An activity is one step, one mission, one review — whatever the caller did (spec §6.1). Exported for the
  *  later wiring; award() already calls it, so anything that earns marks also counts toward the daily goal. */
-export function recordActivity(user, course, ref, at = now()) {
+export async function recordActivity(user, course, ref, at = now()) {
   if (!ok(user, course) || user.is_guest) return false;
   const r = cleanRef(ref); if (!r) return false;
-  const res = q.run('INSERT OR IGNORE INTO nq_daily_activity(user_id, course, day, ref, created_at) VALUES (?,?,?,?,?)',
+  const res = await qa.run('INSERT OR IGNORE INTO nq_daily_activity(user_id, course, day, ref, created_at) VALUES (?,?,?,?,?)',
     user.id, COURSE_SLUG, today(at), r, at);
   return res.changes > 0;
 }
@@ -75,33 +75,33 @@ export function recordActivity(user, course, ref, at = now()) {
 /** Award Tally Marks for one thing done: { awarded, marks, total }. `kind` is one of MARK_KINDS, `ref` names
  *  the thing (a step key, a unit's lap, a review id). The same kind + ref never pays twice. An unknown kind,
  *  an empty ref, no user, or any other course earns nothing and writes nothing. */
-export function award(user, course, kind, ref, at = now()) {
-  const total = () => totalMarks(user, course);
-  if (!ok(user, course) || user.is_guest || !MARK_KINDS.includes(kind)) return { awarded: false, marks: 0, total: total() };
-  const r = cleanRef(ref); if (!r) return { awarded: false, marks: 0, total: total() };
-  const res = q.run('INSERT OR IGNORE INTO nq_xp_events(id, user_id, course, kind, ref, marks, day, created_at) VALUES (?,?,?,?,?,?,?,?)',
+export async function award(user, course, kind, ref, at = now()) {
+  const total = async () => await totalMarks(user, course);
+  if (!ok(user, course) || user.is_guest || !MARK_KINDS.includes(kind)) return { awarded: false, marks: 0, total: await total() };
+  const r = cleanRef(ref); if (!r) return { awarded: false, marks: 0, total: await total() };
+  const res = await qa.run('INSERT OR IGNORE INTO nq_xp_events(id, user_id, course, kind, ref, marks, day, created_at) VALUES (?,?,?,?,?,?,?,?)',
     uid(), user.id, COURSE_SLUG, kind, r, MARKS[kind], today(at), at);
-  if (res.changes > 0) recordActivity(user, course, `${kind}:${r}`, at);
-  return { awarded: res.changes > 0, marks: res.changes > 0 ? MARKS[kind] : 0, total: total() };
+  if (res.changes > 0) await recordActivity(user, course, `${kind}:${r}`, at);
+  return { awarded: res.changes > 0, marks: res.changes > 0 ? MARKS[kind] : 0, total: await total() };
 }
 /** The named happenings of spec §6.2, one wrapper each so callers never spell a kind or a ref shape twice. */
-export const awardCheckPassed = (user, course, stepKey, at) => award(user, course, 'check', cleanRef(stepKey), at);
-export const awardMissionCompleted = (user, course, stepKey, at) => award(user, course, 'mission', cleanRef(stepKey), at);
-export const awardReviewCompleted = (user, course, reviewRef, at) => award(user, course, 'review', cleanRef(reviewRef), at);
-export const awardTestOutPassed = (user, course, tier, unit, at) => (TIERS.includes(tier) && isUnit(unit))
-  ? award(user, course, 'testout', `${tier}:${unit}`, at)
-  : { awarded: false, marks: 0, total: totalMarks(user, course) };
+export const awardCheckPassed = async (user, course, stepKey, at) => await award(user, course, 'check', cleanRef(stepKey), at);
+export const awardMissionCompleted = async (user, course, stepKey, at) => await award(user, course, 'mission', cleanRef(stepKey), at);
+export const awardReviewCompleted = async (user, course, reviewRef, at) => await award(user, course, 'review', cleanRef(reviewRef), at);
+export const awardTestOutPassed = async (user, course, tier, unit, at) => (TIERS.includes(tier) && isUnit(unit))
+  ? await award(user, course, 'testout', `${tier}:${unit}`, at)
+  : { awarded: false, marks: 0, total: await totalMarks(user, course) };
 
 /** The player's Tally Marks total for Number Quest (0 for anyone else, any other course, or no player). */
-export function totalMarks(user, course) {
+export async function totalMarks(user, course) {
   if (!ok(user, course)) return 0;
-  const r = q.get('SELECT COALESCE(SUM(marks), 0) AS total FROM nq_xp_events WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
+  const r = await qa.get('SELECT COALESCE(SUM(marks), 0) AS total FROM nq_xp_events WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
   return r ? r.total : 0;
 }
 /** The player's ledger, oldest first: [{ kind, ref, marks, day, created_at }] — the profile's "what I did". */
-export function markEvents(user, course) {
+export async function markEvents(user, course) {
   if (!ok(user, course)) return [];
-  return q.all('SELECT kind, ref, marks, day, created_at FROM nq_xp_events WHERE user_id=? AND course=? ORDER BY created_at, rowid', user.id, COURSE_SLUG);
+  return await qa.all('SELECT kind, ref, marks, day, created_at FROM nq_xp_events WHERE user_id=? AND course=? ORDER BY created_at, rowid', user.id, COURSE_SLUG);
 }
 
 // ------------------------------------------------------------------------------------------------- the daily goal
@@ -110,26 +110,26 @@ export const DEFAULT_DAILY_GOAL = 1;
 export const DAILY_GOAL_CHOICES = Object.freeze([1, 2, 3]);
 
 /** The student's chosen daily goal: 1, 2 or 3 activities (DEFAULT_DAILY_GOAL until they choose). */
-export function getDailyGoal(user, course) {
+export async function getDailyGoal(user, course) {
   if (!ok(user, course)) return null;
-  const r = q.get('SELECT goal FROM nq_daily_goals WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
+  const r = await qa.get('SELECT goal FROM nq_daily_goals WHERE user_id=? AND course=?', user.id, COURSE_SLUG);
   return r && DAILY_GOAL_CHOICES.includes(r.goal) ? r.goal : DEFAULT_DAILY_GOAL;
 }
 /** Choose the daily goal. Anything but the whole numbers 1, 2 or 3 is refused and the old goal stands. */
-export function setDailyGoal(user, course, goal) {
+export async function setDailyGoal(user, course, goal) {
   if (!ok(user, course) || !DAILY_GOAL_CHOICES.includes(goal)) return false;
-  q.run('INSERT INTO nq_daily_goals(user_id, course, goal, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, course) DO UPDATE SET goal=excluded.goal, updated_at=excluded.updated_at',
+  await qa.run('INSERT INTO nq_daily_goals(user_id, course, goal, updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id, course) DO UPDATE SET goal=excluded.goal, updated_at=excluded.updated_at',
     user.id, COURSE_SLUG, goal, now());
   return true;
 }
 /** One day against the goal: { day, goal, done, met, activities }. `day` is a YYYY-MM-DD string (UTC, the
  *  platform's `today`); it defaults to today. A day with nothing done is done: 0, met: false — and that is
  *  all that is ever true about it; nothing anywhere records it as a failure or a broken streak. */
-export function dailyStatus(user, course, day = today()) {
+export async function dailyStatus(user, course, day = today()) {
   if (!ok(user, course) || !/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return null;
-  const activities = q.all('SELECT ref FROM nq_daily_activity WHERE user_id=? AND course=? AND day=? ORDER BY created_at, ref', user.id, COURSE_SLUG, day)
+  const activities = (await qa.all('SELECT ref FROM nq_daily_activity WHERE user_id=? AND course=? AND day=? ORDER BY created_at, ref', user.id, COURSE_SLUG, day))
     .map(r => r.ref);
-  const goal = getDailyGoal(user, course);
+  const goal = await getDailyGoal(user, course);
   return { day, goal, done: activities.length, met: activities.length >= goal, activities };
 }
 
@@ -137,43 +137,45 @@ export function dailyStatus(user, course, day = today()) {
 /** One unit's lap state: { tier, unit, completed: [laps done, in order], rings (the map's 0-3 rings, spec
  *  §6.3), current (the lap to try next, or null when all three are done), defs: LAP_DEFS }. Null for a tier
  *  or unit the course does not have. */
-export function lapState(user, course, tier, unit) {
+export async function lapState(user, course, tier, unit) {
   if (!ok(user, course) || !TIERS.includes(tier) || !isUnit(unit)) return null;
-  const completed = q.all('SELECT lap FROM nq_laps WHERE user_id=? AND course=? AND tier=? AND unit=? ORDER BY lap', user.id, COURSE_SLUG, tier, unit)
+  const completed = (await qa.all('SELECT lap FROM nq_laps WHERE user_id=? AND course=? AND tier=? AND unit=? ORDER BY lap', user.id, COURSE_SLUG, tier, unit))
     .map(r => r.lap);
   const rings = completed.length ? Math.max(...completed) : 0;
   return { tier, unit, completed, rings, current: rings < 3 ? rings + 1 : null, defs: LAP_DEFS };
 }
 /** Every unit's lap state for a tier: 7 entries, units 1-7 in order (units never touched are rings: 0). */
-export function lapsForTier(user, course, tier) {
+export async function lapsForTier(user, course, tier) {
   if (!ok(user, course) || !TIERS.includes(tier)) return [];
-  return Array.from({ length: UNITS_PER_TIER }, (_, i) => lapState(user, course, tier, i + 1));
+  return await Promise.all(
+    Array.from({ length: UNITS_PER_TIER }, async (_, i) => await lapState(user, course, tier, i + 1))
+  );
 }
 /** Record a finished lap: { recorded, state, marks }. Laps are in order — lap N needs lap N-1 done first —
  *  and a lap already recorded is a no-op (no second row, no second award). Recording a lap also awards its
  *  Tally Marks (kind 'lap') and counts as the day's activity, through award(). */
-export function completeLap(user, course, tier, unit, lap, at = now()) {
-  const state = () => lapState(user, course, tier, unit);
-  if (user && user.is_guest) return { recorded: false, state: state(), marks: { awarded: false, marks: 0, total: totalMarks(user, course) } };
-  if (!lapDef(lap)) return { recorded: false, state: state(), marks: { awarded: false, marks: 0, total: totalMarks(user, course) } };
-  const before = state();
+export async function completeLap(user, course, tier, unit, lap, at = now()) {
+  const state = async () => await lapState(user, course, tier, unit);
+  if (user && user.is_guest) return { recorded: false, state: await state(), marks: { awarded: false, marks: 0, total: await totalMarks(user, course) } };
+  if (!lapDef(lap)) return { recorded: false, state: await state(), marks: { awarded: false, marks: 0, total: await totalMarks(user, course) } };
+  const before = await state();
   if (!before) return { recorded: false, state: null, marks: { awarded: false, marks: 0, total: 0 } };
-  if (before.completed.includes(lap)) return { recorded: false, state: before, marks: { awarded: false, marks: 0, total: totalMarks(user, course) } };
-  if (lap > 1 && !before.completed.includes(lap - 1)) return { recorded: false, state: before, marks: { awarded: false, marks: 0, total: totalMarks(user, course) } };
-  q.run('INSERT INTO nq_laps(user_id, course, tier, unit, lap, completed_at) VALUES (?,?,?,?,?,?)', user.id, COURSE_SLUG, tier, unit, lap, at);
-  const marks = award(user, course, 'lap', `${tier}:${unit}:lap${lap}`, at);
-  return { recorded: true, state: state(), marks };
+  if (before.completed.includes(lap)) return { recorded: false, state: before, marks: { awarded: false, marks: 0, total: await totalMarks(user, course) } };
+  if (lap > 1 && !before.completed.includes(lap - 1)) return { recorded: false, state: before, marks: { awarded: false, marks: 0, total: await totalMarks(user, course) } };
+  await qa.run('INSERT INTO nq_laps(user_id, course, tier, unit, lap, completed_at) VALUES (?,?,?,?,?,?)', user.id, COURSE_SLUG, tier, unit, lap, at);
+  const marks = await award(user, course, 'lap', `${tier}:${unit}:lap${lap}`, at);
+  return { recorded: true, state: await state(), marks };
 }
 
 // A school account merged into a student's own account brings its Number Quest layer (the student's own
 // rows win, as with course_progress in services/courses.js).
-onAccountMerge(({ from, into }) => {
-  q.run('UPDATE OR IGNORE nq_xp_events SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM nq_xp_events WHERE user_id=?', from);
-  q.run('UPDATE OR IGNORE nq_daily_goals SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM nq_daily_goals WHERE user_id=?', from);
-  q.run('UPDATE OR IGNORE nq_daily_activity SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM nq_daily_activity WHERE user_id=?', from);
-  q.run('UPDATE OR IGNORE nq_laps SET user_id=? WHERE user_id=?', into, from);
-  q.run('DELETE FROM nq_laps WHERE user_id=?', from);
+onAccountMerge(async ({ from, into }) => {
+  await qa.run('UPDATE OR IGNORE nq_xp_events SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM nq_xp_events WHERE user_id=?', from);
+  await qa.run('UPDATE OR IGNORE nq_daily_goals SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM nq_daily_goals WHERE user_id=?', from);
+  await qa.run('UPDATE OR IGNORE nq_daily_activity SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM nq_daily_activity WHERE user_id=?', from);
+  await qa.run('UPDATE OR IGNORE nq_laps SET user_id=? WHERE user_id=?', into, from);
+  await qa.run('DELETE FROM nq_laps WHERE user_id=?', from);
 });

@@ -25,9 +25,9 @@ const hoverColor = page => page.evaluate(() => { const d = document.createElemen
 
 test('a topic tile: one even press highlight over the whole tile, the ⋯ button its own target; rows and bands too', async t => {
   if (env.skip) return t.skip(env.skip);
-  const kid = H.newKid('glpress');
+  const kid = await H.newKid('glpress');
   const ctx = await env.browser.newContext({ viewport: VIEW, colorScheme: 'light', reducedMotion: 'reduce', hasTouch: false });
-  await ctx.addCookies([H.sessionCookie(kid.id, env.base)]);
+  await ctx.addCookies([await H.sessionCookie(kid.id, env.base)]);
   const page = await ctx.newPage();
   try {
     for (const scheme of ['light', 'dark']) {

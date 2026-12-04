@@ -7,7 +7,7 @@
 //   - POST /api/tts ctx 'game' with a card: the page names the card ({ lib } or { set }, i, side) and the server reads its
 //     own copy of the words: a ready-made set's, or a grown-up's saved set; never a student's or a child's own set, a
 //     changed set, another game's set, a bad id or number. The provider is spied on: only the spoken words reach it.
-import { reset, call, config, q, publish, official, teacher, teacher2, mia, leo, kid, mum } from './_live.js';
+import { reset, call, config, q, publish, official, teacher, teacher2, mia, leo, kid, mum, qa } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,20 +27,20 @@ const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/flashcards.html'), 'utf
 const block = (a, b) => HTML.slice(HTML.indexOf(a), HTML.indexOf(b));
 const C = (() => { const box = { window: {} }; vm.runInNewContext(block('/* flash-core:begin */', '/* flash-core:end */'), box); return box.window.FlashCore; })();
 const LIB = (() => { const box = { window: {} }; vm.runInNewContext(block('/* flash-library:begin */', '/* flash-library:end */'), box); return box.window.FLASH_LIBRARY; })();
-const GAME = publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
-const OTHER = publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+const GAME = await publish(official, HTML, { source: 'seed', slug: 'flashcards', title: 'Flashcards' });
+const OTHER = await publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
 tts.hooks.log = () => {};
 
 const sent = [];
 const mock = tts.PROVIDERS.mock;
 tts.PROVIDERS.mock = async a => { sent.push(a.text); return mock(a); };
-function on(locales = ['en']) {
+async function on(locales = ['en']) {
   config.ttsEnabled = true; config.ttsProvider = 'mock'; config.ttsApiKey = ''; config.ttsLocales = [...TTS_ALL_LOCALES];
   config.ttsPerMinute = 50; config.ttsDailyChars = 300000; config.ttsMaxChars = 600; config.ttsUserDailyChars = 50000; config.ttsIpDailyChars = 300000;
-  V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: locales.includes(l) }])) });
+  await V.save(null, { locales: Object.fromEntries(TTS_ALL_LOCALES.map(l => [l, { on: locales.includes(l) }])) });
 }
 const off = () => { config.ttsEnabled = false; config.ttsProvider = 'openai'; };
-test.beforeEach(() => { reset(); usage._resetQuota(); sent.length = 0; q.run('DELETE FROM tts_cache'); q.run('DELETE FROM tts_usage'); q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool'); });
+test.beforeEach(async () => { reset(); usage._resetQuota(); sent.length = 0; await qa.run('DELETE FROM tts_cache'); await qa.run('DELETE FROM tts_usage'); await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); });
 test.afterEach(() => off());
 const say = async (user, card, text, extra = {}) => call('/api/tts', { method: 'POST', user, body: { ctx: 'game', tok: (await R.playData(user, GAME)).tok, text, lang: 'en', role: 'narrator', rate: 1, card, ...extra } });
 
@@ -87,20 +87,20 @@ test('every ready-made card is read without its note: the word alone, the senten
   assert.ok(notes >= 100, `the sight-word and heart word sets are covered (${notes})`);
 });
 
-test('the server reads with the game\'s own function, from the repository file', () => {
+test('the server reads with the game\'s own function, from the repository file', async () => {
   for (const s of LIB) for (const c of s.c) for (const side of [c[0], c[1]]) assert.equal(FC.spoken(side), C.spoken(side));
   assert.equal(FC.libSet('heart-1').c[0][1], LIB.find(x => x.id === 'heart-1').c[0][1]);
-  assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { lib: 'heart-1', i: 0, side: 'd' }), 'I see blank sun.');
-  assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { lib: 'heart-1', i: 0, side: 't' }), 'the');
+  assert.equal(await FC.cardText({ slug: 'flashcards', id: GAME.id }, { lib: 'heart-1', i: 0, side: 'd' }), 'I see blank sun.');
+  assert.equal(await FC.cardText({ slug: 'flashcards', id: GAME.id }, { lib: 'heart-1', i: 0, side: 't' }), 'the');
   assert.match(LIB.find(x => x.id === 'heart-1').c[0][4], /^Sounds: \/th\/ \/u\/\. Heart part/, 'the sounds are the word side\'s note');
 });
 
 // ---------------------------------------------------------------- POST /api/tts with a card
 test('a ready-made card: read by the AI voice (narrator, English), only its sentence; the page\'s text is compared, never read', async () => {
-  on(['en']);
+  await on(['en']);
   const r = await say(mia, { lib: 'heart-1', i: 0, side: 'd' }, 'I see blank sun.');
   assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.u, tts.urlOf(tts.plan({ text: 'I see blank sun.', locale: 'en', role: 'narrator' }).hash));
+  assert.equal(r.json.u, tts.urlOf((await tts.plan({ text: 'I see blank sun.', locale: 'en', role: 'narrator' })).hash));
   assert.deepEqual(sent, ['I see blank sun.']);
   // the page can't have other words read with a real card's reference
   assert.deepEqual((await say(mia, { lib: 'heart-1', i: 0, side: 'd' }, 'Something else entirely.')).json, { code: 'filtered' });
@@ -113,7 +113,7 @@ test('a ready-made card: read by the AI voice (narrator, English), only its sent
 });
 
 test('bad references are refused (the device\'s voice): unknown set, card number, side, shape; another game', async () => {
-  on(['en']);
+  await on(['en']);
   const bad = [
     { lib: 'no-such-set', i: 0, side: 'd' }, { lib: 'heart-1', i: 99, side: 'd' }, { lib: 'heart-1', i: -1, side: 'd' }, { lib: 'heart-1', i: 1.5, side: 'd' },
     { lib: 'heart-1', i: 0, side: 'x' }, { lib: 'heart-1', i: '0', side: 'd' }, { lib: 'Heart 1', i: 0, side: 'd' }, { lib: 'heart-1', set: 's-abcdefghjk', i: 0, side: 'd' },
@@ -121,7 +121,7 @@ test('bad references are refused (the device\'s voice): unknown set, card number
   ];
   for (const card of bad) assert.equal((await say(mia, card, 'I see blank sun.')).status, 422, JSON.stringify(card));
   // a set of another game (Crossword's) is not a Flashcards set
-  const cw = G.save(OTHER.id, teacher.id, [{ t: 'Pets', c: [['cat', 'a pet that purrs'], ['dog', 'a pet that barks']], a: 't' }], null, 'flashcards');
+  const cw = await G.save(OTHER.id, teacher.id, [{ t: 'Pets', c: [['cat', 'a pet that purrs'], ['dog', 'a pet that barks']], a: 't' }], null, 'flashcards');
   assert.ok(cw.id, JSON.stringify(cw));
   assert.equal((await say(mia, { set: cw.id, i: 0, side: 'd' }, 'a pet that purrs')).status, 422);
   assert.deepEqual(sent, []);
@@ -129,27 +129,27 @@ test('bad references are refused (the device\'s voice): unknown set, card number
 
 const CARDS = [['predator', 'an animal that hunts others. Sounds: /p/ /r/ /e/.'], ['prey', 'an animal that is ___ by others'], ['habitat', 'where an animal lives']];
 test('a saved card\'s note under its term is never read: the term side is the word, the definition side the sentence', async () => {
-  on(['en']);
-  const s = G.save(GAME.id, teacher.id, [{ t: 'Sight words', c: [['got', 'She ___ a new hat.', '', '', 'Sounds: /g/ /o/ /t/.'], ['not', 'I am ___ sad.', '', '', 'Sounds: /n/ /o/ /t/.']], a: 't' }], null, 'flashcards');
+  await on(['en']);
+  const s = await G.save(GAME.id, teacher.id, [{ t: 'Sight words', c: [['got', 'She ___ a new hat.', '', '', 'Sounds: /g/ /o/ /t/.'], ['not', 'I am ___ sad.', '', '', 'Sounds: /n/ /o/ /t/.']], a: 't' }], null, 'flashcards');
   assert.ok(s.id, JSON.stringify(s));
-  assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { set: s.id, i: 0, side: 't' }), 'got');
-  assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { set: s.id, i: 0, side: 'd' }), 'She blank a new hat.');
+  assert.equal(await FC.cardText({ slug: 'flashcards', id: GAME.id }, { set: s.id, i: 0, side: 't' }), 'got');
+  assert.equal(await FC.cardText({ slug: 'flashcards', id: GAME.id }, { set: s.id, i: 0, side: 'd' }), 'She blank a new hat.');
   assert.equal((await say(mia, { set: s.id, i: 0, side: 't' }, 'got')).status, 200);
   assert.equal((await say(mia, { set: s.id, i: 0, side: 't' }, 'got Sounds: /g/ /o/ /t/.')).status, 422, 'the note is never the words to read');
   assert.deepEqual(sent, ['got']);
 });
 test('a teacher\'s saved set: read for anyone who opens it (its words, notes left out); a changed set falls back', async () => {
-  on(['en']);
-  const s = G.save(GAME.id, teacher.id, [{ t: 'Habitats', c: CARDS, a: 't' }], null, 'flashcards');
+  await on(['en']);
+  const s = await G.save(GAME.id, teacher.id, [{ t: 'Habitats', c: CARDS, a: 't' }], null, 'flashcards');
   assert.ok(s.id, JSON.stringify(s));
   for (const u of [teacher, teacher2, mia, kid]) assert.equal((await say(u, { set: s.id, i: 1, side: 'd' }, 'an animal that is blank by others')).status, 200, u.username);
   assert.equal((await say(mia, { set: s.id, i: 0, side: 'd' }, 'an animal that hunts others.')).status, 200);
   assert.equal((await say(mia, { set: s.id, i: 3, side: 'd' }, 'where an animal lives')).status, 422, 'no card 3');
   // a parent (a grown-up who may host) saves sets that are not private either
-  const pm = G.save(GAME.id, mum.id, [{ t: 'Home', c: CARDS, a: 't' }], null, 'flashcards');
+  const pm = await G.save(GAME.id, mum.id, [{ t: 'Home', c: CARDS, a: 't' }], null, 'flashcards');
   assert.equal((await say(mia, { set: pm.id, i: 2, side: 'd' }, 'where an animal lives')).status, 200);
   // the teacher changes the set: the old words are refused
-  G.save(GAME.id, teacher.id, [{ t: 'Habitats', c: [['predator', 'hunts'], ['prey', 'is hunted']], a: 't' }], s.id, 'flashcards');
+  await G.save(GAME.id, teacher.id, [{ t: 'Habitats', c: [['predator', 'hunts'], ['prey', 'is hunted']], a: 't' }], s.id, 'flashcards');
   assert.equal((await say(mia, { set: s.id, i: 1, side: 'd' }, 'an animal that is blank by others')).status, 422);
   assert.equal((await say(mia, { set: s.id, i: 1, side: 'd' }, 'is hunted')).status, 200);
   assert.ok(sent.length >= 3);
@@ -157,10 +157,10 @@ test('a teacher\'s saved set: read for anyone who opens it (its words, notes lef
 });
 
 test('a student\'s or a child\'s own set is never read by the AI voice: not for them, their teacher or anyone else', async () => {
-  on(['en']);
-  const own = G.save(GAME.id, mia.id, [{ t: 'Mine', c: CARDS, a: 't' }], null, 'flashcards', { max: G.FLASH.ownSets });
+  await on(['en']);
+  const own = await G.save(GAME.id, mia.id, [{ t: 'Mine', c: CARDS, a: 't' }], null, 'flashcards', { max: G.FLASH.ownSets });
   assert.ok(own.id, JSON.stringify(own));
-  const child = G.save(GAME.id, kid.id, [{ t: 'Mine', c: CARDS, a: 't' }], null, 'flashcards', { max: G.FLASH.ownSets });
+  const child = await G.save(GAME.id, kid.id, [{ t: 'Mine', c: CARDS, a: 't' }], null, 'flashcards', { max: G.FLASH.ownSets });
   for (const [set, users] of [[own.id, [mia, leo, teacher, teacher2]], [child.id, [kid, mia, teacher]]]) {
     for (const u of users) assert.equal((await say(u, { set, i: 2, side: 'd' }, 'where an animal lives')).status, 422, u.username);
   }
@@ -168,9 +168,9 @@ test('a student\'s or a child\'s own set is never read by the AI voice: not for 
 });
 
 test('the rest of the rules still hold: the language must be on, the token is the player\'s own, the device\'s voice when off', async () => {
-  on([]);
+  await on([]);
   assert.equal(await R.playData(mia, GAME), null, 'no language on: no token');
-  on(['en']);
+  await on(['en']);
   const tok = (await R.playData(mia, GAME)).tok;
   assert.equal((await call('/api/tts', { method: 'POST', user: leo, body: { ctx: 'game', tok, text: 'I see blank sun.', lang: 'en', card: { lib: 'heart-1', i: 0, side: 'd' } } })).status, 403, 'another player\'s token');
   assert.equal((await say(mia, { lib: 'heart-1', i: 0, side: 'd' }, 'I see blank sun.', { lang: 'de' })).status, 404, 'a language that is off');

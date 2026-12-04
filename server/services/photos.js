@@ -7,7 +7,7 @@
 // - Who sees it: the player, their accepted friends, their classmates and teachers, and admins. Everyone else (strangers, visitors) sees the emoji,
 //   so a child's face is never public. /avatars/<id> decides per viewer.
 // - Admins can remove a photo; every change is audited.
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as blob from './blobstore.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -37,7 +37,7 @@ const SCHEMA = { type: 'object', additionalProperties: false, required: ['verdic
   verdict: { type: 'string', enum: ['allow', 'personal_info', 'unsafe'] }, reason: { type: 'string' } } };
 /** AI check for a profile photo. -> 'personal_info' | 'unsafe' | null (fine). Throws PhotoError('resting') without the check. */
 export async function screenPhoto(buf) {
-  const client = anthropic();
+  const client = await anthropic();
   if (!client) throw new PhotoError('resting', 503);
   const model = process.env.BUILDER_SCREEN_MODEL || 'claude-haiku-5-5';
   const res = await client.messages.create({
@@ -46,7 +46,7 @@ export async function screenPhoto(buf) {
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: Buffer.from(buf).toString('base64') } }, { type: 'text', text: 'Check this profile photo.' }] }],
   }, { timeout: 20000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || model, res.usage);
+  await aiBudget.recordUsage(res.model || model, res.usage);
   if (res.stop_reason === 'refusal') return 'unsafe';
   const block = (res.content || []).find(c => c.type === 'text');
   const v = JSON.parse(block ? block.text : '{}').verdict;
@@ -73,28 +73,28 @@ export async function savePhoto(user, bytes, { screen = screenPhoto } = {}) {
   const clean = cleanJpeg(bytes);
   const verdict = await screen(clean);
   if (verdict) {
-    audit(user.id, 'user.photo_refused', user.id, { verdict });
+    await audit(user.id, 'user.photo_refused', user.id, { verdict });
     throw new PhotoError(verdict === 'personal_info' ? 'personal_info' : 'unsafe', 422);
   }
   await blob.put(keyFor(user.id), clean, { type: 'image/jpeg' });
   const at = now();
-  q.run('UPDATE users SET photo_at=? WHERE id=?', at, user.id);
-  audit(user.id, 'user.photo', user.id, { bytes: clean.length });
+  await qa.run('UPDATE users SET photo_at=? WHERE id=?', at, user.id);
+  await audit(user.id, 'user.photo', user.id, { bytes: clean.length });
   return at;
 }
 
 /** Remove a user's photo (the user, or an admin: by). */
-export function removePhoto(userId, by = userId) {
+export async function removePhoto(userId, by = userId) {
   blob.discard(keyFor(userId));
-  const r = q.run('UPDATE users SET photo_at=0 WHERE id=? AND photo_at>0', userId);
-  if (r.changes) audit(by, by === userId ? 'user.photo_removed' : 'admin.photo_removed', userId, {});
+  const r = await qa.run('UPDATE users SET photo_at=0 WHERE id=? AND photo_at>0', userId);
+  if (r.changes) await audit(by, by === userId ? 'user.photo_removed' : 'admin.photo_removed', userId, {});
   return r.changes > 0;
 }
 
 /** Can this viewer see that user's photo? The user, their accepted friends and admins. */
-export function canSeePhoto(viewer, user) {
+export async function canSeePhoto(viewer, user) {
   if (!viewer || !user || !user.photo_at || user.banned) return false;
-  return viewer.id === user.id || viewer.role === 'admin' || areFriends(viewer.id, user.id) || classmates(viewer.id, user.id);
+  return viewer.id === user.id || viewer.role === 'admin' || (await areFriends(viewer.id, user.id)) || (await classmates(viewer.id, user.id));
 }
 
 const svgEsc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

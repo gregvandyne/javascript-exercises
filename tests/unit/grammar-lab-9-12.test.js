@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -30,17 +30,17 @@ const B68 = PLAN.bands.find(b => b.id === '6-8');
 let server, base;
 test.before(async () => { config.grammarLab = true; config.grammarLabUsers = ['*']; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 };
 let n = 0;
-const newKid = () => auth.createUser({ username: `g912${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '9-12', 1, 1, 0, NULL, 1)", u.id, id);
+const newKid = async () => await auth.createUser({ username: `g912${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, '9-12', 1, 1, 0, NULL, 1)", u.id, id);
 const T = id => GL.topic(id);
 const item = id => T(id.replace(/-\d+$/, '')).items.find(it => it.id === id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
@@ -251,31 +251,31 @@ test('the server grades what is new, and the page never gets an answer', () => {
 });
 
 test('playing 9-12 topics over the API: one wrong answer each, mastery shared with 6-8 and between units', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   for (const [unit, topic, before] of [['colons-and-semicolons', 'colons-semicolons', []], ['hyphens', 'hyphen-affixes', ['compound-words', 'hyphen-compound-nouns', 'hyphen-compound-adjectives', 'hyphen-fractions']],
     ['lists', 'list-cue-words', ['commas-series-6-8']], ['parallel-structure', 'parallel-match', ['parallel-identify']], ['confused-words-5', 'later-latter', ['prejudice-prejudiced']]]) {
-    for (const id of before) master(kid, id);
+    for (const id of before) await master(kid, id);
     const last = await playTopic(kid, unit, topic);
     assert.equal(last.closing.answered, 13);
     if (last.closing.next) assert.match(last.closing.next.href, /^\/courses\/grammar-lab\/9-12\//, 'the next topic in this band');
   }
   // a topic mastered in 6-8 is mastered in the 9-12 units that use it, and the 9-12 unit's ring counts it
-  const k2 = newKid();
-  q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'conj-adverbs-identify', '6-8', 1, 1, 0, NULL, 1)", k2.id);
+  const k2 = await newKid();
+  await qa.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'conj-adverbs-identify', '6-8', 1, 1, 0, NULL, 1)", k2.id);
   for (const unit of ['conjunctive-adverbs', 'conjunctions-all', 'compound-and-complex', 'parts-of-a-sentence-2']) {
-    assert.ok(GL.unitStates(k2, GL.pathway(unit, '9-12')).find(s => s.topic.id === 'conj-adverbs-identify').mastered, unit);
+    assert.ok((await GL.unitStates(k2, GL.pathway(unit, '9-12'))).find(s => s.topic.id === 'conj-adverbs-identify').mastered, unit);
   }
-  const ca = GL.unitStates(k2, GL.pathway('conjunctive-adverbs', '9-12'));
+  const ca = await GL.unitStates(k2, GL.pathway('conjunctive-adverbs', '9-12'));
   assert.deepEqual(ca.map(s => [s.topic.id, s.mastered, s.open]), [['conj-adverbs-identify', true, true], ['conj-adverbs-start', false, true], ['conj-adverbs-middle', false, false]], 'the next one opens, the one after stays locked');
-  assert.deepEqual(GL.unitProgress(k2, GL.pathway('conjunctive-adverbs', '9-12')), { done: 1, total: 3, started: 0 });
+  assert.deepEqual(await GL.unitProgress(k2, GL.pathway('conjunctive-adverbs', '9-12')), { done: 1, total: 3, started: 0 });
   // and back: a 9-12 win shows in 6-8 (the Possessives unit's topic is the 6-8 one)
   const lp = await playTopic(k2, 'possessives', 'singular-possessives');
   assert.equal(lp.mastered, true);
-  assert.ok(GL.unitStates(k2, GL.pathway('plurals-and-possessives', '6-8')).find(s => s.topic.id === 'singular-possessives').mastered);
-  assert.ok(GL.unitStates(k2, GL.pathway('singular-plural-possessives', '6-8')).find(s => s.topic.id === 'singular-possessives').mastered);
+  assert.ok((await GL.unitStates(k2, GL.pathway('plurals-and-possessives', '6-8'))).find(s => s.topic.id === 'singular-possessives').mastered);
+  assert.ok((await GL.unitStates(k2, GL.pathway('singular-plural-possessives', '6-8'))).find(s => s.topic.id === 'singular-possessives').mastered);
   // the next topic is worked out live in the 9-12 band, never a mastered one
-  const next = GL.nextTopic(k2, GL.pathway('possessives', '9-12'));
-  assert.ok(next && next.unit.band === '9-12' && !GL.masteredSet(k2).has(next.topic.id));
+  const next = await GL.nextTopic(k2, GL.pathway('possessives', '9-12'));
+  assert.ok(next && next.unit.band === '9-12' && !(await GL.masteredSet(k2)).has(next.topic.id));
   // the course page shows the 9-12 band with its cover; the unit pages render behind the flag
   const course = await get('/courses/grammar-lab', k2);
   assert.match(course.text, /id="gl-band-9-12"/);
@@ -293,7 +293,7 @@ test('playing 9-12 topics over the API: one wrong answer each, mastery shared wi
 });
 
 // ------------------------------------------------------------------------------------------------- Mistake Hunt rooms
-test('9-12 rooms: the two sound-alike sets the planter knows, 12 sentences long, only their own words; none where the mistake is optional', () => {
+test('9-12 rooms: the two sound-alike sets the planter knows, 12 sentences long, only their own words; none where the mistake is optional', async () => {
   const rooms = NEW.filter(id => GL.room(id)).sort();
   assert.deepEqual(rooms, ['advice-advise', 'scene-seen']);
   const P = proofCore();
@@ -309,10 +309,10 @@ test('9-12 rooms: the two sound-alike sets the planter knows, 12 sentences long,
   for (const id of ['list-cue-words', 'colons-semicolons', 'hyphen-clarity', 'parallel-identify']) assert.equal(GL.room(id), null, id);
   // a 9-12 room opens from its unit with its band, and a full hand-in passes it without touching mastery
   assert.match(GL.roomHref('confused-words-4', 'scene-seen', '9-12'), /glroom=scene-seen&unit=confused-words-4$/);
-  const kid = newKid(), p = GL.room('scene-seen').passages[0];
-  GL.roomOpen(kid, 'scene-seen');
-  const r = GL.roomSave(kid, 'scene-seen', [P.key(p.x, p.m).map(x => ({ a: x.a, b: x.b, s: x.right }))], { handIn: true });
+  const kid = await newKid(), p = GL.room('scene-seen').passages[0];
+  await GL.roomOpen(kid, 'scene-seen');
+  const r = await GL.roomSave(kid, 'scene-seen', [P.key(p.x, p.m).map(x => ({ a: x.a, b: x.b, s: x.right }))], { handIn: true });
   assert.equal(r.passed, true);
-  assert.ok(GL.roomPassedSet(kid).has('scene-seen'));
-  assert.ok(!GL.masteredSet(kid).has('scene-seen'));
+  assert.ok((await GL.roomPassedSet(kid)).has('scene-seen'));
+  assert.ok(!(await GL.masteredSet(kid)).has('scene-seen'));
 });

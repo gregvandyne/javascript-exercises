@@ -8,6 +8,8 @@
 // Disconnect).
 import { html } from './html.js';
 
+import { filterAsync } from '../db/each.js';
+
 const REG = [];
 
 /** def: { id, icon, available(req, c) -> bool, status(req, c) -> { state: 'on'|'off'|'warn', name, short, body } }.
@@ -20,9 +22,14 @@ export const _registered = () => REG.map(d => d.id);
 const STATE_KEY = { on: 'integrations.on', off: 'integrations.off', warn: 'integrations.warn' };
 
 /** The Connections chip and menu for a class page ('' when no app is available to this person). */
-export function connectionsChip(req, c) {
+export async function connectionsChip(req, c) {
   const t = req.t;
-  const items = REG.filter(d => d.available(req, c)).map(d => ({ d, ...d.status(req, c) }));
+  const items = await Promise.all(
+    (await filterAsync(REG, async d => await d.available(req, c))).map(async d => ({
+      d,
+      ...(await d.status(req, c))
+    }))
+  );
   if (!items.length) return '';
   const one = items.length === 1;
   const label = items.map(i => `${i.name}: ${t(STATE_KEY[i.state])}`).join(', ');

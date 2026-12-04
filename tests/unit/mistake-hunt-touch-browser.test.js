@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, call, q, config, RL } from './_live.js';
+import { ctx as live, publish, official, teacher, cls, mia, leo, cookieFor, call, q, config, RL, qa } from './_live.js';
 import * as PS from '../../server/services/proof-steps.js';
 import * as G from '../../server/services/game-sets.js';
 import * as GL from '../../server/services/grammar-lab.js';
@@ -23,7 +23,7 @@ let chromium = null; try { ({ chromium } = await import('playwright-core')); } c
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 const P = proofCore();
 const J = x => JSON.parse(JSON.stringify(x));   // proof-core runs in its own context: plain copies to compare
-const MH = publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = await publish(official, fs.readFileSync(path.join(ROOT, 'seed-games/mistake-hunt.html'), 'utf8'), { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, reducedMotion: 'reduce' };
 const LAPTOP = { viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' };
 
@@ -33,7 +33,7 @@ test.after(async () => { if (browser) await browser.close(); config.grammarLab =
 test.beforeEach(() => RL._reset());
 async function open(who, url, opts) {
   const c = await browser.newContext(opts);
-  const [name, value] = cookieFor(who.id).split('='); await c.addCookies([{ name, value, url: live.base }]);
+  const [name, value] = (await cookieFor(who.id)).split('='); await c.addCookies([{ name, value, url: live.base }]);
   const page = await c.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   await page.goto(live.base + url);
@@ -142,7 +142,7 @@ test('the tap-only helpers: choices from the word alone, shuffled by group; K-2 
 test('K-2 tap-only on a phone: a capital, a comma gap, your / you\'re and an end mark, no typing; the hand-in scores 4 of 4', { skip, timeout: 120_000 }, async () => {
   const r = await call(`/api/games/${MH.id}/sets`, { method: 'POST', body: { items: [{ t: 'At the park', x: X, g: 1, m: M, o: { h: true, s: true, n: 'total' } }], title: 'At the park' }, user: teacher });
   assert.equal(r.status, 200, r.text);
-  const a = PS.assignSet(teacher, r.json.id, cls.id, {});
+  const a = await PS.assignSet(teacher, r.json.id, cls.id, {});
   assert.ok(a.ok);
   const s = await open(mia, `/play/mistake-hunt?lesson=${a.classLesson.id}&step=${a.step.id}`, PHONE);
   const f = await frameOf(s.page);
@@ -177,7 +177,7 @@ test('K-2 tap-only on a phone: a capital, a comma gap, your / you\'re and an end
   await f.locator('#mh-handin-yes').tap();
   await f.waitForSelector('#mh-gscore');
   assert.equal(await f.textContent('#mh-gscore'), 'You found 4 of 4 mistakes (100%).');
-  const row = q.get('SELECT score FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', a.classLesson.id, a.step.id, mia.id);
+  const row = await qa.get('SELECT score FROM step_progress WHERE class_lesson_id=? AND step_id=? AND user_id=?', a.classLesson.id, a.step.id, mia.id);
   assert.equal(row.score, 100, 'the server marked it');
   assert.ok(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
   assert.deepEqual(s.errors, []);
@@ -187,7 +187,7 @@ test('K-2 tap-only on a phone: a capital, a comma gap, your / you\'re and an end
 test('a Grammar Lab K-2 room plays tap-only on a phone: commas in a series by their gaps, handed in and passed', { skip, timeout: 120_000 }, async () => {
   config.grammarLab = true; config.grammarLabUsers = ['*'];
   const id = 'commas-in-a-series', p = GL.pathway('commas', 'k-2');
-  for (const tp of p.topics.slice(0, p.topics.indexOf(id))) q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 100, NULL, 1)", leo.id, tp);
+  for (const tp of p.topics.slice(0, p.topics.indexOf(id))) await qa.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 100, NULL, 1)", leo.id, tp);
   const s = await open(leo, `/play/mistake-hunt?glroom=${id}&unit=commas`, PHONE);
   const f = await frameOf(s.page);
   await f.waitForSelector('#mh-handin');
@@ -200,7 +200,7 @@ test('a Grammar Lab K-2 room plays tap-only on a phone: commas in a series by th
   await f.waitForSelector('#mh-gscore');
   assert.match(await f.textContent('#mh-gscore'), new RegExp(`You found ${k.length} of ${k.length} mistakes`));
   assert.match(await f.textContent('#mh'), /You found enough mistakes to pass this room!/);
-  assert.ok(GL.roomPassedSet(leo).has(id));
+  assert.ok((await GL.roomPassedSet(leo)).has(id));
   assert.deepEqual(s.errors, []);
   await s.c.close();
 });

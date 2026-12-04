@@ -32,7 +32,7 @@ const { attachUpgrades } = await import('../../server/services/upgrade.js');
 const classlive = await import('../../server/services/classlive-socket.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
-seed({ quiet: true });   // (PR 2: real games to open in windows: Sudoku on My desk, Remi's Quiet Meadow, the live setup)
+await seed({ quiet: true });   // (PR 2: real games to open in windows: Sudoku on My desk, Remi's Quiet Meadow, the live setup)
 config.liveClassroom = true;
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }
@@ -42,15 +42,15 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUBWIN_SHOTS || '';
 
-const boss = createUser({ username: 'HwbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Windows Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Window', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HwbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Windows Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Window', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], hubWindows: true, hubWindowsUsers: [] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 4W', teacherId: teacher.id }).class;
-for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 4W', teacherId: teacher.id })).class;
+for (const n of ['Ada', 'Ben']) { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); }
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 /** A real PDF: pages with one line of big text each. */
 function pdfOf(lines) {
@@ -71,10 +71,10 @@ function pdfOf(lines) {
 }
 /** n files on the board, side by side. */
 async function boardWith(n) {
-  for (const o of HF.boardOf(teacher, cls)) HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
+  for (const o of await HF.boardOf(teacher, cls)) await HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
   for (let i = 0; i < n; i++) {
     const r = await HF.saveFile(teacher, cls, pdfOf([`Deck ${i + 1} page one`, `Deck ${i + 1} page two`]), `Deck ${i + 1}.pdf`);
-    HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 300 + (i % 4) * 520, y: 300 + Math.floor(i / 4) * 420, w: 480, h: 340 });
+    await HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 300 + (i % 4) * 520, y: 300 + Math.floor(i / 4) * 420, w: 480, h: 340 });
   }
 }
 
@@ -86,11 +86,11 @@ test.before(async () => {
   attachUpgrades(server, [classlive.route]);   // (PR 2: a live game run from its window)
   BASE = `http://127.0.0.1:${server.address().port}`;
 });
-test.after(async () => { for (const x of LS.openSessions()) LS.endSession(x.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+test.after(async () => { for (const x of LS.openSessions()) await LS.endSession(x.id); if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 async function pageFor(vp = { width: 1280, height: 820 }, { noFullscreen = false, lang = '', dark = false } = {}) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: vp.width < 500, colorScheme: dark ? 'dark' : 'light' });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   // (the Teacher Area folded to its title bar, as a teacher can: these tests move windows about in the room under it)
   await ctx.addInitScript(() => { try { localStorage.setItem('hr-area-size', 'fold'); } catch { /* */ } });
   if (noFullscreen) await ctx.addInitScript(() => { delete Element.prototype.requestFullscreen; Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); });
@@ -331,13 +331,13 @@ test('HUB_WINDOWS off: Open big is the viewer over the board, as before', { time
 });
 
 // ---------------------------------------------------------------- PR 2: games, quiet games and live in windows
-const sudoku = games.getGameBySlug('sudoku');
+const sudoku = await games.getGameBySlug('sudoku');
 /** The Hub, with Sudoku on My desk (no board files needed). */
 async function hubFor(vp = { width: 1280, height: 820 }) {
   for (const x of await HS.stagedFor(teacher, cls)) await HS.unstage(teacher, cls, x.id);
   await HS.stage(teacher, cls, { pick: sudoku.id });
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   // (English: the Arabic test above keeps its language on the account)
   await page.goto(`${BASE}/class/${cls.id}/hub?lang=en`);

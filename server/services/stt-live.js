@@ -32,8 +32,9 @@ import { allowanceFor } from '../builder/usage.js';
 import { companionFor } from './companion-settings.js';
 import { lifecycle } from './health.js';
 import { log } from './log.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import { pickLocale, tFor, readCookie, COOKIE as LANG_COOKIE } from '../i18n/index.js';
+import { background } from '../db/background.js';
 
 export const PATH = /^\/api\/studio\/([A-Za-z0-9_-]{1,64})\/listen$/;
 /** Largest audio frame the page may send (the page sends about 100 ms at a time: 4.8 KB at 24 kHz). */
@@ -53,26 +54,26 @@ const openUntil = () => Date.now() + config.sttMaxSeconds * 1000 + hooks.extraMs
 
 /** A live session's id, for its one fallback upload to /transcribe. -> true once, for the same user and game, if the
  *  session failed (or is ended now, as failed) and has not been used, in this process or before a restart. */
-export function consumeFallback(liveId, userId, gameId) {
+export async function consumeFallback(liveId, userId, gameId) {
   const id = String(liveId || '').slice(0, 64); if (!id) return false;
   const f = sessions.get(id);
   if (f) { if (f.userId !== userId || f.gameId !== gameId) return false; f.end(); }
-  return q.run('DELETE FROM stt_live WHERE id=? AND user_id=? AND game_id=? AND until>?', id, userId, gameId, Date.now()).changes === 1;
+  return (await qa.run('DELETE FROM stt_live WHERE id=? AND user_id=? AND game_id=? AND until>?', id, userId, gameId, Date.now())).changes === 1;
 }
-function forgetOld() { q.run('DELETE FROM stt_live WHERE until<=?', Date.now()); }
+async function forgetOld() { await qa.run('DELETE FROM stt_live WHERE until<=?', Date.now()); }
 
 
 /** The checks before a socket is opened, the same as the HTTP routes (requireBuilder, loadEditable). -> { status } | { user, game } */
-export function gate(req, id) {
+export async function gate(req, id) {
   if (lifecycle.draining || config.maintenance || config.movedTo) return { status: 503, why: 'closed' };
   // A WebSocket has no CORS: without this, another site could open one with the kid's cookie.
   if (!originOk(req)) return { status: 403, why: 'origin' };
-  const { u: user } = userFromRequest(req);
+  const { u: user } = await userFromRequest(req);
   if (!user) return { status: 401, why: 'signed out' };
   // Grown-ups build too (requireBuilder): any real account but a guest, the same as /transcribe.
   if (user.is_guest) return { status: 403, why: 'guest' };
   if (!liveEnabled()) return { status: 404, why: 'live off' };
-  const game = games.getGame(id);
+  const game = await games.getGame(id);
   if (!game || !games.canEdit(user, game)) return { status: 404, why: 'not editable' };
   return { user, game };
 }
@@ -81,25 +82,25 @@ export function gate(req, id) {
 export const COMPANION_PATH = /^\/api\/companion\/listen$/;
 /** The key its sessions are kept under in stt_live (no game: the teacher's own message box). */
 export const COMPANION_KEY = 'companion';
-export function teacherGate(req) {
+export async function teacherGate(req) {
   if (lifecycle.draining || config.maintenance || config.movedTo) return { status: 503, why: 'closed' };
   if (!originOk(req)) return { status: 403, why: 'origin' };
-  const { u: user } = userFromRequest(req);
+  const { u: user } = await userFromRequest(req);
   if (!user) return { status: 401, why: 'signed out' };
   if (user.is_guest) return { status: 403, why: 'guest' };
   if (!liveEnabled()) return { status: 404, why: 'live off' };
-  if (!companionFor(user)) return { status: 404, why: 'no companion' };   // students, kids, staff without the plan
+  if (!(await companionFor(user))) return { status: 404, why: 'no companion' };   // students, kids, staff without the plan
   return { user, game: { id: COMPANION_KEY } };
 }
 export const companionRoute = {
   name: 'stt-companion',
   match: COMPANION_PATH,
-  handle(req, socket, head) {
+  async handle(req, socket, head) {
     if (!wss) wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME, perMessageDeflate: false, clientTracking: false });
     let g;
-    try { g = teacherGate(req); } catch { return refuse(socket, 500); }
+    try { g = await teacherGate(req); } catch { return refuse(socket, 500); }
     if (g.status) { hooks.log('info', 'live mic refused', { status: g.status, why: g.why || '' }); return refuse(socket, g.status); }
-    wss.handleUpgrade(req, socket, head, ws => session(ws, req, g.user, g.game, { teacher: true }));
+    wss.handleUpgrade(req, socket, head, async ws => await session(ws, req, g.user, g.game, { teacher: true }));
   },
 };
 
@@ -107,12 +108,12 @@ export const companionRoute = {
 export const route = {
   name: 'stt',
   match: PATH,
-  handle(req, socket, head, m) {
+  async handle(req, socket, head, m) {
     if (!wss) wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME, perMessageDeflate: false, clientTracking: false });
     let g;
-    try { g = gate(req, m[1]); } catch { return refuse(socket, 500); }
+    try { g = await gate(req, m[1]); } catch { return refuse(socket, 500); }
     if (g.status) { hooks.log('info', 'live mic refused', { status: g.status, why: g.why || '' }); return refuse(socket, g.status); }
-    wss.handleUpgrade(req, socket, head, ws => session(ws, req, g.user, g.game));
+    wss.handleUpgrade(req, socket, head, async ws => await session(ws, req, g.user, g.game));
   },
 };
 
@@ -130,7 +131,7 @@ export function drainLive() {
 }
 export const openCount = () => open.size;
 
-function session(ws, req, user, game, { teacher = false } = {}) {
+async function session(ws, req, user, game, { teacher = false } = {}) {
   const locale = pickLocale({ cookie: readCookie(req, LANG_COOKIE), user, acceptLanguage: req.headers['accept-language'] }).locale;
   const t = tFor(locale);
   const send = obj => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); };
@@ -139,8 +140,8 @@ function session(ws, req, user, game, { teacher = false } = {}) {
   if (!teacher && !user.builder_enabled) return refuseWith('builder_off', 'studio.api.buildingOff', 4403);
   if (open.has(user.id)) return refuseWith('busy', 'studio.mic.oneAtATime', 4409);
   if (!allow(`stt:${user.id}`, config.sttPerMinute, 60e3)) return refuseWith('fast', 'studio.mic.tooFast', 4429);
-  const pool = teacher ? 'free' : allowanceFor(user).pool;
-  const why = sttUsage.blocked(user.id, pool);
+  const pool = teacher ? 'free' : (await allowanceFor(user)).pool;
+  const why = await sttUsage.blocked(user.id, pool);
   if (why === 'daily') return refuseWith('daily', 'studio.mic.daily', 4429);
   if (why) return refuseWith('site', 'studio.mic.busy', 4503);
 
@@ -151,10 +152,10 @@ function session(ws, req, user, game, { teacher = false } = {}) {
   let bytes = 0, state = 'opening', ended = false, rt = null, idle = null, textTimer = null, pending = null, lastSent = '', lastAt = 0;
   let early = [], earlyBytes = 0;   // frames before the provider is ready (memory only)
   open.set(user.id, ws);
-  forgetOld();
+  await forgetOld();
   sessions.set(liveId, { userId: user.id, gameId: game.id, end: () => fallBack('upload') });
-  q.run("INSERT INTO stt_live(id, user_id, game_id, state, until) VALUES (?,?,?,'open',?)", liveId, user.id, game.id, openUntil());
-  sttUsage.record(user.id, 0, provider, pool);   // the clip, once; its seconds when it ends
+  await qa.run("INSERT INTO stt_live(id, user_id, game_id, state, until) VALUES (?,?,?,'open',?)", liveId, user.id, game.id, openUntil());
+  await sttUsage.record(user.id, 0, provider, pool);   // the clip, once; its seconds when it ends
   send({ type: 'open', liveId });
 
   const wall = setTimeout(() => (state === 'finishing' ? fallBack('timeout') : stop()), (config.sttMaxSeconds * 1000) + hooks.extraMs);
@@ -175,10 +176,13 @@ function session(ws, req, user, game, { teacher = false } = {}) {
     early = []; earlyBytes = 0;
     // Words given, cancelled or a broken page: no upload may follow. Anything else: one, within fallbackMs.
     sessions.delete(liveId);
-    if (['ok', 'cancel', 'bad'].includes(code)) q.run('DELETE FROM stt_live WHERE id=?', liveId);
-    else q.run("UPDATE stt_live SET state='failed', until=? WHERE id=?", Date.now() + hooks.fallbackMs, liveId);
-    const seconds = bytes / 2 / rate;
-    sttUsage.addSeconds(user.id, seconds, provider, pool);
+    // end() stays sync (timers, the socket's events and the drain call it); its writes go in the background, in order.
+    const seconds = bytes / 2 / rate, until = Date.now() + hooks.fallbackMs;
+    background('live speech end', async () => {
+      if (['ok', 'cancel', 'bad'].includes(code)) await qa.run('DELETE FROM stt_live WHERE id=?', liveId);
+      else await qa.run("UPDATE stt_live SET state='failed', until=? WHERE id=?", until, liveId);
+      await sttUsage.addSeconds(user.id, seconds, provider, pool);
+    });
     hooks.log('info', 'speech to text', { mode: 'live', seconds: Math.round(seconds * 100) / 100, ms: Date.now() - t0, provider, code });
   }
   /** The live link failed: the page may upload its clip once instead. */

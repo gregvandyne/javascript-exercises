@@ -37,7 +37,7 @@
 // marked Absent or At home, or with no live class, is never watched and cannot be asked ('never'). Whenever the board
 // shows a desk that may be watched (deskView), its own poll says so and the desk shows "Your teacher can see your
 // screen".
-import { q, now } from '../db.js';
+import { now, qa } from '../db.js';
 import * as H from './homeroom.js';
 import * as AT from './homeroom-attendance.js';
 import * as S from './schools.js';
@@ -72,19 +72,19 @@ const desks = new Map();
 /** classId -> { since (the live class), m: Map(sid -> { state: asked | allowed | declined, at }) }: memory only. */
 const consents = new Map();
 /** Was this session opened by the class's own quick sign-in today, and is it still on? */
-function roomSession(c, sessionId, at) {
-  const r = sessionId ? q.get('SELECT class_device, created_at, expires_at FROM sessions WHERE id=?', sessionId) : null;
+async function roomSession(c, sessionId, at) {
+  const r = sessionId ? await qa.get('SELECT class_device, created_at, expires_at FROM sessions WHERE id=?', sessionId) : null;
   if (!r || r.class_device !== c.id || r.expires_at <= at) return false;
-  const zone = AT.zoneFor(c);
+  const zone = await AT.zoneFor(c);
   return AT.localDay(zone, r.created_at) === AT.localDay(zone, at);
 }
 /** The student's desk polled from this session (the desk's state poll, its page, a game's picture). -> in the room by
  *  the class sign-in? */
-export function noteDesk(c, sid, sessionId, at = now()) {
+export async function noteDesk(c, sid, sessionId, at = now()) {
   if (!c || !sid || !sessionId) return false;
   let m = desks.get(c.id); if (!m) { m = new Map(); desks.set(c.id, m); }
   let s = m.get(sid); if (!s) { s = new Map(); m.set(sid, s); }
-  const room = roomSession(c, sessionId, at);
+  const room = await roomSession(c, sessionId, at);
   s.set(sessionId, { room, at });
   for (const [k, v] of s) if (at - v.at > SEEN_MS) s.delete(k);
   return room;
@@ -92,29 +92,29 @@ export function noteDesk(c, sid, sessionId, at = now()) {
 /** The students of this class with a class-sign-in session opened today and still on (the class code or QR at /hr, with
  *  a password, a picture password or Google: services/homeroom-signin.js markDevice), whether or not their desk is open.
  *  One query for the whole class. -> Set of student ids */
-export function classSignIns(c, at = now()) {
-  const zone = AT.zoneFor(c), day = AT.localDay(zone, at), out = new Set();
-  for (const r of q.all('SELECT user_id, created_at FROM sessions WHERE class_device=? AND expires_at>?', c.id, at)) if (AT.localDay(zone, r.created_at) === day) out.add(r.user_id);
+export async function classSignIns(c, at = now()) {
+  const zone = await AT.zoneFor(c), day = AT.localDay(zone, at), out = new Set();
+  for (const r of await qa.all('SELECT user_id, created_at FROM sessions WHERE class_device=? AND expires_at>?', c.id, at)) if (AT.localDay(zone, r.created_at) === day) out.add(r.user_id);
   return out;
 }
 /** In the room by the class sign-in: every desk session of this student seen lately came from it; or, with no desk
  *  open (nothing seen lately: the desk closed, or not opened yet after /hr), they signed in with it today and that
  *  session is still on (the auditor's 08:55 /hr sign-in read "didn't sign in with the class sign-in" at 08:56 because
  *  only open desks counted). A desk seen lately on another session (at home, a normal sign-in) still says no. */
-function signedInHere(c, sid, at, signIns) {
+async function signedInHere(c, sid, at, signIns) {
   const s = desks.get(c.id)?.get(sid);
   let any = false;
   if (s) for (const v of s.values()) { if (at - v.at > SEEN_MS) continue; if (!v.room) return false; any = true; }
-  return any || (signIns || classSignIns(c, at)).has(sid);
+  return any || (signIns || (await classSignIns(c, at))).has(sid);
 }
 const consentOf = (c, live) => { let x = consents.get(c.id); if (!x || x.since !== live.since) { x = { since: live.since, m: new Map() }; consents.set(c.id, x); } return x.m; };
 /** How this student may be watched now: 'room' | 'allowed' (watched) or 'none' | 'asked' | 'declined' | 'never' (not).
  *  pre: what a caller already read for the whole class ({ live, att: AT.marksToday, present: AT.presentToday,
  *  signIns: classSignIns }). */
-export function seeOf(c, sid, at = now(), pre = null) {
-  const live = pre ? pre.live : H.liveOf(c.id);
-  if (!live || (pre ? pre.att[sid] : AT.statusOf(c.id, sid, at))) return 'never';
-  if ((pre ? pre.present[sid] : AT.presentOf(c.id, sid, at)) || signedInHere(c, sid, at, pre && pre.signIns)) return 'room';
+export async function seeOf(c, sid, at = now(), pre = null) {
+  const live = pre ? pre.live : await H.liveOf(c.id);
+  if (!live || (pre ? pre.att[sid] : await AT.statusOf(c.id, sid, at))) return 'never';
+  if ((pre ? pre.present[sid] : await AT.presentOf(c.id, sid, at)) || (await signedInHere(c, sid, at, pre && pre.signIns))) return 'room';
   const x = consentOf(c, live).get(sid);
   return x ? x.state : 'none';
 }
@@ -123,7 +123,7 @@ export function seeOf(c, sid, at = now(), pre = null) {
  *  while it lasts, whether or not they may be watched. */
 let sharedHook = null;
 export const onShared = fn => { sharedHook = fn; };
-const shared = (c, sid, at) => !!(sharedHook && sharedHook(c, sid, at));
+const shared = async (c, sid, at) => !!(sharedHook && (await sharedHook(c, sid, at)));
 /** Was this student's desk (or a game's page of theirs) seen in the last SEEN_MS? */
 export function deskSeen(c, sid, at = now()) {
   const s = desks.get(c.id)?.get(sid);
@@ -131,35 +131,35 @@ export function deskSeen(c, sid, at = now()) {
   return false;
 }
 /** May the board show this student's screen now? */
-export const mayWatch = (c, sid, at = now()) => { const v = seeOf(c, sid, at); return v === 'room' || v === 'allowed'; };
+export const mayWatch = async (c, sid, at = now()) => { const v = await seeOf(c, sid, at); return v === 'room' || v === 'allowed'; };
 /** The class's teachers ask a student who is not in the room to share their screen (their desk asks them). Never a
  *  student marked Absent or At home, never outside live class. -> { ok, see } */
-export function askToSee(u, c, studentId, at = now()) {
-  if (!H.canUseClass(u, c)) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
+export async function askToSee(u, c, studentId, at = now()) {
+  if (!(await H.canUseClass(u, c))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
   const sid = String(studentId || '');
-  if (!H.studentsOf(c.id).some(s => s.id === sid)) return fail('notInClass');
-  const live = H.liveOf(c.id); if (!live) return fail('notLive');
-  const v = seeOf(c, sid, at);
+  if (!(await H.studentsOf(c.id)).some(s => s.id === sid)) return fail('notInClass');
+  const live = await H.liveOf(c.id); if (!live) return fail('notLive');
+  const v = await seeOf(c, sid, at);
   if (v === 'never') return fail('watchAway');
   if (v === 'none' || v === 'declined') consentOf(c, live).set(sid, { state: 'asked', at });
-  return ok({ see: seeOf(c, sid, at) });
+  return ok({ see: await seeOf(c, sid, at) });
 }
 /** The student answers on their own desk: allow (true) or Not now (false); Stop sharing (false) once allowed. Only
  *  their own, only while asked or allowed in this live class. -> { ok, see } */
-export function answerSee(u, c, allow, at = now()) {
-  if (!H.canUseDesk(u, c)) return fail('notFound');
-  const live = H.liveOf(c.id); if (!live) return fail('notLive');
+export async function answerSee(u, c, allow, at = now()) {
+  if (!(await H.canUseDesk(u, c))) return fail('notFound');
+  const live = await H.liveOf(c.id); if (!live) return fail('notLive');
   const m = consentOf(c, live), x = m.get(u.id);
   if (!x || (x.state !== 'asked' && !(x.state === 'allowed' && !allow))) return fail('noAsk');
   m.set(u.id, { state: allow && x.state === 'asked' ? 'allowed' : 'declined', at });
-  if (!mayWatch(c, u.id, at)) forget(c.id, u.id);
-  return ok({ see: seeOf(c, u.id, at), screen: deskView(c, u.id, at) });
+  if (!(await mayWatch(c, u.id, at))) forget(c.id, u.id);
+  return ok({ see: await seeOf(c, u.id, at), screen: await deskView(c, u.id, at) });
 }
 /** What the student's own desk shows about watching: { ask: true } (the teacher's request: Allow / Not now), { on: true,
  *  room, allowed } (watched now: "Your teacher can see your screen"; allowed: it was their choice, so Stop sharing),
  *  or {}. */
-export function deskView(c, sid, at = now()) {
-  const v = seeOf(c, sid, at);
+export async function deskView(c, sid, at = now()) {
+  const v = await seeOf(c, sid, at);
   if (v === 'asked') return { ask: true };
   // (in view on the board, Pause screens or not: the board may show their pad or board then)
   const r = rooms.get(c.id), shown = !!r && at - Math.max(r.look.get(sid) || 0, r.tiles.get(sid) || 0) < WATCH_MS;
@@ -168,19 +168,19 @@ export function deskView(c, sid, at = now()) {
 }
 
 /** The teacher's board says which desks it shows now (tiles) and which one is open large (look). */
-export function watch(c, { tiles = [], look = '' } = {}, at = now()) {
-  const ids = new Set(H.studentsOf(c.id).map(s => s.id)), r = roomOf(c.id);
+export async function watch(c, { tiles = [], look = '' } = {}, at = now()) {
+  const ids = new Set((await H.studentsOf(c.id)).map(s => s.id)), r = roomOf(c.id);
   for (const sid of [...new Set(tiles)].slice(0, TILES_MAX)) if (ids.has(sid)) r.tiles.set(sid, at);
   if (look && ids.has(look)) r.look.set(look, at);
 }
 /** What this student's desk is asked for now: 'look' | 'tile' | ''. */
-export function watchOf(c, sid, at = now()) {
+export async function watchOf(c, sid, at = now()) {
   const r = rooms.get(c.id);
-  const live = H.liveOf(c.id);
+  const live = await H.liveOf(c.id);
   if (!live || live.paused) return '';
   // (on the class screen: the projector shows it whether or not a board looks)
-  if (shared(c, sid, at)) return 'share';
-  if (!r || !mayWatch(c, sid, at)) return '';
+  if (await shared(c, sid, at)) return 'share';
+  if (!r || !(await mayWatch(c, sid, at))) return '';
   if (at - (r.look.get(sid) || 0) < WATCH_MS) return 'look';
   if (at - (r.tiles.get(sid) || 0) < WATCH_MS) return 'tile';
   return '';
@@ -193,10 +193,10 @@ const frac = v => { const n = Number(v); return Number.isFinite(n) ? Math.round(
  * or none), on (the handout) }. Their own desk only (the desk gate), while live and watched, within the limits.
  * -> { ok, watch } | { ok: false, code: notFound | notLive | notWatched | tooBig | badImage | slow }
  */
-export function putSnap(u, c, body = {}, at = now()) {
-  if (!H.canUseDesk(u, c)) return fail('notFound');
-  if (!H.liveOf(c.id)) return fail('notLive');
-  const mode = watchOf(c, u.id, at);
+export async function putSnap(u, c, body = {}, at = now()) {
+  if (!(await H.canUseDesk(u, c))) return fail('notFound');
+  if (!(await H.liveOf(c.id))) return fail('notLive');
+  const mode = await watchOf(c, u.id, at);
   if (!mode) return fail('notWatched');
   const L = limitsOf(mode), img = typeof body.img === 'string' ? body.img : '';
   if (img.length > L.bytes) return fail('tooBig');
@@ -210,8 +210,8 @@ export function putSnap(u, c, body = {}, at = now()) {
   return ok({ watch: mode, every: L.every, w: L.w });
 }
 /** What the desk's pulse answer says about watching: { watch, every, w } (the play page's loop reads it). */
-export function askFor(c, sid, at = now()) {
-  const mode = watchOf(c, sid, at);
+export async function askFor(c, sid, at = now()) {
+  const mode = await watchOf(c, sid, at);
   return mode ? { watch: mode, every: limitsOf(mode).every, w: limitsOf(mode).w } : { watch: '' };
 }
 /**
@@ -219,13 +219,13 @@ export function askFor(c, sid, at = now()) {
  * { sid: v } (what it has). Pictures of a student who may not be watched now (seeOf), or older than STALE_MS, are not
  * sent.
  */
-export function snapsFor(c, have = {}, at = now()) {
-  const r = rooms.get(c.id), out = {}, live = H.liveOf(c.id); if (!r || !live || live.paused) return out;
+export async function snapsFor(c, have = {}, at = now()) {
+  const r = rooms.get(c.id), out = {}, live = await H.liveOf(c.id); if (!r || !live || live.paused) return out;
   for (const [sid, s] of r.snaps) {
     if (at - s.at > STALE_MS) { r.snaps.delete(sid); continue; }
     const watched = at - Math.max(r.tiles.get(sid) || 0, r.look.get(sid) || 0) < WATCH_MS;
     // (a student who may not be watched now: their picture goes at once)
-    if (!mayWatch(c, sid, at) && !shared(c, sid, at)) { r.snaps.delete(sid); continue; }
+    if (!(await mayWatch(c, sid, at)) && !(await shared(c, sid, at))) { r.snaps.delete(sid); continue; }
     if (!watched || Number(have[sid]) === s.v) continue;
     out[sid] = { img: s.img, v: s.v, age: at - s.at, cur: s.cur, on: s.on, w: s.w, h: s.h };
   }

@@ -19,7 +19,7 @@ const SR = await import('../../server/builder/search.js');
 const SC = await import('../../server/builder/screen.js');
 const { answerNames } = await import('../../server/builder/lesson.js');
 const { getUser } = await import('../../server/auth.js');
-H.boot();
+await H.boot();
 
 const LINCOLN = 'Abraham Lincoln was the 16th President of the United States (1861 to 1865). He led the country through the Civil War, issued the Emancipation Proclamation in 1863 and worked to end slavery with the 13th Amendment. He was assassinated in April 1865 at Ford\'s Theatre. The Story Library and the activities below can help your class learn more.';
 const HELD = /couldn't show/;
@@ -46,7 +46,7 @@ test('an unsafe answer is still held back (rude words, sexual content, self-harm
 });
 
 test('"Tell me about Abraham Lincoln": the answer shows in full, with the cards, and no held-back line', async () => {
-  const x = H.world();
+  const x = await H.world();
   H.standIn((p, i) => (i === 0 ? H.toolUse('searchGames', { topic: 'Abraham Lincoln' }) : `${LINCOLN} [[game:time-master]]`));
   await H.say(x, 'Tell me about Abraham Lincoln', page(x));
   const bot = await H.lastBot(x);
@@ -58,7 +58,7 @@ test('"Tell me about Abraham Lincoln": the answer shows in full, with the cards,
 });
 
 test('lesser-known historical people come through untouched (Bass Reeves, Ida B. Wells)', async () => {
-  const x = H.world();
+  const x = await H.world();
   const text = 'Bass Reeves was born into slavery in 1838 and became a deputy U.S. marshal. Ida B. Wells exposed lynching in the South.';
   H.standIn(() => text);
   await H.say(x, 'Who were Bass Reeves and Ida B. Wells?', page(x));
@@ -67,7 +67,7 @@ test('lesser-known historical people come through untouched (Bass Reeves, Ida B.
 });
 
 test('a real roster student\'s full name or username in an answer becomes "a student"; the rest stays', async () => {
-  const x = H.world();
+  const x = await H.world();
   const maya = x.maya.username;
   H.standIn(() => `Maya Brook did really well on fractions this week. Ask ${maya} to help a partner. Abraham Lincoln would be proud.`);
   await H.say(x, 'How is my class doing on fractions?', page(x));
@@ -79,12 +79,12 @@ test('a real roster student\'s full name or username in an answer becomes "a stu
 });
 
 test('a student who shares a first name with a historical figure: the history answer stays whole', async () => {
-  const x = H.world();
-  const k = S.createSchoolAccount({ id: x.admin.id }, x.s.id, { rosterName: 'George Smith', grade: '3' }).user;
-  S.addToClass({ id: x.admin.id }, x.A.id, k.id, 'student');
-  const lincoln = S.createSchoolAccount({ id: x.admin.id }, x.s.id, { rosterName: 'Lincoln Park', grade: '3' }).user;
-  S.addToClass({ id: x.admin.id }, x.A.id, lincoln.id, 'student');
-  const names = answerNames(x.teacher).map(n => n.name);
+  const x = await H.world();
+  const k = (await S.createSchoolAccount({ id: x.admin.id }, x.s.id, { rosterName: 'George Smith', grade: '3' })).user;
+  await S.addToClass({ id: x.admin.id }, x.A.id, k.id, 'student');
+  const lincoln = (await S.createSchoolAccount({ id: x.admin.id }, x.s.id, { rosterName: 'Lincoln Park', grade: '3' })).user;
+  await S.addToClass({ id: x.admin.id }, x.A.id, lincoln.id, 'student');
+  const names = (await answerNames(x.teacher)).map(n => n.name);
   assert.ok(names.includes('George Smith') && !names.includes('George') && !names.includes('Lincoln'), names.join(', '));
   const text = 'George Washington was the first president, and Abraham Lincoln the 16th. Washington led the Continental Army.';
   H.standIn(() => text);
@@ -97,20 +97,20 @@ test('a student who shares a first name with a historical figure: the history an
 });
 
 test('the setting: on by default; off shows the answer exactly as written; the teacher\'s own words never reach the AI either way', async () => {
-  const x = H.world();
-  assert.deepEqual(CS.prefsOf(x.teacher), { hideNames: true });
+  const x = await H.world();
+  assert.deepEqual(await CS.prefsOf(x.teacher), { hideNames: true });
   // Off, through the page's own form post.
   let r = await H.post('/api/companion/prefs', { hideNames: '0' }, x.tc);
   assert.equal(r.status, 200);
   assert.deepEqual((await r.json()).prefs, { hideNames: false });
-  assert.deepEqual(CS.prefsOf(getUser(x.teacher.id)), { hideNames: false });
+  assert.deepEqual(await CS.prefsOf(await getUser(x.teacher.id)), { hideNames: false });
   const calls = H.standIn(() => 'Maya Brook did really well on fractions this week.');
   await H.say(x, 'How did Maya Brook do on fractions?', page(x));
   assert.equal((await H.lastBot(x)).text, 'Maya Brook did really well on fractions this week.');
   assert.doesNotMatch(H.sentToAi(calls), /Maya|Brook/, 'the input scrub stays on whatever the setting');
   // New chat keeps it (one row per teacher, not per conversation).
   await H.post('/api/companion/chat/new', {}, x.tc);
-  assert.equal(CS.prefsOf(x.teacher).hideNames, false);
+  assert.equal((await CS.prefsOf(x.teacher)).hideNames, false);
   // On again.
   r = await H.post('/api/companion/prefs', { hideNames: '1' }, x.tc);
   assert.deepEqual((await r.json()).prefs, { hideNames: true });
@@ -119,11 +119,11 @@ test('the setting: on by default; off shows the answer exactly as written; the t
   assert.equal((await H.lastBot(x)).text, 'A student did really well on fractions this week.');
   // Only for someone with the chat; nobody else's setting.
   assert.equal((await H.post('/api/companion/prefs', { hideNames: '0' })).status, 404);
-  assert.equal(CS.prefsOf(x.other).hideNames, true);
+  assert.equal((await CS.prefsOf(x.other)).hideNames, true);
 });
 
 test('the setting on Settings (Oomba chat), with its help saying the teacher\'s messages are always cleaned', async () => {
-  const x = H.world();
+  const x = await H.world();
   const html = await (await H.get('/me/settings', x.tc)).text();
   assert.match(html, /id="oomba-chat"/);
   assert.match(html, /Hide my students&#39; names in Oomba&#39;s answers|Hide my students' names in Oomba's answers/);
@@ -132,15 +132,15 @@ test('the setting on Settings (Oomba chat), with its help saying the teacher\'s 
   await H.post('/api/companion/prefs', { hideNames: '0' }, x.tc);
   assert.match(await (await H.get('/me/settings', x.tc)).text(), /<option value="0" selected>/);
   // a student has no such section
-  assert.doesNotMatch(await (await H.get('/me/settings', H.cookieFor(x.maya.id))).text(), /id="oomba-chat"/);
+  assert.doesNotMatch(await (await H.get('/me/settings', await H.cookieFor(x.maya.id))).text(), /id="oomba-chat"/);
 });
 
-test('the answer\'s "a student" is in the answer\'s language, capitalised at the start of a sentence or a line', () => {
-  const x = H.world();
-  const names = answerNames(x.teacher);
-  assert.equal(CO.answerText(x.teacher, 'Maya Brook. Then maya brook\n- Maya Brook', 'en', names), 'A student. Then a student\n- A student');
-  assert.equal(CO.answerText(x.teacher, 'Bravo à Maya Brook.', 'fr', names), 'Bravo à un élève.');
-  assert.equal(CO.answerText(x.teacher, 'Maya Brook\'s report', 'en', names), 'A student\'s report');
+test('the answer\'s "a student" is in the answer\'s language, capitalised at the start of a sentence or a line', async () => {
+  const x = await H.world();
+  const names = await answerNames(x.teacher);
+  assert.equal(await CO.answerText(x.teacher, 'Maya Brook. Then maya brook\n- Maya Brook', 'en', names), 'A student. Then a student\n- A student');
+  assert.equal(await CO.answerText(x.teacher, 'Bravo à Maya Brook.', 'fr', names), 'Bravo à un élève.');
+  assert.equal(await CO.answerText(x.teacher, 'Maya Brook\'s report', 'en', names), 'A student\'s report');
 });
 
 test('the progress card: no names step in the chat (the step still runs), in every locale', () => {

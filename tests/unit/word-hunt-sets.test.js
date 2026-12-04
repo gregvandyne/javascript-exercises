@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { reset, call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, auth, config, cls } from './_live.js';
+import { reset, call, publish, official, kid, teacher, teacher2, mia, mum, boss, q, auth, config, cls, qa } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as D from '../../server/services/crossword-doc.js';
 import * as WP from '../../server/services/word-hunt-print.js';
@@ -99,7 +99,7 @@ test('cleanHuntItems: words and title through the text filter; sizes, directions
 });
 
 // ---------------------------------------------------------------- the routes
-const WH = publish(official, '<!doctype html><title>t</title><p>wh</p>', { source: 'seed', slug: 'word-hunt', title: 'Word Hunt' });
+const WH = await publish(official, '<!doctype html><title>t</title><p>wh</p>', { source: 'seed', slug: 'word-hunt', title: 'Word Hunt' });
 const base = `/api/games/${WH.id}/sets`;
 const save = async (items = [ITEM], user = teacher) => { const r = await call(base, { method: 'POST', body: { items }, user }); assert.equal(r.status, 200, r.text); return r.json.id; };
 const frameInit = async (user = null) => {
@@ -109,7 +109,7 @@ const frameInit = async (user = null) => {
 };
 
 test('routes: a teacher saves a word hunt (named after its title), lists, renames, duplicates and deletes their own; nobody else can', async () => {
-  reset(); q.run('DELETE FROM game_sets');
+  reset(); await qa.run('DELETE FROM game_sets');
   const id = await save();
   assert.equal((await call(base, { method: 'POST', body: { items: [{ ...ITEM, w: ['cat', 'dog', 'shit'] }] }, user: teacher })).json.code, 'bad', 'the text filter');
   const list = (await call(base, { user: teacher })).json.sets;
@@ -123,18 +123,18 @@ test('routes: a teacher saves a word hunt (named after its title), lists, rename
   for (const [user, m, p, body] of [[teacher2, 'DELETE', `${base}/${id}`], [kid, 'POST', `${base}/${id}/rename`, { title: 'x' }], [teacher2, 'POST', `${base}/${id}/duplicate`, {}]]) {
     assert.equal((await call(p, { method: m, body, user })).status, 404, `${user.username} ${m} ${p}`);
   }
-  assert.equal((await call(base, { user: auth.createGuest() })).status, 403);
+  assert.equal((await call(base, { user: await auth.createGuest() })).status, 403);
   assert.equal((await call(base)).status, 401);
   assert.equal((await call(base, { user: mum })).status, 404);
   // rename: through the filter, and the puzzle's title changes too
   assert.equal((await call(`${base}/${id}/rename`, { method: 'POST', body: { title: 'shit list' }, user: teacher })).json.code, 'title');
   const rn = await call(`${base}/${id}/rename`, { method: 'POST', body: { title: 'Ecosystems' }, user: teacher });
-  assert.equal(rn.status, 200); assert.equal(G.get(WH.id, id).items[0].t, 'Ecosystems');
+  assert.equal(rn.status, 200); assert.equal((await G.get(WH.id, id)).items[0].t, 'Ecosystems');
   // duplicate: a copy under a new code, named "Copy of ..."
   const dup = await call(`${base}/${id}/duplicate`, { method: 'POST', body: {}, user: teacher });
   assert.equal(dup.status, 200); assert.notEqual(dup.json.id, id);
-  assert.equal(dup.json.set.title, 'Copy of Ecosystems'); assert.equal(G.get(WH.id, dup.json.id).items[0].t, 'Copy of Ecosystems');
-  assert.deepEqual(G.get(WH.id, dup.json.id).items[0].w, WORDS);
+  assert.equal(dup.json.set.title, 'Copy of Ecosystems'); assert.equal((await G.get(WH.id, dup.json.id)).items[0].t, 'Copy of Ecosystems');
+  assert.deepEqual((await G.get(WH.id, dup.json.id)).items[0].w, WORDS);
   // delete: the code stops working
   assert.equal((await call(`${base}/${id}`, { method: 'DELETE', user: teacher })).status, 200);
   assert.equal((await call(`${base}/${id.slice(2)}`, { user: mia })).status, 404);
@@ -217,7 +217,7 @@ test('print route: anyone may print a word hunt; only school staff get the answe
   assert.match((await post(teacher, { doc: { ...doc, key: true } })).json.html, /whp-key/);
   for (const u of [mia, kid, mum, null]) assert.equal((await post(u, { doc: { ...doc, key: true } })).status, 403);
   assert.equal((await post(teacher, { doc: { ...doc, w: ['cat', 'dog', 'shit'] } })).json.code, 'bad');
-  const saved = G.save(WH.id, teacher.id, [ITEM], null, 'word-hunt');
+  const saved = await G.save(WH.id, teacher.id, [ITEM], null, 'word-hunt');
   const s = await post(mia, { doc: { ...doc, set: saved.id } });
   const code = saved.id.slice(2).toUpperCase();
   assert.ok(s.json.html.includes(`Class code: ${code.slice(0, 5)} ${code.slice(5)}`));
@@ -243,14 +243,14 @@ test('the page: Crossword\'s look and tools; the save key and its shape; read-al
 });
 
 test('assigning: Word Hunt is still a whole game a teacher may assign without a set, and with one (its set opens)', async () => {
-  q.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
+  await qa.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
   const plain = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: WH.id, classId: cls.id }, user: teacher });
   assert.equal(plain.status, 200, plain.text);
-  q.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
-  const id = G.save(WH.id, teacher.id, [ITEM], null, 'word-hunt').id;
+  await qa.run('DELETE FROM class_lessons WHERE class_id=?', cls.id);
+  const id = (await G.save(WH.id, teacher.id, [ITEM], null, 'word-hunt')).id;
   const withSet = await call('/api/teach/assign-game', { method: 'POST', body: { gameId: WH.id, classId: cls.id, opts: `chapter=${id}&lock=1` }, user: teacher });
   assert.equal(withSet.status, 200, withSet.text);
-  const l = q.get('SELECT l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL', cls.id);
+  const l = await qa.get('SELECT l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL', cls.id);
   assert.match(l.title, /Habitats: word hunt, 6 words/);
   assert.equal(G.OPEN_SET_GAMES.has('word-hunt'), true); assert.equal(G.OPEN_SET_GAMES.has('crossword'), false);
 });

@@ -20,7 +20,7 @@ for (const k of ['BLOB_BACKEND', 'BLOB_BUCKET', 'BLOB_ENDPOINT', 'BLOB_ACCESS_KE
 const { config, TTS_ALL_LOCALES } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q, uid } = await import('../../server/db.js');
+const { uid, qa } = await import('../../server/db.js');
 const blob = await import('../../server/services/blobstore.js');
 const { r2Backend } = await import('../../server/services/blobstore-r2.js');
 const { R2_ENV, fakeS3 } = await import('./_fake-s3.js');
@@ -45,9 +45,9 @@ let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); blob._reset(); fs.rmSync(DATA, { recursive: true, force: true }); });
 test.beforeEach(() => RL._reset());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const call = async (who, p, { method = 'GET', raw, type = 'application/octet-stream', headers = {} } = {}) => {
-  const r = await fetch(base + p, { method, headers: { ...(who ? { cookie: cookieFor(who.id) } : {}), ...(raw ? { 'content-type': type } : {}), ...headers }, body: raw, redirect: 'manual' });
+  const r = await fetch(base + p, { method, headers: { ...(who ? { cookie: await cookieFor(who.id) } : {}), ...(raw ? { 'content-type': type } : {}), ...headers }, body: raw, redirect: 'manual' });
   const buf = Buffer.from(await r.arrayBuffer()); let json = null; try { json = JSON.parse(buf.toString('utf8')); } catch { /* bytes */ }
   return { status: r.status, buf, json, headers: r.headers };
 };
@@ -75,12 +75,12 @@ const jpeg = (w = 160, h = 90) => Buffer.concat([Buffer.from([0xff, 0xd8]), seg(
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 3)]);
 const GIF = Buffer.concat([Buffer.from('GIF89a', 'latin1'), Buffer.alloc(32, 4)]);
-const boss = createUser({ username: 'BpBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Blob Oak' }).school;
-const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Blob', role: 'teacher' }).user.id);
-TOOLS.givePlan(T.id);
+const boss = await createUser({ username: 'BpBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Blob Oak' })).school;
+const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Blob', role: 'teacher' })).user.id);
+await TOOLS.givePlan(T.id);
 config.homeroom = true; config.homeroomUsers = [...(config.homeroomUsers || []), T.username.toLowerCase()];
-const A = S.createClass(boss, oak.id, { name: 'Room B1', grade: '4', teacherId: T.id }).class;
+const A = (await S.createClass(boss, oak.id, { name: 'Room B1', grade: '4', teacherId: T.id })).class;
 
 for (const name of ['disk', 'r2']) {
   test(`${name}: a dash picture and a Class Board PDF are saved, served and removed through the blobstore`, async () => {
@@ -121,10 +121,10 @@ for (const name of ['disk', 'r2']) {
       assert.equal(got.status, 200); assert.equal(got.headers.get('content-type').split(';')[0], mime); assert.ok(got.buf.equals(bytes));
     };
     await view(png, 'image/png', PNG); await view(gif, 'image/gif', GIF); await view(pdf, 'application/pdf', PDF);
-    assert.equal(await HF.mimeOf(HF.fileOf(png.json.file.id)), 'image/png');
+    assert.equal(await HF.mimeOf(await HF.fileOf(png.json.file.id)), 'image/png');
     // A picture whose file went is served as nothing in particular, never guessed.
     await blob.remove(D.hubKey(gif.json.file.id));
-    assert.equal(await HF.mimeOf(HF.fileOf(gif.json.file.id)), 'application/octet-stream');
+    assert.equal(await HF.mimeOf(await HF.fileOf(gif.json.file.id)), 'application/octet-stream');
     assert.equal((await call(T, `/api/homeroom/${A.id}/files/${gif.json.file.id}`)).status, 404);
     const direct = await HF.saveFile(T, A, PDF, 'Direct.pdf');
     assert.equal(direct.ok, true); assert.ok(b.stored(D.hubKey(direct.file.id)));
@@ -133,24 +133,24 @@ for (const name of ['disk', 'r2']) {
 
   test(`${name}: a Builder upload is read for the turn it was sent on (and skipped once its file is gone)`, async () => {
     const b = backend(name);
-    const g = games.createGame(T.id, {});
+    const g = await games.createGame(T.id, {});
     const text = await U.saveUpload({ user: T, game: g, name: 'notes.txt', bytes: Buffer.from('Three castles and a dragon.') }, { screen: false });
     const pic = await U.saveUpload({ user: T, game: g, name: 'map.png', bytes: PNG }, { screen: false });
     for (const u of [text, pic]) assert.ok(b.stored(`${U.uploadPrefix(g.id)}/${u.id}`));
-    const rows = U.takeForTurn(g.id, [text.id, pic.id]);
+    const rows = await U.takeForTurn(g.id, [text.id, pic.id]);
     const blocks = await U.modelBlocks(rows);
     assert.match(blocks[0].text, /Three castles and a dragon\./);
     assert.equal(blocks[2].type, 'image'); assert.ok(Buffer.from(blocks[2].source.data, 'base64').subarray(0, 8).equals(PNG.subarray(0, 8)));
-    assert.equal((await U.readUpload(U.getUpload(text.id))).toString(), 'Three castles and a dragon.');
+    assert.equal((await U.readUpload(await U.getUpload(text.id))).toString(), 'Three castles and a dragon.');
     await blob.remove(`${U.uploadPrefix(g.id)}/${text.id}`);
-    assert.equal(await U.readUpload(U.getUpload(text.id)), null);
-    assert.equal((await U.modelBlocks([U.getUpload(text.id), U.getUpload(pic.id)])).length, 2, 'a gone file is skipped, the picture stays');
+    assert.equal(await U.readUpload(await U.getUpload(text.id)), null);
+    assert.equal((await U.modelBlocks([await U.getUpload(text.id), await U.getUpload(pic.id)])).length, 2, 'a gone file is skipped, the picture stays');
     onlyInR2(b, [`${U.uploadPrefix(g.id)}/${pic.id}`]);
   });
 
   test(`${name}: the AI voice cache: a miss makes audio, a hit serves it, a row whose file went is dropped, clean-up`, async () => {
     const b = backend(name);
-    q.run('DELETE FROM tts_cache');
+    await qa.run('DELETE FROM tts_cache');
     Object.assign(config, { ttsEnabled: true, ttsProvider: 'mock', ttsApiKey: '', ttsLocales: [...TTS_ALL_LOCALES], ttsCacheMb: 512 });
     const miss = await tts.synthesize({ text: `Seven times eight, ${name}.`, locale: 'en' });
     assert.equal(miss.cached, false); assert.ok(b.stored(tts.keyOf(miss.hash)));
@@ -164,7 +164,7 @@ for (const name of ['disk', 'r2']) {
     const other = await tts.synthesize({ text: `Nine times six, ${name}.`, locale: 'en' });
     await blob.remove(tts.keyOf(other.hash));
     assert.equal(await tts.cached(other.hash), null);
-    assert.equal(q.get('SELECT 1 FROM tts_cache WHERE hash=?', other.hash), undefined);
+    assert.equal(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', other.hash), undefined);
     assert.equal((await call(null, `/tts/${other.hash}.mp3`)).status, 404);
     assert.equal((await tts.synthesize({ text: `Nine times six, ${name}.`, locale: 'en' })).cached, false);
     // Clean-up: a file with no row goes, a row whose file went goes, an unfinished write older than a minute goes
@@ -174,13 +174,13 @@ for (const name of ['disk', 'r2']) {
     const gone = await tts.synthesize({ text: `Gone line, ${name}.`, locale: 'en' });
     await blob.remove(tts.keyOf(gone.hash));
     const old = await tts.synthesize({ text: `Old line, ${name}.`, locale: 'en' });
-    q.run('UPDATE tts_cache SET bytes=?, last_used=1 WHERE hash=?', 600 * 1048576, old.hash);
+    await qa.run('UPDATE tts_cache SET bytes=?, last_used=1 WHERE hash=?', 600 * 1048576, old.hash);
     const r = await tts.cleanup();
     await blob._settle();
     assert.ok(r.orphans >= 2 && r.removed >= 1, JSON.stringify(r));
     assert.equal(b.stored(orphan), false);
-    assert.equal(q.get('SELECT 1 FROM tts_cache WHERE hash=?', gone.hash), undefined);
-    assert.equal(b.stored(tts.keyOf(old.hash)), false); assert.equal(q.get('SELECT 1 FROM tts_cache WHERE hash=?', old.hash), undefined);
+    assert.equal(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', gone.hash), undefined);
+    assert.equal(b.stored(tts.keyOf(old.hash)), false); assert.equal(await qa.get('SELECT 1 FROM tts_cache WHERE hash=?', old.hash), undefined);
     assert.ok(b.stored(tts.keyOf(miss.hash)), 'a line in use stays');
     onlyInR2(b, [tts.keyOf(miss.hash)]);
     config.ttsEnabled = false;
@@ -220,11 +220,11 @@ for (const name of ['disk', 'r2']) {
     Object.assign(config, { storyBuilder: true, anthropicKey: 'test-key', storyRemakeLimit: 10, storyDailyLimit: 10 });
     const renderer = new FakeRenderer();
     const tmpBefore = new Set(fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('oomba-story-')));
-    const go = async write => { const c = J.claimNext('test-worker'); assert.ok(c, 'a job to run'); return runStory(c, { renderer, worker: 'test-worker', quality: 'test', voice: 'silent', ...(write ? { write } : {}) }); };
+    const go = async write => { const c = await J.claimNext('test-worker'); assert.ok(c, 'a job to run'); return runStory(c, { renderer, worker: 'test-worker', quality: 'test', voice: 'silent', ...(write ? { write } : {}) }); };
     try {
-      const u = createUser({ username: `Bp${name}${uid(4)}`, password: 'rainbow-77' });
-      const { story } = J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
-      assert.equal(await go(async () => ({ ok: true, script: validateScript(SCRIPT).script, attempts: 1 })), 'done', J.get(story.id).error);
+      const u = await createUser({ username: `Bp${name}${uid(4)}`, password: 'rainbow-77' });
+      const { story } = await J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
+      assert.equal(await go(async () => ({ ok: true, script: validateScript(SCRIPT).script, attempts: 1 })), 'done', (await J.get(story.id)).error);
       for (const f of ['story.mp4', 'poster.jpg', 'captions.vtt', 'captions.ass', 'music.wav', 'meta.json']) assert.ok(b.stored(SF.fileKey(story.id, f)), f);
       assert.equal((await SF.keptClipKeys(story.id)).size, 2, 'each scene\'s clip is kept');
       assert.deepEqual(await SF.storedMissing(story.id), []);
@@ -239,9 +239,9 @@ for (const name of ['disk', 'r2']) {
       const v1 = (await blob.get(SF.fileKey(story.id, 'story.mp4'))).toString('base64');
 
       // A change (new music): the kept clips come back from the blobstore, so no scene is rendered again.
-      assert.equal(J.requestRemake(u, J.get(story.id), { kind: 'remake', script: null, options: { voice: 'onyx', music: 'playful' } }).ok, true);
+      assert.equal((await J.requestRemake(u, await J.get(story.id), { kind: 'remake', script: null, options: { voice: 'onyx', music: 'playful' } })).ok, true);
       assert.equal(await go(), 'done');
-      const s = J.get(story.id);
+      const s = await J.get(story.id);
       assert.deepEqual([s.version, s.music, s.remake_status], [2, 'playful', '']);
       assert.equal(renderer.calls.length, 1, 'no scene rendered again');
       assert.notEqual((await blob.get(SF.fileKey(story.id, 'story.mp4'))).toString('base64'), v1, 'the new video is in');
@@ -249,7 +249,7 @@ for (const name of ['disk', 'r2']) {
       onlyInR2(b, ['story.mp4', 'poster.jpg', 'captions.vtt'].map(f => SF.fileKey(story.id, f)));
 
       // Deleted: every file goes (in the background on R2).
-      assert.ok(J.remove(u, J.get(story.id)));
+      assert.ok(await J.remove(u, await J.get(story.id)));
       await blob._settle();
       assert.deepEqual(await blob.list(J.storyPrefix(story.id)), []);
       assert.equal((await call(u, `/stories/${story.id}/video.mp4`)).status, 404);

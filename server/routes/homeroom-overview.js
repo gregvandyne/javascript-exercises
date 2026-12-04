@@ -10,7 +10,7 @@
 // The full gradebook, CSV, standards, rubrics and Google Classroom page stay below and one tap away, unchanged.
 import { html, jsonData } from '../views/html.js';
 import { ico } from '../views/icon.js';
-import { q } from '../db.js';
+import { qa } from '../db.js';
 import * as H from '../services/homeroom.js';
 import * as OV from '../services/homeroom-overview.js';
 import * as GC from '../services/gclassroom.js';
@@ -21,11 +21,11 @@ const KIND_ICON = { lesson: '📄', game: '🎮', mine: '🛠️', reading: '�
 
 /** The Google Classroom status line (school staff while Classroom is on): linked course, roster last synced, grades last
  *  sent, and the class's Google Classroom page. '' when Classroom is off for this teacher. */
-function gcLine(req, c) {
-  if (!GC.enabled() || !GC.mayConnect(req.user)) return '';
-  const t = req.t, f = req.fmt, lk = GC.linkOf(c.id), href = `/class/${c.id}/google-classroom`;
+async function gcLine(req, c) {
+  if (!GC.enabled() || !(await GC.mayConnect(req.user))) return '';
+  const t = req.t, f = req.fmt, lk = await GC.linkOf(c.id), href = `/class/${c.id}/google-classroom`;
   if (!lk) return html`<p class="hv-gc off" id="hv-gc"><b>${ico('🎓', { size: 18 })} ${t('gclassroom.title')}</b> <span>${t('homeroom.overview.gcNotLinked')}</span> <a href="${href}">${t('homeroom.overview.gcLink')}</a></p>`;
-  const sent = (q.get("SELECT MAX(grades_at) at FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment'", c.id, lk.course_id) || {}).at || null;
+  const sent = ((await qa.get("SELECT MAX(grades_at) at FROM gc_posts WHERE class_id=? AND course_id=? AND kind='assignment'", c.id, lk.course_id)) || {}).at || null;
   const bits = [t('homeroom.overview.gcLinked', { course: lk.course_name || '' }),
     lk.roster_at ? t('homeroom.overview.gcRoster', { when: f.ago(lk.roster_at) }) : t('homeroom.overview.gcRosterNever'),
     sent ? t('homeroom.overview.gcGrades', { when: f.ago(sent) }) : t('homeroom.overview.gcGradesNever')];
@@ -56,7 +56,7 @@ const TREND = { up: ['↗', 'improving'], steady: ['→', 'steady'], support: ['
 
 /** The overview panel for the Progress page, or '' for anyone Homeroom does not let into this class. */
 export async function classroomOverview(req, c) {
-  if (!H.canUseClass(req.user, c)) return '';
+  if (!(await H.canUseClass(req.user, c))) return '';
   const t = req.t, ov = await OV.overview(c, { locale: req.locale });
   const s = ov.summary;
   const gradeLabel = g => t(g === 'none' ? 'homeroom.overview.notGraded' : `homeroom.overview.gradedBy.${g}`);
@@ -74,7 +74,7 @@ export async function classroomOverview(req, c) {
   return html`<section class="panel hv" id="hr-overview" aria-labelledby="hv-h">
     ${jsonData('hv-data', { classId: c.id })}
     <div class="hv-top"><div class="hv-lead"><h2 id="hv-h">${ico('🌤️', { size: 28 })} ${t('homeroom.overview.title')}</h2>
-      <p class="small muted">${t('homeroom.overview.lead', { weeks: ov.weeks })}</p>${gcLine(req, c)}</div>
+      <p class="small muted">${t('homeroom.overview.lead', { weeks: ov.weeks })}</p>${await gcLine(req, c)}</div>
       <div class="hv-sum">
         <div><b dir="ltr">${s.finishedPct === null ? '–' : `${s.finishedPct}%`}</b><span>${t('homeroom.overview.finished')}</span></div>
         <div><b>${s.support}</b><span>${t('homeroom.overview.support', { count: s.support })}</span></div>

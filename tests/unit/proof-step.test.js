@@ -12,7 +12,7 @@
 import './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { call, publish, official, teacher, teacher2, cls, mia, leo, zed, kid, q, RL, L } from './_live.js';
+import { call, publish, official, teacher, teacher2, cls, mia, leo, zed, kid, q, RL, L, qa } from './_live.js';
 import * as G from '../../server/services/game-sets.js';
 import * as PS from '../../server/services/proof-steps.js';
 import * as P from '../../server/services/progress.js';
@@ -21,7 +21,7 @@ import * as CC from '../../server/services/standards-ccss.js';
 import { proofCore } from '../../server/services/proof-core.js';
 
 const C = proofCore();
-const MH = q.get("SELECT * FROM games WHERE slug='mistake-hunt'") || publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' });
+const MH = (await qa.get("SELECT * FROM games WHERE slug='mistake-hunt'")) || (await publish(official, '<!doctype html><title>t</title><p>mh</p>', { source: 'seed', slug: 'mistake-hunt', title: 'Mistake Hunt' }));
 const X1 = "A volcano is an opening in Earth's crust. Hot melted rock, called magma, rises from deep underground. When magma reaches the surface, it is called lava. Some volcanoes erupt with a loud boom, while others ooze lava slowly.";
 const X2 = 'On Monday, our class went to the library. Your library card is important, so don\'t lose it. The children found books about wolves, geese, and mice.';
 const WHY = 'Secret why line for the class.';
@@ -35,7 +35,7 @@ async function assigned(body = {}) {
   const r = await assign(teacher, { setId, classId: cls.id, ...body });
   assert.equal(r.status, 200, r.text);
   const clId = /progress\/([^/?#]+)/.exec(r.json.redirect)[1];
-  const cl = L.getClassLesson(clId), step = L.steps(cl.lesson_id)[0];
+  const cl = await L.getClassLesson(clId), step = (await L.steps(cl.lesson_id))[0];
   return { setId, cl, step };
 }
 /** Every fix a passage needs, over the words students see. */
@@ -57,16 +57,16 @@ test('assign: a lesson with one proofread step, a snapshot of the set; only the 
   assert.equal((await assign(teacher, { setId, classId: cls.id, showAnswers: '1' })).json.code, 'needsDue');
   const { cl, step } = await assigned({ dueAt: isoDay(Date.now() + 7 * DAY) });
   assert.equal(step.kind, 'proofread'); assert.equal(step.show_answers, 0, 'off by default');
-  assert.equal(L.getLesson(cl.lesson_id).kind, 'proofread'); assert.equal(L.getLesson(cl.lesson_id).title, 'Volcanoes: find the mistakes');
+  assert.equal((await L.getLesson(cl.lesson_id)).kind, 'proofread'); assert.equal((await L.getLesson(cl.lesson_id)).title, 'Volcanoes: find the mistakes');
   const snap = PS.snapOf(step);
   assert.equal(snap.passages.length, 2); assert.equal(snap.passages[0].x, X1); assert.equal(snap.passages[0].m[0].y, WHY);
   // editing the set later changes nothing a class was given
-  const setNow = G.get(MH.id, (await call(`/api/games/${MH.id}/sets`, { user: teacher })).json.sets[0].id);
+  const setNow = await G.get(MH.id, (await call(`/api/games/${MH.id}/sets`, { user: teacher })).json.sets[0].id);
   await call(`/api/games/${MH.id}/sets`, { method: 'POST', body: { id: setNow.id, items: [ITEMS[1]] }, user: teacher });
-  assert.equal(PS.snapOf(L.getStep(step.id)).passages.length, 2);
+  assert.equal(PS.snapOf(await L.getStep(step.id)).passages.length, 2);
   // the step editor shows it without an edit form for its passages; its kind stays
-  assert.equal(L.updateStep(teacher, step.id, { kind: 'text', body: 'x' }).code, 'stepKind');
-  assert.ok(L.updateStep(teacher, step.id, { kind: 'proofread', title: 'Volcano homework' }).ok);
+  assert.equal((await L.updateStep(teacher, step.id, { kind: 'text', body: 'x' })).code, 'stepKind');
+  assert.ok((await L.updateStep(teacher, step.id, { kind: 'proofread', title: 'Volcano homework' })).ok);
   const ed = await call(`/teach/lessons/${cl.lesson_id}`, { user: teacher });
   assert.equal(ed.status, 200); assert.match(ed.text, /2 passages · 7 mistakes/);
   // the Assign page offers "Hand in for a grade" for the teacher's own set
@@ -117,7 +117,7 @@ test('play, save, hand in: the frame gets the words students see and never the k
   assert.deepEqual(h.json.view.results.map(x => [x.found, x.total]), [[4, 4], [1, 3]]);
   assert.equal(h.json.view.results[1].oops.length, 1, 'the right word changed is shown, not counted');
   noSecrets(h.text, 'after handing in, before the due date');
-  const row = P.get(cl.id, step.id, mia.id);
+  const row = await P.get(cl.id, step.id, mia.id);
   assert.equal(row.status, 'done'); assert.equal(row.label, 'proofread'); assert.equal(row.marks.length, 7);
   const ms = PS.mistakesOf(PS.snapOf(step));
   // marks are in reading order, passage by passage
@@ -127,7 +127,7 @@ test('play, save, hand in: the frame gets the words students see and never the k
   // nothing changes after
   assert.equal((await call(api, { method: 'POST', body: { edits: [[]], handIn: true }, user: mia })).json.code, 'handedIn');
   assert.equal((await call(api, { method: 'POST', body: { edits: [[]] }, user: mia })).json.code, 'handedIn');
-  assert.equal(P.markDone(mia, cl.id, step.id).code, 'notFound', 'done only by handing in');
+  assert.equal((await P.markDone(mia, cl.id, step.id)).code, 'notFound', 'done only by handing in');
   // the lesson page for the student: the score, no key
   const lp = await call(`/class/${cl.class_id}/lessons/${cl.id}`, { user: mia });
   assert.equal(lp.status, 200); assert.match(lp.text, /You found 5 of 7 mistakes \(71%\)/); noSecrets(lp.text, 'lesson page');
@@ -140,15 +140,15 @@ test('gradebook, Score, Standards and the progress page: counts per kind of mist
   const api = `/api/progress/${cl.id}/${step.id}/proofread`;
   await call(api, { method: 'POST', body: { edits: [allFixes(ITEMS[0]), allFixes(ITEMS[1])], handIn: true }, user: mia });
   await call(api, { method: 'POST', body: { edits: [[], []], handIn: true }, user: leo });
-  const gb = P.classProgress(cls.id), col = gb.lessons.findIndex(x => x.id === cl.id);
+  const gb = await P.classProgress(cls.id), col = gb.lessons.findIndex(x => x.id === cl.id);
   assert.ok(gb.lessons[col].hasQuiz);
   const miaRow = gb.students.find(p => p.id === mia.id);
   assert.equal(miaRow.cells[col].done, 1);
-  const its = SC.classItems(cls.id).get(`${mia.id}:${cl.id}`);
+  const its = (await SC.classItems(cls.id)).get(`${mia.id}:${cl.id}`);
   assert.deepEqual(its.map(x => [x.kind, x.earned, x.possible]), [['quiz', 7, 7]]);
-  assert.deepEqual(SC.classItems(cls.id).get(`${leo.id}:${cl.id}`).map(x => [x.earned, x.possible]), [[0, 7]]);
+  assert.deepEqual((await SC.classItems(cls.id)).get(`${leo.id}:${cl.id}`).map(x => [x.earned, x.possible]), [[0, 7]]);
   // Standards: each mistake's Common Core code, right or not per student
-  const view = CC.classView(cls.id, 'ccss-ela');
+  const view = await CC.classView(cls.id, 'ccss-ela');
   const code = PS.mistakesOf(PS.snapOf(step))[0].cc;
   const r = view.rows.find(x => x.id === code);
   assert.ok(r, `${code} is in the class view`);
@@ -160,7 +160,7 @@ test('gradebook, Score, Standards and the progress page: counts per kind of mist
   assert.match(pg.text, /By kind of mistake/);
   assert.match(pg.text, /2 of 2 handed in/);
   assert.match(pg.text, /50%<\/b> of mistakes found/);
-  const totals = PS.typeTotals(step, [P.get(cl.id, step.id, mia.id), P.get(cl.id, step.id, leo.id)]);
+  const totals = PS.typeTotals(step, [await P.get(cl.id, step.id, mia.id), await P.get(cl.id, step.id, leo.id)]);
   assert.equal(totals.kinds.reduce((n, x) => n + x.found, 0), 7); assert.equal(totals.kinds.reduce((n, x) => n + x.missed, 0), 7);
   for (const x of totals.kinds) assert.match(pg.text, new RegExp(`${x.found} found · ${x.missed} missed`));
   assert.ok(pg.text.indexOf('Mia Pupil') < pg.text.lastIndexOf('Leo Pupil') || pg.text.includes('Leo Pupil'), 'roster names on the page');
@@ -177,7 +177,7 @@ test('answers: only with the switch on, the due date over, and handed in; the te
   let r = await call(api, { user: mia });
   assert.equal(r.json.revealed, false); assert.equal(r.json.later, true); noSecrets(r.text, 'before the due date');
   // the due date is over
-  q.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() - 2 * DAY, cl.id);
+  await qa.run('UPDATE class_lessons SET due_at=? WHERE id=?', Date.now() - 2 * DAY, cl.id);
   r = await call(api, { user: mia });
   assert.equal(r.json.revealed, true);
   assert.equal(r.json.key[0].x, X1); assert.equal(r.json.key[0].m[0].y, WHY); assert.deepEqual(r.json.key[0].found, [0, 1, 2, 3]);
@@ -263,19 +263,19 @@ test('hints: off by default; allowed on the Assign page, answered and counted by
   const k1 = C.key(X1, ITEMS[0].m)[1];
   assert.equal(h2.json.hint.k, k1.k, 'the next mistake in reading order');
   assert.equal(h2.json.view.hintsUsed, 2);
-  assert.equal(JSON.stringify(P.get(cl.id, step.id, mia.id).answer).includes(k0.right.replace(/"/g, '')), true, 'the fixes were saved');
+  assert.equal(JSON.stringify((await P.get(cl.id, step.id, mia.id)).answer).includes(k0.right.replace(/"/g, '')), true, 'the fixes were saved');
   // a passage with every mistake fixed: nothing to hint, not counted
   const h3 = await call(api, { method: 'POST', body: { edits: [allFixes(ITEMS[0]), []], hint: 0 }, user: mia });
   assert.equal(h3.status, 200); assert.equal(h3.json.hint, null); assert.equal(h3.json.view.hintsUsed, 2);
   // validation: a passage that isn't there, not a whole number, a count sent by the page (ignored)
   for (const hint of [2, -1, 1.5, '0', 100]) assert.equal((await call(api, { method: 'POST', body: { edits: [[], []], hint }, user: mia })).status, 400, `hint ${hint}`);
   await call(api, { method: 'POST', body: { edits: [allFixes(ITEMS[0]), []], hints: 0, hintsUsed: 0 }, user: mia });
-  assert.equal(P.get(cl.id, step.id, mia.id).hints, 2, 'the page cannot set the count');
+  assert.equal((await P.get(cl.id, step.id, mia.id)).hints, 2, 'the page cannot set the count');
   // a small integer: never above PS.HINTS_MAX, whatever the row holds
   await call(api, { method: 'POST', body: { edits: [[{ a: 0, b: 1, s: 'A' }], []] }, user: leo });
-  q.run('UPDATE step_progress SET hints=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, cl.id, step.id, leo.id);
+  await qa.run('UPDATE step_progress SET hints=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', PS.HINTS_MAX, cl.id, step.id, leo.id);
   await call(api, { method: 'POST', body: { edits: [[], []], hint: 1 }, user: leo });
-  assert.equal(P.get(cl.id, step.id, leo.id).hints, PS.HINTS_MAX);
+  assert.equal((await P.get(cl.id, step.id, leo.id)).hints, PS.HINTS_MAX);
   assert.equal(PS.hintsOf({ hints: 5000 }), PS.HINTS_MAX); assert.equal(PS.hintsOf({ hints: -3 }), 0); assert.equal(PS.hintsOf(null), 0);
   // someone else's step: 404; after handing in: no more hints
   assert.equal((await call(api, { method: 'POST', body: { edits: [[], []], hint: 0 }, user: zed })).status, 404);
@@ -286,7 +286,7 @@ test('hints: off by default; allowed on the Assign page, answered and counted by
   const pp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
   assert.match(pp.text, /Hints: allowed/); assert.match(pp.text, /<th scope="col">Hints<\/th>/);
   assert.match(pp.text, /<td class="pf-hintsn">2 hints<\/td>/);
-  assert.equal(PS.resultOf(L.getStep(step.id), P.get(cl.id, step.id, mia.id)).hints, 2);
+  assert.equal(PS.resultOf(await L.getStep(step.id), await P.get(cl.id, step.id, mia.id)).hints, 2);
   const ed = await call(`/teach/lessons/${cl.lesson_id}`, { user: teacher });
   assert.match(ed.text, /Hints: allowed/);
   const tp = await call(`/class/${cls.id}/lessons/${cl.id}`, { user: teacher });

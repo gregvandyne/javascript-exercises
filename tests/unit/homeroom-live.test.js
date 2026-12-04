@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -31,39 +31,41 @@ TOOLS.plansOn();
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, text, json };
 };
 
-const boss = createUser({ username: 'HlvBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Live Oak' }).school;
-const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff('Ms Rivera'), other = staff('Mr Other');
-for (const u of [rivera, other]) TOOLS.givePlan(u.id);
-const cls = S.createClass(boss, oak.id, { name: 'Room 9A', teacherId: rivera.id }).class;
-const otherCls = S.createClass(boss, oak.id, { name: 'Room 9B', teacherId: other.id }).class;
-const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
-const kids = ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(n => kidIn(cls, n));
+const boss = await createUser({ username: 'HlvBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Live Oak' })).school;
+const staff = async name => await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' })).user.id);
+const rivera = await staff('Ms Rivera'), other = await staff('Mr Other');
+for (const u of [rivera, other]) await TOOLS.givePlan(u.id);
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9A', teacherId: rivera.id })).class;
+const otherCls = (await S.createClass(boss, oak.id, { name: 'Room 9B', teacherId: other.id })).class;
+const kidIn = async (c, n) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, c.id, u.id); return await getUser(u.id); };
+const kids = await Promise.all(
+  ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(async n => await kidIn(cls, n))
+);
 const [ava, ben, cleo, dev] = kids;
-const otherKid = kidIn(otherCls, 'Eli Moss');
+const otherKid = await kidIn(otherCls, 'Eli Moss');
 // in the room today (marked Here), so the board shows their cursors and pads (services/homeroom-watch.js seeOf)
-const inRoom = () => { for (const u of kids) AT.mark(rivera, cls, u.id, 'present'); };
+const inRoom = async () => { for (const u of kids) await AT.mark(rivera, cls, u.id, 'present'); };
 config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
-inRoom();
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
-  return games.getGame(g.id);
+await inRoom();
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-live'), ladder = made('Word Ladder', 'word-ladder-live');
-const live = action => H.setLive(rivera, cls, action);
+const pizza = await made('Fraction Pizza', 'fraction-pizza-live'), ladder = await made('Word Ladder', 'word-ladder-live');
+const live = async action => await H.setLive(rivera, cls, action);
 const T0 = 1_800_000_000_000;
 
 // ---------------------------------------------------------------- the status rules (pure)
@@ -96,12 +98,12 @@ test('status rules: Not here, Done, Stuck after 3 minutes, Typing, Working, At d
 
 // ---------------------------------------------------------------- pulses through the routes
 test('pulses: only while live; the board gets statuses and cursors, desks and the projector never get names or hands', async () => {
-  live('end');
+  await live('end');
   const p0 = await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 0 } });
   assert.equal(p0.status, 200); assert.equal(p0.json.live, null, 'not live: nothing kept');
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/pulse`)).json.live, null);
-  live('start');
-  const h = HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'all' } });
+  await live('start');
+  const h = await HO.handOut(rivera, cls, { gameId: pizza.id, to: { kind: 'all' } });
   assert.ok(h.ok, h.code);
   const cl = h.classLesson.id;
   const r = await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'game', on: cl, idle: 2, step: 1 } });
@@ -122,7 +124,7 @@ test('pulses: only while live; the board gets statuses and cursors, desks and th
   assert.equal(again.json.ho, undefined, 'and again only when they changed');
   assert.equal(b.json.cursors, true);
   // a desk's own state poll: its own live desk only, no classmates' names, statuses or hands
-  HV.raiseHand(ben, cls, 'question');
+  await HV.raiseHand(ben, cls, 'question');
   const st = await as(ava)(`/api/desk/${cls.id}/state`);
   assert.equal(st.json.me.hand, '');
   assert.ok(!/Ben|desks|hands/.test(JSON.stringify({ me: st.json.me, mates: st.json.mates })));
@@ -133,52 +135,52 @@ test('pulses: only while live; the board gets statuses and cursors, desks and th
   assert.doesNotMatch(pr.text, /question|hand|bathroom|stuck|typing/i);
   const page = await as(rivera)(`/class/${cls.id}/hub/projector`);
   assert.doesNotMatch(page.text, /homeroom-live|hr-lvchip|Hands up/);
-  HV.lowerHand(ben, cls);
+  await HV.lowerHand(ben, cls);
 });
 
 test('cursors: presence only above 30 students, none for a hidden cursor, none on the game page', async () => {
-  live('start');
+  await live('start');
   await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'game', idle: 1, cur: [[0, 0.5, 0.5]] } });
-  assert.equal(HV.liveView(cls).desks[ava.id].cur, undefined, 'no cursor from the game page');
-  assert.ok(HV.setFlag(rivera, cls, ben.id, 'hide', true).ok);
+  assert.equal((await HV.liveView(cls)).desks[ava.id].cur, undefined, 'no cursor from the game page');
+  assert.ok((await HV.setFlag(rivera, cls, ben.id, 'hide', true)).ok);
   const r = await as(ben)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 1, cur: [[0, 0.5, 0.5]] } });
   assert.equal(r.json.me.hidden, true, 'the desk is told to stop sending');
-  assert.equal(HV.liveView(cls).desks[ben.id].cur, undefined);
-  assert.ok(HV.setFlag(rivera, cls, ben.id, 'hide', false).ok);
+  assert.equal((await HV.liveView(cls)).desks[ben.id].cur, undefined);
+  assert.ok((await HV.setFlag(rivera, cls, ben.id, 'hide', false)).ok);
   // a big class: presence only
-  const big = S.createClass(boss, oak.id, { name: 'Big room', teacherId: rivera.id }).class;
-  const many = Array.from({ length: 31 }, (_, i) => kidIn(big, `Kid ${i}`));
-  H.setLive(rivera, big, 'start');
+  const big = (await S.createClass(boss, oak.id, { name: 'Big room', teacherId: rivera.id })).class;
+  const many = await Promise.all(Array.from({ length: 31 }, async (_, i) => await kidIn(big, `Kid ${i}`)));
+  await H.setLive(rivera, big, 'start');
   const p = await as(many[0])(`/api/desk/${big.id}/pulse`, { body: { where: 'desk', idle: 1, cur: [[0, 0.5, 0.5]] } });
   assert.equal(p.json.me.cursors, false);
-  const v = HV.liveView(big);
+  const v = await HV.liveView(big);
   assert.equal(v.cursors, false); assert.equal(v.desks[many[0].id].cur, undefined); assert.equal(v.desks[many[0].id].st, 'typing', 'their status still shows');
-  H.setLive(rivera, big, 'end');
+  await H.setLive(rivera, big, 'end');
 });
 
-test('Stuck through the server: 3 minutes without a step forward, a step forward starts again, Not here after 30 s', () => {
-  live('end'); live('start');
-  const cl = HO.boardView(cls).handouts[0].id;
+test('Stuck through the server: 3 minutes without a step forward, a step forward starts again, Not here after 30 s', async () => {
+  await live('end'); await live('start');
+  const cl = (await HO.boardView(cls)).handouts[0].id;
   const t = Date.now();
-  HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 0, step: 0 }, t);
-  HV.liveView(cls, HO.boardView(cls), t);
-  for (let s = 10; s <= 170; s += 10) HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 0, step: 0 }, t + s * 1000);
-  assert.equal(HV.liveView(cls, HO.boardView(cls), t + 175e3).desks[cleo.id].st, 'typing');
-  HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 0, step: 0 }, t + 180e3);
-  const v = HV.liveView(cls, HO.boardView(cls), t + 181e3);
+  await HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 0, step: 0 }, t);
+  await HV.liveView(cls, await HO.boardView(cls), t);
+  for (let s = 10; s <= 170; s += 10) await HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 0, step: 0 }, t + s * 1000);
+  assert.equal((await HV.liveView(cls, await HO.boardView(cls), t + 175e3)).desks[cleo.id].st, 'typing');
+  await HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 0, step: 0 }, t + 180e3);
+  const v = await HV.liveView(cls, await HO.boardView(cls), t + 181e3);
   assert.equal(v.desks[cleo.id].st, 'stuck');
   // the game saved (a step forward): working again
-  HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 20, step: 1 }, t + 190e3);
-  assert.equal(HV.liveView(cls, HO.boardView(cls), t + 191e3).desks[cleo.id].st, 'working');
+  await HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 20, step: 1 }, t + 190e3);
+  assert.equal((await HV.liveView(cls, await HO.boardView(cls), t + 191e3)).desks[cleo.id].st, 'working');
   // nothing for 30 s: not here; back again: a fresh start, not stuck from before
-  assert.equal(HV.liveView(cls, HO.boardView(cls), t + 190e3 + HV.HERE_MS + 1).desks[cleo.id].st, 'away');
-  HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 20, step: 1 }, t + 190e3 + HV.STUCK_MS + 1);
-  assert.equal(HV.liveView(cls, HO.boardView(cls), t + 190e3 + HV.STUCK_MS + 2).desks[cleo.id].st, 'working');
+  assert.equal((await HV.liveView(cls, await HO.boardView(cls), t + 190e3 + HV.HERE_MS + 1)).desks[cleo.id].st, 'away');
+  await HV.pulse(cleo, cls, { where: 'game', on: cl, idle: 20, step: 1 }, t + 190e3 + HV.STUCK_MS + 1);
+  assert.equal((await HV.liveView(cls, await HO.boardView(cls), t + 190e3 + HV.STUCK_MS + 2)).desks[cleo.id].st, 'working');
 });
 
 test('a team desk: teammates see each other\'s cursor on the shared pad (by the names classmates see), nobody else does', async () => {
-  live('end'); live('start');
-  const tm = H.saveTeams(rivera, cls, { action: 'make', members: [ava.id, ben.id] });
+  await live('end'); await live('start');
+  const tm = await H.saveTeams(rivera, cls, { action: 'make', members: [ava.id, ben.id] });
   assert.ok(tm.ok, tm.code);
   await as(ben)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 1, cur: [[0, 0.5, 0.8]], pad: [[0, 0.25, 0.5], [250, 0.3, 0.5]] } });
   const a = await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 1 } });
@@ -187,26 +189,26 @@ test('a team desk: teammates see each other\'s cursor on the shared pad (by the 
   assert.deepEqual(a.json.mates[0].pts.map(p => p.slice(1)), [[0.25, 0.5], [0.3, 0.5]]);
   assert.equal((await as(ava)(`/api/desk/${cls.id}/state`)).json.mates.length, 1, 'the state poll brings them too');
   assert.deepEqual((await as(cleo)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 1 } })).json.mates, [], 'not a teammate');
-  HV.setFlag(rivera, cls, ben.id, 'hide', true);
+  await HV.setFlag(rivera, cls, ben.id, 'hide', true);
   assert.deepEqual((await as(ava)(`/api/desk/${cls.id}/state`)).json.mates, [], 'a hidden cursor is not shared');
-  HV.setFlag(rivera, cls, ben.id, 'hide', false);
-  H.saveTeams(rivera, cls, { action: 'split', id: tm.team.id });
+  await HV.setFlag(rivera, cls, ben.id, 'hide', false);
+  await H.saveTeams(rivera, cls, { action: 'split', id: tm.team.id });
 });
 
 // ---------------------------------------------------------------- hands and the hall pass
 test('hands: raise, change, lower; the teacher answers in the order raised; only while live', async () => {
-  live('end');
+  await live('end');
   assert.equal((await as(ava)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'question' } })).status, 400, 'not live');
-  live('start');
+  await live('start');
   assert.equal((await as(ava)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'dance' } })).json.code, 'badKind');
   const a = await as(ava)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'question' } });
   assert.equal(a.status, 200); assert.equal(a.json.me.hand, 'question');
   await as(ben)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'help' } });
   await as(ava)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'question' } });
-  let v = HV.handsView(cls);
+  let v = await HV.handsView(cls);
   assert.deepEqual(v.hands.map(x => [x.name, x.kind]), [['Ava Stone', 'question'], ['Ben Hill', 'help']], 'in the order raised (the same hand again keeps its place)');
   await as(ava)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'help' } });
-  assert.deepEqual(HV.handsView(cls).hands.map(x => x.name), ['Ben Hill', 'Ava Stone'], 'a new kind is a new hand');
+  assert.deepEqual((await HV.handsView(cls)).hands.map(x => x.name), ['Ben Hill', 'Ava Stone'], 'a new kind is a new hand');
   // tapping again on the student side puts it down
   const down = await as(ava)(`/api/desk/${cls.id}/hand`, { body: { action: 'lower' } });
   assert.equal(down.json.me.hand, '');
@@ -215,15 +217,15 @@ test('hands: raise, change, lower; the teacher answers in the order raised; only
   assert.equal(ans.status, 200); assert.deepEqual(ans.json.hands, []);
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'answer', studentId: ben.id } })).json.code, 'noHand');
   // the board's poll shows ✋ on the desk
-  HV.raiseHand(cleo, cls, 'question');
+  await HV.raiseHand(cleo, cls, 'question');
   const b = await as(rivera)(`/api/homeroom/${cls.id}/pulse`);
   assert.equal(b.json.desks[cleo.id].hand, 'question'); assert.equal(b.json.hands[0].id, cleo.id);
-  HV.lowerHand(cleo, cls);
+  await HV.lowerHand(cleo, cls);
 });
 
 test('the hall pass: one out at a time, timed, the next in line waits and goes when the first is back', async () => {
-  live('end'); live('start');
-  for (const k of [ava, ben, cleo]) assert.ok(HV.raiseHand(k, cls, 'bathroom').ok);
+  await live('end'); await live('start');
+  for (const k of [ava, ben, cleo]) assert.ok((await HV.raiseHand(k, cls, 'bathroom')).ok);
   const give = k => as(rivera)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'pass', studentId: k.id } });
   let r = await give(ava);
   assert.equal(r.status, 200); assert.equal(r.json.pass.out.id, ava.id); assert.equal(r.json.pass.minutes, 5, 'five minutes by default');
@@ -251,25 +253,25 @@ test('the hall pass: one out at a time, timed, the next in line waits and goes w
   // the student says they're back themselves
   const bk = await as(ben)(`/api/desk/${cls.id}/hand`, { body: { action: 'back' } });
   assert.equal(bk.json.me.pass, '');
-  assert.equal(HV.handsView(cls).pass.out.id, cleo.id);
+  assert.equal((await HV.handsView(cls)).pass.out.id, cleo.id);
   // Not now: a bathroom hand down without the pass; leaving the line from the desk
-  HV.raiseHand(dev, cls, 'bathroom');
+  await HV.raiseHand(dev, cls, 'bathroom');
   assert.ok((await as(rivera)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'notNow', studentId: dev.id } })).json.ok);
-  assert.equal(HV.mineOf(cls, dev.id).hand, '');
-  HV.raiseHand(dev, cls, 'bathroom'); await give(dev);
-  assert.equal(HV.mineOf(cls, dev.id).pass, 'line');
-  HV.lowerHand(dev, cls);
-  assert.equal(HV.mineOf(cls, dev.id).pass, '', 'tapping again leaves the line');
+  assert.equal((await HV.mineOf(cls, dev.id)).hand, '');
+  await HV.raiseHand(dev, cls, 'bathroom'); await give(dev);
+  assert.equal((await HV.mineOf(cls, dev.id)).pass, 'line');
+  await HV.lowerHand(dev, cls);
+  assert.equal((await HV.mineOf(cls, dev.id)).pass, '', 'tapping again leaves the line');
   // a student can only say they are back for themselves; the class's teachers only answer
   assert.equal((await as(ava)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'back', studentId: cleo.id } })).status, 404);
   assert.equal((await as(other)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'back', studentId: cleo.id } })).status, 404);
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'pass', studentId: otherKid.id } })).json.code, 'notInClass');
-  as(rivera)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'minutes', minutes: 5 } });
+  await as(rivera)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'minutes', minutes: 5 } });
 });
 
 // ---------------------------------------------------------------- the teacher's desk settings and the look panel
 test('lock, hide cursor, coming over: the class\'s teachers set them; only that student sees them; look at a desk', async () => {
-  live('end'); live('start');
+  await live('end'); await live('start');
   const set = (who, body) => as(who)(`/api/homeroom/${cls.id}/desk-flag`, { body });
   assert.equal((await set(rivera, { studentId: ava.id, flag: 'lock', on: true })).json.flags.locked, true);
   assert.equal((await set(rivera, { studentId: ava.id, flag: 'coming', on: true })).json.flags.coming, true);
@@ -280,9 +282,9 @@ test('lock, hide cursor, coming over: the class\'s teachers set them; only that 
   assert.equal(mine.locked, true); assert.equal(mine.coming, true);
   const ben0 = (await as(ben)(`/api/desk/${cls.id}/state`)).json.me;
   assert.equal(ben0.locked, false); assert.equal(ben0.coming, false);
-  assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='homeroom.desk' AND target=?", cls.id), 'locks are audited');
+  assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='homeroom.desk' AND target=?", cls.id), 'locks are audited');
   // look at a desk: summary and the pad, the teacher only
-  q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, ava.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
+  await qa.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, ava.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
   await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 3 } });
   const lk = await as(rivera)(`/api/homeroom/${cls.id}/look/${ava.id}`);
   assert.equal(lk.status, 200);
@@ -292,12 +294,12 @@ test('lock, hide cursor, coming over: the class\'s teachers set them; only that 
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/look/${otherKid.id}`)).status, 400);
   for (const u of [other, ben, null]) assert.equal((await as(u)(`/api/homeroom/${cls.id}/look/${ava.id}`)).status, 404);
   // not live: no settings
-  live('end');
+  await live('end');
   assert.equal((await set(rivera, { studentId: ava.id, flag: 'lock', on: true })).json.code, 'notLive');
 });
 
 test('auth: the board\'s poll and hands are the class\'s teachers\'; a desk pulses and raises only its own', async () => {
-  live('start');
+  await live('start');
   for (const u of [other, ava, otherKid, null]) {
     assert.equal((await as(u)(`/api/homeroom/${cls.id}/pulse`)).status, 404, u ? u.username : 'signed out');
     assert.equal((await as(u)(`/api/homeroom/${cls.id}/hands`, { body: { action: 'minutes', minutes: 6 } })).status, 404);
@@ -308,42 +310,42 @@ test('auth: the board\'s poll and hands are the class\'s teachers\'; a desk puls
   }
   // a student's body can't name anyone else: their own row only
   await as(ben)(`/api/desk/${cls.id}/hand`, { body: { action: 'raise', kind: 'help', studentId: ava.id, userId: ava.id } });
-  assert.equal(HV.mineOf(cls, ava.id).hand, ''); assert.equal(HV.mineOf(cls, ben.id).hand, 'help');
+  assert.equal((await HV.mineOf(cls, ava.id)).hand, ''); assert.equal((await HV.mineOf(cls, ben.id)).hand, 'help');
   assert.equal((await as(ben)(`/api/desk/${cls.id}/hand`, { body: { action: 'answer' } })).json.code, 'badAction');
 });
 
 // ---------------------------------------------------------------- cleaning up
 test('End class wipes hands, passes, locks and pulses; a new live class starts clean; delete paths', async () => {
-  live('end'); live('start');
-  HV.raiseHand(ava, cls, 'question');
-  HV.raiseHand(ben, cls, 'bathroom'); HV.teacherHands(rivera, cls, { action: 'pass', studentId: ben.id });
-  HV.setFlag(rivera, cls, cleo.id, 'lock', true);
-  HV.pulse(dev, cls, { where: 'desk', idle: 1 });
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id).n, 3);
+  await live('end'); await live('start');
+  await HV.raiseHand(ava, cls, 'question');
+  await HV.raiseHand(ben, cls, 'bathroom'); await HV.teacherHands(rivera, cls, { action: 'pass', studentId: ben.id });
+  await HV.setFlag(rivera, cls, cleo.id, 'lock', true);
+  await HV.pulse(dev, cls, { where: 'desk', idle: 1 });
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id)).n, 3);
   const r = await as(rivera)(`/api/homeroom/${cls.id}/live`, { body: { action: 'end' } });
   assert.equal(r.status, 200);
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id).n, 0, 'End class');
-  live('start');
-  assert.equal(HV.liveView(cls).desks[dev.id].st, 'away', 'pulses went too');
-  assert.equal(HV.mineOf(cls, cleo.id).locked, false);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE class_id=?', cls.id)).n, 0, 'End class');
+  await live('start');
+  assert.equal((await HV.liveView(cls)).desks[dev.id].st, 'away', 'pulses went too');
+  assert.equal((await HV.mineOf(cls, cleo.id)).locked, false);
   // a class left live past 6 hours: a new start clears what it left
-  HV.raiseHand(ava, cls, 'help');
-  q.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', Date.now() - H.LIVE_MAX_MS - 1000, cls.id);
-  live('start');
-  assert.equal(HV.mineOf(cls, ava.id).hand, '');
+  await HV.raiseHand(ava, cls, 'help');
+  await qa.run('UPDATE homeroom_rooms SET live_at=? WHERE class_id=?', Date.now() - H.LIVE_MAX_MS - 1000, cls.id);
+  await live('start');
+  assert.equal((await HV.mineOf(cls, ava.id)).hand, '');
   // a student leaving the class: their row goes and the line moves on
-  HV.raiseHand(ava, cls, 'bathroom'); HV.teacherHands(rivera, cls, { action: 'pass', studentId: ava.id });
-  HV.raiseHand(dev, cls, 'bathroom'); HV.teacherHands(rivera, cls, { action: 'pass', studentId: dev.id });
-  assert.equal(HV.mineOf(cls, dev.id).pass, 'line');
-  S.removeFromClass(boss, cls.id, ava.id);
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ava.id).n, 0);
-  assert.equal(HV.mineOf(cls, dev.id).pass, 'out', 'the next in line got the pass');
+  await HV.raiseHand(ava, cls, 'bathroom'); await HV.teacherHands(rivera, cls, { action: 'pass', studentId: ava.id });
+  await HV.raiseHand(dev, cls, 'bathroom'); await HV.teacherHands(rivera, cls, { action: 'pass', studentId: dev.id });
+  assert.equal((await HV.mineOf(cls, dev.id)).pass, 'line');
+  await S.removeFromClass(boss, cls.id, ava.id);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ava.id)).n, 0);
+  assert.equal((await HV.mineOf(cls, dev.id)).pass, 'out', 'the next in line got the pass');
   // an account deleted
-  HV.raiseHand(ben, cls, 'question');
-  assert.equal(deleteAccount(ben.id, boss, { by: 'admin', leaveSchools: true }).ok, true);
-  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ben.id).n, 0);
+  await HV.raiseHand(ben, cls, 'question');
+  assert.equal((await deleteAccount(ben.id, boss, { by: 'admin', leaveSchools: true })).ok, true);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ben.id)).n, 0);
   // the school deleted: the class's rows go (homeroom_live is in BY_CLASS)
   assert.ok(SD.BY_CLASS.includes('homeroom_live'));
-  assert.ok(q.get("SELECT 1 FROM migrations WHERE name='0128_homeroom_live'"));
-  assert.equal(H.roomOf(cls.id) && q.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', cls.id).m, 5);
+  assert.ok(await qa.get("SELECT 1 FROM migrations WHERE name='0128_homeroom_live'"));
+  assert.equal((await H.roomOf(cls.id)) && (await qa.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', cls.id)).m, 5);
 });

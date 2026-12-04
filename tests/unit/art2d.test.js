@@ -364,36 +364,36 @@ test('chips: the Classic tab\'s 2D world and animal sentences are understood in 
 });
 
 let n = 0;
-const newUser = () => auth.createUser({ username: `A2_${String.fromCharCode(97 + (n++ % 26))}${n}`, password: 'secret1' });
+const newUser = async () => await auth.createUser({ username: `A2_${String.fromCharCode(97 + (n++ % 26))}${n}`, password: 'secret1' });
 async function turn(user, gameId, text) {
   const events = [];
   const r = await runTurn({ user, gameId, text, emit: (name, data) => events.push([name, data]) });
   const of = name => events.filter(e => e[0] === name).map(e => e[1]);
   return { r, of, text: of('text').map(d => d.text).join('') };
 }
-const current = id => games.getVersion(games.getGame(id).current_version_id);
+const current = async id => await games.getVersion((await games.getGame(id)).current_version_id);
 
 test('start_from_template: a 2D world and a sprite hero for runner and catch, or a refusal with the real names', async () => {
-  const u = newUser(), g = games.createGame(u.id, {}), state = {};
-  const tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state, locale: 'en' });
+  const u = await newUser(), g = await games.createGame(u.id, {}), state = {};
+  const tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state, locale: 'en' });
   let r = await tb.exec('start_from_template', { template: 'catch', world: 'candy-land', notes: 'x' });
   assert.equal(r.ok, false); assert.match(r.forModel, /no 2D world called "candy-land"[\s\S]*pirate-cove/);
   r = await tb.exec('start_from_template', { template: 'runner', world: 'pirate-cove', hero: 'unicorn', notes: 'x' });
   assert.equal(r.ok, false); assert.match(r.forModel, /no sprite hero or animal called "unicorn"[\s\S]*fox/);
   r = await tb.exec('start_from_template', { template: 'catch', world: 'toy-town', hero: 'pig', notes: 'A town catch' });
   assert.equal(r.ok, true); assert.match(r.forModel, /2D world toy-town with the sprite pig/);
-  assert.deepEqual(art2dOf(tb.current().html), { world: 'toy-town', hero: 'pig' });
+  assert.deepEqual(art2dOf((await tb.current()).html), { world: 'toy-town', hero: 'pig' });
   r = await tb.exec('start_from_template', { template: 'quiz', world: 'toy-town', notes: 'A quiz' });
-  assert.equal(r.ok, true); assert.match(r.forModel, /does not draw the 2D worlds yet/); assert.ok(!tb.current().html.includes('art2d'));
+  assert.equal(r.ok, true); assert.match(r.forModel, /does not draw the 2D worlds yet/); assert.ok(!(await tb.current()).html.includes('art2d'));
   r = await tb.exec('start_from_template', { template: 'runner', notes: 'Plain' });
-  assert.equal(r.ok, true); assert.ok(!tb.current().html.includes('art2d'), 'no world asked for, none given');
+  assert.equal(r.ok, true); assert.ok(!(await tb.current()).html.includes('art2d'), 'no world asked for, none given');
 });
 
 test('mock: "a pirate catching game" is a 2D catching game with the Pirate Cove pack', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a pirate catching game');
   assert.equal(t.of('version').length, 1, 'built straight away'); assert.equal(t.of('version')[0].status, 'pass');
-  let v = current(g.id);
+  let v = await current(g.id);
   assert.ok(usesKit(v.html) && !K.isKit2Game(v.html), 'a 2D game on the Oomba Kit');
   assert.match(v.html, /Catch the Falling Things, on the Oomba Kit/);
   assert.ok(v.html.includes(S.oomba2dTag()) && v.html.includes(S.art2dPackTag('pirate-cove')));
@@ -402,23 +402,23 @@ test('mock: "a pirate catching game" is a 2D catching game with the Pirate Cove 
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
   // another world and an animal later: two CONFIG lines and the pack tags
   t = await turn(u, g.id, 'Use the 2D world Castle Quest.\nMake the hero this animal: Fox.');
-  v = current(g.id);
+  v = await current(g.id);
   assert.equal(v.number, 2); assert.deepEqual(art2dOf(v.html), { world: 'castle-quest', hero: 'fox' });
   assert.ok(v.html.includes(S.art2dPackTag('castle-quest')) && v.html.includes(S.art2dPackTag('animals')) && !v.html.includes('art2d/pirate-cove/'));
   assert.equal(scanVersion(v.html).status, 'pass'); assert.deepEqual(scanVersion(v.html).lint, []);
   t = await turn(u, g.id, 'make it harder');
-  assert.deepEqual(art2dOf(current(g.id).html), { world: 'castle-quest', hero: 'fox' }, 'an ordinary change keeps the art');
-  for (const ver of games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
+  assert.deepEqual(art2dOf((await current(g.id)).html), { world: 'castle-quest', hero: 'fox' }, 'an ordinary change keeps the art');
+  for (const ver of await games.listVersions(g.id)) assert.equal(ver.safety_status, 'pass');
 });
 
 // (Castle Quest's 3D world has had a fox since 1.2.0, so "a running game with a fox in the castle" alone is a 3D game
 // with the fox as a friend: 3D stays 3D. Said as a 2D game, it is this one.)
 test('mock: "a 2D running game with a fox in the castle" is a 2D runner with the Castle Quest and animals packs', async () => {
-  const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser(), g = await games.createGame(u.id, { title: 'New game' });
   assert.equal(pick('a running game with a fox in the castle').k2.companion, 'fox', 'the 3D world has the fox: 3D stays 3D');
   const t = await turn(u, g.id, 'a 2D running game with a fox in the castle');
   assert.equal(t.of('version').length, 1); assert.equal(t.of('version')[0].status, 'pass');
-  const v = current(g.id);
+  const v = await current(g.id);
   assert.ok(usesKit(v.html) && !K.isKit2Game(v.html)); assert.match(v.html, /Endless Runner, on the Oomba Kit/);
   assert.deepEqual(art2dOf(v.html), { world: 'castle-quest', hero: 'fox' });
   for (const id of ['castle-quest', 'animals']) assert.ok(v.html.includes(S.art2dPackTag(id)), id);
@@ -428,23 +428,23 @@ test('mock: "a 2D running game with a fox in the castle" is a 2D runner with the
 });
 
 test('mock: an animal with no sprite is said honestly; a game with no world is the classic game', async () => {
-  const u = newUser();
-  let g = games.createGame(u.id, { title: 'New game' });
+  const u = await newUser();
+  let g = await games.createGame(u.id, { title: 'New game' });
   let t = await turn(u, g.id, 'a catching game with a shark in the kitchen');
   assert.match(t.text, /no picture of that animal yet/);
-  assert.deepEqual(art2dOf(current(g.id).html), { world: 'busy-kitchen', hero: '' });
-  g = games.createGame(u.id, { title: 'New game' });
+  assert.deepEqual(art2dOf((await current(g.id)).html), { world: 'busy-kitchen', hero: '' });
+  g = await games.createGame(u.id, { title: 'New game' });
   t = await turn(u, g.id, 'a catching game about sharks');
-  assert.ok(!current(g.id).html.includes('art2d'), 'no world, no 2D art'); assert.doesNotMatch(t.text, /picture of that animal|set in/);
-  g = games.createGame(u.id, { title: 'New game' });
+  assert.ok(!(await current(g.id)).html.includes('art2d'), 'no world, no 2D art'); assert.doesNotMatch(t.text, /picture of that animal|set in/);
+  g = await games.createGame(u.id, { title: 'New game' });
   t = await turn(u, g.id, 'a running game\njust build it');
-  assert.ok(!current(g.id).html.includes('art2d'));
+  assert.ok(!(await current(g.id)).html.includes('art2d'));
 });
 
 test('the Studio picker: the Classic tab offers every 2D world and animal with a picture and a translated name', async () => {
   const app = createApp(); const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    const u = newUser(), g = games.createGame(u.id, { title: 'Pick' });
+    const u = await newUser(), g = await games.createGame(u.id, { title: 'Pick' });
     const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.username, password: 'secret1' }) });
     const cookie = (login.headers.getSetCookie ? login.headers.getSetCookie() : []).map(c => c.split(';')[0]).join('; ');
     const page = await (await fetch(`${base}/studio/${g.id}`, { headers: { cookie } })).text();

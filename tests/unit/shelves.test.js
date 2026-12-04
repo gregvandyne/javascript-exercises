@@ -7,9 +7,10 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { everyAsync, filterAsync, findAsync } from '../../server/db/each.js';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q, db } = await import('../../server/db.js');
+const { db, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const SC = await import('../../server/services/schools.js');
@@ -21,16 +22,16 @@ const C = await import('../../server/services/courses.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 const { topicOf } = await import('../../server/routes/discover.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 test.beforeEach(() => resetLimits());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
+const get = async (path, u) => { const r = await fetch(base + path, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') }; };
 const post = async (path, u, body) => {
-  const r = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const raw = await r.text(), text = deicon(raw); let json = null; try { json = JSON.parse(raw, (k, v) => typeof v === 'string' ? deicon(v) : v); } catch { /* html */ }
   return { status: r.status, json };
 };
@@ -44,17 +45,17 @@ const slugsIn = s => [...new Set([...s.matchAll(/class="gcard[^"]*" href="\/g\/(
 const hero = s => (/<section class="hero[\s\S]*?<h2 class="hero-title">([^<]+)<\/h2>/.exec(s) || [])[1];
 
 // ---------------------------------------------------------------- people
-const boss = auth.createUser({ username: 'ShelfBoss', password: 'boss-password-1', role: 'admin' });
-const school = SC.createSchool(boss, { name: 'Shelf School' }).school;
-const other = SC.createSchool(boss, { name: 'Other Shelf School' }).school;
-const head = SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Shelfhead', role: 'admin' }).user;
-const teacher = SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Shelf', role: 'teacher' }).user;
-const pupil = SC.createSchoolAccount(head, school.id, { rosterName: 'Pip Pupil' }).user;
-const klass = SC.createClass(teacher, school.id, { name: 'Shelf 4B' }).class;
-assert.ok(SC.addToClass(teacher, klass.id, pupil.id).ok);
-const kid = auth.createUser({ username: 'ShelfKid', password: 'rainbow-77' });
-const mum = auth.createUser({ username: 'ShelfMum', password: 'a-long-password-1', accountType: 'grownup' });
-const guest = auth.createGuest();
+const boss = await auth.createUser({ username: 'ShelfBoss', password: 'boss-password-1', role: 'admin' });
+const school = (await SC.createSchool(boss, { name: 'Shelf School' })).school;
+const other = (await SC.createSchool(boss, { name: 'Other Shelf School' })).school;
+const head = (await SC.createSchoolAccount(boss, school.id, { rosterName: 'Mrs Shelfhead', role: 'admin' })).user;
+const teacher = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Mr Shelf', role: 'teacher' })).user;
+const pupil = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Pip Pupil' })).user;
+const klass = (await SC.createClass(teacher, school.id, { name: 'Shelf 4B' })).class;
+assert.ok((await SC.addToClass(teacher, klass.id, pupil.id)).ok);
+const kid = await auth.createUser({ username: 'ShelfKid', password: 'rainbow-77' });
+const mum = await auth.createUser({ username: 'ShelfMum', password: 'a-long-password-1', accountType: 'grownup' });
+const guest = await auth.createGuest();
 
 // ---------------------------------------------------------------- the tags
 const PLAY = ['hero-of-sunvale', 'ring-rumble', 'footy-tycoon', 'connect-four', 'happy-putt', 'brick-drop', 'munch-maze', 'swish-flick', 'beat-lanes', 'would-you-rather', 'gulp-city', 'remis-quiet-meadow', 'quiet-bounce', 'popcorn-hush', 'jungle-cup', 'algebra-builder', 'arithmetic-lab'];
@@ -62,12 +63,12 @@ const LEARN = ['typing-zoo', 'flashcards', 'shark-plank', 'castle-clash', 'word-
   'packet-post', 'trick-inbox', 'inside-the-machine', 'data-detective', 'robo-route', 'escape-the-post-office', 'fraction-factory', 'tug-of-math', 'doodle-hoot', 'word-trail', 'garden-count', 'lily-hop', 'crate-stacker', 'balance-bridge', 'rocket-supply', 'shape-hunt', 'kitchen-rush', 'lantern-mix', 'sub-zero', 'machine-line', 'scale-scout', 'sky-lines', 'keep-builder', 'launch-lab', 'sudoku', 'sum-spotter', 'crossword', 'mistake-hunt', 'time-master', 'fraction-lab'];
 const seedMeta = fs.readdirSync('seed-games').filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(`seed-games/${f}`, 'utf8')));
 
-test('every launch game is on exactly one shelf: 17 on Play, 45 on Learn, as designed; the database agrees', () => {
+test('every launch game is on exactly one shelf: 17 on Play, 45 on Learn, as designed; the database agrees', async () => {
   assert.equal(seedMeta.length, 62);
   for (const m of seedMeta) assert.ok(m.shelf === 'play' || m.shelf === 'learn', `${m.slug}: shelf`);
   assert.deepEqual(seedMeta.filter(m => m.shelf === 'play').map(m => m.slug).sort(), [...PLAY].sort());
   assert.deepEqual(seedMeta.filter(m => m.shelf === 'learn').map(m => m.slug).sort(), [...LEARN].sort());
-  for (const m of seedMeta) assert.equal(G.getGameBySlug(m.slug).shelf, m.shelf, `${m.slug}: imported`);
+  for (const m of seedMeta) assert.equal((await G.getGameBySlug(m.slug)).shelf, m.shelf, `${m.slug}: imported`);
   // Each shelf has its own hero: Jungle Cup for Play, Code Isle for Learn.
   assert.deepEqual(seedMeta.filter(m => m.hero).map(m => `${m.slug}:${m.shelf}`).sort(), ['code-isle:learn', 'jungle-cup:play']);
 });
@@ -94,20 +95,20 @@ test('players\' games: Learning and Words categories -> Learn, anything else -> 
 });
 
 test('the migration backfills an older database, and a re-import writes the shelf from the JSON', async () => {
-  q.run("UPDATE games SET shelf='' WHERE slug IN ('sum-racer', 'ring-rumble')");
+  await qa.run("UPDATE games SET shelf='' WHERE slug IN ('sum-racer', 'ring-rumble')");
   const mig = (await import('../../server/db.js')).MIGRATIONS;
   if (mig) {
     const step = mig.find(m => m[0] === '0062_game_shelf'); assert.ok(step);
     step[2](db);
     // an older database then runs the later shelf migrations too (a new Learn game gets its own, never an edit to 0062)
     for (const m of mig.filter(m => m[0] > '0062' && /_shelf$/.test(m[0]))) { if (m[1]) db.exec(m[1]); if (m[2]) m[2](db); }
-    assert.equal(G.getGameBySlug('sum-spotter').shelf, 'learn', '0082 puts Sum Spotter on Learn');
-    assert.equal(G.getGameBySlug('sum-racer').shelf, 'learn'); assert.equal(G.getGameBySlug('ring-rumble').shelf, 'play');
+    assert.equal((await G.getGameBySlug('sum-spotter')).shelf, 'learn', '0082 puts Sum Spotter on Learn');
+    assert.equal((await G.getGameBySlug('sum-racer')).shelf, 'learn'); assert.equal((await G.getGameBySlug('ring-rumble')).shelf, 'play');
   }
-  q.run("UPDATE games SET shelf='' WHERE slug='word-trail'");
+  await qa.run("UPDATE games SET shelf='' WHERE slug='word-trail'");
   const { importGame } = await import('../../scripts/import-game.js');
-  importGame('seed-games/word-trail.html', 'seed-games/word-trail.json', G.getGameBySlug('word-trail').owner_id);
-  assert.equal(G.getGameBySlug('word-trail').shelf, 'learn');
+  await importGame('seed-games/word-trail.html', 'seed-games/word-trail.json', (await G.getGameBySlug('word-trail')).owner_id);
+  assert.equal((await G.getGameBySlug('word-trail')).shelf, 'learn');
 });
 
 // ---------------------------------------------------------------- one Learn page (Play and Learn merged)
@@ -148,15 +149,15 @@ test('a game page: the Learn tab is current and Back goes to Learn, for a game f
 });
 
 test('players\' games (any kind) are on Learn under Activities by players, signed in only; never a child\'s name signed out', async () => {
-  const mk = (title, category) => {
-    const g = G.createGame(kid.id, { title, description: 'A test game.', icon: '🧪', cover: 'mint', category });
-    const v = G.addVersion(g.id, '<!doctype html><p>hi</p>', { createdBy: kid.id });
-    q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=999999 WHERE id=?", v.id, g.id);
-    return G.getGame(g.id);
+  const mk = async (title, category) => {
+    const g = await G.createGame(kid.id, { title, description: 'A test game.', icon: '🧪', cover: 'mint', category });
+    const v = await G.addVersion(g.id, '<!doctype html><p>hi</p>', { createdBy: kid.id });
+    await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, plays=999999 WHERE id=?", v.id, g.id);
+    return await G.getGame(g.id);
   };
-  const quiz = mk('Shelf Quiz Builder', 'learning'), arc = mk('Shelf Arcade Builder', 'arcade'), word = mk('Shelf Word Builder', 'words');
+  const quiz = await mk('Shelf Quiz Builder', 'learning'), arc = await mk('Shelf Arcade Builder', 'arcade'), word = await mk('Shelf Word Builder', 'words');
   assert.equal(G.shelfOf(quiz), 'learn'); assert.equal(G.shelfOf(arc), 'play'); assert.equal(G.shelfOf(word), 'learn', 'the shelf rule stays (search and the subject pages use it)');
-  const pal = auth.createUser({ username: 'ShelfPal', password: 'rainbow-77' });
+  const pal = await auth.createUser({ username: 'ShelfPal', password: 'rainbow-77' });
   const learn = (await get('/learn', pal)).text;
   for (const g of [quiz, arc, word]) assert.ok(slugsIn(section(learn, 'players')).includes(g.slug), `${g.title}: by players, signed in`);
   assert.match(section(learn, 'players'), /<a class="more" href="\/search\?sort=popular" rel="nofollow">See all<\/a>/, 'the rest are one tap away in search');
@@ -166,18 +167,18 @@ test('players\' games (any kind) are on Learn under Activities by players, signe
     assert.doesNotMatch(out, /ShelfKid|href="\/u\//, 'no child\'s name signed out');
   }
   assert.match((await get(`/search?q=Shelf+Quiz`, kid)).text, new RegExp(`href="/g/${quiz.slug}"`), 'still in search');
-  q.run("UPDATE games SET status='deleted' WHERE id IN (?, ?, ?)", quiz.id, arc.id, word.id);
+  await qa.run("UPDATE games SET status='deleted' WHERE id IN (?, ?, ?)", quiz.id, arc.id, word.id);
 });
 
 test('course-owned games are never listed on Learn (topics, grid, favorites), for any role: a real course game and a course_only fixture', async () => {
   const { courseOwned } = await import('../../server/services/course-catalog.js');
-  const real = COURSE_GAME_SLUGS.find(x => G.getGameBySlug(x));
+  const real = await findAsync(COURSE_GAME_SLUGS, async x => await G.getGameBySlug(x));
   assert.ok(real, 'a course game from the course data');
-  assert.ok(courseOwned(G.getGameBySlug(real)));
+  assert.ok(courseOwned(await G.getGameBySlug(real)));
   // The fixture: an official game flagged course_only (reached only through a course), favorited by the kid, as is the real one.
-  const fx = G.getGameBySlug('crossword');
-  q.run('UPDATE games SET course_only=1 WHERE id=?', fx.id);
-  for (const g of [fx, G.getGameBySlug(real)]) q.run('INSERT OR IGNORE INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', g.id, kid.id, Date.now());
+  const fx = await G.getGameBySlug('crossword');
+  await qa.run('UPDATE games SET course_only=1 WHERE id=?', fx.id);
+  for (const g of [fx, await G.getGameBySlug(real)]) await qa.run('INSERT OR IGNORE INTO likes(game_id, user_id, created_at) VALUES (?,?,?)', g.id, kid.id, Date.now());
   try {
     for (const u of [null, kid, pupil, teacher, head, mum, boss, guest]) {
       for (const p of ['/learn', '/learn?how=solo', '/learn?subject=words', '/learn?subject=code', '/learn?how=live', '/learn?grade=3', ...(u === null || u === kid || u === boss || u === guest ? ['/'] : [])]) {
@@ -191,14 +192,17 @@ test('course-owned games are never listed on Learn (topics, grid, favorites), fo
     }
     assert.ok(!(await get('/learn', kid)).text.includes('id="favorites-h"') || !slugsIn(section((await get('/learn', kid)).text, 'favorites')).some(x => x === real || x === 'crossword'), 'not even as a favorite');
   } finally {
-    q.run('UPDATE games SET course_only=0 WHERE id=?', fx.id);
-    q.run('DELETE FROM likes WHERE user_id=?', kid.id);
+    await qa.run('UPDATE games SET course_only=0 WHERE id=?', fx.id);
+    await qa.run('DELETE FROM likes WHERE user_id=?', kid.id);
   }
   assert.ok(topicSlugs((await get('/learn', kid)).text).includes('crossword'), 'back once the flag is off');
 });
 
 // ---------------------------------------------------------------- Learn
-const openLearn = LEARN.filter(s => !COURSE_GAME_SLUGS.includes(s) && !G.getGameBySlug(s).course_only);
+const openLearn = await filterAsync(
+  LEARN,
+  async s => !COURSE_GAME_SLUGS.includes(s) && !(await G.getGameBySlug(s)).course_only
+);
 test('Learn: the filtered grid gives each game its subject and grades; courses first; the join door; the subject and age pages', async () => {
   const s = (await get('/learn', kid)).text;
   // The grid (a filter chosen): the same "Subject · Grades" line on every game with a Learn subject.
@@ -228,7 +232,7 @@ test('Learn: the filtered grid gives each game its subject and grades; courses f
   const main = s.slice(s.indexOf('<main'), s.indexOf('</main>'));
   assert.doesNotMatch(main, /id="ages"|id="who"|href="\/teachers"|href="\/parents"/, 'visitor content is for the signed out (the footer keeps its links)');
   assert.ok(s.indexOf('id="learn-join"') > s.indexOf('id="sec-'), 'the join door ends a kid\'s Learn');
-  C.setBand(kid, C.getCourse('cs-quest'), '1b');
+  await C.setBand(kid, C.getCourse('cs-quest'), '1b');
   assert.match((await get('/learn', kid)).text, /<h2 id="courses-h">📚 My courses<\/h2>/, 'My courses once begun');
   // A student in a class: live class games first. A grown-up: Join is in their top bar, not a kid's door on Learn.
   const st = (await get('/learn', pupil)).text;
@@ -248,7 +252,7 @@ test('Learn: the filtered grid gives each game its subject and grades; courses f
   for (const a of L.AGES) assert.match(out.text, new RegExp(`/learn/${a.slug}"`), a.slug);
   assert.doesNotMatch(out.text, /id="subjects"|id="also"|id="ages"|id="who"/);
   assert.match(out.text, /<h2 id="courses-h">📚 Courses<\/h2>/);
-  assert.ok(slugsIn(out.text).every(x => G.getGameBySlug(x).source === 'seed'), 'only official games signed out');
+  assert.ok(await everyAsync(slugsIn(out.text), async x => (await G.getGameBySlug(x)).source === 'seed'), 'only official games signed out');
 });
 
 test('Learn filters: plain links (no script needed), exactly the games that fit, noindex, a link to the subject page', async () => {
@@ -256,8 +260,8 @@ test('Learn filters: plain links (no script needed), exactly the games that fit,
   const listed = [...slugsIn(section(math, 'live-games')), ...slugsIn(section(math, 'learn-games'))];
   // Every open game whose topic (or, for a live game, Learn subject) is Math: Play's Math section and Learn's Math games.
   const SUBJ = { math: 'math', reading: 'words', geography: 'maps', strategy: 'thinking' };
-  const subjOf = x => SUBJ[topicOf(G.getGameBySlug(x))] || (L.SHELF_INFO[x] || {}).subject;
-  assert.deepEqual(listed.sort(), [...openLearn, ...PLAY].filter(x => subjOf(x) === 'math').sort());
+  const subjOf = async x => SUBJ[topicOf(await G.getGameBySlug(x))] || (L.SHELF_INFO[x] || {}).subject;
+  assert.deepEqual(listed.sort(), (await filterAsync([...openLearn, ...PLAY], async x => (await subjOf(x)) === 'math')).sort());
   assert.ok(!listed.includes('sudoku'), 'Sudoku is Strategy, not Math (the owner, 29 Nov)');
   assert.match(math, /<details class="learn-filterbox" open>/, 'a filter chosen: the filters stay open');
   assert.match(math, /<p class="learn-clear"><a href="\/learn">[\s\S]*?Show all activities<\/a>/, 'and a way back to the topics');
@@ -274,7 +278,10 @@ test('Learn filters: plain links (no script needed), exactly the games that fit,
   assert.match(g2, /<option value="K" selected>Kindergarten<\/option>/);
   const two = (await get('/learn?how=two', kid)).text;
   assert.ok(slugsIn(section(two, 'learn-games')).includes('tug-of-math')); assert.doesNotMatch(two, /id="live-games"/);
-  assert.ok(slugsIn(section(two, 'learn-games')).every(x => L.TWO_PLAYER.includes(x) || G.getGameBySlug(x).players_max >= 2));
+  assert.ok(await everyAsync(
+    slugsIn(section(two, 'learn-games')),
+    async x => L.TWO_PLAYER.includes(x) || (await G.getGameBySlug(x)).players_max >= 2
+  ));
   const live = (await get('/learn?how=live', kid)).text;
   assert.deepEqual(slugsIn(live).filter(x => LEARN.includes(x)).sort(), Object.keys(LIVE_GAMES).sort());
   const none = (await get('/learn?subject=music&grade=K', kid)).text;
@@ -285,7 +292,7 @@ test('Learn filters: plain links (no script needed), exactly the games that fit,
 });
 
 test('Learn: a student starts on their roster grade and can clear it (grade=any); kids and staff start on Any grade', async () => {
-  const g4 = SC.createSchoolAccount(head, school.id, { rosterName: 'Gina Four', grade: 'Grade 4' }).user;
+  const g4 = (await SC.createSchoolAccount(head, school.id, { rosterName: 'Gina Four', grade: 'Grade 4' })).user;
   const s = (await get('/learn', g4)).text;
   assert.match(s, /<option value="4" selected>Grade 4<\/option>/);
   assert.ok(topicSlugs(s).length > 3);
@@ -345,20 +352,20 @@ test('assign an activity: a teacher assigns Sum Racer to their class; the studen
   for (const u of [kid, pupil, mum, null]) assert.notEqual((await get('/teach/assign?game=sum-racer', u)).status, 200, u ? u.username : 'signed out');
   const r = await post('/api/teach/assign-game', teacher, { game: 'sum-racer', classId: cid, dueAt: '2030-01-15' });
   assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.redirect, `/class/${cid}`);
-  const cl = q.get("SELECT cl.*, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL", cid);
+  const cl = await qa.get("SELECT cl.*, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.class_id=? AND cl.removed_at IS NULL", cid);
   assert.equal(cl.title, 'Sum Racer'); assert.ok(cl.due_at);
-  const step = q.get('SELECT kind, game_id FROM lesson_steps WHERE lesson_id=?', cl.lesson_id);
-  assert.equal(step.kind, 'game'); assert.equal(step.game_id, G.getGameBySlug('sum-racer').id);
+  const step = await qa.get('SELECT kind, game_id FROM lesson_steps WHERE lesson_id=?', cl.lesson_id);
+  assert.equal(step.kind, 'game'); assert.equal(step.game_id, (await G.getGameBySlug('sum-racer')).id);
   assert.match((await get(`/class/${cid}`, pupil)).text, /Sum Racer/, 'the student sees it');
   // Again: refused, no second lesson.
   const again = await post('/api/teach/assign-game', teacher, { game: 'sum-racer', classId: cid });
   assert.equal(again.status, 400); assert.match(again.json.error, /Shelf 4B/);
-  assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cid).n, 1);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', cid)).n, 1);
   // A live mode is hosted, not assigned; a kid, a student and a grown-up cannot assign; another school's class is not theirs.
   assert.equal((await post('/api/teach/assign-game', teacher, { game: 'quest-race', classId: cid })).status, 400);
   for (const u of [kid, pupil, mum]) assert.equal((await post('/api/teach/assign-game', u, { game: 'word-hunt', classId: cid })).status, 404, u.username);
-  const otherHead = SC.createSchoolAccount(boss, other.id, { rosterName: 'Ms Other', role: 'admin' }).user;
-  const ocid = SC.createClass(otherHead, other.id, { name: 'Other 1' }).class.id;
+  const otherHead = (await SC.createSchoolAccount(boss, other.id, { rosterName: 'Ms Other', role: 'admin' })).user;
+  const ocid = (await SC.createClass(otherHead, other.id, { name: 'Other 1' })).class.id;
   assert.equal((await post('/api/teach/assign-game', teacher, { game: 'word-hunt', classId: ocid })).status, 404);
-  assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', ocid).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id=?', ocid)).n, 0);
 });

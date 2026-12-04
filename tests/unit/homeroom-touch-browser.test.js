@@ -22,7 +22,7 @@ import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -43,24 +43,26 @@ const SHOTS = process.env.HRTOUCH_SHOTS || '';
 const browsers = [];
 let skip = !pw ? 'needs Playwright' : false;
 
-const boss = createUser({ username: 'HrTouchBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Homeroom Touch Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Touch', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HrTouchBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Homeroom Touch Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Touch', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: '4B Touch', teacherId: teacher.id }).class;
-const kids = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const cls = (await S.createClass(boss, oak.id, { name: '4B Touch', teacherId: teacher.id })).class;
+const kids = await Promise.all(
+  ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay'].map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const pizza = made('Fraction Pizza', 'fraction-pizza-touch', '🍕');
-made('Sudoku', 'sudoku-touch', '🔢');
-made('Atlas Quest', 'atlas-quest-touch', '🗺️');
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const pizza = await made('Fraction Pizza', 'fraction-pizza-touch', '🍕');
+await made('Sudoku', 'sudoku-touch', '🔢');
+await made('Atlas Quest', 'atlas-quest-touch', '🗺️');
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -74,8 +76,8 @@ test.before(async () => {
 test.after(async () => { for (const b of browsers) await b.browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 const blank = { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] };
-const reset = () => { H.saveArea(teacher, cls, blank); H.saveSeats(teacher, cls, { preset: 'rows', seats: Object.fromEntries(SEATS.layout('rows', kids.length).map((p, i) => [kids[i].id, p])) }); };
-const area = () => H.roomOf(cls.id).area;
+const reset = async () => { await H.saveArea(teacher, cls, blank); await H.saveSeats(teacher, cls, { preset: 'rows', seats: Object.fromEntries(SEATS.layout('rows', kids.length).map((p, i) => [kids[i].id, p])) }); };
+const area = async () => (await H.roomOf(cls.id)).area;
 const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail(`timed out: ${what}`); };
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
 const IPHONE = { viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
@@ -85,7 +87,7 @@ const chromiumOf = () => (browsers.find(b => b.name === 'chromium') || {}).brows
 async function open(browser, opts = {}, who = teacher, url = `/class/${cls.id}/hub`) {
   const o = browser.browserType().name() === 'chromium' ? opts : Object.fromEntries(Object.entries(opts).filter(([k]) => k !== 'isMobile'));
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, ...o });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${url}`);
   return { ctx, page, errors };
@@ -128,25 +130,25 @@ test('the eraser cuts a line in two where it passes, takes a line it covers, lea
 
 // ---------------------------------------------------------------- students drawing on the room: the server
 test('students drawing on the room: off by default (403), the teacher\'s toggle, other desks refused, the rate limit, paused screens, whose', async () => {
-  reset(); MK._resetRate();
+  await reset(); MK._resetRate();
   const call = async (who, p, body) => {
-    const headers = { cookie: cookieOf(who.id), ...(body ? { 'content-type': 'application/json' } : {}) };
+    const headers = { cookie: await cookieOf(who.id), ...(body ? { 'content-type': 'application/json' } : {}) };
     const r = await fetch(`${BASE}${p}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });
     let json = null; try { json = await r.json(); } catch { /* html */ } return { status: r.status, json };
   };
   if (!BASE) { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; }
-  const ada = kids[0], ben = kids[1], seats = H.roomOf(cls.id).seats;
+  const ada = kids[0], ben = kids[1], seats = (await H.roomOf(cls.id)).seats;
   const free = [{ x: 450, y: 720 }, { x: 560, y: 760 }, { x: 640, y: 700 }];   // left of every desk, under My desk
-  assert.equal(MK.drawOn(cls), false, 'off by default');
+  assert.equal(await MK.drawOn(cls), false, 'off by default');
   const off = await call(ada, `/api/desk/${cls.id}/marks`, { strokes: [{ id: 'm1', c: '#141414', pts: free }] });
   assert.equal(off.status, 403); assert.equal(off.json.code, 'drawOff');
   assert.equal((await call(ada, `/api/homeroom/${cls.id}/student-draw`, { on: true })).status, 404, 'a student cannot turn it on');
   const on = await call(teacher, `/api/homeroom/${cls.id}/student-draw`, { on: true });
-  assert.equal(on.status, 200); assert.equal(on.json.on, true); assert.equal(MK.drawOn(cls), true);
-  const v0 = H.roomOf(cls.id).updatedAt;
+  assert.equal(on.status, 200); assert.equal(on.json.on, true); assert.equal(await MK.drawOn(cls), true);
+  const v0 = (await H.roomOf(cls.id)).updatedAt;
   const ok1 = await call(ada, `/api/desk/${cls.id}/marks`, { strokes: [{ id: 'm1', c: '#1E88E5', pts: free }] });
   assert.equal(ok1.status, 200, JSON.stringify(ok1.json));
-  assert.equal(H.roomOf(cls.id).updatedAt, v0, 'desks and the projector do not fetch the area again');
+  assert.equal((await H.roomOf(cls.id)).updatedAt, v0, 'desks and the projector do not fetch the area again');
   // on Ben's desk: refused; on her own desk: hers
   const b = seats[ben.id], a = seats[ada.id];
   const there = await call(ada, `/api/desk/${cls.id}/marks`, { strokes: [{ id: 'm1', c: '#1E88E5', pts: free }, { id: 'm2', c: '#141414', pts: [{ x: b.x + 20, y: b.y + 20 }, { x: b.x + 90, y: b.y + 60 }] }] });
@@ -172,28 +174,28 @@ test('students drawing on the room: off by default (403), the teacher\'s toggle,
   assert.equal(last.status, 429); assert.equal(last.json.code, 'tooFast');
   MK._resetRate();
   // paused screens lock it
-  H.setLive(teacher, cls, 'start'); H.setLive(teacher, cls, 'pause');
+  await H.setLive(teacher, cls, 'start'); await H.setLive(teacher, cls, 'pause');
   const paused = await call(ada, `/api/desk/${cls.id}/marks`, { strokes: [] });
   assert.equal(paused.status, 403); assert.equal(paused.json.code, 'deskLocked');
   assert.equal((await call(ada, `/api/desk/${cls.id}/marks`)).json.locked, true);
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
   // the teacher removes one student's, then clears everyone's
   assert.equal((await call(teacher, `/api/homeroom/${cls.id}/marks`, { action: 'remove', studentId: ben.id })).status, 200);
-  assert.deepEqual(MK.forBoard(cls).marks.map(m => m.name), ['Ada']);
+  assert.deepEqual((await MK.forBoard(cls)).marks.map(m => m.name), ['Ada']);
   assert.equal((await call(teacher, `/api/homeroom/${cls.id}/marks`, { action: 'clear' })).status, 200);
-  assert.deepEqual(MK.forBoard(cls).marks, []);
+  assert.deepEqual((await MK.forBoard(cls)).marks, []);
   // off again: refused, and the projector's state never carries them
   await call(teacher, `/api/homeroom/${cls.id}/student-draw`, { on: false });
   assert.equal((await call(ada, `/api/desk/${cls.id}/marks`, { strokes: [] })).status, 403);
-  assert.ok(!('marks' in H.boardState(cls.id)), 'the projector\'s state has no students\' lines');
+  assert.ok(!('marks' in (await H.boardState(cls.id))), 'the projector\'s state has no students\' lines');
 });
 
 // ---------------------------------------------------------------- touch drag on a phone
 test('an iPhone: a finger drags out of the Lessons drawer and out of the Find lessons sheet onto My desk and desks (after a hold too); an up-and-down swipe scrolls the drawer; a card from My desk; a tap picks', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
-  reset();
-  q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', '[]', cls.id);
+  await reset();
+  await qa.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', '[]', cls.id);
   const { ctx, page, errors } = await board(browser, IPHONE);
   // (on a phone the catalog is the Find lessons sheet; the rail's Lessons drawer, floating over the board, keeps the
   // groups, lesson plans, Reading and the tools: docs/decisions.md "Hub layout: rail, drawers and dock")
@@ -268,7 +270,7 @@ test('an iPhone: a finger drags out of the Lessons drawer and out of the Find le
 test('a tablet\'s tall panel: a finger drags a lesson sideways onto a desk; up and down scrolls the panel', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
-  reset();
+  await reset();
   // (a tablet held sideways with its browser's bars: short enough that the Activities drawer scrolls once the board
   // tools moved to their own drawer)
   const { ctx, page, errors } = await board(browser, { viewport: { width: 1180, height: 600 }, hasTouch: true });
@@ -298,7 +300,7 @@ test('a tablet\'s tall panel: a finger drags a lesson sideways onto a desk; up a
 test('the eraser takes only what it passes over: a board line and an area line cut in two, saved, drawn again, undone', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors } = await board(browser);
     await boardTools(page); await page.click('[data-hrmode="pen"]');
     const a = await box(page, '.hr-area'), d = await box(page, '.hr-desk');
@@ -306,7 +308,7 @@ test('the eraser takes only what it passes over: a board line and an area line c
     const by = d.y + d.height + 18;
     await drag(page, line({ x: d.x - 120, y: by }, { x: d.x + d.width + 60, y: by }, 16));
     await drag(page, line({ x: a.x + a.width * 0.2, y: a.y + a.height * 0.6 }, { x: a.x + a.width * 0.8, y: a.y + a.height * 0.6 }, 24));
-    await until(() => (area().ink || []).length === 1 && area().__ann.strokes.length === 1, `${name}: two lines`);
+    await until(async () => ((await area()).ink || []).length === 1 && (await area()).__ann.strokes.length === 1, `${name}: two lines`);
     await boardTools(page); await page.click('[data-hrmode="erase"]');
     assert.equal(await page.locator('[data-hrmode="erase"]').getAttribute('aria-pressed'), 'true');
     await page.click('[data-hrerase="L"]');
@@ -316,8 +318,8 @@ test('the eraser takes only what it passes over: a board line and an area line c
     await drag(page, line({ x: ax, y: a.y + a.height * 0.6 - 30 }, { x: ax, y: a.y + a.height * 0.6 + 10 }, 4), { hold: true });
     if (name === 'chromium') await shot(page, 'erase-mid-1366');
     await page.mouse.move(ax, a.y + a.height * 0.6 + 30, { steps: 3 }); await page.mouse.up();
-    await until(() => (area().ink || []).length === 2 && area().__ann.strokes.length === 2, `${name}: both cut in two`);
-    const ink = area().ink;
+    await until(async () => ((await area()).ink || []).length === 2 && (await area()).__ann.strokes.length === 2, `${name}: both cut in two`);
+    const ink = (await area()).ink;
     assert.ok(Math.max(...ink[0].pts.map(p => p.x)) < Math.min(...ink[1].pts.map(p => p.x)), `${name}: a gap where the eraser went`);
     assert.notEqual(ink[0].id, ink[1].id, `${name}: each piece its own id`);
     // drawn again after a reload
@@ -328,11 +330,11 @@ test('the eraser takes only what it passes over: a board line and an area line c
     await boardTools(page); await page.click('[data-hrmode="erase"]');
     const ax2 = a.x + a.width * 0.66;
     await drag(page, line({ x: ax2, y: a.y + a.height * 0.6 - 30 }, { x: ax2, y: a.y + a.height * 0.6 + 30 }, 4));
-    await until(() => area().__ann.strokes.length === 3, `${name}: cut again`);
+    await until(async () => (await area()).__ann.strokes.length === 3, `${name}: cut again`);
     await boardTools(page); await page.click('#hr-tools [data-hr="undo"]');
-    await until(() => area().__ann.strokes.length === 2, `${name}: undone`);
+    await until(async () => (await area()).__ann.strokes.length === 2, `${name}: undone`);
     await page.click('[data-hr="clearpen"]');
-    await until(() => !area().ink && area().__ann.strokes.length === 0, `${name}: Clear the pen`);
+    await until(async () => !(await area()).ink && (await area()).__ann.strokes.length === 0, `${name}: Clear the pen`);
     assert.deepEqual(errors, [], name);
     await ctx.close();
   }
@@ -341,8 +343,8 @@ test('the eraser takes only what it passes over: a board line and an area line c
 test('the eraser by touch on a phone (its own bar), and the desk\'s pad eraser', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
-  reset();
-  H.saveArea(teacher, cls, { ...blank, ink: [{ id: 'k1', c: '#1E88E5', w: 'L', pts: [{ x: 500, y: 640 }, { x: 900, y: 640 }] }] });
+  await reset();
+  await H.saveArea(teacher, cls, { ...blank, ink: [{ id: 'k1', c: '#1E88E5', w: 'L', pts: [{ x: 500, y: 640 }, { x: 900, y: 640 }] }] });
   {
     const { ctx, page, errors } = await board(browser, IPHONE);
     await page.locator('#hr-rail [data-hrrail="tools"]').tap();   // (the rail's Board tools drawer)
@@ -351,26 +353,26 @@ test('the eraser by touch on a phone (its own bar), and the desk\'s pad eraser',
     await shot(page, 'erase-phone-before');
     const pts = await page.evaluate(() => { const r = document.querySelector('#hr-ink polyline').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await finger(ctx, page, line({ x: pts.x, y: pts.y - 20 }, { x: pts.x, y: pts.y + 20 }, 6));
-    await until(() => (area().ink || []).length === 2, 'a finger erased the middle');
+    await until(async () => ((await area()).ink || []).length === 2, 'a finger erased the middle');
     await shot(page, 'erase-phone-390');
     assert.deepEqual(errors, []);
     await ctx.close();
   }
   // the desk's pad: a line, then the eraser through its middle
   const ada = kids[0];
-  q.run('DELETE FROM homeroom_doodles WHERE class_id=?', cls.id);
+  await qa.run('DELETE FROM homeroom_doodles WHERE class_id=?', cls.id);
   const { ctx, page, errors } = await open(browser, { viewport: { width: 1366, height: 768 } }, ada, `/class/${cls.id}/desk`);
   await page.waitForSelector('#hd-svg');
   const pad = await box(page, '#hd-svg');
   await drag(page, line({ x: pad.x + pad.width * 0.2, y: pad.y + pad.height * 0.5 }, { x: pad.x + pad.width * 0.8, y: pad.y + pad.height * 0.5 }, 16));
-  await until(() => H.doodleOf(cls.id, ada.id).length === 1, 'a pad line');
+  await until(async () => (await H.doodleOf(cls.id, ada.id)).length === 1, 'a pad line');
   await page.click('#hd-erase');
   assert.equal(await page.locator('#hd-erase').getAttribute('aria-pressed'), 'true');
   await drag(page, line({ x: pad.x + pad.width * 0.5, y: pad.y + pad.height * 0.4 }, { x: pad.x + pad.width * 0.5, y: pad.y + pad.height * 0.6 }, 6));
-  await until(() => H.doodleOf(cls.id, ada.id).length === 2, 'the pad line in two');
+  await until(async () => (await H.doodleOf(cls.id, ada.id)).length === 2, 'the pad line in two');
   await shot(page, 'pad-erase-1366');
   await page.click('#hd-undo');
-  await until(() => H.doodleOf(cls.id, ada.id).length === 1, 'undone');
+  await until(async () => (await H.doodleOf(cls.id, ada.id)).length === 1, 'undone');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -379,19 +381,19 @@ test('the eraser by touch on a phone (its own bar), and the desk\'s pad eraser',
 test('the teacher\'s area resized by its corner: saved, desks it would cover move down, the projector and a desk\'s window follow', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
-  reset();
-  H.saveArea(teacher, cls, { ...blank, __ann: { notes: [{ id: 'n1', text: 'Today: fractions', x: 0.05, y: 0.1, w: 200, h: 110 }], texts: [], strokes: [] } });
+  await reset();
+  await H.saveArea(teacher, cls, { ...blank, __ann: { notes: [{ id: 'n1', text: 'Today: fractions', x: 0.05, y: 0.1, w: 200, h: 110 }], texts: [], strokes: [] } });
   const { ctx, page, errors } = await board(browser);
-  const before = Math.min(...Object.values(H.roomOf(cls.id).seats).map(p => p.y));
+  const before = Math.min(...Object.values((await H.roomOf(cls.id)).seats).map(p => p.y));
   const h = await box(page, '.hr-fh-se'), z = await page.evaluate(() => +document.getElementById('hr-world').style.transform.match(/scale\(([\d.]+)\)/)[1]);
   await drag(page, line(mid(h), { x: mid(h).x + 200 * z, y: mid(h).y + 300 * z }, 8));
-  await until(() => !!area().frame, 'the frame saved');
-  const fr = area().frame;
+  await until(async () => !!(await area()).frame, 'the frame saved');
+  const fr = (await area()).frame;
   assert.ok(fr.w >= SEATS.AREA.w + 150 && fr.h >= SEATS.AREA.h + 250, `bigger ${JSON.stringify(fr)}`);
   assert.equal(fr.x, SEATS.AREA.x, 'its left edge stayed');
-  await until(() => Math.min(...Object.values(H.roomOf(cls.id).seats).map(p => p.y)) >= SEATS.seatsTop(SEATS.frameOf(area())), 'the desks moved down under it');
-  assert.ok(Math.min(...Object.values(H.roomOf(cls.id).seats).map(p => p.y)) > before);
-  assert.deepEqual(area().__ann.notes[0].x, 0.05, 'the note keeps its place');
+  await until(async () => Math.min(...Object.values((await H.roomOf(cls.id)).seats).map(p => p.y)) >= SEATS.seatsTop(SEATS.frameOf(await area())), 'the desks moved down under it');
+  assert.ok(Math.min(...Object.values((await H.roomOf(cls.id)).seats).map(p => p.y)) > before);
+  assert.deepEqual((await area()).__ann.notes[0].x, 0.05, 'the note keeps its place');
   // My desk under the area's middle
   const a = await box(page, '.hr-area'), my = await box(page, '.hr-tdesk');
   assert.ok(my.y > a.y + a.height, 'My desk under it');
@@ -399,10 +401,10 @@ test('the teacher\'s area resized by its corner: saved, desks it would cover mov
   // the left edge, then a reload keeps it
   const hw = await box(page, '.hr-fh-w');
   await drag(page, line(mid(hw), { x: mid(hw).x - 100 * z, y: mid(hw).y }, 6));
-  await until(() => area().frame.x < SEATS.AREA.x, 'its left edge moved');
+  await until(async () => (await area()).frame.x < SEATS.AREA.x, 'its left edge moved');
   await page.reload(); await page.waitForSelector('.hr-desk'); await page.waitForTimeout(400);
   const ratio = await page.evaluate(() => { const r = document.querySelector('.hr-area').getBoundingClientRect(); return r.width / r.height; });
-  const f2 = area().frame;
+  const f2 = (await area()).frame;
   assert.ok(Math.abs(ratio - f2.w / f2.h) < 0.02, 'drawn at its size after a reload');
   // undo puts the size back
   await boardTools(page); await page.click('#hr-tools [data-hr="undo"]').catch(() => {});
@@ -415,12 +417,12 @@ test('the teacher\'s area resized by its corner: saved, desks it would cover mov
   const p = await open(browser, { viewport: { width: 1366, height: 768 } }, teacher, `/class/${cls.id}/hub/projector`);
   await p.page.waitForSelector('.hr-fit');
   const pf = await p.page.evaluate(() => { const f = document.querySelector('.hr-fit'); return { w: +f.dataset.w, h: +f.dataset.h, notes: document.querySelectorAll('.hr-roarea .mp-sticky').length }; });
-  assert.deepEqual(pf, { w: area().frame.w, h: area().frame.h, notes: 1 });
+  assert.deepEqual(pf, { w: (await area()).frame.w, h: (await area()).frame.h, notes: 1 });
   await shot(p.page, 'projector-resized-1366');
   await p.ctx.close();
   const st = await open(browser, { viewport: { width: 1366, height: 768 } }, kids[0], `/class/${cls.id}/desk`);
   await st.page.waitForSelector('#hd-window .hr-fit');
-  assert.equal(await st.page.evaluate(() => +document.querySelector('#hd-window .hr-fit').dataset.h), area().frame.h);
+  assert.equal(await st.page.evaluate(() => +document.querySelector('#hd-window .hr-fit').dataset.h), (await area()).frame.h);
   await st.ctx.close();
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -430,7 +432,7 @@ test('the teacher\'s area resized by its corner: saved, desks it would cover mov
 test('a note and a shape outside the teacher\'s area: saved, moved, copied and pasted; never on the projector; in See the room', { timeout: 180000 }, async t => {
   if (skip) return t.skip(skip);
   for (const { name, browser } of browsers) {
-    reset();
+    await reset();
     const { ctx, page, errors } = await board(browser);
     const d = await box(page, `.hr-desk[data-sid="${kids[0].id}"]`);
     // a note left of the desks
@@ -438,26 +440,26 @@ test('a note and a shape outside the teacher\'s area: saved, moved, copied and p
     await page.mouse.click(d.x - 140, d.y + 10);
     await page.keyboard.type('Line up here');
     await page.click('#hr-seltools [data-hrsel="done"]');
-    await until(() => area().__ann.notes.length === 1 && area().__ann.notes[0].text === 'Line up here', `${name}: the note saved`);
-    assert.ok(area().__ann.notes[0].y > 1, `${name}: under the area (${area().__ann.notes[0].y})`);
+    await until(async () => (await area()).__ann.notes.length === 1 && (await area()).__ann.notes[0].text === 'Line up here', `${name}: the note saved`);
+    assert.ok((await area()).__ann.notes[0].y > 1, `${name}: under the area (${(await area()).__ann.notes[0].y})`);
     // a shape drawn under the desks' row
     await boardTools(page); await page.click('[data-hrmode="shape"]');
     await page.click('[data-hrshape="star"]');
     await drag(page, line({ x: d.x - 150, y: d.y + d.height + 40 }, { x: d.x - 60, y: d.y + d.height + 120 }, 6));
-    await until(() => area().shapes.length === 1, `${name}: the shape saved`);
-    assert.ok(area().shapes[0].y > 1, `${name}: outside the area`);
+    await until(async () => (await area()).shapes.length === 1, `${name}: the shape saved`);
+    assert.ok((await area()).shapes[0].y > 1, `${name}: outside the area`);
     // selected, moved by a drag, copied and pasted (Ctrl+C, Ctrl+V), undone
     await page.keyboard.press('Escape');   // (the star's toolbar would sit over the note)
-    const n0 = { ...area().__ann.notes[0] };
+    const n0 = { ...(await area()).__ann.notes[0] };
     const nb = await box(page, '.hr-area [data-note]');
     await page.mouse.click(nb.x + nb.width / 2, nb.y + 10);
     await drag(page, line({ x: nb.x + nb.width / 2, y: nb.y + 10 }, { x: nb.x + nb.width / 2 - 30, y: nb.y + 50 }, 4));
-    await until(() => area().__ann.notes[0].y > n0.y, `${name}: moved`);
+    await until(async () => (await area()).__ann.notes[0].y > n0.y, `${name}: moved`);
     await page.keyboard.press('ControlOrMeta+c'); await page.waitForTimeout(100);
     await page.keyboard.press('ControlOrMeta+v');
-    await until(() => area().__ann.notes.length === 2, `${name}: pasted`);
+    await until(async () => (await area()).__ann.notes.length === 2, `${name}: pasted`);
     await page.keyboard.press('ControlOrMeta+z');
-    await until(() => area().__ann.notes.length === 1, `${name}: undone`);
+    await until(async () => (await area()).__ann.notes.length === 1, `${name}: undone`);
     if (name === 'chromium') {
       await page.mouse.click(5, 5).catch(() => {});
       for (const [w, o] of Object.entries(SIZES)) { const s = await board(browser, o); await shot(s.page, `outside-${w}`); await s.ctx.close(); }
@@ -487,14 +489,14 @@ test('a note and a shape outside the teacher\'s area: saved, moved, copied and p
 test('students drawing on the room: the teacher\'s toggle in the ⋯ menu, a student draws and erases in See the room, the teacher sees whose and clears them', { timeout: 200000 }, async t => {
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
-  reset(); MK._resetRate(); MK.removeMarks(teacher, cls); MK.setDraw(teacher, cls, false);
+  await reset(); MK._resetRate(); await MK.removeMarks(teacher, cls); await MK.setDraw(teacher, cls, false);
   const tb = await board(browser);
   await tb.page.click('[data-hr="menu"]');
   await tb.page.click('[data-hr="studentdraw"]');
   await tb.page.waitForSelector('.hr-drawbox');
   assert.equal(await tb.page.locator('[data-drawon="0"]').getAttribute('aria-checked'), 'true', 'off by default');
   await tb.page.click('[data-drawon="1"]');
-  await until(() => MK.drawOn(cls), 'turned on');
+  await until(async () => await MK.drawOn(cls), 'turned on');
   await tb.page.waitForTimeout(300);
   for (const [w, o] of Object.entries(SIZES)) {
     const s = await board(browser, o);
@@ -513,13 +515,13 @@ test('students drawing on the room: the teacher\'s toggle in the ⋯ menu, a stu
   const front = await box(st.page, '#hd-roombox .hd-front'), first = await box(st.page, '#hd-roombox .hd-rdesk');
   const x1 = front.x + 16, x2 = Math.min(first.x - 16, front.x + 120), y = first.y + 20;
   await drag(st.page, line({ x: x1, y }, { x: x2, y: y + 30 }, 10));
-  await until(() => (MK.forBoard(cls).marks || []).length === 1, 'her line saved');
+  await until(async () => ((await MK.forBoard(cls)).marks || []).length === 1, 'her line saved');
   await shot(st.page, 'room-draw-1366');
   // over Ben's desk: no line there
   const bd = await box(st.page, '#hd-roombox .hd-rdesk:not(.me)');
   await drag(st.page, line({ x: bd.x + 10, y: bd.y + bd.height / 2 }, { x: bd.x + bd.width - 10, y: bd.y + bd.height / 2 }, 8));
   await st.page.waitForTimeout(900);
-  assert.equal(MK.forBoard(cls).marks[0].strokes.length, 1, 'nothing on another desk');
+  assert.equal((await MK.forBoard(cls)).marks[0].strokes.length, 1, 'nothing on another desk');
   // the teacher's board shows it, with whose
   await tb.page.waitForFunction(() => document.querySelectorAll('#hr-smarks polyline').length === 1, null, { timeout: 15000 });
   assert.match(await tb.page.locator('#hr-smarks polyline title').textContent(), /Ada/);
@@ -527,11 +529,11 @@ test('students drawing on the room: the teacher\'s toggle in the ⋯ menu, a stu
   // her eraser takes her line away (rubbed across it)
   await st.page.click('[data-hdrp="erase"]');
   await drag(st.page, line({ x: x1 - 4, y: y - 10 }, { x: x2 + 4, y: y + 40 }, 16));
-  await until(() => (MK.forBoard(cls).marks || []).length === 0 || MK.forBoard(cls).marks[0].strokes.every(s => s.pts.length < 6), 'erased');
+  await until(async () => ((await MK.forBoard(cls)).marks || []).length === 0 || (await MK.forBoard(cls)).marks[0].strokes.every(s => s.pts.length < 6), 'erased');
   // other screens: See the room with drawing on at 390 and 820
   await st.page.click('[data-hdrp="pen"]');
   await drag(st.page, line({ x: x1, y: y + 10 }, { x: x2, y: y + 40 }, 10));
-  await until(() => (MK.forBoard(cls).marks || []).length === 1, 'a line again');
+  await until(async () => ((await MK.forBoard(cls)).marks || []).length === 1, 'a line again');
   for (const w of ['390', '820']) {
     const s = await open(browser, SIZES[w], kids[1], `/class/${cls.id}/desk`);
     await s.page.waitForSelector('[data-hd="room"]'); await s.page.click('.hd-dock [data-hd="room"]');
@@ -544,9 +546,9 @@ test('students drawing on the room: the teacher\'s toggle in the ⋯ menu, a stu
   await tb.page.click('[data-hr="menu"]'); await tb.page.click('[data-hr="studentdraw"]'); await tb.page.waitForSelector('[data-drawclear]');
   await tb.page.click('[data-drawclear]');
   await tb.page.click('[data-ob="ok"]');
-  await until(() => (MK.forBoard(cls).marks || []).length === 0, 'cleared');
+  await until(async () => ((await MK.forBoard(cls)).marks || []).length === 0, 'cleared');
   await tb.page.click('[data-drawon="0"]').catch(async () => { await tb.page.click('[data-hr="menu"]'); await tb.page.click('[data-hr="studentdraw"]'); await tb.page.click('[data-drawon="0"]'); });
-  await until(() => !MK.drawOn(cls), 'off');
+  await until(async () => !(await MK.drawOn(cls)), 'off');
   await st.page.waitForFunction(() => document.getElementById('hd-roomtools')?.hidden, null, { timeout: 15000 });
   assert.deepEqual(st.errors, []); assert.deepEqual(tb.errors, []);
   await st.ctx.close(); await tb.ctx.close();

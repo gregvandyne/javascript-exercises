@@ -29,7 +29,7 @@ const { isValidProblem } = await import('../../tools/fraction-lab/src/lib/proble
 const { parseRow, parseFactor, formatFactor } = await import('../../tools/fraction-lab/src/lib/product.ts');
 const { newActivity, toItem } = await import('../../tools/fraction-lab/src/lib/activity.ts');
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/fraction-lab.html'), 'utf8');
-const GAME = publish(official, HTML, { source: 'seed', slug: 'fraction-lab', title: 'Fraction Lab' });
+const GAME = await publish(official, HTML, { source: 'seed', slug: 'fraction-lab', title: 'Fraction Lab' });
 
 // ---------------------------------------------------------------- the set's cleaner
 test('the problem rules match the game’s own on every fraction of a whole and every pair of factors', () => {
@@ -109,7 +109,7 @@ test('AI problems, the route: grown-ups who may host on Fraction Lab only, the l
   assert.equal((await call(url, { method: 'POST', body: { ...body, count: 7 }, user: teacher })).json.code, 'ask');
   const off = await call(url, { method: 'POST', body: { kind: 'multiply', count: 5 }, user: teacher });
   assert.equal(off.status, 503); assert.equal(off.json.code, 'aiOff', 'no API key in tests (an empty line is fine)');
-  const other = publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
+  const other = await publish(official, '<!doctype html><title>t</title>', { source: 'seed', slug: 'crossword', title: 'Crossword' });
   assert.equal((await call(`/api/games/${other.id}/fractions-ai`, { method: 'POST', body, user: teacher })).status, 404, 'Fraction Lab only');
 });
 

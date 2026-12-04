@@ -16,7 +16,7 @@ import fs from 'node:fs';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 config.manipulatives = true;
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -40,25 +40,27 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/hrwatch-${name}.png` }) : null);
 
-const boss = createUser({ username: 'HwbBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Watch Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HwbBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Watch Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()], manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id })).class;
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const [ada, ben, cleo, dev] = kids;
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
 // in the room today (marked Here), so the board shows their screens (services/homeroom-watch.js seeOf; the opt-in for
 // everyone else: homeroom-watch-privacy-browser.test.js)
-for (const u of kids) AT.mark(teacher, cls, u.id, 'present');
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon, htmlText, owner = official, seed = true) {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, htmlText, { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, ${seed ? "source='seed', shelf='learn'," : ''} slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+for (const u of kids) await AT.mark(teacher, cls, u.id, 'present');
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon, htmlText, owner = official, seed = true) {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, htmlText, { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run(`UPDATE games SET status='published', visibility='public', published_version_id=?, ${seed ? "source='seed', shelf='learn'," : ''} slug=?, icon=? WHERE id=?`, v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
 // a page game (HTML and CSS) and a canvas game: the two ways games draw
 const PAGE_GAME = `<title>Sum Racer</title><style>body{margin:0;font:700 28px system-ui;background:#FFF4C7;color:#141414;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:16px}
@@ -69,13 +71,13 @@ const CANVAS_GAME = `<title>Fraction Factory</title><style>html,body{margin:0;he
 <script>const c=document.getElementById('c'),x=c.getContext('2d');let t=0;function draw(){c.width=innerWidth;c.height=innerHeight;x.fillStyle='#20252f';x.fillRect(0,0,c.width,c.height);
 const w=c.width/5;for(let i=0;i<4;i++){x.fillStyle=['#FF6B4A','#FFD23F','#43A047','#1E88E5'][i];x.fillRect(w*(i+.5),c.height*.25,w*.8,c.height*.5*(i+1)/4)}
 x.fillStyle='#fff';x.font='bold 40px sans-serif';x.fillText('3/4 of the crates',30,60);x.beginPath();x.arc((t%c.width),c.height*.85,20,0,7);x.fill();t+=4;requestAnimationFrame(draw)}draw();</script>`;
-const sumRacer = made('Sum Racer', 'sum-racer', '🏎️', PAGE_GAME);
-const factory = made('Fraction Factory', 'fraction-factory', '🏭', CANVAS_GAME);
-const wordHunt = made('Word Hunt', 'word-hunt', '🔎', PAGE_GAME.replace('7 + 5 = ?', 'Find: CAT, DOG').replace('Sum Racer', 'Word Hunt'));
-const atlas = made('Atlas Quest', 'atlas-quest', '🌍', PAGE_GAME.replace('7 + 5 = ?', 'Where is Kenya?').replace('Sum Racer', 'Atlas Quest'));
-const myGame = made('Ms Lane’s Spelling Bee', 'ms-lane-spelling', '🐝', PAGE_GAME.replace('7 + 5 = ?', 'Spell: friend').replace('Sum Racer', 'Spelling Bee'), teacher, false);
-const fold = F.createFolder(teacher, 'Spelling week').folder; F.addGame(teacher, fold.id, myGame.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const sumRacer = await made('Sum Racer', 'sum-racer', '🏎️', PAGE_GAME);
+const factory = await made('Fraction Factory', 'fraction-factory', '🏭', CANVAS_GAME);
+const wordHunt = await made('Word Hunt', 'word-hunt', '🔎', PAGE_GAME.replace('7 + 5 = ?', 'Find: CAT, DOG').replace('Sum Racer', 'Word Hunt'));
+const atlas = await made('Atlas Quest', 'atlas-quest', '🌍', PAGE_GAME.replace('7 + 5 = ?', 'Where is Kenya?').replace('Sum Racer', 'Atlas Quest'));
+const myGame = await made('Ms Lane’s Spelling Bee', 'ms-lane-spelling', '🐝', PAGE_GAME.replace('7 + 5 = ?', 'Spell: friend').replace('Sum Racer', 'Spelling Bee'), teacher, false);
+const fold = (await F.createFolder(teacher, 'Spelling week')).folder; await F.addGame(teacher, fold.id, myGame.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -88,7 +90,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -106,9 +108,9 @@ async function playOnDesk(who, title) {
 
 test('watching: games and a Manipulatives tool live on the desk tiles and in look; the same Manipulatives', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
-  H.setLive(teacher, cls, 'start');
-  for (const [g, k] of [[sumRacer, ada], [factory, ben], [atlas, dev]]) assert.ok(HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'desk', id: k.id } }).ok);
-  const tool = HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'desk', id: cleo.id }, instructions: 'Show 46.' });
+  await H.setLive(teacher, cls, 'start');
+  for (const [g, k] of [[sumRacer, ada], [factory, ben], [atlas, dev]]) assert.ok((await HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'desk', id: k.id } })).ok);
+  const tool = await HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'desk', id: cleo.id }, instructions: 'Show 46.' });
   assert.ok(tool.ok, tool.code);
   const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);
   await T.page.waitForSelector('.hr-desk[data-sid]');
@@ -183,18 +185,18 @@ test('watching: games and a Manipulatives tool live on the desk tiles and in loo
   assert.ok(!desk.includes('data:image'));
   // ---- 820 and 390
   await T.page.setViewportSize({ width: 820, height: 1180 }); await T.page.click('[data-hr="fit"]'); await zoomIn(T.page, 1); await T.page.waitForTimeout(2600);
-  assert.ok(await noSideways(T.page) <= 0);
+  assert.ok((await noSideways(T.page)) <= 0);
   await shot(T.page, 'board-820');
   await T.page.setViewportSize(PHONE); await T.page.click('[data-hr="fit"]'); await zoomIn(T.page, 3); await T.page.waitForTimeout(2600);
-  assert.ok(await noSideways(T.page) <= 0);
+  assert.ok((await noSideways(T.page)) <= 0);
   await shot(T.page, 'board-390');
   await T.page.click(`.hr-desk[data-sid="${ben.id}"]`, { position: { x: 40, y: 30 }, force: true }).catch(() => {});
   if (await T.page.locator('.hr-lkscreen').count()) { await T.page.waitForSelector('.hr-lkscreen img.hr-simg', { timeout: 20000 }); await T.page.waitForTimeout(800); await shot(T.page, 'look-390'); await T.page.keyboard.press('Escape'); }
   for (const s of [T, A, B, C, Dv, R]) assert.deepEqual(s.errors, [], 'no page errors');
-  H.setLive(teacher, cls, 'end');
+  await H.setLive(teacher, cls, 'end');
   assert.ok(!HW._rooms.get(cls.id), 'End class forgets every picture');
   for (const s of [T, A, B, C, Dv, R]) await s.ctx.close();
-  HT.removeTool(teacher, cls, tool.item.id);
+  await HT.removeTool(teacher, cls, tool.item.id);
 });
 
 test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a tool and a folder\'s game hand out and play', { timeout: 280000 }, async t => {
@@ -232,7 +234,7 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   await T.page.fill('#hr-ins', 'Make a 3 by 4 rectangle.');
   await T.page.click('.hr-giveok');
   await T.page.waitForSelector('.toast');
-  const it = HT.storedOf(cls.id).find(x => x.tool === 'color-tiles');
+  const it = (await HT.storedOf(cls.id)).find(x => x.tool === 'color-tiles');
   assert.ok(it && it.students.length === 1 && it.students[0] === dev.id, 'on the desk tapped');
   // a folder's game to one desk
   await T.page.fill('#hr-cq', 'spelling');
@@ -259,7 +261,7 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   await P.page.waitForSelector('.hr-csheet [data-cq]');
   await P.page.fill('.hr-csheet [data-cq]', 'sum');
   await P.page.waitForTimeout(100);
-  assert.ok(await noSideways(P.page) <= 0);
+  assert.ok((await noSideways(P.page)) <= 0);
   await P.page.waitForTimeout(600);
   await shot(P.page, 'catalog-search-390');
   await P.page.click(`.hr-csheet [data-hritem="${sumRacer.id}"]`);
@@ -268,16 +270,18 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   await P.page.setViewportSize({ width: 820, height: 1180 });
   await P.page.click('[data-hr="unpick"]');
   for (const s of [T, D, P]) { assert.deepEqual(s.errors, []); await s.ctx.close(); }
-  HT.removeTool(teacher, cls, it.id);
+  await HT.removeTool(teacher, cls, it.id);
 });
 
 test('30 students: the board\'s network and CPU while every desk sends pictures', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
-  const big = S.createClass(boss, oak.id, { name: 'Room 30', teacherId: teacher.id }).class;
-  const many = Array.from({ length: 30 }, (_, i) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Kid ${i + 1}` }).user.id); S.addToClass(boss, big.id, u.id); return getUser(u.id); });
-  H.saveSeats(teacher, big, { preset: 'rows', seats: {} });
-  const ho = HO.handOut(teacher, big, { gameId: sumRacer.id, to: { kind: 'all' } });
-  H.setLive(teacher, big, 'start');
+  const big = (await S.createClass(boss, oak.id, { name: 'Room 30', teacherId: teacher.id })).class;
+  const many = await Promise.all(
+    Array.from({ length: 30 }, async (_, i) => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Kid ${i + 1}` })).user.id); await S.addToClass(boss, big.id, u.id); return await getUser(u.id); })
+  );
+  await H.saveSeats(teacher, big, { preset: 'rows', seats: {} });
+  const ho = await HO.handOut(teacher, big, { gameId: sumRacer.id, to: { kind: 'all' } });
+  await H.setLive(teacher, big, 'start');
   // a real tile picture of the page game, made once in the browser
   const A = await open(many[0], `/class/${big.id}/desk`, TABLET, true);
   const T = await open(teacher, `/class/${big.id}/hub`, LAPTOP);
@@ -295,10 +299,10 @@ test('30 students: the board\'s network and CPU while every desk sends pictures'
   const studentCpu = (m1.TaskDuration - m0.TaskDuration) / 12;
   // 29 more desks: each pulses and sends its picture at the tile rate (the server's own limits)
   const at0 = Date.now(); let sent = 0, refused = 0;
-  const fake = setInterval(() => {
+  const fake = setInterval(async () => {
     for (const k of many.slice(1)) {
-      HV.pulse(k, big, { where: 'game', on: ho.classLesson.id, idle: 2 });
-      const r = HW.putSnap(k, big, { img, w: pic ? pic.w : 240, h: pic ? pic.h : 150, cur: [Math.random(), Math.random()] });
+      await HV.pulse(k, big, { where: 'game', on: ho.classLesson.id, idle: 2 });
+      const r = await HW.putSnap(k, big, { img, w: pic ? pic.w : 240, h: pic ? pic.h : 150, cur: [Math.random(), Math.random()] });
       if (r.ok) sent++; else refused++;
     }
   }, 1000);
@@ -321,8 +325,8 @@ test('30 students: the board\'s network and CPU while every desk sends pictures'
   // hidden: the board stops asking, and desks stop being watched
   await T.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
   await T.page.waitForTimeout(HW.WATCH_MS + 2500);
-  assert.equal(HW.watchOf(big, many[3].id), '', 'nobody watches a hidden board\'s desks');
+  assert.equal(await HW.watchOf(big, many[3].id), '', 'nobody watches a hidden board\'s desks');
   await shot(T.page, 'board-30');
-  H.setLive(teacher, big, 'end');
+  await H.setLive(teacher, big, 'end');
   for (const s of [A, T]) await s.ctx.close();
 });

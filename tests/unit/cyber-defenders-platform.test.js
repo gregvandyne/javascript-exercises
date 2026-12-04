@@ -10,32 +10,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const C = await import('../../server/services/courses.js');
 
-seed({ quiet: true });
+await seed({ quiet: true });
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (path, u, extra = {}) => { const r = await fetch(base + path, { headers: { ...H, ...extra, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
+const get = async (path, u, extra = {}) => { const r = await fetch(base + path, { headers: { ...H, ...extra, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (path, u, body, { form = false } = {}) => {
-  const r = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: form ? new URLSearchParams(body).toString() : JSON.stringify(body) });
+  const r = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: form ? new URLSearchParams(body).toString() : JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text, location: r.headers.get('location') };
 };
 let n = 0;
-const newKid = () => auth.createUser({ username: `def${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const newKid = async () => await auth.createUser({ username: `def${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
 const course = C.getCourse('cyber-defenders');
 const csq = C.getCourse('cs-quest');
 const right = id => C.item(id).answer;
 const allRight = step => Object.fromEntries(step.check.map(id => [id, right(id)]));
 const ORDER = ['0.1', '1.1', '1.2', '1.3', '2.1', '2.2', '2.3', '3.1', '3.2', '3.3', '4.1', '4.2', '4.3', '5.1', '5.2', '5.3', '6.1', '6.2', '6.3', '6.4'];
 /** Mark a step fully done by hand (as courses.test.js does for CS Quest). */
-const doneByHand = (kid, step) => q.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
+const doneByHand = async (kid, step) => await qa.run('INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,?,?,3,?,?)', kid.id, 'cyber-defenders', step.key, step.band, now(), now(), now(), now());
 
 test('20 steps per band from units.json, decks clean, games as catalogued', () => {
   for (const band of C.BANDS) {
@@ -76,7 +76,7 @@ test('the course page: band picker first, then the map with unit groups and 20 s
   assert.match(anon.text, /href="\/teachers"/);
   assert.match(anon.text, /href="\/teachers\/cyber-defenders"/, 'the course page links the Cyber Defenders teacher page');
 
-  const kid = newKid(); C.setBand(kid, course, '1b');
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
   const map = await get('/courses/cyber-defenders', kid);
   assert.equal(map.status, 200);
   const ids = [...map.text.matchAll(/id="step-(1b-\d\.\d)"/g)].map(m => m[1]);
@@ -91,7 +91,7 @@ test('the course page: band picker first, then the map with unit groups and 20 s
 });
 
 test('the intro step has no game: read, check, done — and the next step opens', async () => {
-  const kid = newKid(); C.setBand(kid, course, '1b');
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
   const s0 = C.getStep(course, '1b-0.1');
   const page = await get('/courses/cyber-defenders/1b-0.1', kid);
   assert.equal(page.status, 200);
@@ -101,13 +101,13 @@ test('the intro step has no game: read, check, done — and the next step opens'
   const r = await post('/api/courses/cyber-defenders/1b-0.1/check', kid, { answers: allRight(s0) });
   assert.equal(r.json.passed, true);
   assert.equal(r.json.play, null, 'no game module to open');
-  const st = C.stateOf(kid, course, '1b-0.1');
+  const st = await C.stateOf(kid, course, '1b-0.1');
   assert.ok(st.complete, 'a step without a game completes at its check');
-  assert.equal(C.stateOf(kid, course, '1b-1.1').open, true);
+  assert.equal((await C.stateOf(kid, course, '1b-1.1')).open, true);
 });
 
 test('a Packet Post mission opens from a Cyber Defenders step (the game owner is another course)', async () => {
-  const kid = newKid(); C.setBand(kid, course, '1b');
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
   const s0 = C.getStep(course, '1b-0.1'), s1 = C.getStep(course, '1b-1.1');
   await post('/api/courses/cyber-defenders/1b-0.1/check', kid, { answers: allRight(s0) });
   const playUrl = '/play/packet-post?course=cyber-defenders&cstep=1b-1.1&chapter=packets&band=1b&lock=1';
@@ -119,12 +119,12 @@ test('a Packet Post mission opens from a Cyber Defenders step (the game owner is
   assert.equal(play.status, 200);
   assert.match(play.text, /href="\/courses\/cyber-defenders\/1b-1\.1#play"/, 'back goes to the Defender step');
   assert.match(play.text, /href="\/courses\/cyber-defenders"/, 'the course badge is the Defender course');
-  const started = C.stateOf(kid, course, '1b-1.1');
+  const started = await C.stateOf(kid, course, '1b-1.1');
   assert.ok(started.played && !started.won && !started.complete, 'opening the module only starts it — the step is not complete until the game is finished');
   // The win itself: the post the play page makes when the game reports its chapter won (brb:gameover).
   const won = await post('/api/courses/cyber-defenders/1b-1.1/complete', kid, {});
   assert.equal(won.status, 200);
-  assert.ok(C.stateOf(kid, course, '1b-1.1').complete, 'the step completes when the game reports the chapter won');
+  assert.ok((await C.stateOf(kid, course, '1b-1.1')).complete, 'the step completes when the game reports the chapter won');
   // The same step key under the wrong course is not playable from it.
   assert.equal((await get('/play/packet-post?course=cs-quest&cstep=1b-1.1&chapter=packets&band=1b&lock=1', kid)).location, '/courses/cs-quest');
   // And a bare course game still belongs to its owner.
@@ -133,26 +133,26 @@ test('a Packet Post mission opens from a Cyber Defenders step (the game owner is
 });
 
 test('a Trick Inbox mission (the scored privacy set that replaced Would You Rather): the step context starts the step and its win completes it', async () => {
-  const kid = newKid(); C.setBand(kid, course, '1b');
-  for (const s of C.steps(course, '1b').slice(0, 7)) doneByHand(kid, s);
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
+  for (const s of C.steps(course, '1b').slice(0, 7)) await doneByHand(kid, s);
   const s31 = C.getStep(course, '1b-3.1');
-  assert.equal(C.stateOf(kid, course, '1b-3.1').open, true);
+  assert.equal((await C.stateOf(kid, course, '1b-3.1')).open, true);
   const r = await post('/api/courses/cyber-defenders/1b-3.1/check', kid, { answers: allRight(s31) });
   assert.equal(r.json.play, '/play/trick-inbox?course=cyber-defenders&cstep=1b-3.1&chapter=private&band=1b&lock=1', 'the module opens the game locked to its Private Facts set');
   const play = await get('/play/trick-inbox?course=cyber-defenders&cstep=1b-3.1&chapter=private&band=1b&lock=1', kid);
   assert.equal(play.status, 200);
   assert.match(play.text, /href="\/courses\/cyber-defenders\/1b-3\.1#play"/, 'back goes to the Defender step');
-  const started = C.stateOf(kid, course, '1b-3.1');
+  const started = await C.stateOf(kid, course, '1b-3.1');
   assert.ok(started.played && !started.complete, 'opening the mission only starts the step');
   const won = await post('/api/courses/cyber-defenders/1b-3.1/complete', kid, {});
   assert.equal(won.status, 200);
-  assert.ok(C.stateOf(kid, course, '1b-3.1').complete, 'the step completes when the game reports the win');
+  assert.ok((await C.stateOf(kid, course, '1b-3.1')).complete, 'the step completes when the game reports the win');
   // No Cyber Defenders step opens Would You Rather's unscored dilemmas any more
   for (const band of ['1b', '2']) assert.ok(C.steps(course, band).every(x => !x.game || x.game.slug !== 'would-you-rather'), band);
 });
 
-test('shared games keep their place in the open lists; owned course games stay out', () => {
-  const slugs = G.listVisible(null, { limit: 500 }).map(g => g.slug);
+test('shared games keep their place in the open lists; owned course games stay out', async () => {
+  const slugs = (await G.listVisible(null, { limit: 500 })).map(g => g.slug);
   assert.ok(slugs.includes('would-you-rather'), 'Would You Rather is still an open game');
   assert.ok(!slugs.includes('packet-post'), 'Packet Post is still course-only');
   assert.equal(C.courseOfSlug('would-you-rather'), null, 'no course owns the shared game');
@@ -181,8 +181,8 @@ test('the teacher page: the published v1.0 mapping, the teacher notes and the pr
 });
 
 test('guided focus renders on a Cyber Defenders unit 1 step page (shared renderer)', async () => {
-  const kid = newKid(); C.setBand(kid, course, '1b');
-  doneByHand(kid, C.getStep(course, '1b-0.1'));
+  const kid = await newKid(); await C.setBand(kid, course, '1b');
+  await doneByHand(kid, C.getStep(course, '1b-0.1'));
   const page = await get('/courses/cyber-defenders/1b-1.1', kid);
   assert.equal(page.status, 200);
   assert.match(page.text, /<figure class="smedia gf(?: crop)?" style="--ar:[\d.]+;--fhr:[\d.]+" data-gf>/, 'a guided-focus figure');

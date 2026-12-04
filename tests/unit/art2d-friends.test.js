@@ -179,18 +179,18 @@ test('tags and templates: friends2d beside hero2d, each friend\'s pack loaded on
 });
 
 test('the template tool takes friends, refuses an invented one, and remembers them', async () => {
-  const u = createUser({ username: 'FriendsTool', password: 'secret12' }), g = games.createGame(u.id, { title: 'New game' });
-  const state = {}, tb = toolbox({ user: u, gameId: g.id, emit: () => {}, state, locale: 'en', requests: [] });
+  const u = await createUser({ username: 'FriendsTool', password: 'secret12' }), g = await games.createGame(u.id, { title: 'New game' });
+  const state = {}, tb = await toolbox({ user: u, gameId: g.id, emit: () => {}, state, locale: 'en', requests: [] });
   let r = await tb.exec('start_from_template', { template: 'runner', world: 'wild-woods', sprite: 'fox', friends: ['zebra', 'unicorn'], notes: 'x' });
   assert.equal(r.ok, false); assert.match(r.forModel, /no sprite hero or animal called "unicorn"/);
   r = await tb.exec('start_from_template', { template: 'runner', world: 'wild-woods', sprite: 'fox', friends: ['zebra', 'knight', 'fox'], notes: 'A woods run with friends' });
   assert.equal(r.ok, true, r.forModel); assert.match(r.forModel, /with the sprite fox as the hero and 2 friends in the game too \(CONFIG\.friends2d: zebra, knight\)/);
-  assert.match(tb.current().html, /\n  hero2d: 'fox',\n  friends2d: \['zebra', 'knight'\],\n/);
+  assert.match((await tb.current()).html, /\n  hero2d: 'fox',\n  friends2d: \['zebra', 'knight'\],\n/);
   // the choice kept from the setup steps (state.art2d) is used when the model leaves the names out
-  const st2 = { art2d: { world: 'toy-town', hero: 'pig', friends: ['cow', 'sheep'] } }, g2 = games.createGame(u.id, { title: 'New game' });
-  const tb2 = toolbox({ user: u, gameId: g2.id, emit: () => {}, state: st2, locale: 'en', requests: [] });
+  const st2 = { art2d: { world: 'toy-town', hero: 'pig', friends: ['cow', 'sheep'] } }, g2 = await games.createGame(u.id, { title: 'New game' });
+  const tb2 = await toolbox({ user: u, gameId: g2.id, emit: () => {}, state: st2, locale: 'en', requests: [] });
   r = await tb2.exec('start_from_template', { template: 'catch', notes: 'x' });
-  assert.equal(r.ok, true); assert.match(tb2.current().html, /\n  world: 'toy-town',\n  hero2d: 'pig',\n  friends2d: \['cow', 'sheep'\],\n/);
+  assert.equal(r.ok, true); assert.match((await tb2.current()).html, /\n  world: 'toy-town',\n  hero2d: 'pig',\n  friends2d: \['cow', 'sheep'\],\n/);
   assert.match(A.ART2D_RULES, /up to four at\s+once and the others take turns/);
 });
 

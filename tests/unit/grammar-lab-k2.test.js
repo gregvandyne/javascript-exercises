@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
 const auth = await import('../../server/auth.js');
 const GL = await import('../../server/services/grammar-lab.js');
@@ -21,11 +21,11 @@ const { tokenize } = await import('../../server/services/grammar-lab-text.js');
 const { tFor } = await import('../../server/i18n/index.js');
 const games = await import('../../server/services/games.js');
 // The official Mistake Hunt game (the rooms open in it), as the seed makes it.
-if (!q.get("SELECT 1 FROM games WHERE slug='mistake-hunt'")) {
-  const official = auth.getUserByName('OombaAcademy') || auth.createUser({ username: 'OombaAcademy', password: 'secret123' });
-  const g = games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
-  const v = games.addVersion(g.id, '<!doctype html><title>t</title><p>mh</p>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
+if (!(await qa.get("SELECT 1 FROM games WHERE slug='mistake-hunt'"))) {
+  const official = (await auth.getUserByName('OombaAcademy')) || (await auth.createUser({ username: 'OombaAcademy', password: 'secret123' }));
+  const g = await games.createGame(official.id, { title: 'Mistake Hunt', source: 'seed', slug: 'mistake-hunt' });
+  const v = await games.addVersion(g.id, '<!doctype html><title>t</title><p>mh</p>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, current_version_id=? WHERE id=?", v.id, v.id, g.id);
 }
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -37,17 +37,17 @@ const K2_IDS = Object.keys(PLAN.topics).filter(id => PLAN.topics[id].source.band
 let server, base;
 test.before(async () => { config.grammarLab = true; config.grammarLabUsers = ['*']; server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.close(); config.grammarLab = false; config.grammarLabUsers = []; });
-const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const H = { accept: 'text/html', 'user-agent': 'Mozilla/5.0 Chrome/141.0' };
-const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
+const get = async (p, u) => { const r = await fetch(base + p, { headers: { ...H, ...(u ? { cookie: await cookieFor(u.id) } : {}) }, redirect: 'manual' }); return { status: r.status, text: await r.text(), location: r.headers.get('location') }; };
 const post = async (p, u, body) => {
-  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
+  const r = await fetch(base + p, { method: 'POST', headers: { ...H, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...(u ? { cookie: await cookieFor(u.id) } : {}) }, body: JSON.stringify(body) });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   return { status: r.status, json, text };
 };
 let n = 0;
-const newKid = (name = 'k2kid') => auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-const master = (u, id) => q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
+const newKid = async (name = 'k2kid') => await auth.createUser({ username: `${name}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
+const master = async (u, id) => await qa.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, 'k-2', 1, 1, 0, NULL, 1)", u.id, id);
 const itemOf = (topic, id) => GL.topic(topic).items.find(it => it.id === id);
 const API = id => `/api/courses/grammar-lab/topic/${id}`;
 /** Play a topic to mastery through the API with right answers (a wrong one first when asked). -> the last answer. */
@@ -202,7 +202,7 @@ test('generated wrong options: 1 for a word pair, 2 otherwise, never a second ri
 
 // ------------------------------------------------------------------------------------------------- grading the new formats
 test('server grading: click-to-fix capitals, comma gaps (the last list comma optional, too many a near miss), choices; no answer reaches the page', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   // Click-to-fix: tap the word that needs a capital.
   let r = await post(`${API('capitalizing-names-and-dates')}/start`, kid, { unit: 'capital-letters' });
   assert.equal(r.json.question.kind, 'tap'); assert.equal(r.json.question.ask, 'Tap the word that needs a capital letter.');
@@ -234,18 +234,18 @@ test('server grading: click-to-fix capitals, comma gaps (the last list comma opt
   assert.equal(r.json.kind, 'fixed');
   // The whole-sentence choice and the title choice (italic); each opens once the topic before it is mastered.
   assert.equal((await post(`${API('commas-after-starting-phrases')}/start`, kid, { unit: 'commas' })).status, 403);
-  master(kid, 'commas-in-a-series');
+  await master(kid, 'commas-in-a-series');
   r = await post(`${API('commas-after-starting-phrases')}/start`, kid, { unit: 'commas' });
   assert.equal(r.json.question.whole, true); assert.equal(r.json.question.options.length, 3);
-  const titleKid = newKid(); master(titleKid, 'capitalizing-names-and-dates');
+  const titleKid = await newKid(); await master(titleKid, 'capitalizing-names-and-dates');
   r = await post(`${API('capitalizing-titles')}/start`, titleKid, { unit: 'capital-letters' });
   assert.equal(r.json.question.italic, true);
   // Each new format plays to mastery on the server, one wrong answer on the way.
   for (const [unit, topic] of [['capital-letters', 'capitalizing-titles'], ['commas', 'commas-in-a-series'], ['verbs-and-time', 'using-simple-tenses']]) {
-    const u = newKid(); master(u, 'capitalizing-names-and-dates'); master(u, 'identifying-action-verbs');
+    const u = await newKid(); await master(u, 'capitalizing-names-and-dates'); await master(u, 'identifying-action-verbs');
     const last = await playTopic(u, unit, topic, { wrongFirst: true });
     assert.equal(last.closing.answered, 13);
-    assert.ok(GL.masteredSet(u).has(topic));
+    assert.ok((await GL.masteredSet(u)).has(topic));
     // Look back lists the right sentences.
     const back = await get(`/courses/grammar-lab/k-2/${unit}/${topic}/review`, u);
     assert.equal((back.text.match(/<li class="gl-(ok|fixed)">/g) || []).length, 13, topic);
@@ -254,13 +254,13 @@ test('server grading: click-to-fix capitals, comma gaps (the last list comma opt
 
 // ------------------------------------------------------------------------------------------------- sharing, locks, rings, next
 test('a shared topic mastered once shows mastered in every unit at once, opens what follows, and fills both rings', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   let page = await get('/courses/grammar-lab/k-2/verbs-and-time', kid);
   assert.match(page.text, /class="gl-tile gl-locked" id="gl-topic-using-simple-tenses"/, 'locked until Action Verbs is mastered');
   assert.equal((await post(`${API('using-simple-tenses')}/start`, kid, { unit: 'verbs-and-time' })).status, 403);
   assert.equal((await get('/courses/grammar-lab/k-2/verbs-and-time/using-simple-tenses', kid)).status, 302);
   // Mastered through Kinds of Words...
-  master(kid, 'identifying-common-nouns');
+  await master(kid, 'identifying-common-nouns');
   await playTopic(kid, 'kinds-of-words', 'identifying-action-verbs');
   // ...it is mastered in Verbs and Time too, and the next topic there is open.
   page = await get('/courses/grammar-lab/k-2/verbs-and-time', kid);
@@ -273,48 +273,48 @@ test('a shared topic mastered once shows mastered in every unit at once, opens w
   assert.match(course.text, /id="gl-unit-kinds-of-words">\s*<span class="gl-ring" role="img" aria-label="2 of 3 topics mastered"/);
   assert.match(course.text, /id="gl-unit-verbs-and-time">\s*<span class="gl-ring" role="img" aria-label="1 of 2 topics mastered"/);
   // Adjectives, shared by Adjectives and Adverbs and Kinds of Words: open in Kinds of Words now, mastered in both at once.
-  master(kid, 'identifying-adjectives');
-  for (const p of ['adjectives-and-adverbs', 'kinds-of-words']) assert.equal(GL.unitStates(kid, GL.pathway(p)).find(s => s.topic.id === 'identifying-adjectives').mastered, true, p);
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('kinds-of-words')), { done: 3, total: 3, started: 0 });
-  assert.deepEqual(GL.unitProgress(kid, GL.pathway('adjectives-and-adverbs')), { done: 1, total: 2, started: 0 });
+  await master(kid, 'identifying-adjectives');
+  for (const p of ['adjectives-and-adverbs', 'kinds-of-words']) assert.equal((await GL.unitStates(kid, GL.pathway(p))).find(s => s.topic.id === 'identifying-adjectives').mastered, true, p);
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('kinds-of-words')), { done: 3, total: 3, started: 0 });
+  assert.deepEqual(await GL.unitProgress(kid, GL.pathway('adjectives-and-adverbs')), { done: 1, total: 2, started: 0 });
 });
 
 test('locks within a unit; rings from live states; the next topic is worked out live and is never a mastered one', async () => {
-  const kid = newKid();
+  const kid = await newKid();
   const cap = GL.pathway('capital-letters');
-  assert.deepEqual(GL.unitStates(kid, cap).map(s => [s.topic.id, s.open, s.part]), [['capitalizing-names-and-dates', true, 'Names and Dates'], ['capitalizing-titles', false, 'Titles']]);
-  assert.deepEqual(GL.unitProgress(kid, cap), { done: 0, total: 2, started: 0 });
+  assert.deepEqual((await GL.unitStates(kid, cap)).map(s => [s.topic.id, s.open, s.part]), [['capitalizing-names-and-dates', true, 'Names and Dates'], ['capitalizing-titles', false, 'Titles']]);
+  assert.deepEqual(await GL.unitProgress(kid, cap), { done: 0, total: 2, started: 0 });
   // The next topic: the first open one in this unit, else the band's next unit.
-  assert.equal(GL.nextTopic(kid, cap).topic.id, 'capitalizing-names-and-dates');
-  assert.equal(GL.nextTopic(kid, cap, 'capitalizing-names-and-dates').topic.id, 'identifying-adjectives', 'Titles is locked: the band\'s first open topic');
-  master(kid, 'capitalizing-names-and-dates');
-  assert.equal(GL.unitStates(kid, cap)[1].open, true);
-  assert.deepEqual(GL.unitProgress(kid, cap), { done: 1, total: 2, started: 0 });
-  assert.equal(GL.nextTopic(kid, cap).topic.id, 'capitalizing-titles');
+  assert.equal((await GL.nextTopic(kid, cap)).topic.id, 'capitalizing-names-and-dates');
+  assert.equal((await GL.nextTopic(kid, cap, 'capitalizing-names-and-dates')).topic.id, 'identifying-adjectives', 'Titles is locked: the band\'s first open topic');
+  await master(kid, 'capitalizing-names-and-dates');
+  assert.equal((await GL.unitStates(kid, cap))[1].open, true);
+  assert.deepEqual(await GL.unitProgress(kid, cap), { done: 1, total: 2, started: 0 });
+  assert.equal((await GL.nextTopic(kid, cap)).topic.id, 'capitalizing-titles');
   // Mastering the last of the unit: the suggestion moves to another unit, never back to a mastered topic.
   const last = await playTopic(kid, 'capital-letters', 'capitalizing-titles');
   assert.equal(last.closing.next.href, '/courses/grammar-lab/k-2/adjectives-and-adverbs/identifying-adjectives');
-  master(kid, 'identifying-adjectives');
-  const nxt = GL.nextTopic(kid, cap);
+  await master(kid, 'identifying-adjectives');
+  const nxt = await GL.nextTopic(kid, cap);
   assert.equal(nxt.topic.id, 'identifying-adverbs', 'the band\'s first unit, its next topic'); assert.equal(nxt.unit.id, 'adjectives-and-adverbs');
   // Every K-2 topic mastered: there is no next topic, and no suggestion on the mastery screen.
-  for (const id of Object.keys(PLAN.topics)) master(kid, id);
-  assert.equal(GL.nextTopic(kid, cap), null);
-  for (const p of GL.pathwaysOf('k-2')) assert.deepEqual(GL.unitProgress(kid, p), { done: p.topics.length, total: p.topics.length, started: 0 }, p.id);
+  for (const id of Object.keys(PLAN.topics)) await master(kid, id);
+  assert.equal(await GL.nextTopic(kid, cap), null);
+  for (const p of GL.pathwaysOf('k-2')) assert.deepEqual(await GL.unitProgress(kid, p), { done: p.topics.length, total: p.topics.length, started: 0 }, p.id);
   // The platform admin may open a locked topic (and still has to earn it).
-  const boss = newKid('k2boss'); q.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
-  assert.equal(GL.unitStates({ ...boss, role: 'admin' }, cap)[1].open, true);
-  assert.equal(GL.masteredSet(boss).size, 0);
+  const boss = await newKid('k2boss'); await qa.run("UPDATE users SET role='admin' WHERE id=?", boss.id);
+  assert.equal((await GL.unitStates({ ...boss, role: 'admin' }, cap))[1].open, true);
+  assert.equal((await GL.masteredSet(boss)).size, 0);
 });
 
-test('checkpoint and review marks show on their tiles where a unit has them (K-2 has none)', () => {
+test('checkpoint and review marks show on their tiles where a unit has them (K-2 has none)', async () => {
   const t = tFor('en');
   const p = { ...GL.pathway('capital-letters'), marks: { 'capitalizing-titles': 'review' } };
-  const states = GL.unitStates(null, p);
+  const states = await GL.unitStates(null, p);
   assert.equal(states[1].mark, 'review');
   const out = String(V.unitPage({ t, p, states, guest: false }));
   assert.match(out, /id="gl-topic-capitalizing-titles">[\s\S]*?<span class="gl-badge gl-badge-review">Review<\/span>/);
-  assert.doesNotMatch(String(V.unitPage({ t, p: GL.pathway('capital-letters'), states: GL.unitStates(null, GL.pathway('capital-letters')), guest: false })), /gl-badge-(review|checkpoint)/);
+  assert.doesNotMatch(String(V.unitPage({ t, p: GL.pathway('capital-letters'), states: await GL.unitStates(null, GL.pathway('capital-letters')), guest: false })), /gl-badge-(review|checkpoint)/);
   assert.ok(GL.pathwaysOf('k-2').every(x => !Object.keys(x.marks).length));
 });
 
@@ -346,7 +346,7 @@ test('rooms: planted at build time by Mistake Hunt\'s planter with only the topi
 
 test('a room counts only through the server check (about 80% found), never the game\'s own "won"; opened from the game with ?glroom=', async () => {
   const P = proofCore();
-  const kid = newKid();
+  const kid = await newKid();
   const id = 'your-and-youre', unit = 'sound-alike-words';
   const r = GL.room(id), p = r.passages[0];
   // The unit's menu links the room; the play page opens Mistake Hunt in its hand-in mode for Grammar Lab.
@@ -368,7 +368,7 @@ test('a room counts only through the server check (about 80% found), never the g
   config.grammarLab = false;
   try { assert.doesNotMatch((await get(`/play/mistake-hunt?glroom=${id}&unit=${unit}`, kid)).text, /"glRoom"/); } finally { config.grammarLab = true; }
   // What the game gets: the words students see, never the key before handing in.
-  const v = GL.roomOpen(kid, id);
+  const v = await GL.roomOpen(kid, id);
   assert.equal(v.passages.length, 1); assert.equal(v.total, p.m.length); assert.ok(!v.key); assert.equal(v.glRoom.need, r.need);
   assert.doesNotMatch(JSON.stringify(v), new RegExp(p.x.slice(0, 30).replace(/[.?*+^$()[\]{}|\\]/g, '\\$&')));
   // Fix all but two, hand in: under the need, not passed (whatever the game's own end screen says).
@@ -380,21 +380,21 @@ test('a room counts only through the server check (about 80% found), never the g
   assert.ok(res.json.hint && res.json.hint.k === 'us-your', 'a hint names the kind, never the fix');
   res = await post(`${API(id)}/room`, kid, { unit, edits: [fixes.slice(0, p.m.length - 2)], handIn: true });
   assert.equal(res.json.passed, false); assert.equal(res.json.view.found, p.m.length - 2); assert.ok(res.json.view.key, 'the key opens once handed in');
-  assert.equal(GL.roomPassedSet(kid).has(id), false);
+  assert.equal((await GL.roomPassedSet(kid)).has(id), false);
   assert.equal((await post(`${API(id)}/room`, kid, { unit, edits: [fixes], handIn: true })).status, 409, 'a try handed in is final');
   // Opening the room again starts a new try; finding at least the need passes it.
-  GL.roomOpen(kid, id);
+  await GL.roomOpen(kid, id);
   res = await post(`${API(id)}/room`, kid, { unit, edits: [fixes.slice(0, r.need)], handIn: true });
   assert.equal(res.json.passed, true);
-  assert.ok(GL.roomPassedSet(kid).has(id));
+  assert.ok((await GL.roomPassedSet(kid)).has(id));
   // The room is its own mark: it does not master the topic or move the ring.
-  assert.equal(GL.masteredSet(kid).has(id), false);
+  assert.equal((await GL.masteredSet(kid)).has(id), false);
   const after = await get(`/courses/grammar-lab/k-2/${unit}`, kid);
   assert.match(after.text, /gl-badge gl-badge-room">Proofread room done</);
   assert.match(after.text, /aria-label="0 of 1 topics mastered"/);
   // Bad fixes change nothing.
   assert.equal((await post(`${API(id)}/room`, kid, { unit, edits: 'x' })).status, 409);
-  GL.roomOpen(kid, id);
+  await GL.roomOpen(kid, id);
   assert.equal((await post(`${API(id)}/room`, kid, { unit, edits: [[{ a: 0, b: 99, s: 'x' }]] })).status, 400);
   assert.equal((await post(`${API('identifying-adjectives')}/room`, kid, { unit: 'adjectives-and-adverbs', edits: [[]] })).status, 404, 'no room for that topic');
 });

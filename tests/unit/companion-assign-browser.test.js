@@ -19,7 +19,7 @@ config.anthropicKey = '';
 config.manipulatives = true;
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HT = await import('../../server/services/homeroom-tools.js');
@@ -41,18 +41,20 @@ const SHOTS = process.env.ASSIGN_SHOTS || '';
 const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `final-${name}.png`) }); };
 
 const NAMES = ['Ada Lin', 'Ben Cho', 'Carmen Diaz', 'Dev Patel', 'Ella Brooks', 'Finn Walsh', 'Grace Kim', 'Hugo Silva', 'Iris Novak', 'Jonah Reed', 'Kai Mendes', 'Lena Park'];
-const boss = createUser({ username: 'CaBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Assign Oak' }).school;
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'CaBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Assign Oak' })).school;
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 let tn = 0;
-function world() {
-  const t = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Rivera ${++tn}`, role: 'teacher' }).user.id);
-  TOOLS.givePlan(t.id);
+async function world() {
+  const t = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: `Ms Rivera ${++tn}`, role: 'teacher' })).user.id);
+  await TOOLS.givePlan(t.id);
   Object.assign(config, { homeroom: true, homeroomUsers: [...(config.homeroomUsers || []), t.username.toLowerCase()], manipulativesUsers: [...(config.manipulativesUsers || []), t.username.toLowerCase()] });
-  const cls = S.createClass(boss, oak.id, { name: '4B Math', grade: '4', teacherId: t.id }).class;
-  const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return u; });
+  const cls = (await S.createClass(boss, oak.id, { name: '4B Math', grade: '4', teacherId: t.id })).class;
+  const kids = await Promise.all(
+    NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return u; })
+  );
   const groups = [{ id: 'g1', name: 'Foxes', color: '#8C6BD1' }, { id: 'g2', name: 'Owls', color: '#1F9D63' }, { id: 'g3', name: 'Bears', color: '#3F8FCF' }];
-  assert.ok(H.saveGroups(t, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % 3].id])) }).ok);
+  assert.ok((await H.saveGroups(t, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % 3].id])) })).ok);
   return { t, cls, kids };
 }
 const text = s => ({ model: 'x', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: s }] });
@@ -78,7 +80,7 @@ test.after(async () => { CO.hooks.create = null; M.hooks.create = null; F.hooks.
 
 async function pageFor(viewport, w, url = '/teach') {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
-  const [name, value] = cookieOf(w.t.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(w.t.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + url);
   return { ctx, page, errors };
@@ -106,7 +108,7 @@ async function make(page, kind) {
 test('the Assign card: whole class, a group, picked students with a due day; Assign, the done card, Undo; Cancel leaves no trace', { timeout: 300000 }, async t => {
   if (skip) return t.skip(skip);
   for (const [vp, tag] of [[{ width: 1280, height: 860 }, '1280'], [{ width: 390, height: 844 }, '390']]) {
-    const w = world();
+    const w = await world();
     const { ctx, page, errors } = await pageFor(vp, w);
     await openChat(page);
     const done = await make(page, 'sheet');
@@ -139,13 +141,13 @@ test('the Assign card: whole class, a group, picked students with a due day; Ass
     assert.equal(await sideways(page), false);
     await show(page, '.oc-asg'); await shot(page, `A3-pick-students-${tag}`);
     // Assign: exactly those three, due that day; the done card names them (this page only)
-    const n0 = L.classLessons(w.cls.id).length;
+    const n0 = (await L.classLessons(w.cls.id)).length;
     await card.locator('[data-act="actionDo"]').click();
     await page.waitForSelector('.oc-asgdone', { timeout: 20000 });
     await page.waitForFunction(() => /Ada Lin/.test(document.querySelector('.oc-asgdone')?.textContent || ''), null, { timeout: 10000 });
-    const cl = L.classLessons(w.cls.id).find(x => x.kind === 'figures');
-    assert.equal(L.classLessons(w.cls.id).length, n0 + 1);
-    assert.deepEqual(L.studentsOfLesson(cl.id).sort(), [0, 2, 3].map(i => w.kids[i].id).sort());
+    const cl = (await L.classLessons(w.cls.id)).find(x => x.kind === 'figures');
+    assert.equal((await L.classLessons(w.cls.id)).length, n0 + 1);
+    assert.deepEqual((await L.studentsOfLesson(cl.id)).sort(), [0, 2, 3].map(i => w.kids[i].id).sort());
     assert.equal(new Date(cl.due_at).toISOString().slice(0, 10), '2026-12-04');
     const dn = page.locator('.oc-asgdone').last();
     assert.match(await dn.textContent(), /Assigned to 3 students in 4B Math/);
@@ -153,20 +155,20 @@ test('the Assign card: whole class, a group, picked students with a due day; Ass
     assert.match(await dn.textContent(), /Ada Lin, Carmen Diaz, Dev Patel/);
     assert.equal(await page.locator('.oc-asg [data-act="actionDo"]').count(), 0, 'the card gave way to the done card');
     assert.match(await page.locator('.oc-asgsee-btn').last().getAttribute('href'), new RegExp(`/class/${w.cls.id}/hub\\?drawer=assigned`));
-    const stored = q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id).turns;
+    const stored = (await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns;
     assert.doesNotMatch(stored, /Ada Lin|Carmen|Dev Patel/, 'names are never kept in the chat');
     await page.evaluate(() => { const l = document.getElementById('oc-log'); if (l) l.scrollTop = l.scrollHeight; }); await page.waitForTimeout(200); await shot(page, `A5-done-${tag}`);
     // Undo takes exactly that assignment off
     await page.locator('.oc-change:has(.oc-asgdone) [data-c="undo"]').last().click();
     await page.waitForFunction(() => !document.querySelector('.oc-change:has(.oc-asgdone) [data-c="undo"]'), null, { timeout: 10000 });
-    assert.equal(L.classLessons(w.cls.id).length, n0);
+    assert.equal((await L.classLessons(w.cls.id)).length, n0);
     // Cancel: the card leaves the chat (and its turn the history)
-    const turns0 = JSON.parse(q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id).turns).length;
+    const turns0 = JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns).length;
     await done.locator('[data-act="mkAssign"]').click();
     await page.waitForSelector('.oc-asg [data-act="actionNo"]', { timeout: 20000 });
     await page.locator('.oc-asg [data-act="actionNo"]').last().click();
     await page.waitForFunction(() => !document.querySelector('.oc-asg'), null, { timeout: 10000 });
-    assert.equal(JSON.parse(q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id).turns).length, turns0, 'no trace');
+    assert.equal(JSON.parse((await qa.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", w.t.id)).turns).length, turns0, 'no trace');
     assert.equal(await page.locator('text=Not done').count(), 0);
     await show(page, '.mk-done'); await shot(page, `A6-after-cancel-${tag}`);
     assert.deepEqual(errors, [], `${tag}: no page errors`);
@@ -177,7 +179,7 @@ test('the Assign card: whole class, a group, picked students with a due day; Ass
 test('Open in Hub: a worksheet on the class screen from another page; a board started with the class in place; the drawer\'s New tag', { timeout: 300000 }, async t => {
   if (skip) return t.skip(skip);
   for (const [vp, tag] of [[{ width: 1280, height: 860 }, '1280'], [{ width: 390, height: 844 }, '390']]) {
-    const w = world();
+    const w = await world();
     const { ctx, page, errors } = await pageFor(vp, w);
     await openChat(page);
     const done = await make(page, 'sheet');
@@ -203,7 +205,7 @@ test('Open in Hub: a worksheet on the class screen from another page; a board st
     // On the Hub: a board made in the chat shows in the drawer at once, first, New
     await openChat(page);
     const bdone = await make(page, 'board');
-    const board = M.listRecent(w.t)[0];
+    const board = (await M.listRecent(w.t))[0];
     await page.evaluate(() => { if (window.matchMedia('(max-width: 700px)').matches) document.getElementById('oc-bubble')?.click(); });
     if (!(await page.isVisible('#hr-panel [data-cq]'))) await page.click('#hr-rail [data-hrrail="lessons"]').catch(() => {});
     await page.waitForSelector(`#hr-panel [data-csec="library"] li[data-made] [data-hritem="B:${board.id}"]`, { timeout: 20000, state: 'attached' });
@@ -221,8 +223,8 @@ test('Open in Hub: a worksheet on the class screen from another page; a board st
     await page.locator('.oc-hubmenu [data-how="start"]').click();
     await page.waitForFunction(() => document.getElementById('homeroom')?.classList.contains('hr-inroom'), null, { timeout: 20000 });
     assert.equal(page.url(), url0, 'in place, no page load');
-    const x = HT.boardList(w.cls).find(y => !y.ids && y.tool === board.tool);
-    const area = JSON.parse(M.getSession(x.session).room || '{}');
+    const x = (await HT.boardList(w.cls)).find(y => !y.ids && y.tool === board.tool);
+    const area = JSON.parse((await M.getSession(x.session)).room || '{}');
     assert.ok((area.objects || []).length >= 4, 'the board\'s items are in the room\'s teacher\'s area');
     assert.equal(await page.locator(`#hr-panel [data-csec="library"] li[data-made] [data-hritem="B:${board.id}"]`).count(), 0, 'used: no longer New');
     await page.waitForTimeout(800);
@@ -234,8 +236,8 @@ test('Open in Hub: a worksheet on the class screen from another page; a board st
 
 test('a saved board in the drawer: the tool bar, Start with my class loads it; a room running asks first', { timeout: 200000 }, async t => {
   if (skip) return t.skip(skip);
-  const w = world();
-  const r = M.saveBoard(w.t, { tool: 'base-ten-blocks', title: 'Place value to 100', state: JSON.stringify({ ...newBoard('base-ten-blocks'), __steps: [{ id: 's1', text: 'Show 23' }, { id: 's2', text: 'Now 32' }] }) });
+  const w = await world();
+  const r = await M.saveBoard(w.t, { tool: 'base-ten-blocks', title: 'Place value to 100', state: JSON.stringify({ ...newBoard('base-ten-blocks'), __steps: [{ id: 's1', text: 'Show 23' }, { id: 's2', text: 'Now 32' }] }) });
   assert.ok(r.ok);
   const id = r.board.id;
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 860 }, w, `/class/${w.cls.id}/hub`);
@@ -249,8 +251,8 @@ test('a saved board in the drawer: the tool bar, Start with my class loads it; a
   await shot(page, 'B8-drawer-board-toolbar-1280');
   await page.click('#hr-givebar [data-hr="toolstart"]');
   await page.waitForFunction(() => document.getElementById('homeroom')?.classList.contains('hr-inroom'), null, { timeout: 20000 });
-  const x = HT.boardList(w.cls).find(y => !y.ids && y.tool === 'base-ten-blocks');
-  const area = JSON.parse(M.getSession(x.session).room || '{}');
+  const x = (await HT.boardList(w.cls)).find(y => !y.ids && y.tool === 'base-ten-blocks');
+  const area = JSON.parse((await M.getSession(x.session)).room || '{}');
   assert.ok(area.objects.some(o => o.k === 'pv-chart')); assert.deepEqual(area.__steps.map(s => s.text), ['Show 23', 'Now 32']);
   await page.waitForTimeout(1200);
   await shot(page, 'B6b-room-loaded-board-1280');
@@ -264,8 +266,8 @@ test('a saved board in the drawer: the tool bar, Start with my class loads it; a
 
 test('Open in Hub for a board saved after the Hub read its library: read again, then started (staging recheck of #815)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  const w = world();
-  const first = M.saveBoard(w.t, { tool: 'rekenreks', title: 'Count to 20', state: JSON.stringify(newBoard('rekenreks')) });
+  const w = await world();
+  const first = await M.saveBoard(w.t, { tool: 'rekenreks', title: 'Count to 20', state: JSON.stringify(newBoard('rekenreks')) });
   assert.ok(first.ok);
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 860 }, w, `/class/${w.cls.id}/hub`);
   await page.waitForSelector('#hr-dock .hr-dockb');
@@ -273,16 +275,16 @@ test('Open in Hub for a board saved after the Hub read its library: read again, 
   const read = page.waitForResponse(r => r.url().endsWith(`/api/homeroom/${w.cls.id}/library`));
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('oomba:made')));
   await read;
-  const r = M.saveBoard(w.t, { tool: 'base-ten-blocks', title: 'Saved just now', state: JSON.stringify(newBoard('base-ten-blocks')) });
+  const r = await M.saveBoard(w.t, { tool: 'base-ten-blocks', title: 'Saved just now', state: JSON.stringify(newBoard('base-ten-blocks')) });
   assert.ok(r.ok);
   await page.evaluate(([cid, bid]) => document.dispatchEvent(new CustomEvent('oomba:hub', { detail: { classId: cid, kind: 'board', id: bid, how: 'start' } })), [w.cls.id, r.board.id]);
   await page.waitForFunction(() => document.getElementById('homeroom')?.classList.contains('hr-inroom'), null, { timeout: 20000 });
   assert.equal(await page.locator('.toast', { hasText: /isn.t in this class/ }).count(), 0, 'no "isn\'t in this class\'s Hub" toast');
-  const x = HT.boardList(w.cls).find(y => !y.ids && y.tool === 'base-ten-blocks');
+  const x = (await HT.boardList(w.cls)).find(y => !y.ids && y.tool === 'base-ten-blocks');
   assert.ok(x && x.open, 'its tool\'s room runs');
   // a board that is not the teacher's still says so
-  const other = world();
-  const theirs = M.saveBoard(other.t, { tool: 'base-ten-blocks', title: 'Not mine', state: JSON.stringify(newBoard('base-ten-blocks')) });
+  const other = await world();
+  const theirs = await M.saveBoard(other.t, { tool: 'base-ten-blocks', title: 'Not mine', state: JSON.stringify(newBoard('base-ten-blocks')) });
   await page.evaluate(([cid, bid]) => document.dispatchEvent(new CustomEvent('oomba:hub', { detail: { classId: cid, kind: 'board', id: bid, how: 'hand' } })), [w.cls.id, theirs.board.id]);
   await page.waitForSelector('.toast >> text=/isn.t in this class/', { timeout: 10000 });
   assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), []);
@@ -293,9 +295,9 @@ test('Open in Hub stays on one line in the card\'s grid: English, German and Fre
   if (skip) return t.skip(skip);
   for (const lang of ['de', 'fr']) {
     for (const [vp, tag] of [[{ width: 390, height: 844 }, '390'], [{ width: 1280, height: 860 }, '1280']]) {
-      const w = world();
+      const w = await world();
       const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2 });
-      const [name, value] = cookieOf(w.t.id).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'lang', value: lang, url: BASE }]);
+      const [name, value] = (await cookieOf(w.t.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }, { name: 'lang', value: lang, url: BASE }]);
       const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
       await page.goto(`${BASE}/teach`);
       await openChat(page);
@@ -313,9 +315,9 @@ test('Open in Hub stays on one line in the card\'s grid: English, German and Fre
 test('an Oomba activity\'s card, Open in Hub, Hand out: the Hub opens with it picked in the yellow bar (not in My library)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { seed } = await import('../../scripts/seed.js');
-  seed({ quiet: true });
-  const w = world();
-  const g = q.get("SELECT id, title FROM games WHERE slug='fraction-factory' AND status='published'");
+  await seed({ quiet: true });
+  const w = await world();
+  const g = await qa.get("SELECT id, title FROM games WHERE slug='fraction-factory' AND status='published'");
   if (!g) return t.skip('Fraction Factory is not seeded here');
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 860 }, w, `/class/${w.cls.id}/hub?use=${encodeURIComponent(`game:${g.id}:hand`)}`);
   await page.waitForSelector('#hr-givebar:not([hidden])', { timeout: 20000 });

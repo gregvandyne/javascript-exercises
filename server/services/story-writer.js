@@ -72,7 +72,7 @@ async function callModel(client, { system, messages }) {
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages,
   }, { timeout: 120000, maxRetries: 1 });
-  aiBudget.recordUsage(res.model || storyModel(), res.usage);
+  await aiBudget.recordUsage(res.model || storyModel(), res.usage);
   return res;
 }
 
@@ -80,7 +80,7 @@ async function callModel(client, { system, messages }) {
 export async function screenIdea(idea, { t = tEn } = {}) {
   const text = String(idea || '').trim();
   if (!text) return { ok: false, category: 'empty' };
-  const r = hooks.screen ? await hooks.screen(text) : await screenInput(text, { model: !!config.anthropicKey && aiBudget.ok(), t });
+  const r = hooks.screen ? await hooks.screen(text) : await screenInput(text, { model: !!config.anthropicKey && (await aiBudget.ok()), t });
   return r.ok ? { ok: true } : { ok: false, category: r.category, message: r.message, suggestion: r.suggestion };
 }
 
@@ -91,9 +91,9 @@ export async function screenIdea(idea, { t = tEn } = {}) {
  * safety checks twice), 'invalid' (wrong shape twice), 'aiFailed' (the call failed).
  */
 export async function writeStory({ idea, ageBand = 'all', seconds = 60, locale = 'en', style = 'bedtime', tone = 'cozy', characters = '', lesson = '', previous = null, note = '' }) {
-  const client = hooks.create ? {} : anthropic();
+  const client = hooks.create ? {} : await anthropic();
   if (!client) return { ok: false, code: 'aiOff' };
-  if (!aiBudget.ok()) return { ok: false, code: 'aiOff' };
+  if (!(await aiBudget.ok())) return { ok: false, code: 'aiOff' };
   const lang = LANGS[localeInfo(locale).code] || 'English (US)';
   const system = SYSTEM(lang, ageBand, seconds, { style, tone });
   const messages = [{ role: 'user', content: userMessage({ idea, characters, lesson, previous, note }) }];
@@ -109,7 +109,7 @@ export async function writeStory({ idea, ageBand = 'all', seconds = 60, locale =
     if (v.ok) {
       // The model classifier on everything the video will say and show (when a key is set and the budget allows).
       let cat = null;
-      try { cat = hooks.classify ? await hooks.classify(scriptText(v.script)) : (config.anthropicKey && aiBudget.ok() ? await modelClassify(scriptText(v.script)) : null); } catch { cat = null; }
+      try { cat = hooks.classify ? await hooks.classify(scriptText(v.script)) : (config.anthropicKey && (await aiBudget.ok()) ? await modelClassify(scriptText(v.script)) : null); } catch { cat = null; }
       if (!cat) return { ok: true, script: v.script, attempts: attempt };
       v.errors.push(`the story is not suitable for children (${cat}): make it gentle`);
     }
@@ -133,7 +133,7 @@ export async function checkEdited(input, { seconds = 60 } = {}) {
   const errors = v.errors.filter(e => !/add a little more/.test(e));
   if (errors.length) return { ok: false, code: errors.some(e => /not suitable/.test(e)) ? 'unsafe' : 'invalid', errors };
   let cat = null;
-  try { cat = hooks.classify ? await hooks.classify(scriptText(v.script)) : (config.anthropicKey && aiBudget.ok() ? await modelClassify(scriptText(v.script)) : null); } catch { cat = null; }
+  try { cat = hooks.classify ? await hooks.classify(scriptText(v.script)) : (config.anthropicKey && (await aiBudget.ok()) ? await modelClassify(scriptText(v.script)) : null); } catch { cat = null; }
   if (cat) return { ok: false, code: 'unsafe', errors: [`not suitable (${cat})`] };
   return { ok: true, script: v.script };
 }

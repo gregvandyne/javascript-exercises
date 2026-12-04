@@ -28,14 +28,14 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.MANIP_EXPLAIN_SHOTS || '';
 
-const boss = createUser({ username: 'MexBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Explain Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Ode', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'MexBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Explain Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Ode', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { manipulativesUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id }).class;
-const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Uma' }).user.id); S.addToClass(boss, cls.id, kid.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 9', teacherId: teacher.id })).class;
+const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Uma' })).user.id); await S.addToClass(boss, cls.id, kid.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -60,7 +60,7 @@ for (const [name, opts] of Object.entries(VIEWS)) {
   test(`${name}: the owner's two rekenreks (1 + 6, 4 + 3): the card and Read to me name exactly those`, { timeout: 90000 }, async t => {
     if (skip) return t.skip(skip);
     const ctx = await browser.newContext(opts);
-    const [cn, cv] = cookieOf(kid.id).split('='); await ctx.addCookies([{ name: cn, value: cv, url: BASE }]);
+    const [cn, cv] = (await cookieOf(kid.id)).split('='); await ctx.addCookies([{ name: cn, value: cv, url: BASE }]);
     // Read to me speaks with the device voice here (no AI key): keep what it was given. Try another's seed comes from
     // Math.random; __pin makes the next draw the owner's seed.
     await ctx.addInitScript(() => {
@@ -97,7 +97,7 @@ for (const [name, opts] of Object.entries(VIEWS)) {
     assert.ok(said.includes(WANT), said);
     assert.doesNotMatch(said, /2 \+ 5/);
     // no sideways scroll on the phone
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1);
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

@@ -103,10 +103,10 @@ test('the print request: plain numbers and fixed words only, as a question setâ€
   assert.equal(BP.cleanBoxPrintDoc({ ...DOCS.R, set: 's-abcdefghjk' }).ok, true);
 });
 
-const bb = publish(official, '<!doctype html><title>Arithmetic Lab</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
+const bb = await publish(official, '<!doctype html><title>Arithmetic Lab</title><p>bb</p>', { source: 'seed', slug: 'arithmetic-lab', title: 'Arithmetic Lab' });
 const post = (user, body, opts = {}) => call(`/api/games/${bb.id}/print`, { method: 'POST', body, user, ...opts });
 test('route: anyone may print the worksheet; only school staff get the answer key (students and parents never)', async () => {
-  const guest = auth.createGuest();
+  const guest = await auth.createGuest();
   for (const u of [teacher, mia, kid, mum, guest, null]) {
     const r = await post(u, { doc: DOCS.R });
     assert.equal(r.status, 200, `${u ? u.username : 'a visitor'}: ${r.text}`);

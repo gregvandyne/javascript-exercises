@@ -7,7 +7,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const LIB = await import('../../server/services/library.js');
@@ -19,9 +19,9 @@ const { deicon } = await import('../support/deicon.js');  // icons read back as 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (path, { method = 'GET', body } = {}) => {
-  const h = { cookie: cookieFor(who.id) }; if (body !== undefined) h['content-type'] = 'application/json';
+  const h = { cookie: await cookieFor(who.id) }; if (body !== undefined) h['content-type'] = 'application/json';
   const r = await fetch(base + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const raw = await r.text(), text = deicon(raw); let json = null; try { json = JSON.parse(raw, (k, v) => typeof v === 'string' ? deicon(v) : v); } catch { /* html */ }
   return { status: r.status, text, json, location: r.headers.get('location') };
@@ -29,32 +29,32 @@ const as = who => async (path, { method = 'GET', body } = {}) => {
 /** The phone block alone (it comes before the sidebar's shelf). */
 const lib = text => { const m = text.match(/<div class="lib" data-lib="([^"]+)">([\s\S]*?)<div class="shelf shelf-class" data-shelf/); return m ? { view: m[1], html: m[2] } : null; };
 
-const boss = createUser({ username: 'PhoneLibBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Oak Phone' }).school;
-const head = S.createSchoolAccount(boss, oak.id, { rosterName: 'Head', role: 'admin' }).user;
-const ana = S.createSchoolAccount(head, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' }).user;
-const ben = S.createSchoolAccount(head, oak.id, { rosterName: 'Ben Patel', role: 'teacher' }).user;
-const cls = S.createClass(ana, oak.id, { name: 'Ana 5C' }).class;
-const kid = S.createSchoolAccount(ana, oak.id, { rosterName: 'Kid' }).user; S.addToClass(ana, cls.id, kid.id);
-function made(owner, { title = 'G', seed = false } = {}) {
-  const g = games.createGame(owner.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
-  if (seed) q.run("UPDATE games SET source='seed' WHERE id=?", g.id);
-  return games.getGame(g.id);
+const boss = await createUser({ username: 'PhoneLibBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Oak Phone' })).school;
+const head = (await S.createSchoolAccount(boss, oak.id, { rosterName: 'Head', role: 'admin' })).user;
+const ana = (await S.createSchoolAccount(head, oak.id, { rosterName: 'Ana Teacher', role: 'teacher' })).user;
+const ben = (await S.createSchoolAccount(head, oak.id, { rosterName: 'Ben Patel', role: 'teacher' })).user;
+const cls = (await S.createClass(ana, oak.id, { name: 'Ana 5C' })).class;
+const kid = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Kid' })).user; await S.addToClass(ana, cls.id, kid.id);
+async function made(owner, { title = 'G', seed = false } = {}) {
+  const g = await games.createGame(owner.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+  if (seed) await qa.run("UPDATE games SET source='seed' WHERE id=?", g.id);
+  return await games.getGame(g.id);
 }
-const o1 = made(boss, { title: 'Sum Sprint', seed: true }), o2 = made(boss, { title: 'Map Hop', seed: true }), o3 = made(boss, { title: 'Word Owl', seed: true });
-made(ana, { title: 'Ana Maze' });
-const fun = F.createFolder(ana, 'Fun Games').folder; F.addGame(ana, fun.id, o1.id); F.addGame(ana, fun.id, o2.id);
-F.shareFolder(ana, fun.id, oak.id);
-const spare = F.createFolder(ana, 'Spare').folder;
-const benF = F.createFolder(ben, 'Spelling warm-ups').folder; F.addGame(ben, benF.id, o3.id); F.addGame(ben, benF.id, o1.id);
-F.shareFolder(ben, benF.id, oak.id);
+const o1 = await made(boss, { title: 'Sum Sprint', seed: true }), o2 = await made(boss, { title: 'Map Hop', seed: true }), o3 = await made(boss, { title: 'Word Owl', seed: true });
+await made(ana, { title: 'Ana Maze' });
+const fun = (await F.createFolder(ana, 'Fun Games')).folder; await F.addGame(ana, fun.id, o1.id); await F.addGame(ana, fun.id, o2.id);
+await F.shareFolder(ana, fun.id, oak.id);
+const spare = (await F.createFolder(ana, 'Spare')).folder;
+const benF = (await F.createFolder(ben, 'Spelling warm-ups')).folder; await F.addGame(ben, benF.id, o3.id); await F.addGame(ben, benF.id, o1.id);
+await F.shareFolder(ben, benF.id, oak.id);
 // A due day ten days from now (a fixed day turns into "Late" once it has passed).
 const DUE = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
 const DUE_MD = new Date(`${DUE}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const a1 = F.assignGame(ana, cls.id, o1.id, { dueAt: DUE }).classLesson;
-const a2 = F.assignGame(ana, cls.id, o3.id).classLesson;
+const a1 = (await F.assignGame(ana, cls.id, o1.id, { dueAt: DUE })).classLesson;
+const a2 = (await F.assignGame(ana, cls.id, o3.id)).classLesson;
 
 test('the switch: Assigned (n) and My library, Assigned by default, each a plain link', async () => {
   for (const path of [`/class/${cls.id}`, `/class/${cls.id}?view=assigned`]) {
@@ -162,7 +162,7 @@ test('inside a collection: back link, name and meta, ⋯ folder menu, Assign all
   assert.equal(r.status, 200); assert.equal(r.json.redirect, `/class/${cls.id}?folder=${fun.id}`);
   const now = lib((await as(ana)(`/class/${cls.id}?folder=${fun.id}`)).text).html;
   assert.match(now.match(new RegExp(`<li class="lib-row" data-id="${o2.id}">([\\s\\S]*?)</li>`))[1], /lib-toggle is-on/);
-  const cl = F.assignmentOf(cls.id, o2.id); await as(ana)(`/api/class-lessons/${cl.id}/delete`, { method: 'POST', body: {} });
+  const cl = await F.assignmentOf(cls.id, o2.id); await as(ana)(`/api/class-lessons/${cl.id}/delete`, { method: 'POST', body: {} });
   // Reorder mode: ↑/↓ post the whole new order to the existing order endpoint.
   const ro = lib((await as(ana)(`/class/${cls.id}?folder=${fun.id}&reorder=1`)).text).html;
   assert.match(ro, new RegExp(`<form data-api="/api/game-folders/${fun.id}/order" data-reload><input type="hidden" name="ids" value="${o2.id}"><input type="hidden" name="ids" value="${o1.id}"><button class="btn lib-mv" type="submit" aria-label="Move Sum Sprint down"`));

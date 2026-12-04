@@ -12,7 +12,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const {
+  q,
+  qa
+} = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
@@ -27,9 +30,9 @@ const { tFor } = await import('../../server/i18n/index.js');
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body, raw, type } = {}) => {
-  const headers = { ...(who ? { cookie: cookieFor(who.id) } : {}) };
+  const headers = { ...(who ? { cookie: await cookieFor(who.id) } : {}) };
   if (raw !== undefined) headers['content-type'] = type || 'application/pdf';
   else if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
@@ -38,22 +41,22 @@ const as = who => async (p, { method = 'GET', body, raw, type } = {}) => {
 };
 const POST = (body = {}) => ({ method: 'POST', body });
 
-const boss = createUser({ username: 'DashP0Boss', password: 'secret123', role: 'admin' });
+const boss = await createUser({ username: 'DashP0Boss', password: 'secret123', role: 'admin' });
 let worlds = 0;
-function world() {
+async function world() {
   const k = ++worlds;
-  const oak = S.createSchool(boss, { name: `P0 Oak ${k}` }).school;
-  const T = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' }).user.id);
-  const T2 = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' }).user.id);
-  const SA = createUser({ username: `P0SA${k}`, password: 'secret123' }); S.addMember(boss, oak.id, SA.id, 'admin');
-  const A = S.createClass(T, oak.id, { name: '4A' }).class, B = S.createClass(T2, oak.id, { name: '4B' }).class;
-  const a1 = getUser(S.createSchoolAccount(T, oak.id, { rosterName: 'Ada Apple' }).user.id); S.addToClass(boss, A.id, a1.id);
-  const stranger = createUser({ username: `P0Str${k}`, password: 'secret123' });
+  const oak = (await S.createSchool(boss, { name: `P0 Oak ${k}` })).school;
+  const T = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tia Teacher', role: 'teacher' })).user.id);
+  const T2 = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Tom Other', role: 'teacher' })).user.id);
+  const SA = await createUser({ username: `P0SA${k}`, password: 'secret123' }); await S.addMember(boss, oak.id, SA.id, 'admin');
+  const A = (await S.createClass(T, oak.id, { name: '4A' })).class, B = (await S.createClass(T2, oak.id, { name: '4B' })).class;
+  const a1 = await getUser((await S.createSchoolAccount(T, oak.id, { rosterName: 'Ada Apple' })).user.id); await S.addToClass(boss, A.id, a1.id);
+  const stranger = await createUser({ username: `P0Str${k}`, password: 'secret123' });
   return { oak, T, T2, SA, A, B, a1, stranger };
 }
 async function layout(w, widgets) {
   await as(w.T)(`/class/${w.A.id}/dashboard`);
-  const l = D.layoutsOf(w.A.id, w.T.id)[0];
+  const l = (await D.layoutsOf(w.A.id, w.T.id))[0];
   const r = await as(w.T)(`/api/dash/${w.A.id}/layouts/${l.id}`, POST({ widgets }));
   assert.equal(r.status, 200, r.text);
   return r.json.layout;
@@ -125,18 +128,18 @@ test('link tile: http and https only (never javascript:, data: or a password), c
 });
 
 test('link tile: a bad address sent in a layout is never stored', async () => {
-  const w = world();
+  const w = await world();
   const l = await layout(w, [{ id: 'lk1', type: 'link', x: 0, y: 0, w: 3, h: 2, s: { title: 'Games', url: 'javascript:alert(document.cookie)' } },
     { id: 'lk2', type: 'link', x: 3, y: 0, w: 3, h: 2, s: { title: 'Library', url: 'https://example.org/books' }, pin: true }]);
   assert.deepEqual(l.widgets.map(x => [x.id, x.s.url, !!x.pin]), [['lk1', '', false], ['lk2', 'https://example.org/books', false]]);
-  assert.deepEqual(D.pinsOf(w.A.id).filter(x => x.type === 'link'), [], 'never on student screens');
+  assert.deepEqual((await D.pinsOf(w.A.id)).filter(x => x.type === 'link'), [], 'never on student screens');
 });
 
 // ---------------------------------------------------------------- PDFs
 test('PDF: the class teacher uploads; only they can fetch it (not a co-teacher, another teacher, a school admin, a student or a stranger)', async () => {
-  const w = world();
-  S.addToClass(boss, w.A.id, w.T2.id);   // T2 co-teaches 4A too
-  assert.ok(D.isTeacher(w.T2, w.A), 'a co-teacher of the class');
+  const w = await world();
+  await S.addToClass(boss, w.A.id, w.T2.id);   // T2 co-teaches 4A too
+  assert.ok(await D.isTeacher(w.T2, w.A), 'a co-teacher of the class');
   const pdf = samplePdf();
   for (const who of [w.a1, w.SA, w.stranger]) assert.equal((await as(who)(`/api/dash/${w.A.id}/pdfs`, { method: 'POST', raw: pdf })).status, 404);
   assert.equal((await as(null)(`/api/dash/${w.A.id}/pdfs`, { method: 'POST', raw: pdf })).status, 401);
@@ -150,7 +153,7 @@ test('PDF: the class teacher uploads; only they can fetch it (not a co-teacher, 
   // Never handed out as a picture either.
   assert.equal((await as(w.T)(`/dash/pictures/${id}`)).status, 404);
   // A widget may show only its teacher's own PDF for this class: T2 can't point a widget of theirs at T's file.
-  const l2 = D.layoutsOf(w.A.id, w.T2.id)[0] || (await as(w.T2)(`/class/${w.A.id}/dashboard`), D.layoutsOf(w.A.id, w.T2.id)[0]);
+  const l2 = (await D.layoutsOf(w.A.id, w.T2.id))[0] || (await as(w.T2)(`/class/${w.A.id}/dashboard`), (await D.layoutsOf(w.A.id, w.T2.id))[0]);
   const r2 = await as(w.T2)(`/api/dash/${w.A.id}/layouts/${l2.id}`, POST({ widgets: [{ id: 'p1', type: 'pdf', x: 0, y: 0, w: 6, h: 6, s: { doc: id } }] }));
   assert.equal(r2.json.layout.widgets[0].s.doc, '');
   const l = await layout(w, [{ id: 'p1', type: 'pdf', x: 0, y: 0, w: 6, h: 6, s: { doc: id, title: 'Lesson plan' }, pin: true }]);
@@ -167,7 +170,7 @@ test('PDF: the class teacher uploads; only they can fetch it (not a co-teacher, 
 });
 
 test('PDF: PDF files only, at most 10 MB; the newest 12 per teacher per class are kept; account deletion takes the files', async () => {
-  const w = world();
+  const w = await world();
   const T = as(w.T);
   const bad = await T(`/api/dash/${w.A.id}/pdfs`, { method: 'POST', raw: Buffer.from('<html><script>alert(1)</script></html>'), type: 'text/html' });
   assert.equal(bad.status, 400); assert.equal(bad.json.error, "That file isn't a PDF.");
@@ -180,13 +183,13 @@ test('PDF: PDF files only, at most 10 MB; the newest 12 per teacher per class ar
   assert.equal(PD.PDF_MAX_BYTES, D.PDF_MAX_BYTES, 'the browser checks the same cap before it uploads');
   const ids = [];
   for (let i = 0; i < D.PDFS_KEPT + 2; i++) ids.push((await D.savePdf(w.T, w.A, samplePdf())).id);
-  const kept = q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf'", w.T.id, w.A.id).map(r => r.id);
+  const kept = (await qa.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf'", w.T.id, w.A.id)).map(r => r.id);
   assert.equal(kept.length, D.PDFS_KEPT);
   assert.ok(!fs.existsSync(onDisk(D.pdfKey(ids[0]))) && !fs.existsSync(onDisk(D.pdfKey(ids[1]))));
   assert.ok(fs.existsSync(onDisk(D.pdfKey(ids.at(-1)))));
-  D.forgetUser(w.T.id);
+  await D.forgetUser(w.T.id);
   assert.ok(ids.every(id => !fs.existsSync(onDisk(D.pdfKey(id)))));
-  assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", w.T.id).n, 0);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", w.T.id)).n, 0);
 });
 
 test('PDF widget helpers: a page fits inside the widget; paging stays between the first and last page', () => {
@@ -257,7 +260,7 @@ test('sticker search: the index is read once; whole-phrase, case- and accent-bli
 
 // ---------------------------------------------------------------- stickers saved with the layout
 test('stickers save with the layout: each its own entry, not counted in the 24 widgets, at most MAX_STICKERS, unknown stickers dropped', async () => {
-  const w = world();
+  const w = await world();
   const grid = Array.from({ length: D.MAX_WIDGETS }, (_, i) => ({ id: `n${i}`, type: 'note', x: (i % 4) * 3, y: Math.floor(i / 4) * 3, w: 3, h: 3, s: { body: `${i}` } }));
   const st = (id, k, s = {}) => ({ id, type: 'stickers', s: { k, x: 3.5, y: 2.25, size: 200, r: 0, back: false, ...s } });
   const l = await layout(w, [...grid, st('s1', 'ill-praise-words-1', { size: 360, r: 30 }), st('s2', 'gr-it_buongiorno_mint_bubble', { x: 99, y: -4, size: 9000, r: 400, back: true }),
@@ -268,12 +271,12 @@ test('stickers save with the layout: each its own entry, not counted in the 24 w
     { id: 's2', type: 'stickers', s: { k: 'gr-it_buongiorno_mint_bubble', x: 12, y: 0, size: 600, r: 359, back: true } },
     { id: 's3', type: 'stickers', s: { k: 'ill-oomba-4', x: 7.12, y: 2.25, size: 60, r: 0, back: false } }]);
   // Read back as stored, on the teacher's page too; never on a student screen.
-  assert.deepEqual(D.getLayout(l.id).widgets.filter(x => x.type === 'stickers').map(x => x.id), ['s1', 's2', 's3']);
+  assert.deepEqual((await D.getLayout(l.id)).widgets.filter(x => x.type === 'stickers').map(x => x.id), ['s1', 's2', 's3']);
   const page = await as(w.T)(`/class/${w.A.id}/dashboard`);
   assert.match(page.text, /"k":"ill-praise-words-1"/);
   assert.doesNotMatch((await as(w.a1)(`/class/${w.A.id}/dashboard`)).text, /ill-praise-words-1/);
   assert.equal((await as(w.a1)(`/api/dash/${w.A.id}/me`, POST({ widgets: [st('m1', 'ill-oomba-1')] }))).status, 200);
-  assert.deepEqual(D.studentState(w.A.id, w.a1.id).widgets, [], 'a student cannot add stickers');
+  assert.deepEqual((await D.studentState(w.A.id, w.a1.id)).widgets, [], 'a student cannot add stickers');
   // At most MAX_STICKERS.
   const many = Array.from({ length: D.MAX_STICKERS + 5 }, (_, i) => st(`m${i}`, 'ill-oomba-1'));
   const l2 = await layout(w, many);
@@ -286,10 +289,10 @@ test('stickers save with the layout: each its own entry, not counted in the 24 w
 
 test('PDF: deleting the school deletes its PDF files', async () => {
   const SD = await import('../../server/services/school-delete.js');
-  const w = world();
+  const w = await world();
   const { id } = await D.savePdf(w.T, w.A, samplePdf());
   assert.ok(fs.existsSync(onDisk(D.pdfKey(id))));
-  assert.equal(SD.deleteSchool(boss, w.oak.id).ok, true);
+  assert.equal((await SD.deleteSchool(boss, w.oak.id)).ok, true);
   assert.ok(!fs.existsSync(onDisk(D.pdfKey(id))));
-  assert.equal(D.getPicture(id), null);
+  assert.equal(await D.getPicture(id), null);
 });

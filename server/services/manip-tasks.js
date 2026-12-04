@@ -13,13 +13,15 @@
 //   - live boards for Homeroom's watching desks (memory only, as the live room's cursors): a student doing an assigned
 //     set inside the desk's player sends their board and the problem now and then; the teacher's board draws it with the
 //     tool's own code (services/homeroom-tools.js boardsOf).
-import { q, now, audit, tx } from '../db.js';
+import { now, audit, qa, txa } from '../db.js';
 import * as S from './schools.js';
 import * as L from './lessons.js';
 import * as M from './manipulatives.js';
 import { TASKS, taskOf, isPractice, variation, variations, check, idOf } from '../../public/js/manip-tasks.js';
 import { hash32, SEED_MAX } from '../../public/js/manip-task-kit.js';
 import { toolOf } from '../../public/js/manip-data.js';
+
+import { filterAsync } from '../db/each.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = (code, x = {}) => ({ ok: false, code, ...x });
@@ -32,9 +34,12 @@ const WORK_MAX = 200000;
 /** Practice tasks for this tool slug, with ids (the page lists them). */
 export const practiceOf = slug => (TASKS[slug] || []).filter(isPractice).map(t => ({ id: idOf(slug, t), key: t.key, title: t.title }));
 /** May this teacher assign Manipulatives tasks to this class? Its teacher who may use Manipulatives. */
-export const canAssignTo = (u, c) => !!c && !c.archived_at && M.canHost(u) && S.teaches(u, c.id) && S.canManageClass(u, c);
+export const canAssignTo = async (u, c) => !!c && !c.archived_at && (await M.canHost(u)) && (await S.teaches(u, c.id)) && (await S.canManageClass(u, c));
 /** Classes a teacher can assign tasks to. */
-export const assignClasses = u => (M.canHost(u) ? S.classesOf(u.id, 'teacher').filter(c => !c.archived_at && S.canManageClass(u, c)) : []);
+export const assignClasses = async u => ((await M.canHost(u)) ? await filterAsync(
+  await S.classesOf(u.id, 'teacher'),
+  async c => !c.archived_at && (await S.canManageClass(u, c))
+) : []);
 
 // ---------------------------------------------------------------- the work a page sends
 /** { board, box, choice } as checked: a board object (at most WORK_MAX as JSON), a short typed answer, a choice index. */
@@ -48,31 +53,31 @@ export function cleanWork(raw) {
 }
 
 // ---------------------------------------------------------------- solo practice
-const rowOf = (uid, task) => q.get('SELECT * FROM manip_practice WHERE user_id=? AND task=?', uid, task) || null;
+const rowOf = async (uid, task) => (await qa.get('SELECT * FROM manip_practice WHERE user_id=? AND task=?', uid, task)) || null;
 /** Everything this person has practiced: { taskId: { solved, tries, streak, best } }. */
-export function progressOf(u) {
+export async function progressOf(u) {
   if (!u) return {};
-  return Object.fromEntries(q.all('SELECT task, solved, tries, streak, best FROM manip_practice WHERE user_id=?', u.id).map(r => [r.task, { solved: r.solved, tries: r.tries, streak: r.streak, best: r.best }]));
+  return Object.fromEntries((await qa.all('SELECT task, solved, tries, streak, best FROM manip_practice WHERE user_id=?', u.id)).map(r => [r.task, { solved: r.solved, tries: r.tries, streak: r.streak, best: r.best }]));
 }
 /**
  * A check on solo practice: { task (id), seed, work, first (the first check of this variation) }. The server makes the
  * variation again and checks it; a right first check adds one to the run ("3 right in a row"), a wrong first check ends
  * it. -> { ok, correct, partial, feedback, parts, progress: { solved, tries, streak, best } }
  */
-export function practiceCheck(u, { task, seed, work, first = false } = {}) {
+export async function practiceCheck(u, { task, seed, work, first = false } = {}) {
   const x = taskOf(task); if (!x || !isPractice(x.task)) return fail('notFound');
   const s = Math.floor(Number(seed));
   if (!Number.isInteger(s) || s < 1 || s > SEED_MAX) return fail('badRequest');
-  const v = variation(task, s), r = check(v, cleanWork(work)), t = now(), old = rowOf(u.id, task);
+  const v = variation(task, s), r = check(v, cleanWork(work)), t = now(), old = await rowOf(u.id, task);
   const streak = first ? (r.correct ? ((old && old.streak) || 0) + 1 : 0) : (old ? old.streak : 0);
   const row = { solved: ((old && old.solved) || 0) + (r.correct ? 1 : 0), tries: ((old && old.tries) || 0) + 1, streak, best: Math.max((old && old.best) || 0, streak) };
-  q.run(`INSERT INTO manip_practice(user_id, task, solved, tries, streak, best, updated_at) VALUES (?,?,?,?,?,?,?)
+  await qa.run(`INSERT INTO manip_practice(user_id, task, solved, tries, streak, best, updated_at) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(user_id, task) DO UPDATE SET solved=excluded.solved, tries=excluded.tries, streak=excluded.streak, best=excluded.best, updated_at=excluded.updated_at`,
   u.id, task, row.solved, row.tries, row.streak, row.best, t);
   return ok({ correct: r.correct, partial: r.partial, parts: r.parts, feedback: r.feedback, progress: row });
 }
 /** Account delete. */
-export const forgetUser = userId => q.run('DELETE FROM manip_practice WHERE user_id=?', userId);
+export const forgetUser = async userId => await qa.run('DELETE FROM manip_practice WHERE user_id=?', userId);
 
 // ---------------------------------------------------------------- an assigned set
 /** A step's snapshot: { tasks: [id], n } (only practice tasks that still exist), or null. */
@@ -115,38 +120,45 @@ export function cleanPick({ tasks, count } = {}) {
  * Make the lesson for a set (kind 'manip', one 'manip' step) and assign it to a class: { tasks, count, students ([] the
  * whole class), dueAt, opensAt, body (the teacher's words on the step) }. -> { ok, lesson, classLesson, step, n }
  */
-export function makeAssignment(u, c, { tasks, count, students = [], dueAt = null, opensAt = null, body = '' } = {}) {
+export async function makeAssignment(
+  u,
+  c,
+  { tasks, count, students = [], dueAt = null, opensAt = null, body = '' } = {}
+) {
   const p = cleanPick({ tasks, count }); if (!p.ok) return p;
   const first = taskOf(p.tasks[0]), title = titleOf(p.tasks);
-  try { return tx(() => {
+  try { return await txa(async () => {
     // The same practice (tasks and count) given to the class before and removed (taken back in the Hub, Remove from
     // class) comes back with its students' tries (lessons.js assignAgain) instead of a fresh lesson.
-    const back = L.assignAgain(u, c.id, { kind: 'manip', stepKind: L.MANIP_KIND, items: JSON.stringify({ v: 1, tasks: p.tasks, n: p.n }) }, { title, body, dueAt, opensAt, students });
+    const back = await L.assignAgain(u, c.id, { kind: 'manip', stepKind: L.MANIP_KIND, items: JSON.stringify({ v: 1, tasks: p.tasks, n: p.n }) }, { title, body, dueAt, opensAt, students });
     if (back && !back.ok) throw Object.assign(new Error('assign'), { r: back });
     if (back) {
-      audit(u.id, 'manip.assign', c.id, { lesson: back.classLesson.lesson_id, tasks: p.tasks, n: p.n, restored: true, ...(students.length ? { students: students.length } : {}) });
-      return ok({ lesson: L.getLesson(back.classLesson.lesson_id), classLesson: back.classLesson, step: L.getStep(back.stepId), n: p.n * p.tasks.length, title, restored: true });
+      await audit(u.id, 'manip.assign', c.id, { lesson: back.classLesson.lesson_id, tasks: p.tasks, n: p.n, restored: true, ...(students.length ? { students: students.length } : {}) });
+      return ok({ lesson: await L.getLesson(back.classLesson.lesson_id), classLesson: back.classLesson, step: await L.getStep(back.stepId), n: p.n * p.tasks.length, title, restored: true });
     }
-    const made = L.createLesson(u, c.school_id, { title, kind: 'manip', subject: 'math', grade: first.task.grade === 'K' ? 'K' : first.task.grade });
+    const made = await L.createLesson(u, c.school_id, { title, kind: 'manip', subject: 'math', grade: first.task.grade === 'K' ? 'K' : first.task.grade });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
-    const step = L.addManipStep(u, made.lesson.id, { title, items: { v: 1, tasks: p.tasks, n: p.n }, body });
+    const step = await L.addManipStep(u, made.lesson.id, { title, items: { v: 1, tasks: p.tasks, n: p.n }, body });
     if (!step.ok) throw Object.assign(new Error('step'), { r: step });
-    const a = L.assign(u, c.id, made.lesson.id, { dueAt, opensAt, students });
+    const a = await L.assign(u, c.id, made.lesson.id, { dueAt, opensAt, students });
     if (!a.ok) throw Object.assign(new Error('assign'), { r: a });
-    audit(u.id, 'manip.assign', c.id, { lesson: made.lesson.id, tasks: p.tasks, n: p.n, ...(students.length ? { students: students.length } : {}) });
-    return ok({ lesson: L.getLesson(made.lesson.id), classLesson: a.classLesson, step: step.step, n: p.n * p.tasks.length, title });
+    await audit(u.id, 'manip.assign', c.id, { lesson: made.lesson.id, tasks: p.tasks, n: p.n, ...(students.length ? { students: students.length } : {}) });
+    return ok({ lesson: await L.getLesson(made.lesson.id), classLesson: a.classLesson, step: step.step, n: p.n * p.tasks.length, title });
   }); } catch (e) { if (e && e.r) return e.r; throw e; }
 }
 const day = v => { if (v === null || v === undefined || v === '') return null; const s = String(v); return /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(`${s}T00:00:00Z`)) ? s : undefined; };
 /** Assign from the Manipulatives page (the whole class): { classId, tasks, count, opensAt, dueAt }. */
-export function assign(u, { classId, tasks, count, opensAt = null, dueAt = null, students = [] } = {}) {
-  if (!M.canHost(u)) return fail('notFound');
-  const c = S.getClass(String(classId || ''));
-  if (!canAssignTo(u, c)) return fail('noClass');
+export async function assign(
+  u,
+  { classId, tasks, count, opensAt = null, dueAt = null, students = [] } = {}
+) {
+  if (!(await M.canHost(u))) return fail('notFound');
+  const c = await S.getClass(String(classId || ''));
+  if (!(await canAssignTo(u, c))) return fail('noClass');
   const o = day(opensAt), d = day(dueAt);
   if (o === undefined || d === undefined) return fail('badDate');
   if (o && d && d < o) return fail('dueBeforeOpen');
-  return makeAssignment(u, c, { tasks, count, dueAt: d, opensAt: o, students: Array.isArray(students) ? students : [] });
+  return await makeAssignment(u, c, { tasks, count, dueAt: d, opensAt: o, students: Array.isArray(students) ? students : [] });
 }
 /** The set's lesson page link for a student (the Manipulatives page opens it). */
 export const hrefOf = (clId, stepId) => `/manipulatives#set/${encodeURIComponent(clId)}/${encodeURIComponent(stepId)}`;
@@ -163,16 +175,16 @@ export const LIVE_MS = 20 * 60e3;
 let liveV = 0;
 export const _resetLive = () => live.clear();
 /** A student's board on an assigned set, from the page: only their own open assignment, small, memory only. */
-export function putLive(u, clId, { state, space, i, n, prompt, box } = {}) {
-  const cl = L.getClassLesson(String(clId || '')); if (!cl || !u) return fail('notFound');
-  const c = S.getClass(cl.class_id), m = c && S.classMember(c.id, u.id);
-  if (!m || m.role !== 'student' || !L.assignedTo(cl.id, u.id) || !L.isOpen(cl)) return fail('notFound');
-  const step = q.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND kind=? ORDER BY position LIMIT 1', cl.lesson_id, L.MANIP_KIND); if (!step) return fail('notFound');
+export async function putLive(u, clId, { state, space, i, n, prompt, box } = {}) {
+  const cl = await L.getClassLesson(String(clId || '')); if (!cl || !u) return fail('notFound');
+  const c = await S.getClass(cl.class_id), m = c && (await S.classMember(c.id, u.id));
+  if (!m || m.role !== 'student' || !(await L.assignedTo(cl.id, u.id)) || !L.isOpen(cl)) return fail('notFound');
+  const step = await qa.get('SELECT * FROM lesson_steps WHERE lesson_id=? AND kind=? ORDER BY position LIMIT 1', cl.lesson_id, L.MANIP_KIND); if (!step) return fail('notFound');
   let json = ''; try { json = JSON.stringify(state && typeof state === 'object' ? state : {}); } catch { json = ''; }
   if (!json || json.length > WORK_MAX) return fail('tooBig');
   const qs = setFor(step, u.id), k = Math.max(0, Math.min(qs.length - 1, Math.floor(Number(i)) || 0)), x = qs[k] && taskOf(qs[k].id);
   if (!x) return fail('notFound');
-  const v = variation(qs[k].id, qs[k].seed), lesson = L.getLesson(cl.lesson_id);
+  const v = variation(qs[k].id, qs[k].seed), lesson = await L.getLesson(cl.lesson_id);
   const sp = space && typeof space === 'object' ? { w: Math.max(50, Math.min(4000, Math.round(+space.w) || 600)), h: Math.max(50, Math.min(2400, Math.round(+space.h) || 400)) } : { w: 600, h: 400 };
   let r = live.get(c.id); if (!r) { r = new Map(); live.set(c.id, r); }
   r.set(u.id, { v: ++liveV, at: now(), on: cl.id, title: (lesson && lesson.title) || x.task.title, slug: x.slug, state: json, space: sp, i: k, n: qs.length, prompt: v.prompt, key: `${qs[k].id}:${qs[k].seed}`,
@@ -186,6 +198,6 @@ export function liveOf(classId, sids) {
   return out;
 }
 /** Is this student's set finished (its step_progress done)? A finished set's board is not shown. */
-export const setDone = (clId, userId) => !!q.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done' LIMIT 1", String(clId || ''), String(userId || ''));
+export const setDone = async (clId, userId) => !!(await qa.get("SELECT 1 FROM step_progress WHERE class_lesson_id=? AND user_id=? AND status='done' LIMIT 1", String(clId || ''), String(userId || '')));
 export const forgetLive = (classId, sid = null) => { if (!sid) live.delete(classId); else { const r = live.get(classId); if (r) r.delete(sid); } };
 S.onClassLeave(({ classId, userId = null } = {}) => { if (classId) forgetLive(classId, userId); });

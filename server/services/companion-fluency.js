@@ -41,7 +41,7 @@ const clip = (s, n) => String(s ?? '').replace(/[\u0000-\u001f‪-‮⁦-⁩]/g,
 
 /** May this account have passages written: the tool lets them in (fluencyFor) and they teach a class or run a school
  *  (the tool's "class teachers and school admins"): never an aide or co-helper alone, a sub (no account), a student. */
-export const mayWrite = u => !!u && RF.fluencyFor(u) && (S.classesOf(u.id, 'teacher').some(c => !c.archived_at) || S.schoolsOf(u.id).some(x => x.role === 'admin'));
+export const mayWrite = async u => !!u && (await RF.fluencyFor(u)) && ((await S.classesOf(u.id, 'teacher')).some(c => !c.archived_at) || (await S.schoolsOf(u.id)).some(x => x.role === 'admin'));
 
 export const TOOL = Object.freeze({
   name: 'makeFluencyPassage',
@@ -136,16 +136,16 @@ export function problemOf(text, words, names) {
 async function screen(text) {
   const s = String(text || '').trim(); if (!s) return { ok: true };
   if (!chatTextOk(s)) return { ok: false };
-  try { return hooks.screen ? await hooks.screen(s) : await screenInput(s, { model: !!config.anthropicKey && aiBudget.ok() }); } catch { return { ok: true }; }
+  try { return hooks.screen ? await hooks.screen(s) : await screenInput(s, { model: !!config.anthropicKey && (await aiBudget.ok()) }); } catch { return { ok: true }; }
 }
-const client0 = () => (hooks.create ? (aiBudget.ok() ? { messages: { create: hooks.create } } : null) : config.anthropicKey && aiBudget.ok() ? anthropic() : null);
+const client0 = async () => (hooks.create ? ((await aiBudget.ok()) ? { messages: { create: hooks.create } } : null) : config.anthropicKey && (await aiBudget.ok()) ? await anthropic() : null);
 async function writeOnce(prompt) {
-  const client = client0(); if (!client) return { why: 'resting' };
+  const client = await client0(); if (!client) return { why: 'resting' };
   const t0 = Date.now();
   try {
     const res = await callAi(client, { model: config.builderModel, max_tokens: 1500, system: WRITE_SYSTEM,
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } }, messages: [{ role: 'user', content: prompt }] }, { timeoutMs: 60e3 });
-    aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+    await aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = (res.content || []).find(c => c.type === 'text');
     const d = JSON.parse(block ? block.text : '{}');
     return { title: String(d.title || ''), text: String(d.text || '') };
@@ -166,14 +166,14 @@ export function cleanTopic(topic, names) {
  * plan: { title, text, words, levels, scale, level, target: { scale, level, grade }, off, tries }.
  */
 export async function writePassage(u, input = {}, { names = null } = {}) {
-  if (!mayWrite(u)) return { ok: false, why: 'notAllowed' };
-  const scale = RF.scaleOf(u);
+  if (!(await mayWrite(u))) return { ok: false, why: 'notAllowed' };
+  const scale = await RF.scaleOf(u);
   const target = targetOf(input, scale);
   if (!target) return { ok: false, why: 'target' };
-  const list = names || studentNames(u);
+  const list = names || (await studentNames(u));
   const topic = cleanTopic(input.topic, list);
   if (!(await screen(topic)).ok) return { ok: false, why: 'unsafe' };
-  if (q0(u) >= RF.LIMITS.passages) return { ok: false, why: 'tooMany' };
+  if ((await q0(u)) >= RF.LIMITS.passages) return { ok: false, why: 'tooMany' };
   if (!allow(`fluency-write:${u.id}`, WRITES_PER_DAY, 86400e3)) return { ok: false, why: 'limit' };
   const words = wordsFor(target.grade, input.words), genre = ['fiction', 'nonfiction'].includes(input.genre) ? input.genre : '';
   let best = null, advice = '', tries = 0, lastWhy = 'failed';
@@ -200,13 +200,13 @@ export async function writePassage(u, input = {}, { names = null } = {}) {
   if (!best) return { ok: false, why: lastWhy === 'resting' ? 'resting' : 'failed' };
   return { ok: true, plan: { title: best.title || best.text.split(/\s+/).slice(0, 5).join(' ').replace(/[.,!?;:]+$/, ''), text: best.text, words: best.words, levels: best.levels, scale, level: best.levels[scale], target, off: best.apart > 1, tries } };
 }
-const q0 = u => RF.passagesOf(u).length;
+const q0 = async u => (await RF.passagesOf(u)).length;
 
 /** Save a written passage as the teacher's own, and the chat card's facts. -> made | null */
-export function savePlan(u, plan, t) {
-  const r = RF.addOombaPassage(u, { title: plan.title, text: plan.text, levels: plan.levels });
+export async function savePlan(u, plan, t) {
+  const r = await RF.addOombaPassage(u, { title: plan.title, text: plan.text, levels: plan.levels });
   if (!r.ok) return null;
-  const p = r.passage, scale = RF.scaleOf(u), level = p.levels ? p.levels[scale] : '';
+  const p = r.passage, scale = await RF.scaleOf(u), level = p.levels ? p.levels[scale] : '';
   const href = `/teach/reading-fluency?passage=${encodeURIComponent(p.id)}`;
   // the card's words in the teacher's language, made now (the page's own strings: the word count, "Passage level
   // (scale): level (an estimate)")

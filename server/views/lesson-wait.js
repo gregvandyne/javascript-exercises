@@ -5,8 +5,8 @@ import { html } from './html.js';
 import { ico } from './icon.js';
 import { page } from './layout.js';
 
-export function lessonWaitPage(req, res, w) {
-  page(req, res, {
+export async function lessonWaitPage(req, res, w) {
+  await page(req, res, {
     title: w.title, active: 'classes',
     body: html`<section class="panel lesson-wait" aria-labelledby="lw-h"><p class="lesson-wait-ico" aria-hidden="true">${ico('🔒', { size: 44 })}</p>
       <h1 id="lw-h">${w.title}</h1><p class="lead">${w.text}</p>

@@ -28,10 +28,10 @@ import { SUBJECTS as BANK_SUBJECTS, LEVELS as BANK_LEVELS, COUNTS as BANK_COUNTS
 
 /** A built-in mode whose official game is hidden (ARCADE off, services/game-focus.js: Quest Race) is offered only to a
  *  host whose class has that game assigned, and to the platform admin. */
-export const modeOpen = (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return focus.mayOpenHidden(u, games.getGameBySlug(slug)); };
+export const modeOpen = async (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return await focus.mayOpenHidden(u, await games.getGameBySlug(slug)); };
 /** Is a built-in mode on the live landing's list of modes for this host? As modeOpen, but a hidden one only for a host
  *  whose class has its game assigned (game-focus.js mayListHidden), never for being the platform admin. */
-export const modeListed = (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return focus.mayListHidden(u, games.getGameBySlug(slug)); };
+export const modeListed = async (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return await focus.mayListHidden(u, await games.getGameBySlug(slug)); };
 
 /** The question bank part of the landing form -> a bank starter id (server/live/bank/index.js parseBankId). A board
  *  (Brain Board) takes the ticked subjects, anything else one subject (or mixed) and a number of questions. */
@@ -112,38 +112,38 @@ const OWN_USED = { atlas: ['points', 'voices'], wyr: ['voices'], tug: [], doodle
 
 /** A built-in mode the chat offers: never a hidden one (the chat never offers a hidden game, even to an admin), and
  *  Tug of Math only while teams are on. -> a pick or null */
-function modePick(m) {
+async function modePick(m) {
   const slug = A.MODES[m];
   if (!slug || focus.slugHidden(slug) || (m === 'tug' && !LS.teamsOn())) return null;
-  const g = games.getGameBySlug(slug);
+  const g = await games.getGameBySlug(slug);
   if (!g || !g.published_version_id) return null;
   return { v: `mode:${m}`, mode: m, quiz: !A.GAME_MODES.has(m), own: A.OWN_QUESTIONS.has(m) || A.GAME_MODES.has(m), teams: m !== 'tug' && m !== 'doodle', cap: A.capacityFor({ mode: m }).max };
 }
 /** An activity the teacher named (a search card's Host live): its built-in mode, or the activity itself when it can be
  *  played live and hosted for this class (the form's "ready" rule and A.hostable). -> a pick or null */
-function gamePick(u, c, id) {
-  const g = id ? games.getGame(String(id)) : null;
+async function gamePick(u, c, id) {
+  const g = id ? await games.getGame(String(id)) : null;
   if (!g || g.status === 'deleted') return null;
   const mode = Object.keys(A.MODES).find(k => A.MODES[k] === g.slug);
-  if (mode) return modePick(mode);
-  if (A.NOT_FOR_CLASS.has(g.slug) || !C.gameReady(g) || focus.gameHidden(g)) return null;
-  const h = A.hostable(u, g, 'class', { classId: c ? c.id : null });
+  if (mode) return await modePick(mode);
+  if (A.NOT_FOR_CLASS.has(g.slug) || !(await C.gameReady(g)) || focus.gameHidden(g)) return null;
+  const h = await A.hostable(u, g, 'class', { classId: c ? c.id : null });
   if (!h.ok) return null;
-  const chk = C.liveCheck(h.versionId);
+  const chk = await C.liveCheck(h.versionId);
   return { v: `game:${g.id}`, gameId: g.id, title: g.title, icon: g.icon || '🎮', quiz: !!chk.quiz, own: false, teams: true, cap: A.capacityFor({ slug: g.slug, declared: chk.maxPlayers }).max };
 }
 /** The picks the chat offers: the named activity alone, or every built-in live activity on offer. */
-export function chatPicks(u, c, gameId = null) {
-  if (gameId) { const p = gamePick(u, c, gameId); return p ? [p] : []; }
-  return CHAT_MODES.map(modePick).filter(Boolean);
+export async function chatPicks(u, c, gameId = null) {
+  if (gameId) { const p = await gamePick(u, c, gameId); return p ? [p] : []; }
+  return (await Promise.all(CHAT_MODES.map(modePick))).filter(Boolean);
 }
 /** The teacher's question sets that are ready to play (theirs, then the school's): at most 8, newest first. */
-export function readySets(u) {
-  const l = SETS.listFor(u);
+export async function readySets(u) {
+  const l = await SETS.listFor(u);
   return [...l.mine, ...l.school].filter(s => s.ready).slice(0, 8);
 }
 /** The most players for a pick in a class room (the form's ceiling: A.maxPlayersFor with the activity's capacity). */
-export const capOf = (u, pick) => A.maxPlayersFor(u, 'class', null, { max: pick.cap });
+export const capOf = async (u, pick) => await A.maxPlayersFor(u, 'class', null, { max: pick.cap });
 /** Most players' chips for a cap. */
 export const playerChips = cap => [...CHAT_PLAYERS.filter(n => n < cap), cap];
 /** The class's grade as Tug of Math's (1-8), or 3 (the form's default). */
@@ -153,8 +153,8 @@ export const teamsFor = pick => LS.teamsOn() && !!pick && pick.teams;
 
 /** The settings the form sends for a class room (views/live.js landingBody values: its defaults, then the teacher's
  *  remembered ones; Voices only while read-aloud is on). */
-export function formSettings(u) {
-  const v = { secs: 0, count: 0, shuffleQ: false, shuffleA: true, points: 'speed', late: true, names: 'names', sound: true, emotes: true, ...(((ST.loadPrefs(u.id) || {}).settings) || {}) };
+export async function formSettings(u) {
+  const v = { secs: 0, count: 0, shuffleQ: false, shuffleA: true, points: 'speed', late: true, names: 'names', sound: true, emotes: true, ...((((await ST.loadPrefs(u.id)) || {}).settings) || {}) };
   const out = {};
   for (const k of Object.keys(ST.KEYS)) if (v[k] !== undefined) out[k] = typeof v[k] === 'boolean' ? (v[k] ? '1' : '0') : v[k];
   if (ttsEnabled()) out.voices = v.voices || 'ai'; else delete out.voices;
@@ -165,7 +165,7 @@ export function formSettings(u) {
  * key is the card's default, d.pick) read into the form's own fields, each one checked against the menu now.
  * d: the card's data { classId, classes, gameId, pick: defaults }. -> { ok, c, pick, body, share } | { ok: false, code }
  */
-export function chatBody(u, d, value) {
+export async function chatBody(u, d, value) {
   let tap = {};
   if (value) { try { tap = JSON.parse(String(value).slice(0, 2000)); } catch { return { ok: false, code: 'liveSetup' }; } }
   if (!tap || typeof tap !== 'object' || Array.isArray(tap)) return { ok: false, code: 'liveSetup' };
@@ -175,16 +175,16 @@ export function chatBody(u, d, value) {
   // The class: the card's, or one of the classes it offered (still one this teacher teaches).
   const classId = d.classId || String(val('classId') || '');
   if (!classId || (!d.classId && !(d.classes || []).includes(classId)) || (d.classId && has('classId') && String(tap.classId) !== d.classId)) return { ok: false, code: 'liveSetup' };
-  const c = S.getClass(classId);
-  if (!c || c.archived_at || !S.teaches(u, c.id)) return { ok: false, code: 'notFound' };
-  const picks = chatPicks(u, c, d.gameId || null);
+  const c = await S.getClass(classId);
+  if (!c || c.archived_at || !(await S.teaches(u, c.id))) return { ok: false, code: 'notFound' };
+  const picks = await chatPicks(u, c, d.gameId || null);
   const pick = picks.find(p => p.v === String(val('pick') || ''));
   if (!pick) return { ok: false, code: 'liveSetup' };
   const body = { pick: pick.v, audience: 'class', classId: c.id };
   // Questions: only for an activity that asks a set (the form's question step); the others make their own.
   if (pick.quiz && !pick.own) {
     const set = String(val('set') || 'bank');
-    if (set !== 'bank' && !(set.startsWith('set:') && readySets(u).some(s => `set:${s.id}` === set))) return { ok: false, code: 'liveSetup' };
+    if (set !== 'bank' && !(set.startsWith('set:') && (await readySets(u)).some(s => `set:${s.id}` === set))) return { ok: false, code: 'liveSetup' };
     body.set = set;
     if (set === 'bank') {
       const subject = String(val('subject') || 'mixed'), level = String(val('level') || ''), count = Number(val('count') || 10);
@@ -196,7 +196,7 @@ export function chatBody(u, d, value) {
   }
   if (pick.mode === 'tug') body.tugGrade = tugGrade(c);
   // Most players: 2 to the activity's cap (the form's field; the server clamps it too, but the chat refuses instead).
-  const cap = capOf(u, pick), max = has('max') ? Number(tap.max) : Math.min(cap, Number(def.max) || cap);
+  const cap = await capOf(u, pick), max = has('max') ? Number(tap.max) : Math.min(cap, Number(def.max) || cap);
   if (!Number.isInteger(max) || max < 2 || max > cap) return { ok: false, code: 'liveSetup' };
   body.maxPlayers = max;
   // Teams: off, or 2 to 4 with how they score (avg or sum), only where the form shows the teams row.
@@ -206,7 +206,7 @@ export function chatBody(u, d, value) {
   if (!['avg', 'sum'].includes(scoring)) return { ok: false, code: 'liveSetup' };
   if (n) Object.assign(body, { teams: n, scoring });
   // The game settings the teacher keeps (the form shows them filled in from live_prefs and sends what the pick uses).
-  const st = formSettings(u);
+  const st = await formSettings(u);
   const used = pick.own ? OWN_USED[pick.mode] || [] : null;
   for (const k of Object.keys(st)) if (!(used && ST.QUIZ_ONLY.includes(k) && !used.includes(k))) body[k] = st[k];
   const share = has('share') ? tap.share === true || tap.share === 1 || tap.share === '1' : !!def.share;

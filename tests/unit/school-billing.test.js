@@ -15,7 +15,7 @@ process.env.STRIPE_API_BASE = fake.url;
 process.env.BILLING_PUBLIC = '1';
 const { config, parseStripe } = await import('../../server/config.js');
 const { createApp } = await import('../../server/app.js');
-const { q, uid, today, tx } = await import('../../server/db.js');
+const { uid, today, qa, txa } = await import('../../server/db.js');
 const auth = await import('../../server/auth.js');
 const F = await import('../../server/services/family.js');
 const B = await import('../../server/services/billing.js');
@@ -43,8 +43,8 @@ const defaults = { stripeApiKey: 'rk_test_fake', stripeWebhookSecret: SECRET, st
 test.beforeEach(() => { Object.assign(config, defaults); resetLimits(); fake.violations.length = 0; });
 
 // ---------------------------------------------------------------- helpers
-function signIn(u) {
-  let c = ''; const sid = auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id);
+async function signIn(u) {
+  let c = ''; const sid = await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id);
   return { cookie: c, sid, user: u };
 }
 async function call(who, path, { method = 'GET', body } = {}) {
@@ -54,23 +54,25 @@ async function call(who, path, { method = 'GET', body } = {}) {
   return { status: r.status, text, json, location: r.headers.get('location') };
 }
 let n = 0;
-const boss = auth.createUser({ username: `SBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
-const kid = () => auth.createUser({ username: `Skid${++n}${uid(4)}`, password: 'rainbow-77' });
+const boss = await auth.createUser({ username: `SBoss${uid(4)}`, password: 'boss-password-12', role: 'admin' });
+const kid = async () => await auth.createUser({ username: `Skid${++n}${uid(4)}`, password: 'rainbow-77' });
 /** A school with a school admin (a billing tester, password typed again), a teacher and `students` students. */
-function school({ students = 3, tester = true, fresh = true } = {}) {
-  const s = SC.createSchool(boss, { name: `Sch ${++n} ${uid(4)}` }).school;
-  const admin = SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' }).user;
-  auth.setPassword(admin.id, PW);
-  if (tester) q.run('UPDATE users SET billing_tester=1 WHERE id=?', admin.id);
-  const teacher = SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' }).user;
-  const kids = Array.from({ length: students }, (_, i) => SC.createSchoolAccount(admin, s.id, { rosterName: `Stu ${i}` }).user);
-  const who = signIn(auth.getUser(admin.id));
-  if (fresh) C.markReauth(who.sid);
-  return { s: SC.getSchool(s.id), admin: auth.getUser(admin.id), teacher, kids, who };
+async function school({ students = 3, tester = true, fresh = true } = {}) {
+  const s = (await SC.createSchool(boss, { name: `Sch ${++n} ${uid(4)}` })).school;
+  const admin = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Ms Admin', role: 'admin' })).user;
+  await auth.setPassword(admin.id, PW);
+  if (tester) await qa.run('UPDATE users SET billing_tester=1 WHERE id=?', admin.id);
+  const teacher = (await SC.createSchoolAccount(boss, s.id, { rosterName: 'Mr Teach', role: 'teacher' })).user;
+  const kids = await Promise.all(
+    Array.from({ length: students }, async (_, i) => (await SC.createSchoolAccount(admin, s.id, { rosterName: `Stu ${i}` })).user)
+  );
+  const who = await signIn(await auth.getUser(admin.id));
+  if (fresh) await C.markReauth(who.sid);
+  return { s: await SC.getSchool(s.id), admin: await auth.getUser(admin.id), teacher, kids, who };
 }
 const lastPost = path => fake.requests.filter(r => r.method === 'POST' && r.path === path).at(-1);
-const audits = (action, target) => q.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
-const subRow = id => q.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
+const audits = async (action, target) => await qa.all('SELECT * FROM audit_log WHERE action=? AND target=?', action, target);
+const subRow = async id => await qa.get('SELECT * FROM billing_subscriptions WHERE stripe_subscription_id=?', id);
 async function pay(url) {
   const r = await fetch(url, { redirect: 'manual' });
   assert.equal(r.status, 302, await r.text());
@@ -80,21 +82,21 @@ async function pay(url) {
  *  students. New schools can't buy it any more (they buy teacher seats), so it is made at the fake Stripe the way an
  *  existing subscription is, then synced like any webhook would. */
 async function cardSchool(opts = {}) {
-  const x = school(opts);
+  const x = await school(opts);
   const customer = await C.ownerCustomer('school', x.s.id);
   const sub = fake.subscription({ customer, lookupKey: 'oomba_school_seat_yearly', quantity: opts.seats || 25, metadata: { owner_kind: 'school', owner_id: x.s.id } });
   await B.syncSubscription(sub.id);
-  const plan = B.ownerPlan('school', x.s.id);
+  const plan = await B.ownerPlan('school', x.s.id);
   assert.equal(plan.entitled, true);
   return { ...x, subId: plan.subscription.stripe_subscription_id };
 }
 /** One Builder message charged like agent.js does. -> the charge or false */
-function build(user, { pro = false, refund = false } = {}) {
-  return tx(() => {
-    const c = usage.takeTurn(user, today(), { pro });
+async function build(user, { pro = false, refund = false } = {}) {
+  return await txa(async () => {
+    const c = await usage.takeTurn(user, today(), { pro });
     if (!c) return false;
-    const row = turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
-    if (refund) turns.refund(row.id);
+    const row = await turns.create({ gameId: uid(10), userId: user.id, status: 'done', chargedDay: today(), chargedTo: c.source, weight: c.weight });
+    if (refund) await turns.refund(row.id);
     return c;
   });
 }
@@ -104,7 +106,7 @@ const requestBody = (over = {}) => ({ seats: 30, po: 'PO-7781', contactName: 'Pa
 
 // ---------------------------------------------------------------- access
 test('the Billing tab and its APIs: school admins and the platform admin only, and only while paid-plan pages are on', async () => {
-  const x = school();
+  const x = await school();
   const apis = [['POST', 'checkout'], ['POST', 'seats'], ['POST', 'portal'], ['POST', 'invoice-request'], ['POST', 'invoice-request/cancel'], ['GET', 'status']];
   // The school admin sees the tab.
   let r = await tab(x.who, x.s);
@@ -112,15 +114,15 @@ test('the Billing tab and its APIs: school admins and the platform admin only, a
   assert.match(r.text, /href="\/school\/[^"]+\?tab=billing"/);
   assert.match(r.text, /No school plan/);
   // The platform admin too.
-  assert.match((await tab(signIn(boss), x.s)).text, /tab=billing/);
+  assert.match((await tab(await signIn(boss), x.s)).text, /tab=billing/);
   // Teachers, students, kids, grown-ups, guests and the signed-out: no tab, and 404 on every billing API.
-  const g = auth.createUser({ username: `SGrown${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' });
-  for (const u of [x.teacher, x.kids[0], kid(), g, auth.createGuest(), null]) {
-    const who = u ? signIn(u) : null;
+  const g = await auth.createUser({ username: `SGrown${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' });
+  for (const u of [x.teacher, x.kids[0], await kid(), g, await auth.createGuest(), null]) {
+    const who = u ? await signIn(u) : null;
     for (const [method, p] of apis) assert.equal((await call(who, `/api/billing/school/${x.s.id}/${p}`, { method, body: method === 'POST' ? { seats: 25, password: PW } : undefined })).status, 404, `${u ? u.username : 'nobody'} ${p}`);
   }
   // An admin of another school: 404.
-  const other = school();
+  const other = await school();
   assert.equal((await call(other.who, `/api/billing/school/${x.s.id}/status`)).status, 404);
   // Paid-plan pages off (no BILLING_PUBLIC, no preview cookie) or billing off: no tab, 404s, and the daily cap can't be set.
   for (const off of [{ billingPublic: false }, { stripeApiKey: '' }]) {
@@ -135,14 +137,14 @@ test('the Billing tab and its APIs: school admins and the platform admin only, a
 });
 
 test('test mode: only billing testers (and the platform admin) may pay; paying needs the password again', async () => {
-  const x = school({ tester: false });
+  const x = await school({ tester: false });
   let r = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 25 } });
   assert.equal(r.status, 403); assert.match(r.json.error, /aren't on sale/);
   assert.match((await tab(x.who, x.s)).text, /School plans aren&#39;t on sale yet|School plans aren't on sale yet/);
   assert.doesNotMatch((await tab(x.who, x.s)).text, /data-api="\/api\/billing\/school\/[^"]+\/checkout"/);
   assert.equal(C.mayBill({ role: 'admin' }), true, 'the platform admin');
   // A tester without a fresh password: asked for it.
-  const y = school({ fresh: false });
+  const y = await school({ fresh: false });
   r = await call(y.who, `/api/billing/school/${y.s.id}/checkout`, { method: 'POST', body: { seats: 25 } });
   assert.equal(r.status, 403); assert.equal(r.json.needPassword, true);
   r = await call(y.who, `/api/billing/school/${y.s.id}/checkout`, { method: 'POST', body: { seats: 25, password: 'wrong-password-1' } });
@@ -150,16 +152,16 @@ test('test mode: only billing testers (and the platform admin) may pay; paying n
   r = await call(y.who, `/api/billing/school/${y.s.id}/checkout`, { method: 'POST', body: { seats: 25, password: PW } });
   assert.equal(r.status, 200, r.text);
   // Billing testers can now be school staff too (set on /admin), never students.
-  const admin = signIn(boss);
+  const admin = await signIn(boss);
   assert.equal((await call(admin, `/api/admin/users/${y.teacher.id}/billing-tester`, { method: 'POST', body: { on: true } })).status, 200);
-  assert.equal(auth.getUser(y.teacher.id).billing_tester, 1);
+  assert.equal((await auth.getUser(y.teacher.id)).billing_tester, 1);
   assert.equal((await call(admin, `/api/admin/users/${y.kids[0].id}/billing-tester`, { method: 'POST', body: { on: true } })).status, 404);
   assert.match((await call(admin, `/admin?tab=users&username=${x.admin.username}`)).text, /Make billing tester/);
 });
 
 // ---------------------------------------------------------------- card Checkout
 test('card Checkout: quantity = teachers, the Teacher price by lookup key, flexible billing, our ids, never payment_method_types', async () => {
-  const x = school();
+  const x = await school();
   let r = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 0 } });
   assert.equal(r.status, 400); assert.equal(r.json.field, 'seats'); assert.match(r.json.error, /from 1 to 1,000/);
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 'lots' } })).status, 400);
@@ -185,17 +187,17 @@ test('card Checkout: quantity = teachers, the Teacher price by lookup key, flexi
   // The Customer: ours, with the school's id only (no name or email from us at this point).
   const cus = fake.st.customers.get(p.customer);
   assert.deepEqual(cus.metadata, { owner_kind: 'school', owner_id: x.s.id, school_id: x.s.id });
-  assert.equal(B.ownerOfCustomer(p.customer).owner_id, x.s.id);
+  assert.equal((await B.ownerOfCustomer(p.customer)).owner_id, x.s.id);
   // STRIPE_PMC_SCHOOL and STRIPE_TAX when set; one open session (the earlier one is expired).
   config.stripePmcSchool = 'pmc_fakeschool'; config.stripeTax = true;
-  const first = q.get("SELECT session_id FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", x.s.id).session_id;
+  const first = (await qa.get("SELECT session_id FROM billing_checkouts WHERE owner_kind='school' AND owner_id=?", x.s.id)).session_id;
   r = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 25 } });
   assert.equal(r.status, 200);
   const p2 = lastPost('/v1/checkout/sessions').params;
   assert.equal(p2.payment_method_configuration, 'pmc_fakeschool');
   assert.deepEqual(p2.automatic_tax, { enabled: 'true' });
   assert.equal(fake.st.sessions.get(first).status, 'expired');
-  assert.equal(audits('billing.checkout.start', `school:${x.s.id}`).length, 2);
+  assert.equal((await audits('billing.checkout.start', `school:${x.s.id}`)).length, 2);
   // The school's free trial: 14 days, no card, cancelled by Stripe when it ends without one.
   r = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 4, trial: '1' } });
   assert.equal(r.status, 200, r.text);
@@ -211,15 +213,15 @@ test('card Checkout: quantity = teachers, the Teacher price by lookup key, flexi
 });
 
 test('paying by card for teacher seats: the webhook turns the plan on; seats are given to teachers; the return page waits, then shows it', async () => {
-  const x = school({ students: 4 });
+  const x = await school({ students: 4 });
   const r = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 2 } });
   const back = await pay(r.json.redirect);
   assert.match(back, /tab=billing&checkout=cs_test_/);
-  const plan = B.ownerPlan('school', x.s.id);
+  const plan = await B.ownerPlan('school', x.s.id);
   assert.equal(plan.entitled, true);
   const row = plan.subscription;
   assert.equal(row.plan, 'teacher'); assert.equal(row.quantity, 2); assert.equal(row.pool_quantity, 2);
-  assert.equal(SB.poolOf(x.s.id), null, 'teacher seats have no school pool: each seated teacher\'s classes have their own');
+  assert.equal(await SB.poolOf(x.s.id), null, 'teacher seats have no school pool: each seated teacher\'s classes have their own');
   // The return page and its poll.
   const sid = new URL(back).searchParams.get('checkout');
   const st = await call(x.who, `/api/billing/school/${x.s.id}/status?checkout=${sid}`);
@@ -237,46 +239,46 @@ test('paying by card for teacher seats: the webhook turns the plan on; seats are
   const give = await call(x.who, `/api/billing/school/${x.s.id}/seat-give`, { method: 'POST', body: { user: x.teacher.id } });
   assert.equal(give.status, 200, give.text);
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/seat-give`, { method: 'POST', body: { user: x.kids[0].id } })).status, 409, 'students never hold a seat');
-  assert.equal(TP.teacherPlan(x.teacher.id).via, 'seat');
-  assert.equal(usage.allowanceFor(x.teacher).source, `teacher:${x.teacher.id}`);
+  assert.equal((await TP.teacherPlan(x.teacher.id)).via, 'seat');
+  assert.equal((await usage.allowanceFor(x.teacher)).source, `teacher:${x.teacher.id}`);
   assert.match((await tab(x.who, x.s)).text, /1 of 2 seats given/);
   // The other teacher, a third seat beyond the paid two: refused.
-  const t2 = SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Ms Two', role: 'teacher' }).user;
-  const t3 = SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Mr Three', role: 'teacher' }).user;
+  const t2 = (await SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Ms Two', role: 'teacher' })).user;
+  const t3 = (await SC.createSchoolAccount(boss, x.s.id, { rosterName: 'Mr Three', role: 'teacher' })).user;
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/seat-give`, { method: 'POST', body: { user: t2.id } })).status, 200);
   const full = await call(x.who, `/api/billing/school/${x.s.id}/seat-give`, { method: 'POST', body: { user: t3.id } });
   assert.equal(full.status, 409); assert.match(full.json.error, /Every seat is given/);
   // Taken back: the teacher is off the plan; nobody else is touched.
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/seat-take`, { method: 'POST', body: { user: x.teacher.id } })).status, 200);
-  assert.equal(TP.teacherPlan(x.teacher.id).entitled, false);
-  assert.equal(TP.teacherPlan(t2.id).entitled, true);
+  assert.equal((await TP.teacherPlan(x.teacher.id)).entitled, false);
+  assert.equal((await TP.teacherPlan(t2.id)).entitled, true);
   // Teachers can't give seats.
-  assert.equal((await call(signIn(t2), `/api/billing/school/${x.s.id}/seat-give`, { method: 'POST', body: { user: t3.id } })).status, 404);
+  assert.equal((await call(await signIn(t2), `/api/billing/school/${x.s.id}/seat-give`, { method: 'POST', body: { user: t3.id } })).status, 404);
   // A second Checkout is refused while the plan is on.
   const again = await call(x.who, `/api/billing/school/${x.s.id}/checkout`, { method: 'POST', body: { seats: 25 } });
   assert.equal(again.status, 409); assert.match(again.json.error, /already has a plan/);
   // Another school's session id is not this school's.
-  const y = school();
+  const y = await school();
   const r2 = await call(y.who, `/api/billing/school/${y.s.id}/checkout`, { method: 'POST', body: { seats: 25 } });
   const sid2 = new URL(r2.json.redirect).pathname.split('/').pop();
   assert.deepEqual((await call(x.who, `/api/billing/school/${x.s.id}/status?checkout=${sid2}`)).json, { state: 'active' });
   assert.deepEqual((await call(y.who, `/api/billing/school/${y.s.id}/status?checkout=${sid}`)).json, { state: 'not_yours' });
-  assert.equal(B.ownerPlan('school', y.s.id).entitled, false);
+  assert.equal((await B.ownerPlan('school', y.s.id)).entitled, false);
 });
 
 test('a delayed (ACH) payment: Checkout completes unpaid and grants nothing until it arrives', async () => {
-  const x = school();
+  const x = await school();
   const cus = await C.ownerCustomer('school', x.s.id);
   const sub = fake.subscription({ customer: cus, lookupKey: 'oomba_school_seat_yearly', quantity: 25, invoice: 'open' });
   const sess = fake.session({ customer: cus, subscription: sub.id, paymentStatus: 'unpaid', metadata: { owner_kind: 'school', owner_id: x.s.id }, clientReferenceId: x.s.id });
   assert.equal((await fake.emit('checkout.session.completed', sess.id)).status, 200);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, false);
-  assert.equal(SB.poolOf(x.s.id), null);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, false);
+  assert.equal(await SB.poolOf(x.s.id), null);
   assert.match((await tab(x.who, x.s)).text, /The payment is on its way/);
   fake.payInvoice(sub.latest_invoice); sess.payment_status = 'paid';
   assert.equal((await fake.emit('checkout.session.async_payment_succeeded', sess.id)).status, 200);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, true);
-  assert.equal(SB.poolOf(x.s.id).seats, 25);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, true);
+  assert.equal((await SB.poolOf(x.s.id)).seats, 25);
 });
 
 // ---------------------------------------------------------------- the school's allowance
@@ -284,77 +286,77 @@ test('students and staff of a paying school build from the pool (paid AI pool), 
   const x = await cardSchool({ students: 2 });
   const [a, b] = x.kids;
   // Daily cap: the school's setting (2 here by default) is below the free 3, so 3.
-  let al = usage.allowanceFor(a);
+  let al = await usage.allowanceFor(a);
   assert.deepEqual({ source: al.source, pool: al.pool, daily: al.daily, left: al.left, classContext: al.classContext, extraLeft: al.extraLeft, schoolId: al.schoolId },
     { source: `school:${x.s.id}`, pool: 'paid', daily: 3, left: 3, classContext: true, extraLeft: null, schoolId: x.s.id });
-  assert.deepEqual(usage.counter(a), { turnsLeft: 3, freeLeft: 3, extraLeft: null, sparkLeft: null, classContext: true });
-  for (let i = 0; i < 3; i++) assert.deepEqual(build(a), { source: `school:${x.s.id}`, pool: 'paid', weight: 1 });
-  assert.equal(build(a), false, 'the daily cap');
-  assert.equal(usage.limitMessage(a, k => k), 'builder.errors.limitClass', 'the class, no number');
-  assert.equal(SB.poolOf(x.s.id).used, 3);
+  assert.deepEqual(await usage.counter(a), { turnsLeft: 3, freeLeft: 3, extraLeft: null, sparkLeft: null, classContext: true });
+  for (let i = 0; i < 3; i++) assert.deepEqual(await build(a), { source: `school:${x.s.id}`, pool: 'paid', weight: 1 });
+  assert.equal(await build(a), false, 'the daily cap');
+  assert.equal(await usage.limitMessage(a, k => k), 'builder.errors.limitClass', 'the class, no number');
+  assert.equal((await SB.poolOf(x.s.id)).used, 3);
   // A refunded build gives its message back to the pool.
-  build(b, { refund: true });
-  assert.equal(SB.poolOf(x.s.id).used, 3);
+  await build(b, { refund: true });
+  assert.equal((await SB.poolOf(x.s.id)).used, 3);
   // Teachers use the same pool.
-  assert.equal(build(x.teacher).source, `school:${x.s.id}`);
+  assert.equal((await build(x.teacher)).source, `school:${x.s.id}`);
   // A higher setting raises the cap (never below the free ones).
   const set = await call(x.who, `/api/schools/${x.s.id}/settings`, { method: 'POST', body: { builderDailyCap: 6 } });
   assert.equal(set.status, 200, set.text);
-  assert.equal(SB.effectiveCap(SC.getSchool(x.s.id)), 6);
-  assert.equal(usage.allowanceFor(a).left, 3);
+  assert.equal(SB.effectiveCap(await SC.getSchool(x.s.id)), 6);
+  assert.equal((await usage.allowanceFor(a)).left, 3);
   for (const bad of [0, 501, 'many', 2.5]) assert.equal((await call(x.who, `/api/schools/${x.s.id}/settings`, { method: 'POST', body: { builderDailyCap: bad } })).status, 400, String(bad));
   // The pool runs out (4 per seat x 25 = 100): then the free daily messages, never a family's extras.
-  turns.create({ gameId: uid(10), userId: x.teacher.id, status: 'done', chargedDay: today(), chargedTo: `school:${x.s.id}`, weight: 96 });
-  assert.equal(SB.poolOf(x.s.id).left, 0);
-  al = usage.allowanceFor(b);
+  await turns.create({ gameId: uid(10), userId: x.teacher.id, status: 'done', chargedDay: today(), chargedTo: `school:${x.s.id}`, weight: 96 });
+  assert.equal((await SB.poolOf(x.s.id)).left, 0);
+  al = await usage.allowanceFor(b);
   assert.equal(al.source, 'free'); assert.equal(al.pool, 'free'); assert.equal(al.classContext, true);
   assert.equal(al.left, 3 - 0, 'b had one refunded message: the free ones are left');
   // A student who has their own account and is a family child: the school's pool, never the family's extras.
   const y = await cardSchool({ students: 0 });
-  const child = kid();
-  q.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", y.s.id, child.id, Date.now());
-  const fam = F.ensureFamily(auth.createUser({ username: `SPar${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' }));
-  q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now());
-  q.run(`INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)`, uid(10), 'family', fam.id, 'family', Date.now() + DAY, Date.now());
-  assert.equal(usage.familyOf(child.id), null);
-  assert.equal(usage.allowanceFor(child).source, `school:${y.s.id}`);
+  const child = await kid();
+  await qa.run("INSERT INTO school_members(school_id, user_id, role, status, joined_at) VALUES (?,?,'student','active',?)", y.s.id, child.id, Date.now());
+  const fam = await F.ensureFamily(await auth.createUser({ username: `SPar${uid(4)}`, password: 'a-long-password-1', accountType: 'grownup' }));
+  await qa.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?,?,'linked',?,?)", fam.id, child.id, Date.now(), Date.now());
+  await qa.run(`INSERT INTO billing_grants(id, owner_kind, owner_id, plan, until, created_at) VALUES (?,?,?,?,?,?)`, uid(10), 'family', fam.id, 'family', Date.now() + DAY, Date.now());
+  assert.equal(await usage.familyOf(child.id), null);
+  assert.equal((await usage.allowanceFor(child)).source, `school:${y.s.id}`);
 });
 
 test('a paying school builds while the free AI pool rests; the paid pool\'s ceiling counts the school\'s paid students', async () => {
   const x = await cardSchool({ students: 1 });
   const saved = config.aiDailyBudgetUsd;
   try {
-    assert.ok(SB.schoolsPaidMonthlyUsd() >= 25 * 10 / 12, String(SB.schoolsPaidMonthlyUsd()));
-    assert.ok(aiBudget.paidMonthly() >= 25 * 10 / 12);
+    assert.ok((await SB.schoolsPaidMonthlyUsd()) >= 25 * 10 / 12, String(await SB.schoolsPaidMonthlyUsd()));
+    assert.ok((await aiBudget.paidMonthly()) >= 25 * 10 / 12);
     config.anthropicKey = 'sk-test-not-real';
     config.aiDailyBudgetUsd = 0.01;
-    aiBudget.recordUsage('claude-sonnet-5-5', { output_tokens: 10_000 }, today(), 'free');
-    assert.equal(anthropic.resting('free'), true);
-    const al = usage.allowanceFor(x.kids[0]);
-    assert.equal(al.pool, 'paid'); assert.equal(anthropic.resting(al.pool), false);
-    assert.equal(usage.allowanceFor(kid()).pool, 'free', 'everyone else rests');
-  } finally { config.aiDailyBudgetUsd = saved; q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool'); }
+    await aiBudget.recordUsage('claude-sonnet-5-5', { output_tokens: 10_000 }, today(), 'free');
+    assert.equal(await anthropic.resting('free'), true);
+    const al = await usage.allowanceFor(x.kids[0]);
+    assert.equal(al.pool, 'paid'); assert.equal(await anthropic.resting(al.pool), false);
+    assert.equal((await usage.allowanceFor(await kid())).pool, 'free', 'everyone else rests');
+  } finally { config.aiDailyBudgetUsd = saved; await qa.run('DELETE FROM ai_spend'); await qa.run('DELETE FROM ai_spend_pool'); }
 });
 
-test('a student of a school without a plan: the free allowance, "{left} left today" with no total, the class limit message', () => {
-  const x = school({ students: 1 });
-  const al = usage.allowanceFor(x.kids[0]);
+test('a student of a school without a plan: the free allowance, "{left} left today" with no total, the class limit message', async () => {
+  const x = await school({ students: 1 });
+  const al = await usage.allowanceFor(x.kids[0]);
   assert.equal(al.source, 'free'); assert.equal(al.classContext, true);
-  assert.deepEqual(usage.counter(x.kids[0]), { turnsLeft: 3, freeLeft: 3, extraLeft: null, sparkLeft: null, classContext: true });
-  assert.equal(usage.allowanceFor(x.teacher).classContext, false, 'staff of an unpaid school: their own counter');
-  assert.equal(usage.allowanceFor(kid()).classContext, false);
-  for (let i = 0; i < 3; i++) build(x.kids[0]);
-  assert.equal(usage.limitMessage(x.kids[0], k => k), 'builder.errors.limitClass');
+  assert.deepEqual(await usage.counter(x.kids[0]), { turnsLeft: 3, freeLeft: 3, extraLeft: null, sparkLeft: null, classContext: true });
+  assert.equal((await usage.allowanceFor(x.teacher)).classContext, false, 'staff of an unpaid school: their own counter');
+  assert.equal((await usage.allowanceFor(await kid())).classContext, false);
+  for (let i = 0; i < 3; i++) await build(x.kids[0]);
+  assert.equal(await usage.limitMessage(x.kids[0], k => k), 'builder.errors.limitClass');
 });
 
-test('a grant pays a school\'s pool for a year from its date (and each anniversary)', () => {
-  const x = school({ students: 1 });
+test('a grant pays a school\'s pool for a year from its date (and each anniversary)', async () => {
+  const x = await school({ students: 1 });
   const created = Date.now() - 400 * DAY;
-  q.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES (?,?,?,?,?,?,?)', uid(10), 'school', x.s.id, 'school', 30, Date.now() + 100 * DAY, created);
-  const pool = SB.poolOf(x.s.id);
+  await qa.run('INSERT INTO billing_grants(id, owner_kind, owner_id, plan, seats, until, created_at) VALUES (?,?,?,?,?,?,?)', uid(10), 'school', x.s.id, 'school', 30, Date.now() + 100 * DAY, created);
+  const pool = await SB.poolOf(x.s.id);
   assert.equal(pool.via, 'grant'); assert.equal(pool.seats, 30); assert.equal(pool.size, 120);
   assert.equal(pool.from, created + 365 * DAY, 'the latest anniversary');
-  assert.equal(usage.allowanceFor(x.kids[0]).source, `school:${x.s.id}`);
+  assert.equal((await usage.allowanceFor(x.kids[0])).source, `school:${x.s.id}`);
 });
 
 // ---------------------------------------------------------------- seats
@@ -366,15 +368,15 @@ test('more students: billed straight away (always_invoice, pending_if_incomplete
   assert.equal(p.items[0].quantity, '30'); assert.equal(p.items[0].id, fake.st.subscriptions.get(x.subId).items.data[0].id);
   assert.equal(p.proration_behavior, 'always_invoice'); assert.equal(p.payment_behavior, 'pending_if_incomplete');
   assert.equal(p.payment_method_types, undefined);
-  let row = subRow(x.subId);
+  let row = await subRow(x.subId);
   assert.equal(row.quantity, 30); assert.equal(row.pool_quantity, 30);
-  assert.equal(SB.poolOf(x.s.id).size, 120);
-  assert.equal(JSON.parse(audits('billing.seats', `school:${x.s.id}`).at(-1).details).to, 30);
+  assert.equal((await SB.poolOf(x.s.id)).size, 120);
+  assert.equal(JSON.parse((await audits('billing.seats', `school:${x.s.id}`)).at(-1).details).to, 30);
   // A card payment that fails: the seats stay, the pool too.
   fake.failNextPayment();
   r = await call(x.who, `/api/billing/school/${x.s.id}/seats`, { method: 'POST', body: { seats: 40 } });
   assert.equal(r.status, 200); assert.match(r.json.toast, /didn't go through/);
-  row = subRow(x.subId);
+  row = await subRow(x.subId);
   assert.equal(row.quantity, 30); assert.equal(row.pool_quantity, 30);
   // The same number: nothing to do. Below the minimum: refused.
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/seats`, { method: 'POST', body: { seats: 30 } })).status, 400);
@@ -388,11 +390,11 @@ test('fewer students wait for the renewal (next_quantity); the renewal job appli
   let r = await call(x.who, `/api/billing/school/${x.s.id}/seats`, { method: 'POST', body: { seats: 26 } });
   assert.equal(r.status, 200); assert.match(r.json.toast, /Next year: 26 students/);
   assert.equal(fake.requests.slice(before).filter(q2 => q2.method === 'POST').length, 0, 'nothing at Stripe yet');
-  let row = subRow(x.subId);
+  let row = await subRow(x.subId);
   assert.equal(row.quantity, 30); assert.equal(row.next_quantity, 26); assert.equal(row.pool_quantity, 30, 'never lowered mid-period');
   // The sync keeps next_quantity.
   await B.syncSubscription(x.subId);
-  assert.equal(subRow(x.subId).next_quantity, 26);
+  assert.equal((await subRow(x.subId)).next_quantity, 26);
   // Far from the renewal: the job waits.
   assert.deepEqual(await SB.renewalJob(), { applied: 0, errors: 0 });
   // Two days before: applied with proration_behavior=none, then cleared.
@@ -401,15 +403,15 @@ test('fewer students wait for the renewal (next_quantity); the renewal job appli
   assert.deepEqual(await SB.renewalJob(), { applied: 1, errors: 0 });
   const p = lastPost(`/v1/subscriptions/${x.subId}`).params;
   assert.equal(p.items[0].quantity, '26'); assert.equal(p.proration_behavior, 'none'); assert.equal(p.payment_behavior, undefined);
-  row = subRow(x.subId);
+  row = await subRow(x.subId);
   assert.equal(row.quantity, 26); assert.equal(row.next_quantity, null); assert.equal(row.pool_quantity, 30, 'the pool stays until the period ends');
   // The renewal: a new period paid for 26.
   fake.renew(x.subId);
   await B.syncSubscription(x.subId);
-  row = subRow(x.subId);
+  row = await subRow(x.subId);
   assert.equal(row.pool_quantity, 26); assert.equal(row.pool_period_start, row.current_period_start);
-  assert.equal(SB.poolOf(x.s.id).used, 0, 'a new year, a full pool');
-  assert.equal(audits('billing.seats.renewal', `school:${x.s.id}`).length, 1);
+  assert.equal((await SB.poolOf(x.s.id)).used, 0, 'a new year, a full pool');
+  assert.equal((await audits('billing.seats.renewal', `school:${x.s.id}`)).length, 1);
 });
 
 test('the pool grows only on the invoice that covers the seats (poolFor)', () => {
@@ -448,38 +450,38 @@ test('a new period: until its invoice is paid the old pool carries over and keep
 
 test('more students for next year: the renewal job applies them with no invoice, and the pool waits for the renewal invoice', async () => {
   const x = await cardSchool({ seats: 30, students: 1 });
-  build(x.kids[0]);
+  await build(x.kids[0]);
   let r = await call(x.who, `/api/billing/school/${x.s.id}/seats`, { method: 'POST', body: { seats: 40, when: 'renewal' } });
   assert.equal(r.status, 200, r.text);
   fake.update(x.subId, { periodEnd: Date.now() + DAY });
   await B.syncSubscription(x.subId);
   assert.deepEqual(await SB.renewalJob(), { applied: 1, errors: 0 });
-  let row = subRow(x.subId);
+  let row = await subRow(x.subId);
   assert.equal(row.quantity, 40); assert.equal(row.pool_quantity, 30, 'not paid for: the pool stays');
   await B.syncSubscription(x.subId);
-  assert.equal(subRow(x.subId).pool_quantity, 30, 'a later sync changes nothing');
-  assert.equal(SB.poolOf(x.s.id).size, 30 * 4);
+  assert.equal((await subRow(x.subId)).pool_quantity, 30, 'a later sync changes nothing');
+  assert.equal((await SB.poolOf(x.s.id)).size, 30 * 4);
   // The renewal invoice for 40 is paid: the new year's pool.
   fake.renew(x.subId);
   await B.syncSubscription(x.subId);
-  row = subRow(x.subId);
+  row = await subRow(x.subId);
   assert.equal(row.pool_quantity, 40); assert.equal(row.pool_period_start, row.current_period_start);
-  assert.equal(SB.poolOf(x.s.id).used, 0);
+  assert.equal((await SB.poolOf(x.s.id)).used, 0);
   void r;
 });
 
 test('a card renewal that fails: the past-due school keeps what was left of last year\'s pool, not a fresh one', async () => {
   const x = await cardSchool({ seats: 25, students: 1 });
-  const before = subRow(x.subId).pool_period_start;
-  for (let i = 0; i < 2; i++) build(x.kids[0]);
-  assert.equal(SB.poolOf(x.s.id).used, 2);
+  const before = (await subRow(x.subId)).pool_period_start;
+  for (let i = 0; i < 2; i++) await build(x.kids[0]);
+  assert.equal((await SB.poolOf(x.s.id)).used, 2);
   fake.renew(x.subId, { paid: false });
   await B.syncSubscription(x.subId);
-  const row = subRow(x.subId);
-  assert.equal(row.status, 'past_due'); assert.equal(B.ownerPlan('school', x.s.id).entitled, true, 'in grace');
+  const row = await subRow(x.subId);
+  assert.equal(row.status, 'past_due'); assert.equal((await B.ownerPlan('school', x.s.id)).entitled, true, 'in grace');
   assert.equal(row.pool_quantity, 25); assert.equal(row.pool_period_start, before, 'the old start');
-  assert.equal(SB.poolOf(x.s.id).used, 2, 'used is not reset');
-  assert.equal(SB.poolOf(x.s.id).left, 25 * 4 - 2);
+  assert.equal((await SB.poolOf(x.s.id)).used, 2, 'used is not reset');
+  assert.equal((await SB.poolOf(x.s.id)).left, 25 * 4 - 2);
 });
 
 test('the renewal reminder: 30 days ahead, next year\'s students proposed from today\'s count', async () => {
@@ -495,13 +497,13 @@ test('the renewal reminder: 30 days ahead, next year\'s students proposed from t
   assert.match(page, /You have 28 students, 25 paid\./);
   const r = await call(x.who, `/api/billing/school/${x.s.id}/seats`, { method: 'POST', body: { seats: 28, when: 'renewal' } });
   assert.equal(r.status, 200);
-  assert.equal(subRow(x.subId).next_quantity, 28);
+  assert.equal((await subRow(x.subId)).next_quantity, 28);
   assert.match((await tab(x.who, x.s)).text, /Next year: 28 students\./);
 });
 
 // ---------------------------------------------------------------- invoices (D7)
 test('an invoice request: checked, stored, audited without the contact\'s details, one open at a time, can be withdrawn', async () => {
-  const x = school();
+  const x = await school();
   const api = `/api/billing/school/${x.s.id}/invoice-request`;
   for (const [over, field] of [[{ seats: 0 }, 'seats'], [{ contactName: '' }, 'contactName'], [{ contactEmail: 'nope' }, 'contactEmail'], [{ line1: '' }, 'line1'], [{ city: '' }, 'city'], [{ postalCode: '' }, 'postalCode'], [{ country: 'USA' }, 'country']]) {
     const r = await call(x.who, api, { method: 'POST', body: requestBody(over) });
@@ -509,10 +511,10 @@ test('an invoice request: checked, stored, audited without the contact\'s detail
   }
   let r = await call(x.who, api, { method: 'POST', body: requestBody() });
   assert.equal(r.status, 200, r.text);
-  const req = SB.openRequestOf(x.s.id);
+  const req = await SB.openRequestOf(x.s.id);
   assert.equal(req.seats, 30); assert.equal(req.po, 'PO-7781'); assert.equal(req.contact_email, 'bursar@school.example'); assert.equal(req.tax_exempt_claimed, 1);
   assert.deepEqual(JSON.parse(req.address_json), { line1: '1 School Lane', line2: '', city: 'Springfield', state: 'IL', postal_code: '62701', country: 'US' });
-  const a = audits('billing.school.request', `school:${x.s.id}`);
+  const a = await audits('billing.school.request', `school:${x.s.id}`);
   assert.equal(a.length, 1); assert.doesNotMatch(a[0].details, /bursar|Pat|Lane/);
   assert.equal((await call(x.who, api, { method: 'POST', body: requestBody() })).status, 409, 'one open request');
   const page = (await tab(x.who, x.s)).text;
@@ -520,15 +522,15 @@ test('an invoice request: checked, stored, audited without the contact\'s detail
   assert.equal(req.unit, 'teacher');
   r = await call(x.who, `${api}/cancel`, { method: 'POST', body: {} });
   assert.equal(r.status, 200);
-  assert.equal(SB.openRequestOf(x.s.id), null);
+  assert.equal(await SB.openRequestOf(x.s.id), null);
   assert.equal((await call(x.who, `${api}/cancel`, { method: 'POST', body: {} })).status, 404);
 });
 
 test('Create invoice subscription (owner): the Customer with address, contact and PO, send_invoice net 30, the plan on at once', async () => {
-  const x = school({ students: 2 });
+  const x = await school({ students: 2 });
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() });
-  const req = SB.openRequestOf(x.s.id);
-  const admin = signIn(boss);
+  const req = await SB.openRequestOf(x.s.id);
+  const admin = await signIn(boss);
   let page = await call(admin, '/admin/billing');
   assert.match(page.text, /School invoice requests/);
   assert.match(page.text, new RegExp(x.s.name));
@@ -556,12 +558,12 @@ test('Create invoice subscription (owner): the Customer with address, contact an
   assert.equal(lastPost('/v1/subscriptions').idempotencyKey, `invoice-sub-${req.id}-30`, 'the key carries the seats');
   assert.equal(fake.requests.filter(q2 => q2.method === 'POST' && q2.path === '/v1/customers').at(-1).idempotencyKey, `customer-invoice-create-${req.id}-0`, 'and the exemption box');
   // The plan is on (invoice sent, net 30); the seats are the invoiced teachers.
-  const plan = B.ownerPlan('school', x.s.id);
+  const plan = await B.ownerPlan('school', x.s.id);
   assert.equal(plan.entitled, true); assert.equal(plan.subscription.collection_method, 'send_invoice');
   assert.equal(plan.subscription.plan, 'teacher'); assert.equal(plan.subscription.pool_quantity, 30);
-  assert.equal(TP.seatState(x.s.id).seats, 30);
-  assert.equal(q.get('SELECT status FROM billing_requests WHERE id=?', req.id).status, 'done');
-  assert.equal(JSON.parse(audits('admin.billing.invoice_create', `school:${x.s.id}`)[0].details).subscription, plan.subscription.stripe_subscription_id);
+  assert.equal((await TP.seatState(x.s.id)).seats, 30);
+  assert.equal((await qa.get('SELECT status FROM billing_requests WHERE id=?', req.id)).status, 'done');
+  assert.equal(JSON.parse((await audits('admin.billing.invoice_create', `school:${x.s.id}`))[0].details).subscription, plan.subscription.stripe_subscription_id);
   // The school sees it, with the open invoice.
   const t = (await tab(x.who, x.s)).text;
   assert.match(t, /Teacher plans for 30 teachers/); assert.match(t, /Invoice for \$3,570\.00, due on/);
@@ -571,35 +573,35 @@ test('Create invoice subscription (owner): the Customer with address, contact an
   assert.match(page.text, /Mark paid by check/);
   // Again for the same school: refused (it has a plan).
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() });
-  const again = await call(admin, `/api/admin/billing/requests/${SB.openRequestOf(x.s.id).id}/invoice-subscription`, { method: 'POST', body: {} });
+  const again = await call(admin, `/api/admin/billing/requests/${(await SB.openRequestOf(x.s.id)).id}/invoice-subscription`, { method: 'POST', body: {} });
   assert.equal(again.status, 409);
-  assert.equal((await call(admin, `/api/admin/billing/requests/${SB.openRequestOf(x.s.id).id}/close`, { method: 'POST', body: {} })).status, 200);
+  assert.equal((await call(admin, `/api/admin/billing/requests/${(await SB.openRequestOf(x.s.id)).id}/close`, { method: 'POST', body: {} })).status, 200);
   assert.deepEqual(fake.violations, []);
 });
 
 test('exempt schools, STRIPE_TAX and an existing Customer: tax_exempt only when ticked, automatic_tax only with STRIPE_TAX=1', async () => {
-  const x = school();
+  const x = await school();
   const cus = await C.ownerCustomer('school', x.s.id);   // e.g. an earlier card Checkout
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody({ po: '' }) });
   config.stripeTax = true;
-  const reqId = SB.openRequestOf(x.s.id).id;
-  const r = await call(signIn(boss), `/api/admin/billing/requests/${reqId}/invoice-subscription`, { method: 'POST', body: { exempt: '1' } });
+  const reqId = (await SB.openRequestOf(x.s.id)).id;
+  const r = await call(await signIn(boss), `/api/admin/billing/requests/${reqId}/invoice-subscription`, { method: 'POST', body: { exempt: '1' } });
   assert.equal(r.status, 200, r.text);
   const upd = lastPost(`/v1/customers/${cus}`).params;
   assert.equal(upd.tax_exempt, 'exempt'); assert.equal(upd.email, 'bursar@school.example');
   assert.equal(fake.st.customers.get(cus).tax_exempt, 'exempt');
   const p = lastPost('/v1/subscriptions').params;
   assert.equal(p.customer, cus); assert.deepEqual(p.automatic_tax, { enabled: 'true' }); assert.equal(p.metadata.po, undefined);
-  assert.equal(JSON.parse(audits('admin.billing.invoice_create', `school:${x.s.id}`)[0].details).exempt, true);
+  assert.equal(JSON.parse((await audits('admin.billing.invoice_create', `school:${x.s.id}`))[0].details).exempt, true);
   assert.equal(lastPost(`/v1/customers/${cus}`).idempotencyKey, `customer-invoice-update-${reqId}-1`, 'the exemption box is in the key');
 });
 
 test('Mark paid by check: paid out of band at Stripe, synced, audited; only our schools\' open invoices', async () => {
-  const x = school();
+  const x = await school();
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() });
-  const admin = signIn(boss);
-  await call(admin, `/api/admin/billing/requests/${SB.openRequestOf(x.s.id).id}/invoice-subscription`, { method: 'POST', body: {} });
-  const row = B.ownerPlan('school', x.s.id).subscription;
+  const admin = await signIn(boss);
+  await call(admin, `/api/admin/billing/requests/${(await SB.openRequestOf(x.s.id)).id}/invoice-subscription`, { method: 'POST', body: {} });
+  const row = (await B.ownerPlan('school', x.s.id)).subscription;
   const [inv] = SB.openInvoicesOf(row);
   assert.ok(inv && inv.id.startsWith('in_'));
   assert.equal((await call(admin, '/api/admin/billing/invoices/in_notours123456/paid-by-check', { method: 'POST', body: {} })).status, 404);
@@ -609,74 +611,74 @@ test('Mark paid by check: paid out of band at Stripe, synced, audited; only our 
   const pay = lastPost(`/v1/invoices/${inv.id}/pay`);
   assert.equal(pay.params.paid_out_of_band, 'true'); assert.equal(pay.idempotencyKey, `oob-${inv.id}`);
   assert.equal(fake.st.invoices.get(inv.id).status, 'paid');
-  assert.deepEqual(SB.openInvoicesOf(subRow(row.stripe_subscription_id)), []);
-  assert.equal(audits('admin.billing.paid_out_of_band', `school:${x.s.id}`).length, 1);
+  assert.deepEqual(SB.openInvoicesOf(await subRow(row.stripe_subscription_id)), []);
+  assert.equal((await audits('admin.billing.paid_out_of_band', `school:${x.s.id}`)).length, 1);
   // Stripe's invoice.paid afterwards changes nothing more.
   assert.equal((await fake.emit('invoice.paid', inv.id)).status, 200);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, true);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, true);
 });
 
 test('an invoice school seat increase: the prorated invoice is sent at once and the pool grows (invoiced)', async () => {
-  const x = school();
+  const x = await school();
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody({ seats: 25 }) });
-  await call(signIn(boss), `/api/admin/billing/requests/${SB.openRequestOf(x.s.id).id}/invoice-subscription`, { method: 'POST', body: {} });
-  const subId = B.ownerPlan('school', x.s.id).subscription.stripe_subscription_id;
+  await call(await signIn(boss), `/api/admin/billing/requests/${(await SB.openRequestOf(x.s.id)).id}/invoice-subscription`, { method: 'POST', body: {} });
+  const subId = (await B.ownerPlan('school', x.s.id)).subscription.stripe_subscription_id;
   const r = await call(x.who, `/api/billing/school/${x.s.id}/seats`, { method: 'POST', body: { seats: 35 } });
   assert.equal(r.status, 200, r.text);
   const p = lastPost(`/v1/subscriptions/${subId}`).params;
   assert.equal(p.proration_behavior, 'always_invoice'); assert.equal(p.payment_behavior, undefined, 'only card schools wait for a payment');
-  const row = subRow(subId);
+  const row = await subRow(subId);
   assert.equal(row.pool_quantity, 35);
   assert.equal(SB.openInvoicesOf(row).length, 2, 'the first invoice and the proration invoice');
 });
 
 test('overdue invoice grace (D11): 30 days after the due date, then back to free; nothing is removed (D12)', async () => {
-  const x = school({ students: 2 });
+  const x = await school({ students: 2 });
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody({ seats: 25 }) });
-  await call(signIn(boss), `/api/admin/billing/requests/${SB.openRequestOf(x.s.id).id}/invoice-subscription`, { method: 'POST', body: {} });
-  const subId = B.ownerPlan('school', x.s.id).subscription.stripe_subscription_id;
+  await call(await signIn(boss), `/api/admin/billing/requests/${(await SB.openRequestOf(x.s.id)).id}/invoice-subscription`, { method: 'POST', body: {} });
+  const subId = (await B.ownerPlan('school', x.s.id)).subscription.stripe_subscription_id;
   // Due 10 days ago: still on, with grace to due + 30 days, flagged overdue; the tab and /admin/billing say so.
   const inv = fake.st.invoices.get(fake.st.subscriptions.get(subId).latest_invoice);
   inv.due_date = Math.floor((Date.now() - 10 * DAY) / 1000);
   assert.equal((await fake.emit('invoice.overdue', inv.id)).status, 200);
-  let row = subRow(subId);
+  let row = await subRow(subId);
   assert.equal(row.flag, 'overdue');
   assert.equal(row.grace_until, inv.due_date * 1000 + 30 * DAY);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, true);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, true);
   assert.match((await tab(x.who, x.s)).text, /An invoice is overdue\. Pay it by/);
-  assert.match((await call(signIn(boss), '/admin/billing')).text, /overdue/);
+  assert.match((await call(await signIn(boss), '/admin/billing')).text, /overdue/);
   // Due 31 days ago: the plan stops; students are back on the free allowance; members and classes stay.
   inv.due_date = Math.floor((Date.now() - 31 * DAY) / 1000);
   await B.syncSubscription(subId);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, false);
-  const al = usage.allowanceFor(x.kids[0]);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, false);
+  const al = await usage.allowanceFor(x.kids[0]);
   assert.equal(al.source, 'free'); assert.equal(al.classContext, true);
-  assert.equal(SC.members(x.s.id, 'student').length, 2);
-  assert.equal(SC.getSchool(x.s.id).archived_at, null);
+  assert.equal((await SC.members(x.s.id, 'student')).length, 2);
+  assert.equal((await SC.getSchool(x.s.id)).archived_at, null);
   // Paid at last: on again.
   fake.payInvoice(inv.id);
   await fake.emit('invoice.paid', inv.id);
-  row = subRow(subId);
+  row = await subRow(subId);
   assert.equal(row.grace_until, null); assert.equal(row.flag, null);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, true);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, true);
 });
 
 test('lapse (D12): a cancelled card plan sends everyone back to the free allowance, nothing removed', async () => {
   const x = await cardSchool({ students: 2 });
-  assert.equal(usage.allowanceFor(x.kids[0]).source, `school:${x.s.id}`);
+  assert.equal((await usage.allowanceFor(x.kids[0])).source, `school:${x.s.id}`);
   fake.update(x.subId, { status: 'canceled' });
   assert.equal((await fake.emit('customer.subscription.deleted', x.subId)).status, 200);
-  assert.equal(B.ownerPlan('school', x.s.id).entitled, false);
-  assert.equal(usage.allowanceFor(x.kids[0]).source, 'free');
-  assert.equal(usage.allowanceFor(x.teacher).source, 'free');
-  assert.equal(SC.members(x.s.id, 'student').length, 2);
+  assert.equal((await B.ownerPlan('school', x.s.id)).entitled, false);
+  assert.equal((await usage.allowanceFor(x.kids[0])).source, 'free');
+  assert.equal((await usage.allowanceFor(x.teacher)).source, 'free');
+  assert.equal((await SC.members(x.s.id, 'student')).length, 2);
   // A card past_due: 7 days of grace while Stripe retries.
   const y = await cardSchool();
   fake.update(y.subId, { status: 'past_due' });
   await fake.emit('invoice.payment_failed', fake.st.subscriptions.get(y.subId).latest_invoice);
-  const row = subRow(y.subId);
+  const row = await subRow(y.subId);
   assert.ok(row.grace_until > Date.now() + 6 * DAY && row.grace_until <= Date.now() + 7 * DAY);
-  assert.equal(B.ownerPlan('school', y.s.id).entitled, true);
+  assert.equal((await B.ownerPlan('school', y.s.id)).entitled, true);
   assert.match((await tab(y.who, y.s)).text, /The last card payment didn&#39;t go through|The last card payment didn't go through/);
 });
 
@@ -685,59 +687,59 @@ test('Manage billing: the school\'s own Customer, password again, audited; back 
   const r = await call(x.who, `/api/billing/school/${x.s.id}/portal`, { method: 'POST', body: {} });
   assert.equal(r.status, 200, r.text);
   const p = lastPost('/v1/billing_portal/sessions').params;
-  assert.equal(p.customer, B.customerOf('school', x.s.id));
+  assert.equal(p.customer, await B.customerOf('school', x.s.id));
   assert.match(p.return_url, new RegExp(`/school/${x.s.slug}\\?tab=billing$`));
-  assert.equal(audits('billing.portal.open', `school:${x.s.id}`).length, 1);
-  const y = school();
+  assert.equal((await audits('billing.portal.open', `school:${x.s.id}`)).length, 1);
+  const y = await school();
   assert.equal((await call(y.who, `/api/billing/school/${y.s.id}/portal`, { method: 'POST', body: {} })).status, 409, 'no Customer yet');
 });
 
-test('billing off is today\'s behavior: a school student has the free allowance, the usual counter and limit message, no class pool', () => {
+test('billing off is today\'s behavior: a school student has the free allowance, the usual counter and limit message, no class pool', async () => {
   config.stripeApiKey = '';
-  const x = school({ students: 1 });
-  const al = usage.allowanceFor(x.kids[0]);
+  const x = await school({ students: 1 });
+  const al = await usage.allowanceFor(x.kids[0]);
   assert.equal(al.source, 'free'); assert.equal(al.classContext, false);
-  assert.deepEqual(SB.schoolSide(x.kids[0].id), { school: null, entitled: false, student: false });
-  assert.deepEqual(usage.counter(x.kids[0]), { turnsLeft: 3, freeLeft: 3, extraLeft: null, sparkLeft: null, classContext: false });
-  for (let i = 0; i < 3; i++) build(x.kids[0]);
-  assert.deepEqual(usage.limitKey(usage.allowanceFor(x.kids[0])), ['builder.errors.limit', { count: 3 }]);
-  assert.equal(SB.poolOf(x.s.id), null);
-  assert.equal(SB.schoolsPaidMonthlyUsd(), 0);
+  assert.deepEqual(await SB.schoolSide(x.kids[0].id), { school: null, entitled: false, student: false });
+  assert.deepEqual(await usage.counter(x.kids[0]), { turnsLeft: 3, freeLeft: 3, extraLeft: null, sparkLeft: null, classContext: false });
+  for (let i = 0; i < 3; i++) await build(x.kids[0]);
+  assert.deepEqual(usage.limitKey(await usage.allowanceFor(x.kids[0])), ['builder.errors.limit', { count: 3 }]);
+  assert.equal(await SB.poolOf(x.s.id), null);
+  assert.equal(await SB.schoolsPaidMonthlyUsd(), 0);
 });
 
 test('invoice requests\' contact details, note and PO number are deleted 2 years after they are closed', async () => {
-  const x = school();
+  const x = await school();
   await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() });
-  const id = SB.openRequestOf(x.s.id).id;
-  SB.closeRequest(boss, id);
-  q.run('UPDATE billing_requests SET closed_at=? WHERE id=?', Date.now() - 2 * 366 * DAY, id);
+  const id = (await SB.openRequestOf(x.s.id)).id;
+  await SB.closeRequest(boss, id);
+  await qa.run('UPDATE billing_requests SET closed_at=? WHERE id=?', Date.now() - 2 * 366 * DAY, id);
   await SB.renewalJob();
-  const r = q.get('SELECT * FROM billing_requests WHERE id=?', id);
+  const r = await qa.get('SELECT * FROM billing_requests WHERE id=?', id);
   assert.equal(r.contact_email, null); assert.equal(r.address_json, null); assert.equal(r.contact_name, null);
   assert.equal(r.note, '', 'the free-text note too'); assert.equal(r.po, '', 'and the PO number (it is on the Stripe invoice)');
   assert.equal(r.seats, 30, 'the numbers stay');
   // A note alone is cleared too.
-  q.run("UPDATE billing_requests SET note='call 555-0100' WHERE id=?", id);
+  await qa.run("UPDATE billing_requests SET note='call 555-0100' WHERE id=?", id);
   await SB.renewalJob();
-  assert.equal(q.get('SELECT note FROM billing_requests WHERE id=?', id).note, '');
+  assert.equal((await qa.get('SELECT note FROM billing_requests WHERE id=?', id)).note, '');
 });
 
 test('invoice requests are per Stripe mode: a test-mode leftover never blocks a live request or shows as open', async () => {
-  const x = school();
+  const x = await school();
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() })).status, 200);
-  const id = SB.openRequestOf(x.s.id).id;
-  assert.equal(q.get('SELECT livemode FROM billing_requests WHERE id=?', id).livemode, 0);
-  assert.ok(SB.openRequests().some(r => r.id === id));
+  const id = (await SB.openRequestOf(x.s.id)).id;
+  assert.equal((await qa.get('SELECT livemode FROM billing_requests WHERE id=?', id)).livemode, 0);
+  assert.ok((await SB.openRequests()).some(r => r.id === id));
   // The key switches to live: the test request is not open here, and a new one can be made.
-  q.run('UPDATE billing_requests SET livemode=1 WHERE id=?', id);   // the same as switching modes, seen from the other side
-  assert.equal(SB.openRequestOf(x.s.id), null);
-  assert.ok(!SB.openRequests().some(r => r.id === id));
+  await qa.run('UPDATE billing_requests SET livemode=1 WHERE id=?', id);   // the same as switching modes, seen from the other side
+  assert.equal(await SB.openRequestOf(x.s.id), null);
+  assert.ok(!(await SB.openRequests()).some(r => r.id === id));
   assert.equal((await call(x.who, `/api/billing/school/${x.s.id}/invoice-request`, { method: 'POST', body: requestBody() })).status, 200);
-  assert.notEqual(SB.openRequestOf(x.s.id).id, id);
+  assert.notEqual((await SB.openRequestOf(x.s.id)).id, id);
 });
 
 test('the daily cap box shows the cap in force, never accepts less than the free messages, and shows only with a plan', async () => {
-  const x = school();
+  const x = await school();
   let page = (await tab(x.who, x.s)).text;
   assert.doesNotMatch(page, /id="set-builderDailyCap"/, 'no plan: no cap box');
   assert.doesNotMatch(page, /Each student and teacher can send up to/);

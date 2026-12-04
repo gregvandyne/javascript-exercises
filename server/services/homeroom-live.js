@@ -24,7 +24,7 @@
 //   4. Typing ('typing'): any input (a key, a tap, a pen stroke) in the last TYPING_MS (10 s).
 //   5. Working ('working'), or At desk ('here') when nothing is on their desk or no input came yet since they arrived.
 import * as OP from './homeroom-opened.js';
-import { q, now, audit } from '../db.js';
+import { now, audit, qa } from '../db.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -61,7 +61,7 @@ const beatsOf = classId => { let m = rooms.get(classId); if (!m) { m = new Map()
 /** For tests: forget every pulse. */
 export const _reset = () => rooms.clear();
 /** Should desks send cursors for this class (CURSORS_MAX)? */
-export const cursorsOn = classId => H.studentsOf(classId).length <= CURSORS_MAX;
+export const cursorsOn = async classId => (await H.studentsOf(classId)).length <= CURSORS_MAX;
 const frac = v => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000 : 0; };
 /** Cursor samples as sent ([[dt ms from the first, x, y]...], fractions of the desk or the pad) to [[at, x, y]] in this
  *  server's time, the last one at `at`: at most SAMPLES, within SAMPLE_SPAN, in order. */
@@ -73,10 +73,10 @@ export function cleanSamples(list, at) {
   const last = Math.max(...pts.map(p => p[0]));
   return pts.sort((a, b) => a[0] - b[0]).map(([dt, x, y]) => [at - (last - dt), x, y]);
 }
-const handoutIn = (classId, id) => !!id && !!q.get('SELECT 1 FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_lesson_id=? AND h.class_id=?', String(id), classId);
+const handoutIn = async (classId, id) => !!id && !!(await qa.get('SELECT 1 FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_lesson_id=? AND h.class_id=?', String(id), classId));
 /** A class lesson of this class on this student's desk (a handout, or a class lesson assigned to them in Classroom:
  *  services/homeroom-handouts.js deskView shows both). */
-const onDeskLesson = (classId, userId, id) => handoutIn(classId, id) || (!!id && !!q.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', String(id), classId) && L.assignedTo(String(id), userId));
+const onDeskLesson = async (classId, userId, id) => (await handoutIn(classId, id)) || (!!id && !!(await qa.get('SELECT 1 FROM class_lessons WHERE id=? AND class_id=? AND removed_at IS NULL', String(id), classId)) && (await L.assignedTo(String(id), userId)));
 /** What a student's desk has open now, by its last pulse in this live class: { where, on } or null (not here). The
  *  board's watching desks show a Manipulatives board only while it matches (services/homeroom-tools.js boardsOf). */
 export function beatOf(classId, userId, at = now()) {
@@ -89,9 +89,9 @@ export function beatOf(classId, userId, at = now()) {
  * the last input, step: how many times the game moved forward on this page, cur: cursor samples on the desk, pad:
  * samples on the (team) pad }. Only while the class is live (else nothing is kept). -> { ok, live, me, mates? }
  */
-export function pulse(u, c, body = {}, at = now()) {
-  if (!H.canUseDesk(u, c)) return fail('notFound');
-  const live = H.liveOf(c.id);
+export async function pulse(u, c, body = {}, at = now()) {
+  if (!(await H.canUseDesk(u, c))) return fail('notFound');
+  const live = await H.liveOf(c.id);
   if (!live) return ok({ live: null, me: null });
   const m = beatsOf(c.id), old = m.get(u.id) || null, b = old ? { ...old } : {};
   // the page went (closed, hidden: public/js/homeroom-pulse.js bye): what the board kept of it goes now, and the desk
@@ -102,7 +102,7 @@ export function pulse(u, c, body = {}, at = now()) {
   }
   const where = WHERE.includes(body.where) ? body.where : 'desk';
   // (a tool: a tool handout, or a Manipulatives practice set, a handout of its own, open in the player)
-  const on = body.on && (where === 'tool' ? HT.onDesk(c, u.id, body.on) || onDeskLesson(c.id, u.id, body.on) : onDeskLesson(c.id, u.id, body.on)) ? String(body.on) : '';
+  const on = body.on && (where === 'tool' ? (await HT.onDesk(c, u.id, body.on)) || (await onDeskLesson(c.id, u.id, body.on)) : await onDeskLesson(c.id, u.id, body.on)) ? String(body.on) : '';
   // the player closed or moved on (another handout, back to the desk): what the board kept of the old one goes, so look
   // never shows a board or a picture of something that is no longer open (docs/decisions.md "Homeroom: QA fixes for
   // Manipulatives in Homeroom")
@@ -126,11 +126,11 @@ export function pulse(u, c, body = {}, at = now()) {
   b.nb = where === 'desk' && body.nb === true;
   // turning a page counts as moving forward (never time alone)
   if (!fresh && bk && b.book && old && old.book && old.book.id === bk.id && b.book.page > old.book.page) b.progAt = at;
-  const row = rowOf(c.id, u.id);
+  const row = await rowOf(c.id, u.id);
   // (a student marked At home or Absent today shares no cursor: the board shows a chip instead; the board's cursor only
   // for a student who may be watched now, services/homeroom-watch.js seeOf; a team desk's pad cursor stays for teammates)
-  if (cursorsOn(c.id) && !(row && row.hidden) && live && !live.paused && !AT.statusOf(c.id, u.id, at)) {
-    const may = HW.mayWatch(c, u.id, at), cur = where === 'desk' && may ? cleanSamples(body.cur, at) : [], pad = where === 'desk' ? cleanSamples(body.pad, at) : [];
+  if ((await cursorsOn(c.id)) && !(row && row.hidden) && live && !live.paused && !(await AT.statusOf(c.id, u.id, at))) {
+    const may = await HW.mayWatch(c, u.id, at), cur = where === 'desk' && may ? cleanSamples(body.cur, at) : [], pad = where === 'desk' ? cleanSamples(body.pad, at) : [];
     if (cur.length) b.cur = cur; else if (!may) b.cur = [];
     if (pad.length) { b.pad = pad; b.padAt = at; }
     if (cur.length || pad.length) b.curAt = at;
@@ -139,7 +139,7 @@ export function pulse(u, c, body = {}, at = now()) {
   // (watching, docs/decisions.md "Homeroom: watching desks and the full catalog": whether the teacher's board shows this
   // desk now, so a game's play page sends its small picture: services/homeroom-watch.js)
   // (CLASS_SHARE: the teacher's request to show this screen to the class, or that it shows now: services/homeroom-share.js)
-  return ok({ live, me: mineOf(c, u.id, at), mates: matesOf(c, u.id, at), ...HW.askFor(c, u.id, at), ...(SH.shareOn() ? { share: SH.deskView(c, u.id, at) } : {}) });
+  return ok({ live, me: await mineOf(c, u.id, at), mates: await matesOf(c, u.id, at), ...(await HW.askFor(c, u.id, at)), ...(SH.shareOn() ? { share: await SH.deskView(c, u.id, at) } : {}) });
 }
 
 /** The status of one student from their pulse and their desk's cards (HO.boardView's desks[id]), at a time. Pure, so
@@ -165,45 +165,48 @@ export function stuckFrom(classId, userId) {
 const cardKey = c => (c ? `${c.id}:${c.done ? 1 : 0}:${c.score ?? ''}` : '');
 
 // ---------------------------------------------------------------- hands, the hall pass, desk settings (homeroom_live)
-const rowOf = (classId, userId) => q.get('SELECT * FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId) || null;
-function setRow(classId, userId, fields) {
+const rowOf = async (classId, userId) => (await qa.get('SELECT * FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId)) || null;
+async function setRow(classId, userId, fields) {
   const t = now();
-  q.run('INSERT INTO homeroom_live(class_id, user_id, updated_at) VALUES (?,?,?) ON CONFLICT(class_id, user_id) DO NOTHING', classId, userId, t);
+  await qa.run('INSERT INTO homeroom_live(class_id, user_id, updated_at) VALUES (?,?,?) ON CONFLICT(class_id, user_id) DO NOTHING', classId, userId, t);
   const cols = Object.keys(fields);
-  q.run(`UPDATE homeroom_live SET ${cols.map(k => `${k}=?`).join(', ')}, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), t, classId, userId);
+  await qa.run(`UPDATE homeroom_live SET ${cols.map(k => `${k}=?`).join(', ')}, updated_at=? WHERE class_id=? AND user_id=?`, ...cols.map(k => fields[k]), t, classId, userId);
 }
 /** How long the hall pass lasts in this class, in minutes. */
-export const passMinutes = classId => { const r = q.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', classId); return r && r.m >= PASS_MIN && r.m <= PASS_MAX ? r.m : PASS_DEFAULT; };
-const isStudent = (classId, id) => H.studentsOf(classId).some(s => s.id === id);
+export const passMinutes = async classId => { const r = await qa.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', classId); return r && r.m >= PASS_MIN && r.m <= PASS_MAX ? r.m : PASS_DEFAULT; };
+const isStudent = async (classId, id) => (await H.studentsOf(classId)).some(s => s.id === id);
 /** The class's rows, current students only. */
-function rowsOf(classId) {
-  const ids = new Set(H.studentsOf(classId).map(s => s.id));
-  return q.all('SELECT * FROM homeroom_live WHERE class_id=? ORDER BY rowid', classId).filter(r => ids.has(r.user_id));
+async function rowsOf(classId) {
+  const ids = new Set((await H.studentsOf(classId)).map(s => s.id));
+  return (await qa.all('SELECT * FROM homeroom_live WHERE class_id=? ORDER BY rowid', classId)).filter(r => ids.has(r.user_id));
 }
-const lineOf = classId => rowsOf(classId).filter(r => r.pass === 'line').sort((a, b) => (a.pass_at || 0) - (b.pass_at || 0));
+const lineOf = async classId => (await rowsOf(classId)).filter(r => r.pass === 'line').sort((a, b) => (a.pass_at || 0) - (b.pass_at || 0));
 /** Whoever is next in line gets the pass when nobody has it (one student out at a time). */
-function moveLine(classId) {
-  if (rowsOf(classId).some(r => r.pass === 'out')) return;
-  const next = lineOf(classId)[0];
-  if (next) setRow(classId, next.user_id, { pass: 'out', out_at: now() });
+async function moveLine(classId) {
+  if ((await rowsOf(classId)).some(r => r.pass === 'out')) return;
+  const next = (await lineOf(classId))[0];
+  if (next) await setRow(classId, next.user_id, { pass: 'out', out_at: now() });
 }
 /** What a student sees of their own live desk: their hand, their place with the hall pass, and their desk's settings.
  *  Never anyone else's. */
-export function mineOf(c, userId, at = now()) {
-  const r = rowOf(c.id, userId) || {}, line = r.pass === 'line' ? lineOf(c.id) : [];
-  return { hand: r.hand || '', pass: r.pass || '', ...(AT.statusOf(c.id, userId, at) ? { home: true } : {}), ...(r.pass === 'line' ? { place: line.findIndex(x => x.user_id === userId) + 1 } : {}),
-    ...(r.pass === 'out' ? { outAt: r.out_at } : {}), minutes: passMinutes(c.id), locked: !!r.locked, hidden: !!r.hidden,
-    coming: !!r.coming_at && at - r.coming_at < COMING_MS, cursors: cursorsOn(c.id), now: at };
+export async function mineOf(c, userId, at = now()) {
+  const r = (await rowOf(c.id, userId)) || {}, line = r.pass === 'line' ? await lineOf(c.id) : [];
+  return { hand: r.hand || '', pass: r.pass || '', ...((await AT.statusOf(c.id, userId, at)) ? { home: true } : {}), ...(r.pass === 'line' ? { place: line.findIndex(x => x.user_id === userId) + 1 } : {}),
+    ...(r.pass === 'out' ? { outAt: r.out_at } : {}), minutes: await passMinutes(c.id), locked: !!r.locked, hidden: !!r.hidden,
+    coming: !!r.coming_at && at - r.coming_at < COMING_MS, cursors: await cursorsOn(c.id), now: at };
 }
 /** A desk's own live view without a pulse (the desk's state poll): { me, mates }. */
-export const deskLiveOf = (c, u, at = now()) => ({ me: mineOf(c, u.id, at), mates: matesOf(c, u.id, at) });
+export const deskLiveOf = async (c, u, at = now()) => ({
+  me: await mineOf(c, u.id, at),
+  mates: await matesOf(c, u.id, at)
+});
 /** A team desk's members' cursors on the shared pad (step 3a: the only cursors a student sees): [{ name, pts }]. */
-function matesOf(c, userId, at = now()) {
-  const team = H.teamOf(c.id, userId); if (!team || !cursorsOn(c.id)) return [];
-  const m = rooms.get(c.id), names = new Map(S.roster(c.id).map(p => [p.id, p.display_name])), out = [];
+async function matesOf(c, userId, at = now()) {
+  const team = await H.teamOf(c.id, userId); if (!team || !(await cursorsOn(c.id))) return [];
+  const m = rooms.get(c.id), names = new Map((await S.roster(c.id)).map(p => [p.id, p.display_name])), out = [];
   for (const id of team.members) {
     if (id === userId) continue;
-    const b = m && m.get(id), r = rowOf(c.id, id);
+    const b = m && m.get(id), r = await rowOf(c.id, id);
     if (!b || !b.pad || !b.pad.length || r && r.hidden || at - (b.curAt || 0) > SAMPLE_SPAN + 6000) continue;
     out.push({ id, name: names.get(id) || '', pts: b.pad.map(([t, x, y]) => [at - t, x, y]) });
   }
@@ -212,26 +215,26 @@ function matesOf(c, userId, at = now()) {
 
 /** A student raises their hand: question, help or bathroom (the hall pass). Live class only; one hand at a time (a new
  *  kind replaces the old one). -> { ok, me } */
-export function raiseHand(u, c, kind) {
-  if (!H.canUseDesk(u, c)) return fail('notFound');
-  if (!H.liveOf(c.id)) return fail('notLive');
+export async function raiseHand(u, c, kind) {
+  if (!(await H.canUseDesk(u, c))) return fail('notFound');
+  if (!(await H.liveOf(c.id))) return fail('notLive');
   if (!HAND_KINDS.includes(kind)) return fail('badKind');
   // at home (or marked absent): no hands or hall pass; a question goes to the teacher as a note (AT.ask)
-  if (AT.statusOf(c.id, u.id)) return fail('atHome');
-  const r = rowOf(c.id, u.id);
+  if (await AT.statusOf(c.id, u.id)) return fail('atHome');
+  const r = await rowOf(c.id, u.id);
   if (kind === 'bathroom' && r && (r.pass === 'line' || r.pass === 'out')) return fail('passAlready');
-  if (!r || r.hand !== kind) setRow(c.id, u.id, { hand: kind, hand_at: now() });
-  return ok({ me: mineOf(c, u.id) });
+  if (!r || r.hand !== kind) await setRow(c.id, u.id, { hand: kind, hand_at: now() });
+  return ok({ me: await mineOf(c, u.id) });
 }
 /** A student puts their hand down (and leaves the hall pass line), or says they're back with the pass. -> { ok, me } */
-export function lowerHand(u, c, { back = false } = {}) {
-  if (!H.canUseDesk(u, c)) return fail('notFound');
-  const r = rowOf(c.id, u.id);
+export async function lowerHand(u, c, { back = false } = {}) {
+  if (!(await H.canUseDesk(u, c))) return fail('notFound');
+  const r = await rowOf(c.id, u.id);
   if (r) {
-    if (back && r.pass === 'out') { setRow(c.id, u.id, { pass: '', out_at: null, pass_at: null }); moveLine(c.id); }
-    else if (!back) setRow(c.id, u.id, { hand: '', hand_at: null, ...(r.pass === 'line' ? { pass: '', pass_at: null } : {}) });
+    if (back && r.pass === 'out') { await setRow(c.id, u.id, { pass: '', out_at: null, pass_at: null }); await moveLine(c.id); }
+    else if (!back) await setRow(c.id, u.id, { hand: '', hand_at: null, ...(r.pass === 'line' ? { pass: '', pass_at: null } : {}) });
   }
-  return ok({ me: mineOf(c, u.id) });
+  return ok({ me: await mineOf(c, u.id) });
 }
 
 /**
@@ -243,59 +246,59 @@ export function lowerHand(u, c, { back = false } = {}) {
  *   minutes { minutes }             how long the pass lasts (PASS_MIN to PASS_MAX).
  * -> { ok, ...teacherView }
  */
-export function teacherHands(u, c, { action, studentId = '', minutes } = {}) {
+export async function teacherHands(u, c, { action, studentId = '', minutes } = {}) {
   // (step 3c: an aide and a sub answer hands and the hall pass too; the pass's length is the teacher's or an aide's)
-  if (!H.canHelp(u, c)) return fail('notFound');
+  if (!(await H.canHelp(u, c))) return fail('notFound');
   if (action === 'minutes') {
-    if (!H.canHelp(u, c, ['aide'])) return fail('forbidden');
+    if (!(await H.canHelp(u, c, ['aide']))) return fail('forbidden');
     const n = Math.round(Number(minutes));
     if (!Number.isFinite(n) || n < PASS_MIN || n > PASS_MAX) return fail('badMinutes');
-    q.run('UPDATE homeroom_rooms SET pass_minutes=? WHERE class_id=?', n, c.id);
-    return ok(handsView(c));
+    await qa.run('UPDATE homeroom_rooms SET pass_minutes=? WHERE class_id=?', n, c.id);
+    return ok(await handsView(c));
   }
-  if (!H.liveOf(c.id)) return fail('notLive');
+  if (!(await H.liveOf(c.id))) return fail('notLive');
   const sid = String(studentId || '');
-  if (!isStudent(c.id, sid)) return fail('notInClass');
-  const r = rowOf(c.id, sid);
+  if (!(await isStudent(c.id, sid))) return fail('notInClass');
+  const r = await rowOf(c.id, sid);
   if (action === 'answer' || action === 'notNow') {
     if (!r || !r.hand) return fail('noHand');
-    setRow(c.id, sid, { hand: '', hand_at: null });
+    await setRow(c.id, sid, { hand: '', hand_at: null });
   } else if (action === 'pass') {
     if (!r || r.hand !== 'bathroom') return fail('noHand');
-    const someoneOut = rowsOf(c.id).some(x => x.pass === 'out' && x.user_id !== sid);
-    setRow(c.id, sid, { hand: '', hand_at: null, ...(someoneOut ? { pass: 'line', pass_at: now() } : { pass: 'out', out_at: now(), pass_at: now() }) });
+    const someoneOut = (await rowsOf(c.id)).some(x => x.pass === 'out' && x.user_id !== sid);
+    await setRow(c.id, sid, { hand: '', hand_at: null, ...(someoneOut ? { pass: 'line', pass_at: now() } : { pass: 'out', out_at: now(), pass_at: now() }) });
   } else if (action === 'back') {
     if (!r || !r.pass) return fail('noPass');
-    setRow(c.id, sid, { pass: '', out_at: null, pass_at: null });
-    moveLine(c.id);
+    await setRow(c.id, sid, { pass: '', out_at: null, pass_at: null });
+    await moveLine(c.id);
   } else return fail('badAction');
-  return ok(handsView(c));
+  return ok(await handsView(c));
 }
 /** The class's teachers set one student's desk: lock (they see "Your teacher locked your desk for a moment"), hide
  *  (their cursor isn't shared), coming ("Your teacher is coming over"). -> { ok, flags } */
-export function setFlag(u, c, studentId, flag, on) {
+export async function setFlag(u, c, studentId, flag, on) {
   // (step 3c: an aide may say "I'm coming over"; locking a desk and hiding a cursor stay the teacher's)
-  if (!H.canUseClass(u, c)) { if (!H.canHelp(u, c, ['aide'])) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound'); if (flag !== 'coming') return fail('forbidden'); }
-  if (!H.liveOf(c.id)) return fail('notLive');
+  if (!(await H.canUseClass(u, c))) { if (!(await H.canHelp(u, c, ['aide']))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound'); if (flag !== 'coming') return fail('forbidden'); }
+  if (!(await H.liveOf(c.id))) return fail('notLive');
   if (!FLAGS[flag]) return fail('badAction');
   const sid = String(studentId || '');
-  if (!isStudent(c.id, sid)) return fail('notInClass');
-  setRow(c.id, sid, { [FLAGS[flag]]: flag === 'coming' ? (on ? now() : null) : on ? 1 : 0 });
+  if (!(await isStudent(c.id, sid))) return fail('notInClass');
+  await setRow(c.id, sid, { [FLAGS[flag]]: flag === 'coming' ? (on ? now() : null) : on ? 1 : 0 });
   if (flag === 'hide' && on) { const b = rooms.get(c.id)?.get(sid); if (b) { b.cur = []; b.pad = []; } }
-  if (flag !== 'coming') audit(u.id, 'homeroom.desk', c.id, { student: sid, flag, on: !!on });
-  return ok({ flags: flagsOf(rowOf(c.id, sid)) });
+  if (flag !== 'coming') await audit(u.id, 'homeroom.desk', c.id, { student: sid, flag, on: !!on });
+  return ok({ flags: flagsOf(await rowOf(c.id, sid)) });
 }
 const flagsOf = r => ({ locked: !!(r && r.locked), hidden: !!(r && r.hidden), coming: !!(r && r.coming_at && now() - r.coming_at < COMING_MS) });
 
 /** The Hands panel: hands up in the order raised (the roster's names: this is the teacher's screen), and the hall pass
  *  (who has it since when, who waits in line, how long it lasts). */
-export function handsView(c) {
-  const names = new Map(H.studentsOf(c.id).map(s => [s.id, s.name])), rows = rowsOf(c.id);
+export async function handsView(c) {
+  const names = new Map((await H.studentsOf(c.id)).map(s => [s.id, s.name])), rows = await rowsOf(c.id);
   const hands = rows.filter(r => r.hand).sort((a, b) => (a.hand_at || 0) - (b.hand_at || 0)).map(r => ({ id: r.user_id, name: names.get(r.user_id) || '', kind: r.hand, at: r.hand_at }));
   const out = rows.find(r => r.pass === 'out');
-  const asks = AT.openAsks(c.id).map(x => ({ ...x, name: names.get(x.sid) || '' }));
-  return { hands, asks, pass: { minutes: passMinutes(c.id), out: out ? { id: out.user_id, name: names.get(out.user_id) || '', at: out.out_at } : null,
-    line: lineOf(c.id).map(r => ({ id: r.user_id, name: names.get(r.user_id) || '', at: r.pass_at })) } };
+  const asks = (await AT.openAsks(c.id)).map(x => ({ ...x, name: names.get(x.sid) || '' }));
+  return { hands, asks, pass: { minutes: await passMinutes(c.id), out: out ? { id: out.user_id, name: names.get(out.user_id) || '', at: out.out_at } : null,
+    line: (await lineOf(c.id)).map(r => ({ id: r.user_id, name: names.get(r.user_id) || '', at: r.pass_at })) } };
 }
 
 /**
@@ -303,17 +306,20 @@ export function handsView(c) {
  * pass, settings and cursor samples (ages in ms, so the page plays them back), the Hands panel, and whether cursors are
  * shown at all. The class's teachers only (the route's gate). Never sent to a desk or the projector.
  */
-export function liveView(c, board = HO.boardView(c), at = now()) {
-  const live = H.liveOf(c.id);
-  if (!live) return { live: null, desks: {}, ...handsView(c), cursors: false, now: at };
-  const m = beatsOf(c.id), rows = new Map(rowsOf(c.id).map(r => [r.user_id, r])), cursors = cursorsOn(c.id), desks = {}, att = board.att || AT.marksToday(c.id, at);
+export async function liveView(c, board, at = now()) {
+  if (board === undefined)
+    board = await HO.boardView(c);
+
+  const live = await H.liveOf(c.id);
+  if (!live) return { live: null, desks: {}, ...(await handsView(c)), cursors: false, now: at };
+  const m = beatsOf(c.id), rows = new Map((await rowsOf(c.id)).map(r => [r.user_id, r])), cursors = await cursorsOn(c.id), desks = {}, att = board.att || (await AT.marksToday(c.id, at));
   // what each desk's live view has now (the board asks for the new ones of the desks it shows): a game's picture (sv),
   // a Manipulatives board (mv); services/homeroom-watch.js, services/homeroom-tools.js
-  const sv = HW.versionsOf(c, at), mv = HT.versionsOf(c), tools = new Map((board.tools || []).map(x => [x.id, x]));
+  const sv = HW.versionsOf(c, at), mv = await HT.versionsOf(c), tools = new Map((board.tools || []).map(x => [x.id, x]));
   // Manipulatives practice sets handed out: watched like a tool (their own board in the player)
   for (const h of board.handouts || []) if (h.manip) tools.set(h.id, { tool: h.manip.slug, title: h.title, icon: h.icon });
-  const pre = { live, att, present: board.present || AT.presentToday(c.id, at), signIns: HW.classSignIns(c, at) };
-  for (const s of H.studentsOf(c.id)) {
+  const pre = { live, att, present: board.present || (await AT.presentToday(c.id, at)), signIns: await HW.classSignIns(c, at) };
+  for (const s of await H.studentsOf(c.id)) {
     const b = m.get(s.id), cards = board.desks[s.id] || [];
     // Absent today: a dimmed desk, never Stuck, Not here or counted (docs/decisions.md "Homeroom: K-2 mode, absent and at
     // home"); At home: their status as always, an At home chip and no cursor.
@@ -328,14 +334,14 @@ export function liveView(c, board = HO.boardView(c), at = now()) {
     // who may be watched (services/homeroom-watch.js seeOf): see says which ('room' | 'allowed' watched; 'none' | 'asked'
     // | 'declined' not, and the board offers Ask to see their screen); only a watched desk sends its screen, its reading
     // page and its cursor
-    const see = HW.seeOf(c, s.id, at, pre), watched = see === 'room' || see === 'allowed';
+    const see = await HW.seeOf(c, s.id, at, pre), watched = see === 'room' || see === 'allowed';
     desks[s.id] = { st, on, where: b && st !== 'away' ? b.where : '', at: b ? b.at : 0, hand: home ? '' : r.hand || '', pass: home ? '' : r.pass || '', ...flagsOf(r), ...(home ? { home: true } : {}), see,
       ...(bk ? { book: { id: bk.id, title: bk.title, cover: bk.cover.src, pages: bk.pages.length, ...(watched ? { page: b.book.page, ...pageOf(bk, b.book.page) } : {}) } } : {}),
       ...(b && st !== 'away' && b.where === 'tool' && tools.get(b.on) ? { tool: { id: b.on, slug: tools.get(b.on).tool, title: tools.get(b.on).title, icon: tools.get(b.on).icon } } : {}),
       ...(watched && sv[s.id] ? { sv: sv[s.id] } : {}), ...(watched && mv.has(s.id) ? { mv: mv.get(s.id) } : {}),
       ...(cursors && watched && b && !home && !r.hidden && st !== 'away' && b.cur && b.cur.length && at - (b.curAt || 0) < SAMPLE_SPAN + 6000 ? { cur: b.cur.map(([t, x, y]) => [at - t, x, y]) } : {}) };
   }
-  return { live, desks, ...handsView(c), cursors, now: at };
+  return { live, desks, ...(await handsView(c)), cursors, now: at };
 }
 
 /** The page a student has open in the reader (watching desks: the board draws it as they see it): its picture and the
@@ -348,18 +354,18 @@ function pageOf(bk, page) {
 /** Look at one student's desk (the teacher's panel): what the server already knows, and their pad as a read-only
  *  drawing (only for a student who may be watched now: services/homeroom-watch.js seeOf; see says which). Never their
  *  keys. */
-export function lookAt(u, c, studentId, locale = 'en') {
-  if (!H.canHelp(u, c, ['aide'])) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
-  const sid = String(studentId || ''), s = H.studentsOf(c.id).find(x => x.id === sid);
+export async function lookAt(u, c, studentId, locale = 'en') {
+  if (!(await H.canHelp(u, c, ['aide']))) return fail((await H.helperRole(u, c)) ? 'forbidden' : 'notFound');
+  const sid = String(studentId || ''), s = (await H.studentsOf(c.id)).find(x => x.id === sid);
   if (!s) return fail('notInClass');
-  const board = HO.boardView(c, locale), view = liveView(c, board), d = view.desks[sid] || { st: 'away', on: '' };
+  const board = await HO.boardView(c, locale), view = await liveView(c, board), d = view.desks[sid] || { st: 'away', on: '' };
   const cards = board.desks[sid] || [], card = cards.find(x => x.id === d.on) || null, h = card ? board.handouts.find(x => x.id === card.id) : null;
   const b = rooms.get(c.id)?.get(sid);
   // Manipulatives tools on their desk (open practice: never counted in done / total), and the one open now
   const tools = (board.tools || []).filter(x => !x.ids || x.ids.includes(sid)).map(x => ({ id: x.id, title: x.title, icon: x.icon, open: x.open, session: x.session, now: !!(d.tool && d.tool.id === x.id) }));
   return ok({ id: sid, name: s.name, st: d.st, where: d.where || '', at: d.at || 0, inputAt: b && b.inputAt > 0 ? Math.round(b.inputAt) : 0, since: b && b.since ? Math.round(b.since) : 0, flags: { locked: !!d.locked, hidden: !!d.hidden, coming: !!d.coming },
     hand: d.hand || '', pass: d.pass || '', on: card ? { id: card.id, title: h ? h.title : '', icon: h ? h.icon : '🎮', pct: card.pct, done: card.done, locked: !!card.locked } : null,
-    tools, done: cards.filter(x => x.done).length, total: cards.length, team: !!H.teamOf(c.id, sid), see: d.see || HW.seeOf(c, sid), strokes: HW.mayWatch(c, sid) ? H.doodleOf(c.id, sid) : [] });
+    tools, done: cards.filter(x => x.done).length, total: cards.length, team: !!(await H.teamOf(c.id, sid)), see: d.see || (await HW.seeOf(c, sid)), strokes: (await HW.mayWatch(c, sid)) ? await H.doodleOf(c.id, sid) : [] });
 }
 
 /**
@@ -369,14 +375,14 @@ export function lookAt(u, c, studentId, locale = 'en') {
  * player (never a practice set's typed answer or the problem's key), when their pointer was last on the pad, and whether
  * their notebook is open over the desk (never what is in it). -> { where, on, book?, board?, padAt, nb } | null (not here)
  */
-export function shareDeskOf(c, sid, at = now()) {
+export async function shareDeskOf(c, sid, at = now()) {
   const b = rooms.get(c.id)?.get(sid);
   if (!b || at - b.at > HERE_MS) return null;
   const out = { where: b.where, on: b.on, padAt: b.padAt || 0, nb: !!b.nb };
   const bk = b.where === 'reading' && b.book ? LIB.getBook(b.book.id) : null;
   if (bk) out.book = { id: bk.id, title: bk.title, cover: bk.cover.src, pages: bk.pages.length, page: b.book.page, ...pageOf(bk, b.book.page) };
   if (b.where === 'tool') {
-    const x = HT.boardsOf(c, [sid], s => beatOf(c.id, s, at)).get(sid);
+    const x = (await HT.boardsOf(c, [sid], s => beatOf(c.id, s, at))).get(sid);
     if (x) out.board = { tool: x.tool, state: x.state, v: x.v, space: x.space, on: x.on, title: x.title || '' };
   }
   return out;
@@ -385,17 +391,17 @@ SH.onDesk(shareDeskOf);
 
 // ---------------------------------------------------------------- cleaning up
 /** End class (or a new live class): every hand, pass, lock and pulse of the class goes. */
-export function clearClass(classId) {
-  q.run('DELETE FROM homeroom_live WHERE class_id=?', classId);
+export async function clearClass(classId) {
+  await qa.run('DELETE FROM homeroom_live WHERE class_id=?', classId);
   rooms.delete(classId);
   MT.forgetLive(classId);
 }
-H.onLive(({ c, action, wasLive }) => { if (action === 'end' || (action === 'start' && !wasLive)) clearClass(c.id); });
-S.onClassLeave(({ classId, userId = null } = {}) => {
+H.onLive(async ({ c, action, wasLive }) => { if (action === 'end' || (action === 'start' && !wasLive)) await clearClass(c.id); });
+S.onClassLeave(async ({ classId, userId = null } = {}) => {
   if (!classId) return;
-  if (!userId) { clearClass(classId); return; }
-  q.run('DELETE FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId);
+  if (!userId) { await clearClass(classId); return; }
+  await qa.run('DELETE FROM homeroom_live WHERE class_id=? AND user_id=?', classId, userId);
   rooms.get(classId)?.delete(userId);
-  moveLine(classId);
+  await moveLine(classId);
 });
-S.onAccountMerge(({ from } = {}) => { if (from) q.run('DELETE FROM homeroom_live WHERE user_id=?', from); });
+S.onAccountMerge(async ({ from } = {}) => { if (from) await qa.run('DELETE FROM homeroom_live WHERE user_id=?', from); });

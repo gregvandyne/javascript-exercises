@@ -212,17 +212,17 @@ test('worksheets, Assign and the lesson step take the new kinds as they are: one
   const S = await import('../../server/services/schools.js');
   const L = await import('../../server/services/lessons.js');
   const FS = await import('../../server/services/figures-steps.js');
-  const boss = createUser({ username: 'Chem16Boss', password: 'secret123', role: 'admin' });
-  const oak = S.createSchool(boss, { name: 'Chem16 Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Chem' });
-  const cls = S.createClass(boss, oak.id, { name: '11C' }).class;
+  const boss = await createUser({ username: 'Chem16Boss', password: 'secret123', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: 'Chem16 Oak' })).school;
+  await S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Chem' });
+  const cls = (await S.createClass(boss, oak.id, { name: '11C' })).class;
   const gens = CAT.KINDS.filter(k => NEW.includes(k.id)).flatMap(k => k.gens.map(g => g.id));
   const items = gens.map(gen => ({ kind: CAT.genOf(gen).kind, gen, seed: 5 }));
-  const w = F.createWorksheet(boss, { title: 'Chemistry 1.6.0', items });
+  const w = await F.createWorksheet(boss, { title: 'Chemistry 1.6.0', items });
   assert.ok(w.ok, JSON.stringify(w));
-  const r = FS.assignWorksheet(boss, w.id, cls.id, {});
+  const r = await FS.assignWorksheet(boss, w.id, cls.id, {});
   assert.ok(r.ok, JSON.stringify(r));
-  const step = L.getStep(r.step.id), snap = FS.itemsOf(step);
+  const step = await L.getStep(r.step.id), snap = FS.itemsOf(step);
   assert.equal(step.of_version, F.OF_VERSION, 'the latest version (1.6.0 brought these kinds)'); assert.equal(snap.length, gens.length);
   snap.forEach((it, i) => {
     const g = F.generate(gens[i], 5);

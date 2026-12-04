@@ -6,7 +6,7 @@ import { ico } from '../views/icon.js';
 import { wordmark } from '../views/brand.js';
 import { avatar, notYou, makeGameBtn } from '../views/components.js';
 import * as auth from '../auth.js';
-import { q, audit } from '../db.js';
+import { audit, qa } from '../db.js';
 import * as photos from '../services/photos.js';
 import { signupAllowed } from '../services/signup-guard.js';
 import { teacherBrandPanel } from '../views/brand-settings.js';
@@ -38,18 +38,18 @@ export const safeNext = n => (typeof n === 'string' && /^\/(?!\/)[\w\-/?=&%.#]*$
 export const wantedNext = n => { const s = safeNext(n); return s === '/' ? null : s; };
 /** Where someone lands after signing in: teachers and school admins on My classes, school-account students on their
  *  classes, the platform admin on the admin area; everyone else on the game site. */
-export function homeFor(u) {
+export async function homeFor(u) {
   if (!u || u.is_guest) return '/';
   if (auth.isGrownup(u)) return '/family';
   // Everyone else lands on their first tab (layout.js landingFor, the same rule as '/'): a school still to set up first.
   // Not a solo teacher (the only staff member of their own school, e.g. from /trial): they land on the Classroom home
   // at every sign-in, with "Make your first class" there; the School tab keeps the setup checklist.
-  if (isSchoolStaff(u)) { const slug = soloSchoolAdmin(u) ? null : schoolToSetUp(u); return slug ? `/school/${slug}` : landingFor(u); }
+  if (await isSchoolStaff(u)) { const slug = (await soloSchoolAdmin(u)) ? null : await schoolToSetUp(u); return slug ? `/school/${slug}` : await landingFor(u); }
   if (isPlatformAdmin(u)) return '/admin';
-  if (u.managed_school) return landingFor(u) || '/';
+  if (u.managed_school) return (await landingFor(u)) || '/';
   // Signed up on the teacher's step and has no school yet: back to the school step (routes/onboarding.js).
-  if (teacherToBe(u)) return '/signup/teacher/school';
-  return landingFor(u) || '/';
+  if (await teacherToBe(u)) return '/signup/teacher/school';
+  return (await landingFor(u)) || '/';
 }
 
 // ---------------------------------------------------------------------------------------------------- sign-up
@@ -70,7 +70,7 @@ export function whoTarget(req, who) {
 }
 /** The sign-in page: Sign in with Google (when it is on here), or a username and password; "Forgot your password?"
  *  folds its help away; a link to the sign-up. */
-function loginPage(req, res) {
+async function loginPage(req, res) {
   const t = req.t;
   const next = safeNext(req.query.next);
   const u = req.user;
@@ -80,9 +80,9 @@ function loginPage(req, res) {
     const so = html`<div class="authbox"><div class="panel"><h1 class="center">${t('auth.page.headingLogin')}</h1>
       <div class="notice warn"><p style="margin-top:0">${tHtml(t, 'family.signup.signedIn', { name: html`<b><bdi>${u.display_name}</bdi></b>` })}</p>
       <form data-api="/api/auth/logout"><input type="hidden" name="next" value="${req.originalUrl}"><button class="btn" type="submit">${t('me.signOut.button')}</button></form></div></div></div>`;
-    return page(req, res, { title: t('auth.page.titleLogin'), active: 'me', body: so });
+    return await page(req, res, { title: t('auth.page.titleLogin'), active: 'me', body: so });
   }
-  if (u && !u.is_guest) return res.redirect(nextFor(u, wantedNext(req.query.next)) || homeFor(u));
+  if (u && !u.is_guest) return res.redirect(nextFor(u, wantedNext(req.query.next)) || (await homeFor(u)));
   const body = html`<div class="authbox"><div class="panel">
       <div class="auth-logo" aria-hidden="true">${wordmark()}<span class="auth-logo-sub">Academy</span></div>
       <h1 class="center">${t('auth.page.headingLogin')}</h1>
@@ -113,33 +113,33 @@ function loginPage(req, res) {
       <p class="center small" style="margin-top:16px">${t('auth.page.newHere')} <a href="/signup${wantedNext(req.query.next) ? `?next=${encodeURIComponent(next)}` : ''}">${t('auth.page.signupLink')}</a></p>
       ${loginJoinLink(req)}
     </div></div>`;
-  page(req, res, { title: t('auth.page.titleLogin'), active: 'me', body, signinPage: true });
+  await page(req, res, { title: t('auth.page.titleLogin'), active: 'me', body, signinPage: true });
 }
 router.get('/login', loginPage);
 // A "Who's this for?" choice: counted (people's browsers only: no robots, link previews or scripts; one daily total per
 // choice, nothing about who chose; a GET only, never HEAD or a prefetch), then on to where it leads. /signup/for/ is
 // disallowed in robots.txt (/signup itself stays crawlable, so its noindex is seen) and this answers noindex.
-router.get('/signup/for/:who', (req, res) => {
+router.get('/signup/for/:who', async (req, res) => {
   const step = WHO.get(req.params.who);
   if (!step) return res.redirect(302, '/signup');
-  if (!req.user && req.method === 'GET' && countable(req)) funnel.bump(step);
+  if (!req.user && req.method === 'GET' && countable(req)) await funnel.bump(step);
   // "I'm a teacher": whoever signs up on this browser next is probably a teacher (services/team.js welcomes).
   if (req.params.who === 'teacher' && (!req.user || req.user.is_guest)) auth.noteTeacherWay(res);
   res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
   res.redirect(302, whoTarget(req, req.params.who));
 });
 
-router.post('/api/auth/guest', (req, res) => {
+router.post('/api/auth/guest', async (req, res) => {
   if (req.user) return res.json({ ok: true, user: auth.publicUser(req.user) });
   if (!allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return res.status(429).json({ error: req.t('auth.api.tooManyGuests') });
-  const u = auth.createGuest(); auth.startSession(res, u.id, req.headers['user-agent']);
-  if (req.localeSource === 'cookie') saveUserLang(u, req.locale);
-  if (req.themeSource === 'cookie') saveUserTheme(u, req.theme);
+  const u = await auth.createGuest(); await auth.startSession(res, u.id, req.headers['user-agent']);
+  if (req.localeSource === 'cookie') await saveUserLang(u, req.locale);
+  if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);
   res.json({ ok: true, user: auth.publicUser(u) });
 });
 // Sign-up limits (services/ratelimit.js SIGNUP): per address, only accounts actually made count toward the hourly cap.
 export { SIGNUP };
-router.post('/api/auth/signup', (req, res) => {
+router.post('/api/auth/signup', async (req, res) => {
   const t = req.t;
   const ip = ipOf(req);
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
@@ -148,25 +148,25 @@ router.post('/api/auth/signup', (req, res) => {
   const { username, password } = req.body || {};
   const n = auth.cleanName(username, t); if (!n.ok) return res.status(400).json({ error: n.error, field: 'username' });
   const pe = auth.checkPassword(password, n.value, t); if (pe) return res.status(400).json({ error: pe, field: 'password' });
-  const taken = auth.getUserByName(n.value);
-  if ((taken && !(req.user && taken.id === req.user.id)) || auth.isRetiredName(n.value)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
+  const taken = await auth.getUserByName(n.value);
+  if ((taken && !(req.user && taken.id === req.user.id)) || (await auth.isRetiredName(n.value))) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
   let u;
   // Came by "I'm a teacher" or sent "Set up my school" on this browser: the kids' welcome waits (services/team.js).
   const teacherWay = auth.cameTeacherWay(req);
   if (req.user && req.user.is_guest) {
-    u = auth.upgradeGuest(req.user.id, { username: n.value, password }); audit(u.id, 'user.upgrade', u.id);
-    auth.endSession(req, res); auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay }); // fresh session id after the upgrade
+    u = await auth.upgradeGuest(req.user.id, { username: n.value, password }); await audit(u.id, 'user.upgrade', u.id);
+    await auth.endSession(req, res); await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay }); // fresh session id after the upgrade
   }
   else {
-    try { u = auth.createUser({ username: n.value, password }); }
+    try { u = await auth.createUser({ username: n.value, password }); }
     catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
-    auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay }); audit(u.id, 'user.signup', u.id);
+    await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay }); await audit(u.id, 'user.signup', u.id);
   }
   auth.clearTeacherWay(req, res);
   allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
-  funnel.bump('kid.signup');   // the guardrail: a daily total of new kid accounts (a guest keeping their progress too)
-  if (req.localeSource === 'cookie') saveUserLang(u, req.locale); // a language picked before signing up comes along
-  if (req.themeSource === 'cookie') saveUserTheme(u, req.theme);   // and so does a theme
+  await funnel.bump('kid.signup');   // the guardrail: a daily total of new kid accounts (a guest keeping their progress too)
+  if (req.localeSource === 'cookie') await saveUserLang(u, req.locale); // a language picked before signing up comes along
+  if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);   // and so does a theme
   res.json({ ok: true, user: auth.publicUser(u) });
 });
 // Sign-in limits. A whole school can sign in at once from one address, so successful sign-ins don't count as failures.
@@ -176,7 +176,7 @@ router.post('/api/auth/signup', (req, res) => {
 //   per address:  1000 failed sign-ins per 15 min, and 3000 tries in all (each costs a bcrypt check; a school of
 //                 1000 children signing in three times fits)
 export const LOGIN = { ipFails: 1000, ipTries: 3000, userFails: 10, window: 900e3 };
-router.post('/api/auth/login', (req, res) => {
+router.post('/api/auth/login', async (req, res) => {
   const { password } = req.body || {};
   const username = String((req.body || {}).username || '').trim();
   const ip = ipOf(req); const lockKey = username ? loginLockKey(username) : '';
@@ -184,7 +184,7 @@ router.post('/api/auth/login', (req, res) => {
   const tooMany = () => res.status(429).json({ error: req.t('auth.api.tooManyTries') });
   if (count(failKey) >= LOGIN.ipFails || (lockKey && count(lockKey) >= LOGIN.userFails)) return tooMany();
   if (!allow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window)) return tooMany();
-  const u = username ? auth.getUserByName(username) : null;
+  const u = username ? await auth.getUserByName(username) : null;
   // Always run the password check (against a dummy hash for an unknown name), so the response time doesn't reveal
   // which names exist. It is synchronous, so the check-then-count above can't race with other tries.
   // A login card's password typed with spaces for its little lines ("compass crab willow 16"): a school account's card
@@ -200,24 +200,24 @@ router.post('/api/auth/login', (req, res) => {
   // A guest who signs in to an existing account hands their pending course wins over (Greg's guest
   // addendum): the win they earned is not stranded on the guest row they are leaving.
   const prevGuestId = req.user && req.user.is_guest && req.user.id !== u.id ? req.user.id : null;
-  if (req.user) auth.endSession(req, res);
-  auth.startSession(res, u.id, req.headers['user-agent']);
-  if (prevGuestId) courses.transferPendingWins(prevGuestId, u.id);
-  auth.notePasswordLength(u, asTyped ? password : card);
+  if (req.user) await auth.endSession(req, res);
+  await auth.startSession(res, u.id, req.headers['user-agent']);
+  if (prevGuestId) await courses.transferPendingWins(prevGuestId, u.id);
+  await auth.notePasswordLength(u, asTyped ? password : card);
   // After a sign-in ended on this device, its page (?next=) is only reopened for the same person: on a shared classroom
   // device the next child goes to their own home, not to the last child's lesson.
   const was = auth.endedUser(req); auth.clearEnded(req, res);
   // A grown-up only goes back to a grown-up page, and a child never to one (server/routes/family.js).
   const next = was === null || was === u.id ? nextFor(u, wantedNext((req.body || {}).next)) : null;
-  res.json({ ok: true, user: auth.publicUser(u), redirect: next || homeFor(u) });
+  res.json({ ok: true, user: auth.publicUser(u), redirect: next || (await homeFor(u)) });
 });
 // next: where to go afterwards ("Not you? Sign out" goes to the sign-in page).
-router.post('/api/auth/logout', (req, res) => { auth.endSession(req, res); res.json({ ok: true, redirect: wantedNext((req.body || {}).next) || '/' }); });
+router.post('/api/auth/logout', async (req, res) => { await auth.endSession(req, res); res.json({ ok: true, redirect: wantedNext((req.body || {}).next) || '/' }); });
 // Sign out everywhere ends every session, this one too: one clear promise for a lost device or a shared password
 // (changing the password is the way to end the others and stay signed in here).
-router.post('/api/auth/logout-everywhere', auth.requireAnyAccount, (req, res) => {
-  const n = auth.endSessions(req.user.id); auth.endSession(req, res);
-  audit(req.user.id, 'user.signout_everywhere', req.user.id, { sessions: n });
+router.post('/api/auth/logout-everywhere', auth.requireAnyAccount, async (req, res) => {
+  const n = await auth.endSessions(req.user.id); await auth.endSession(req, res);
+  await audit(req.user.id, 'user.signout_everywhere', req.user.id, { sessions: n });
   res.json({ ok: true, redirect: '/login', toast: req.t('me.signOut.everywhereDone') });
 });
 // Change password: own accounts, school staff and the platform admin (school students ask their teacher). Rules are checked
@@ -226,15 +226,15 @@ router.post('/api/auth/logout-everywhere', auth.requireAnyAccount, (req, res) =>
 // left signed in gets no more guesses than at the sign-in page. A flood guard caps every try. On success every session
 // ends, this one too, and this device gets a fresh one: it stays signed in, and a copied cookie is no use any more.
 export const PASSWORD_CHANGE = { fails: 5, tries: 20, window: 900e3 };
-router.post('/api/me/password', auth.requireAnyAccount, rateLimit('me-password', PASSWORD_CHANGE.tries, PASSWORD_CHANGE.window), (req, res) => {
+router.post('/api/me/password', auth.requireAnyAccount, rateLimit('me-password', PASSWORD_CHANGE.tries, PASSWORD_CHANGE.window), async (req, res) => {
   const t = req.t, u = req.user;
-  if (!auth.canChangePassword(u)) return res.status(403).json({ error: t('me.password.school') });
+  if (!(await auth.canChangePassword(u))) return res.status(403).json({ error: t('me.password.school') });
   const { current, password, confirm } = req.body || {};
   const bad = (field, error, status = 400) => res.status(status).json({ error, field });
   const failKey = `pw-change-fail:${u.id}`, lockKey = loginLockKey(u.username);
   if (count(failKey) >= PASSWORD_CHANGE.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('auth.api.tooManyTries') });
   if (!current) return bad('current', t('me.password.needCurrent'));
-  const long = auth.longPasswordKind(u), n = String(password || '').length;
+  const long = await auth.longPasswordKind(u), n = String(password || '').length;
   const rule = auth.checkPassword(password, u.username, t) || (long && n < auth.STAFF_PASSWORD_MIN ? t('me.password.staffShort', { n, min: auth.STAFF_PASSWORD_MIN }) : null);
   if (rule) return bad('password', rule);
   if (String(confirm || '') !== String(password)) return bad('confirm', t('me.password.mismatch'));
@@ -243,18 +243,18 @@ router.post('/api/me/password', auth.requireAnyAccount, rateLimit('me-password',
     return bad('current', t('me.password.wrongCurrent'));
   }
   if (String(current) === String(password)) return bad('password', t('me.password.same'));
-  auth.setPassword(u.id, String(password));
-  const ended = auth.endSessions(u.id);
-  auth.startSession(res, u.id, req.headers['user-agent']);
-  audit(u.id, 'user.password_change', u.id, { otherSessionsEnded: Math.max(0, ended - 1) });
+  await auth.setPassword(u.id, String(password));
+  const ended = await auth.endSessions(u.id);
+  await auth.startSession(res, u.id, req.headers['user-agent']);
+  await audit(u.id, 'user.password_change', u.id, { otherSessionsEnded: Math.max(0, ended - 1) });
   res.json({ ok: true, toast: t('me.password.changed') });
 });
 router.get('/api/me', (req, res) => res.json({ user: auth.publicUser(req.user) }));
 // The theme menu and the Me page switch at once with this; signed out it only sets the cookie.
-router.post('/api/me/theme', rateLimit('theme', 30, 60e3), (req, res) => {
+router.post('/api/me/theme', rateLimit('theme', 30, 60e3), async (req, res) => {
   const theme = normalizeTheme((req.body || {}).theme);
   if (!theme) return res.status(400).json({ error: req.t('me.theme.invalid') });
-  setThemeCookie(res, theme); saveUserTheme(req.user, theme);
+  setThemeCookie(res, theme); await saveUserTheme(req.user, theme);
   res.json({ ok: true, theme });
 });
 // ---- Profile photo. Raw body: a JPEG the browser already shrank to a 512px square.
@@ -269,20 +269,20 @@ router.post('/api/me/photo', auth.requireUser, rateLimit('me-photo', 10, 3600e3)
   }
 });
 // ---- My Oomba character (the shared avatar): a parts spec from the kit's lists, never a picture. Guests keep the default.
-router.post('/api/me/character', auth.requireUser, rateLimit('me-character', 60, 3600e3), (req, res) => {
+router.post('/api/me/character', auth.requireUser, rateLimit('me-character', 60, 3600e3), async (req, res) => {
   const t = req.t;
   if (req.user.is_guest) return res.status(403).json({ error: t('me.character.guestOnly') });
-  try { const spec = saveCharacter(req.user.id, (req.body || {}).character); res.json({ ok: true, character: spec, toast: t('me.character.saved') }); }
+  try { const spec = await saveCharacter(req.user.id, (req.body || {}).character); res.json({ ok: true, character: spec, toast: t('me.character.saved') }); }
   catch (e) { if (e instanceof CharacterError) return res.status(400).json({ error: t('me.character.invalid'), field: e.field }); throw e; }
 });
-router.delete('/api/me/character', auth.requireUser, (req, res) => { if (!req.user.is_guest) clearCharacter(req.user.id); res.json({ ok: true }); });
-router.delete('/api/me/photo', auth.requireUser, (req, res) => { photos.removePhoto(req.user.id); res.json({ ok: true }); });
+router.delete('/api/me/character', auth.requireUser, async (req, res) => { if (!req.user.is_guest) await clearCharacter(req.user.id); res.json({ ok: true }); });
+router.delete('/api/me/photo', auth.requireUser, async (req, res) => { await photos.removePhoto(req.user.id); res.json({ ok: true }); });
 // The picture behind /avatars/<id>: the photo for the player, their friends and admins; the emoji for everyone else.
 router.get('/avatars/:id', async (req, res) => {
-  const u = auth.getUser(String(req.params.id));
+  const u = await auth.getUser(String(req.params.id));
   res.set({ 'Cache-Control': 'private, max-age=600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' });
   if (!u) return res.status(404).end();
-  if (photos.canSeePhoto(req.user, u) && await blob.send(res.type('jpg'), photos.keyFor(u.id))) return;   // services/blobstore.js
+  if ((await photos.canSeePhoto(req.user, u)) && (await blob.send(res.type('jpg'), photos.keyFor(u.id)))) return;   // services/blobstore.js
   res.type('image/svg+xml').send(photos.emojiSvg(u));
 });
 
@@ -290,17 +290,17 @@ router.get('/avatars/:id', async (req, res) => {
 // staff, the platform admin and grown-up (parent) accounts only: a kid's or a student's account never sets a real name
 // (their username is what others see; a student's name at school is the teacher's to set). Staff: it is also their
 // name at every school where they are staff. The username (what they sign in with) never changes.
-export const mayEditOwnName = u => !!u && !u.is_guest && !u.banned && (u.role === 'admin' || ['staff', 'grownup'].includes(auth.accountKind(u)));
-export const ownName = u => (isSchoolStaff(u) && staffName(u)) || u.display_name || u.username;
-export function namePanel(req) {
+export const mayEditOwnName = async u => !!u && !u.is_guest && !u.banned && (u.role === 'admin' || ['staff', 'grownup'].includes(await auth.accountKind(u)));
+export const ownName = async u => ((await isSchoolStaff(u)) && (await staffName(u))) || u.display_name || u.username;
+export async function namePanel(req) {
   const t = req.t, u = req.user;
-  if (!mayEditOwnName(u)) return '';
-  const staff = isSchoolStaff(u);
+  if (!(await mayEditOwnName(u))) return '';
+  const staff = await isSchoolStaff(u);
   return html`<section class="panel" id="your-name" aria-labelledby="yn-h"><h2 id="yn-h"><span aria-hidden="true">🪪</span> ${t('me.name.heading')}</h2>
     <p class="muted">${staff ? t('me.name.textStaff') : t('me.name.textGrownup')}</p>
     <form class="row" data-api="/api/me/name" data-reload data-toast="${t('me.name.saved')}" novalidate>
       <label class="sr-only" for="yn-name">${t('me.name.label')}</label>
-      <input class="input grow" id="yn-name" name="name" maxlength="${REAL_NAME_MAX}" autocomplete="name" required value="${ownName(u)}" aria-describedby="yn-note">
+      <input class="input grow" id="yn-name" name="name" maxlength="${REAL_NAME_MAX}" autocomplete="name" required value="${await ownName(u)}" aria-describedby="yn-note">
       <button class="btn btn-primary" type="submit">${t('me.name.save')}</button>
       <span class="err" id="yn-name-err" aria-live="polite"></span>
     </form>
@@ -313,39 +313,39 @@ export function namePanel(req) {
       <span class="err" id="yu-name-err" aria-live="polite"></span>
     </form></section>`;
 }
-router.post('/api/me/username', auth.requireAnyAccount, rateLimit('me-username', 10, 3600e3), (req, res) => {
+router.post('/api/me/username', auth.requireAnyAccount, rateLimit('me-username', 10, 3600e3), async (req, res) => {
   const t = req.t, u = req.user;
-  if (!mayEditOwnName(u)) return res.status(404).json({ error: t('errors.api.notFound') });
-  const r = auth.changeUsername(u, (req.body || {}).username, { cleanName, t });
+  if (!(await mayEditOwnName(u))) return res.status(404).json({ error: t('errors.api.notFound') });
+  const r = await auth.changeUsername(u, (req.body || {}).username, { cleanName, t });
   if (!r.ok) {
     const error = r.error || t(`me.username.${r.code}`, { days: auth.USERNAME_EVERY_DAYS });
     return res.status(400).json({ error, field: 'username', code: r.code });
   }
   res.json({ ok: true, username: r.username });
 });
-router.post('/api/me/name', auth.requireAnyAccount, rateLimit('me-name', 20, 3600e3), (req, res) => {
+router.post('/api/me/name', auth.requireAnyAccount, rateLimit('me-name', 20, 3600e3), async (req, res) => {
   const t = req.t, u = req.user;
-  if (!mayEditOwnName(u)) return res.status(404).json({ error: t('errors.api.notFound') });
+  if (!(await mayEditOwnName(u))) return res.status(404).json({ error: t('errors.api.notFound') });
   const n = cleanRealName((req.body || {}).name, t);
   if (!n.ok) return res.status(400).json({ error: n.error, field: 'name' });
-  q.run('UPDATE users SET display_name=? WHERE id=?', n.value, u.id);
-  const schools = isSchoolStaff(u) ? setOwnStaffName(u.id, n.value) : 0;
-  audit(u.id, 'user.own_name', u.id, { schools });
+  await qa.run('UPDATE users SET display_name=? WHERE id=?', n.value, u.id);
+  const schools = (await isSchoolStaff(u)) ? await setOwnStaffName(u.id, n.value) : 0;
+  await audit(u.id, 'user.own_name', u.id, { schools });
   res.json({ ok: true });
 });
 
-router.post('/api/me', auth.requireUser, rateLimit('me', 30, 60e3), (req, res) => {
+router.post('/api/me', auth.requireUser, rateLimit('me', 30, 60e3), async (req, res) => {
   const t = req.t;
   const { avatar: av, color, displayName, chatEnabled, lang } = req.body || {};
-  if (av !== undefined) { if (!auth.AVATARS.includes(av)) return res.status(400).json({ error: t('auth.api.pickAvatar') }); q.run('UPDATE users SET avatar=? WHERE id=?', av, req.user.id); }
-  if (color !== undefined) { if (!auth.COLORS.includes(color)) return res.status(400).json({ error: t('auth.api.pickColor') }); q.run('UPDATE users SET color=? WHERE id=?', color, req.user.id); }
-  if (lang !== undefined) { const code = normalizeCode(lang); if (!code) return res.status(400).json({ error: t('auth.api.pickLanguage') }); saveUserLang(req.user, code); setLangCookie(res, code); }
+  if (av !== undefined) { if (!auth.AVATARS.includes(av)) return res.status(400).json({ error: t('auth.api.pickAvatar') }); await qa.run('UPDATE users SET avatar=? WHERE id=?', av, req.user.id); }
+  if (color !== undefined) { if (!auth.COLORS.includes(color)) return res.status(400).json({ error: t('auth.api.pickColor') }); await qa.run('UPDATE users SET color=? WHERE id=?', color, req.user.id); }
+  if (lang !== undefined) { const code = normalizeCode(lang); if (!code) return res.status(400).json({ error: t('auth.api.pickLanguage') }); await saveUserLang(req.user, code); setLangCookie(res, code); }
   if (displayName !== undefined && !req.user.is_guest) {
     const n = auth.cleanName(String(displayName).replace(/\s+/g, '_'), t); if (!n.ok) return res.status(400).json({ error: n.error, field: 'displayName' });
-    q.run('UPDATE users SET display_name=? WHERE id=?', String(displayName).trim().slice(0, 16), req.user.id);
+    await qa.run('UPDATE users SET display_name=? WHERE id=?', String(displayName).trim().slice(0, 16), req.user.id);
   }
-  if (chatEnabled !== undefined) q.run('UPDATE users SET chat_enabled=? WHERE id=?', chatEnabled ? 1 : 0, req.user.id);
-  res.json({ ok: true, user: auth.publicUser(auth.getUser(req.user.id)) });
+  if (chatEnabled !== undefined) await qa.run('UPDATE users SET chat_enabled=? WHERE id=?', chatEnabled ? 1 : 0, req.user.id);
+  res.json({ ok: true, user: auth.publicUser(await auth.getUser(req.user.id)) });
 });
 
 /** The language choice on the Me page: a plain GET form (?lang=), so it works without JavaScript. */
@@ -380,8 +380,8 @@ export function appearancePanel(req) {
 /** Plans on the settings pages (/me/settings, /family/account), for the adults who have Plans in the account menu
  *  (plansInMenu: grown-ups, school staff and the platform admin, while paid-plan pages are on): a link to /plans, the one
  *  page with prices. '' for kids, students and guests (kids are never sold to). */
-export function plansPanel(req) {
-  const t = req.t; if (!plansInMenu(req.user, req)) return '';
+export async function plansPanel(req) {
+  const t = req.t; if (!(await plansInMenu(req.user, req))) return '';
   const key = tabKey(t, 'plans'); const en = k => (t.own(k) ? '' : raw(' lang="en" dir="ltr"'));
   return html`<section class="panel" id="plans" aria-labelledby="plans-h"><h2 id="plans-h"${en(key)}><span aria-hidden="true">⭐</span> ${t(key)}</h2>
     <p style="margin-bottom:0"><a class="btn" href="/plans"${en('family.page.seePlans')}>${t('family.page.seePlans')}</a></p>
@@ -390,14 +390,14 @@ export function plansPanel(req) {
 
 /** Change password (own accounts, school staff, the platform admin, grown-ups), or who looks after it (school students).
  *  Guests: nothing. */
-export function passwordPanel(req) {
+export async function passwordPanel(req) {
   const t = req.t, u = req.user;
   if (u.is_guest) return '';
   const head = html`<h2 id="pw-h"><span aria-hidden="true">🔑</span> ${t('me.password.heading')}</h2>`;
-  const gOnly = noPasswordText(req);
+  const gOnly = await noPasswordText(req);
   if (gOnly) return html`<section class="panel" id="password" aria-labelledby="pw-h">${head}<p class="muted">${gOnly}</p></section>`;
-  if (!auth.canChangePassword(u)) return html`<section class="panel" id="password" aria-labelledby="pw-h">${head}<p class="muted">${t('me.password.school')}</p></section>`;
-  const kind = auth.accountKind(u), min = auth.longPasswordKind(u) ? auth.STAFF_PASSWORD_MIN : 6;
+  if (!(await auth.canChangePassword(u))) return html`<section class="panel" id="password" aria-labelledby="pw-h">${head}<p class="muted">${t('me.password.school')}</p></section>`;
+  const kind = await auth.accountKind(u), min = (await auth.longPasswordKind(u)) ? auth.STAFF_PASSWORD_MIN : 6;
   return html`<section class="panel" id="password" aria-labelledby="pw-h">${head}
     <p class="muted">${t('me.password.text')}</p>
     <form class="pwform" data-api="/api/me/password" data-reset novalidate>
@@ -428,7 +428,7 @@ export function signOutPanel(req) {
  *  routes/teacher-plan.js sets both (importing the billing pages from
  *  here would load them before services/billing.js is ready); '' until then and while paid-plan pages are off. */
 let planPanels = () => '', openAsksOf = () => [];
-export const setMePlanPanels = (panels, asks) => { planPanels = panels; openAsksOf = asks; };
+export const setMePlanPanels = (panels, asks) => { planPanels = panels; openAsksOf = asks; }; // db-async: auth.js awaits both
 // /me/settings: the account's settings, moved off the Me page (docs/decisions.md "Settings page"): the Teacher plan and
 // billing (staff, while paid-plan pages are on), Language, Appearance, Plans (adults), Password and Sign out, in that order, with a small
 // section nav (sticky chips on a phone, a side list on a laptop). Every form and API is the one the Me page had.
@@ -438,25 +438,25 @@ export const SETTINGS_PATH = '/me/settings';
 router.get(SETTINGS_PATH, auth.requireUser, async (req, res) => {
   const t = req.t, u = req.user;
   if (auth.isGrownup(u)) return res.redirect(302, '/family/account');
-  const staff = !u.is_guest && isSchoolStaff(u);
+  const staff = !u.is_guest && (await isSchoolStaff(u));
   // A teacher's brand for slides (views/brand-settings.js): which applies, and their own to set.
   const brand = staff ? teacherBrandPanel(req, await brandFor(u)) : '';
-  const plan = staff ? String(planPanels(req) || '') : '';
+  const plan = staff ? String((await planPanels(req)) || '') : '';
   // Students and kids: chat on or off and Sign in with Google live here (their Me page is short).
-  const kids = kidShell(shellFor(u));
+  const kids = kidShell(await shellFor(u));
   const sections = [
     plan && ['billing', '🍎', t('me.settings.billing'), raw(plan)],
-    kids && ['chat-sec', '💬', t('me.chat.heading'), chatPanel(req)],
+    kids && ['chat-sec', '💬', t('me.chat.heading'), await chatPanel(req)],
     // A teacher's own Oomba chat settings (views/companion-settings.js; '' without the chat).
-    ['oomba-chat-sec', '💬', t('companion.prefs.heading'), oombaChatPanel(req)],
+    ['oomba-chat-sec', '💬', t('companion.prefs.heading'), await oombaChatPanel(req)],
     ['language-sec', '🌐', t('me.language.heading'), languagePanel(req)],
     ['appearance-sec', '🎨', t('me.theme.heading'), appearancePanel(req)],
     ['brand-sec', '🖼️', t('brands.heading'), brand],
     // Plans (adults only, while paid-plan pages are on): also in the account menu behind the avatar.
-    ['plans-sec', '⭐', t(tabKey(t, 'plans')), plansPanel(req)],
+    ['plans-sec', '⭐', t(tabKey(t, 'plans')), await plansPanel(req)],
     // No Password section for an account that signs in only with Google (it has no Oomba password to change).
-    !u.is_guest && !noPasswordText(req) && ['password-sec', '🔑', t('me.password.heading'), passwordPanel(req)],
-    kids && ['google-sec', '🔐', t('google.me.heading'), meGooglePanel(req)],
+    !u.is_guest && !(await noPasswordText(req)) && ['password-sec', '🔑', t('me.password.heading'), await passwordPanel(req)],
+    kids && ['google-sec', '🔐', t('google.me.heading'), await meGooglePanel(req)],
     ['signout-sec', '👋', t('me.signOut.heading'), signOutPanel(req)],
   ].filter(x => x && String(x[3] || ''));
   const body = html`<div class="pagehead"><h1>⚙️ ${t('me.settings.title')}</h1></div>
@@ -465,7 +465,7 @@ router.get(SETTINGS_PATH, auth.requireUser, async (req, res) => {
     <div class="setmain">${sections.map(([id, , , panel]) => html`<div class="setsec" id="${id}">${panel}</div>`)}</div>
   </div>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: t('me.settings.title'), active: 'me', body, back: '/me', backLabel: t('nav.me'), ...(kids ? { scripts: ['/js/me.js'] } : brand ? { scripts: ['/js/brand.js'] } : {}) });
+  await page(req, res, { title: t('me.settings.title'), active: 'me', body, back: '/me', backLabel: t('nav.me'), ...(kids ? { scripts: ['/js/me.js'] } : brand ? { scripts: ['/js/brand.js'] } : {}) });
 });
 
 /** "Pick your look": the picture (photo, emoji, colour) and its Edit photo sheet (public/js/me.js). */
@@ -490,9 +490,9 @@ function lookPanel(req) {
   </section>`;
 }
 /** Chat with friends on or off (own accounts with friends; public/js/me.js). '' for guests and accounts with no friends. */
-export function chatPanel(req) {
+export async function chatPanel(req) {
   const t = req.t, u = req.user;
-  if (u.is_guest || noFriendsAccount(u)) return '';
+  if (u.is_guest || (await noFriendsAccount(u))) return '';
   return html`<section class="panel" id="chat-setting"><h2>${t('me.chat.heading')}</h2>
     <p class="muted">${t('me.chat.text')}</p>
     <label class="row" style="font-weight:700;min-height:44px"><input type="checkbox" id="chat-toggle" ${u.chat_enabled ? raw('checked') : ''} style="width:24px;height:24px"> ${t('me.chat.toggle')}</label>
@@ -505,10 +505,10 @@ export function chatPanel(req) {
  * page, where the class dashboard is), Settings (chat, language, appearance, password) and Sign out (to the sign-in page
  * for a school account: classroom devices are shared).
  */
-function kidMe(req, res) {
+async function kidMe(req, res) {
   const t = req.t, u = req.user;
-  const nb = navBadges(u);
-  const classes = classesOf(u.id, 'student');
+  const nb = await navBadges(u);
+  const classes = await classesOf(u.id, 'student');
   // The Me tab's badge, said where it comes from: new messages are a row of their own at the top that opens the thread
   // they are in (the inbox when they are from more than one person); friend requests stay on Friends.
   const sub = nb.requests ? t('me.tiles.requests', { count: nb.requests }) : '';
@@ -516,67 +516,68 @@ function kidMe(req, res) {
   const body = html`<div class="me-k">
     <section class="panel me-card">${avatar(u, 112)}<h1 dir="auto">${u.display_name}</h1><span class="me-user" dir="ltr">${u.username}</span>
       <a class="btn btn-primary" href="/me/character" id="me-character">${ico('🎨', { size: 20 })} ${t('kidMe.character')}</a></section>
-    ${meFamilyPanel(req)}
+    ${await meFamilyPanel(req)}
     <ul class="me-list">
-      ${nb.unread ? row(unreadHref(u), '💬', t('me.tiles.unread', { count: nb.unread }), '', nb.unread, 'me-unread') : ''}
-      ${noFriendsAccount(u) ? '' : row('/friends', '👫', t('me.tiles.friends'), sub || t('kidMe.friendsSub'), nb.requests || 0, 'me-friends')}
+      ${nb.unread ? row(await unreadHref(u), '💬', t('me.tiles.unread', { count: nb.unread }), '', nb.unread, 'me-unread') : ''}
+      ${(await noFriendsAccount(u)) ? '' : row('/friends', '👫', t('me.tiles.friends'), sub || t('kidMe.friendsSub'), nb.requests || 0, 'me-friends')}
       ${row('/favorites', '❤️', t('me.tiles.favorites'), t('kidMe.favoritesSub'), 0, 'me-favorites')}
       ${classes.map(c => row(`/class/${c.id}`, '🏫', t('kidMe.myClass'), c.name, 0, ''))}
       ${row('/me/settings', '⚙️', t('me.tiles.settings'), t('kidMe.settingsSub'), 0, 'me-settings')}
     </ul>
-    <form class="me-out" data-api="/api/auth/logout" data-next="${auth.accountKind(u) === 'student' ? '/login' : '/'}"><button class="btn" type="submit" id="me-signout">${ico('🚪', { size: 20 })} ${t('me.signOut.button')}</button></form>
+    <form class="me-out" data-api="/api/auth/logout" data-next="${(await auth.accountKind(u)) === 'student' ? '/login' : '/'}"><button class="btn" type="submit" id="me-signout">${ico('🚪', { size: 20 })} ${t('me.signOut.button')}</button></form>
   </div>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: t('me.title'), active: 'me', body, head: raw(`<link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`), scripts: ['/js/me.js'] });
+  await page(req, res, { title: t('me.title'), active: 'me', body, head: raw(`<link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`), scripts: ['/js/me.js'] });
 }
 
 // A student's or a kid's character designer, one tap from Me (it was the long Me page's middle).
-router.get('/me/character', auth.requireUser, (req, res) => {
+router.get('/me/character', auth.requireUser, async (req, res) => {
   const t = req.t;
-  if (!kidShell(shellFor(req.user))) return res.redirect(302, '/me');
+  if (!kidShell(await shellFor(req.user))) return res.redirect(302, '/me');
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: t('kidMe.character'), active: 'me', back: '/me', backLabel: t('nav.me'), body: html`<div class="pagehead"><h1>${ico('🎨', { size: 32 })} ${t('kidMe.character')}</h1></div>${lookPanel(req)}${characterPanel(req)}`, scripts: ['/js/me.js', '/js/character.js'] });
+  await page(req, res, { title: t('kidMe.character'), active: 'me', back: '/me', backLabel: t('nav.me'), body: html`<div class="pagehead"><h1>${ico('🎨', { size: 32 })} ${t('kidMe.character')}</h1></div>${lookPanel(req)}${characterPanel(req)}`, scripts: ['/js/me.js', '/js/character.js'] });
 });
-router.get('/me', auth.requireUser, (req, res) => {
-  if (kidShell(shellFor(req.user))) return kidMe(req, res);
+router.get('/me', auth.requireUser, async (req, res) => {
+  if (kidShell(await shellFor(req.user))) return await kidMe(req, res);
   const t = req.t;
   const u = req.user;
   // My games: how many are building now, and how many finished with a new version the builder hasn't opened yet.
-  const news = u.is_guest ? new Map() : buildStatus(u.id);
+  const news = u.is_guest ? new Map() : await buildStatus(u.id);
   const nb = [...news.values()].filter(x => x === 'building').length, nr = [...news.values()].filter(x => x === 'ready').length;
   const gamesSub = [nb && t('me.tiles.building', { count: nb }), nr && t('me.tiles.ready', { count: nr })].filter(Boolean).join(' · ');
-  const nb_ = u.is_guest ? {} : navBadges(u), invites = u.is_guest ? 0 : invitesFor(u.id).length;
-  const noFriends = !u.is_guest && noFriendsAccount(u);
-  const runs = u.is_guest ? [] : adminSchools(u);
-  const asks = runs.reduce((n, x) => n + openAsksOf(x.id).length, 0);
+  const nb_ = u.is_guest ? {} : await navBadges(u), invites = u.is_guest ? 0 : (await invitesFor(u.id)).length;
+  const noFriends = !u.is_guest && (await noFriendsAccount(u));
+  const runs = u.is_guest ? [] : await adminSchools(u);
+  let asks = 0;
+  for (const x of runs) asks += (await openAsksOf(x.id)).length;
   const myschool = runs.length ? ['🏫', t('me.tiles.school'), '/school', asks ? t('me.tiles.asks', { count: asks }) : runs.length === 1 ? runs[0].name : ''] : null;
   const tiles = [
     !u.is_guest && ['👤', t('me.tiles.profile'), `/u/${u.username}`],
     ['❤️', t('me.tiles.favorites'), '/favorites'],
-    !u.is_guest && (isPlatformAdmin(u) && !isSchoolStaff(u) ? ['🏫', t('nav.schools'), '/admin/schools'] : [isSchoolStaff(u) ? '🍎' : '🏫', t('me.tiles.classes'), isSchoolStaff(u) ? '/teach' : '/classes', invites ? t('me.tiles.invites', { count: invites }) : '']),
+    !u.is_guest && (isPlatformAdmin(u) && !(await isSchoolStaff(u)) ? ['🏫', t('nav.schools'), '/admin/schools'] : [(await isSchoolStaff(u)) ? '🍎' : '🏫', t('me.tiles.classes'), (await isSchoolStaff(u)) ? '/teach' : '/classes', invites ? t('me.tiles.invites', { count: invites }) : '']),
     // My school: where a school's admins manage it (/school: its overview, or a pick of their schools). Teachers who
     // don't run a school have no school pages.
     myschool,
     // School staff: their things are Teaching tools' My library (docs/decisions.md "Teaching tools holds Build and My
     // library"); everyone else's are on Build.
-    isSchoolStaff(u) ? ['🛠️', t('myLibrary.title'), '/tools?view=library', gamesSub] : ['🛠️', t('me.tiles.games'), '/build', gamesSub],
+    (await isSchoolStaff(u)) ? ['🛠️', t('myLibrary.title'), '/tools?view=library', gamesSub] : ['🛠️', t('me.tiles.games'), '/build', gamesSub],
     // Staff (teachers, school admins, the platform admin) have no friends and no friends' chat: their one inbox is the
     // Oomba team's messages.
     !noFriends && ['👫', t('me.tiles.friends'), '/friends', nb_.requests ? t('me.tiles.requests', { count: nb_.requests }) : ''],
     // the Me badge's source, said where it comes from: new messages on the Chat tile
-    noFriends ? ['📬', t('team.name'), nb_.unread ? unreadHref(u) : '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : '']
-      : ['💬', t('me.tiles.chat'), nb_.unread ? unreadHref(u) : '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : ''],
+    noFriends ? ['📬', t('team.name'), nb_.unread ? await unreadHref(u) : '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : '']
+      : ['💬', t('me.tiles.chat'), nb_.unread ? await unreadHref(u) : '/chat', nb_.unread ? t('me.tiles.unread', { count: nb_.unread }) : ''],
     u.role === 'admin' && ['🛡️', t('me.tiles.admin'), '/admin'],
     // Settings (/me/settings): plan and billing, language, appearance, password and sign out.
     ['⚙️', t('me.tiles.settings'), '/me/settings'],
   ].filter(Boolean);
   // A kid's "For grown-ups" card (the link code) comes first: the Builder's daily-limit card sends kids here to show a
   // grown-up the code. Empty for everyone else (guests, school accounts, staff) and while family pages are off.
-  const family = meFamilyPanel(req);
+  const family = await meFamilyPanel(req);
   // School staff: their real name as their school knows it, and no kids' character maker (a grown-up's Me page).
-  const staff = !u.is_guest && isSchoolStaff(u);
+  const staff = !u.is_guest && (await isSchoolStaff(u));
   const body = html`
-  <div class="pagehead mehead">${avatar(u, 72)}<div style="flex:1;min-width:0"><h1 style="margin:0">${u.is_guest ? t('me.guestHeading') : (staff && staffName(u)) || u.display_name}</h1>${u.is_guest ? '' : html`<div class="muted"><bdi>@${u.username}</bdi></div>`}${u.is_guest ? '' : notYou(req, { withName: false, plain: auth.accountKind(u) !== 'student' })}</div>${staff ? makeGameBtn(t) : ''}</div>
+  <div class="pagehead mehead">${avatar(u, 72)}<div style="flex:1;min-width:0"><h1 style="margin:0">${u.is_guest ? t('me.guestHeading') : (staff && (await staffName(u))) || u.display_name}</h1>${u.is_guest ? '' : html`<div class="muted"><bdi>@${u.username}</bdi></div>`}${u.is_guest ? '' : notYou(req, { withName: false, plain: (await auth.accountKind(u)) !== 'student' })}</div>${staff ? makeGameBtn(t) : ''}</div>
   ${u.is_guest ? html`<div class="notice warn" style="margin-bottom:16px">${tHtml(t, 'me.guestNotice', { href: '/signup?next=/me' })}</div>` : ''}
   ${family}
   <nav class="metiles" aria-label="${t('me.title')}">
@@ -584,8 +585,8 @@ router.get('/me', auth.requireUser, (req, res) => {
   </nav>
   ${lookPanel(req)}
   ${staff ? '' : characterPanel(req)}
-  ${chatPanel(req)}
-  ${staff ? digestPanel(req) : ''}
-  <div class="mesettings">${namePanel(req)}${meGooglePanel(req)}</div>`;
-  page(req, res, { title: t('me.title'), active: 'me', body, scripts: ['/js/me.js', '/js/character.js'], ...(staff ? { head: raw(`<link rel="stylesheet" href="/css/digest.css?v=${VERSION}">`) } : {}) });
+  ${await chatPanel(req)}
+  ${staff ? await digestPanel(req) : ''}
+  <div class="mesettings">${await namePanel(req)}${await meGooglePanel(req)}</div>`;
+  await page(req, res, { title: t('me.title'), active: 'me', body, scripts: ['/js/me.js', '/js/character.js'], ...(staff ? { head: raw(`<link rel="stylesheet" href="/css/digest.css?v=${VERSION}">`) } : {}) });
 });

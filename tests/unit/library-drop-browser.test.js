@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 const { createApp } = await import('../../server/app.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const F = await import('../../server/services/game-folders.js');
 const { libraryWorld, cookieOf } = await import('../support/my-library-seed.js');
 const TOOLS = await import('./_tools-plan.js');
@@ -44,15 +44,15 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 TOOLS.plansOn();
-const w = libraryWorld();
-TOOLS.givePlan(w.ana.id);   // Oomba's chat (and so its bubble) is the Teacher plan's
+const w = await libraryWorld();
+await TOOLS.givePlan(w.ana.id);   // Oomba's chat (and so its bubble) is the Teacher plan's
 // Ana's own collections; Ben's, shared with the school, read only for her.
-const math = F.createFolder(w.ana, 'Math').folder;
-const reading = F.createFolder(w.ana, 'Reading').folder;
-const benShared = F.createFolder(w.ben, 'Ben shares').folder; F.shareFolder(w.ben, benShared.id, w.school.id);
-const keys = f => q.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position', f.id).map(r => `${r.kind}:${r.id}`);
+const math = (await F.createFolder(w.ana, 'Math')).folder;
+const reading = (await F.createFolder(w.ana, 'Reading')).folder;
+const benShared = (await F.createFolder(w.ben, 'Ben shares')).folder; await F.shareFolder(w.ben, benShared.id, w.school.id);
+const keys = async f => (await qa.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position', f.id)).map(r => `${r.kind}:${r.id}`);
 const ACT = `activity:${w.made.activity}`;
-const empty = f => q.run('DELETE FROM game_folder_items WHERE folder_id=?', f.id);
+const empty = async f => await qa.run('DELETE FROM game_folder_items WHERE folder_id=?', f.id);
 
 const IPHONE = { viewport: { width: 390, height: 664 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1' };
@@ -63,7 +63,7 @@ const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 }
 
 async function open(opts, { scheme = 'light', lang = 'en' } = {}) {
   const ctx = await browser.newContext({ ...opts, colorScheme: scheme, locale: 'en-US' });
-  const c = cookieOf(w.ana.id), at = c.indexOf('=');
+  const c = await cookieOf(w.ana.id), at = c.indexOf('=');
   await ctx.addCookies([{ name: c.slice(0, at), value: c.slice(at + 1), url: base }, { name: 'lang', value: lang, url: base }]);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -135,7 +135,7 @@ const sideRow = kind => `#shelf-main .ml-list > .ml-row[data-kind="${kind}"] .ml
 
 test('desktop 1280, mouse: an activity dragged onto a collection is added (its kind and id), the count goes up; Undo takes it out', async t => {
   if (skip) return t.skip(skip);
-  empty(math);
+  await empty(math);
   const { ctx, page, errors, adds, mouse } = await open(DESKTOP);
   await page.goto(`${base}/class/${w.cls.id}?view=library`);
   await page.waitForSelector('#shelf-main .ml-list[data-ml-drag]');
@@ -151,18 +151,18 @@ test('desktop 1280, mouse: an activity dragged onto a collection is added (its k
   await mouse.up();
   await page.waitForFunction(s => document.querySelector(s).textContent.trim() === '1', `${sideCol(math)} .n`);
   assert.deepEqual(adds.map(x => x.body), [{ folderId: math.id, kind: 'activity', id: w.made.activity }], 'the add endpoint, with the activity\'s kind and id');
-  assert.deepEqual(keys(math), [ACT]);
+  assert.deepEqual(await keys(math), [ACT]);
   assert.match(await page.textContent('#toasts'), /Added to Math/);
   assert.equal(await page.locator('.drop-ghost, .ml-row.is-lifted').count(), 0, 'the picture is gone, the row back');
   // Undo.
   await page.click('#toasts .ml-undo button:has-text("Undo")');
   await page.waitForFunction(s => document.querySelector(s).textContent.trim() === '0', `${sideCol(math)} .n`);
-  assert.deepEqual(keys(math), []);
+  assert.deepEqual(await keys(math), []);
   await page.waitForFunction(() => /Taken out of Math/.test(document.querySelector('#toasts').textContent));
   // Dropped twice on the same one: no duplicate.
   for (let k = 0; k < 2; k++) assert.equal(await dragOnto(page, mouse, sideRow('activity'), sideCol(math), { hold: false }), true);
   await page.waitForFunction(() => /Already in Math/.test(document.querySelector('#toasts').textContent));
-  assert.deepEqual(keys(math), [ACT], 'no duplicates');
+  assert.deepEqual(await keys(math), [ACT], 'no duplicates');
   // A plain click still opens a row (no drag without a move).
   const name = '#shelf-main .ml-list > .ml-row[data-kind="worksheet"] .ml-name', href = await page.getAttribute(name, 'href');
   await page.click(name);
@@ -173,7 +173,7 @@ test('desktop 1280, mouse: an activity dragged onto a collection is added (its k
 
 test('desktop 1280: a shared collection never takes a drop; a pen drags too; Build works the same', async t => {
   if (skip) return t.skip(skip);
-  empty(reading);
+  await empty(reading);
   const { ctx, page, errors, adds, mouse, pen } = await open(DESKTOP);
   // (a teacher's Build is in Teaching tools now: /build?view=library opens its My library, routes/studio.js)
   await page.goto(`${base}/build?view=library`);
@@ -184,12 +184,12 @@ test('desktop 1280: a shared collection never takes a drop; a pen drags too; Bui
   assert.equal(await dragOnto(page, mouse, sideRow('worksheet'), shared, { hold: false }), false, 'a shared collection does not light up');
   assert.equal(await page.locator('.ml-row.is-lifted').count(), 0);
   assert.deepEqual(adds, [], 'nothing posted');
-  assert.equal(q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', benShared.id).n, 0);
+  assert.equal((await qa.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', benShared.id)).n, 0);
   // A pen (PointerEvent pointerType 'pen'): it holds still first, then drags onto Reading.
   await page.evaluate(() => window.scrollTo(0, 0));
   assert.equal(await dragOnto(page, pen, sideRow('worksheet'), sideCol(reading)), true);
   await page.waitForFunction(s => document.querySelector(s).textContent.trim() === '1', `${sideCol(reading)} .n`);
-  assert.deepEqual(keys(reading), [`worksheet:${w.made.worksheet}`]);
+  assert.deepEqual(await keys(reading), [`worksheet:${w.made.worksheet}`]);
   assert.deepEqual(adds.map(x => x.body), [{ folderId: reading.id, kind: 'worksheet', id: w.made.worksheet }]);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -197,7 +197,7 @@ test('desktop 1280: a shared collection never takes a drop; a pen drags too; Bui
 
 test('iPhone 13, touch: long-press an activity, the list scrolls to the collections, drop on Math: added, count updates; Undo', async t => {
   if (skip) return t.skip(skip);
-  empty(math);
+  await empty(math);
   const { ctx, page, errors, adds, finger } = await open(IPHONE);
   await page.goto(`${base}/class/${w.cls.id}?view=library`);
   await page.waitForSelector('.lib[data-lib="library"] .ml-list[data-ml-drag]');
@@ -209,24 +209,24 @@ test('iPhone 13, touch: long-press an activity, the list scrolls to the collecti
   assert.equal(await page.$eval(phoneRow('activity'), el => getComputedStyle(el).getPropertyValue('-webkit-touch-callout') || 'none'), 'none');
   assert.equal(await page.$eval(phoneRow('activity'), el => getComputedStyle(el).userSelect || getComputedStyle(el).webkitUserSelect), 'none', 'no text selection on a touch screen');
   const at = await scrollTo(page, finger, a, phoneCol(math));
-  assert.ok(await page.evaluate(() => scrollY) > startY, 'the list scrolled by itself near the bottom edge');
+  assert.ok((await page.evaluate(() => scrollY)) > startY, 'the list scrolled by itself near the bottom edge');
   const b = await box(page, phoneCol(math));
   await slide(finger, at, b, 8);
   assert.equal(await lit(page, phoneCol(math)), true, 'Math lights up under the finger');
   const before = await page.evaluate(() => scrollY);
   await finger.move(b.x, b.y - 30); await finger.move(b.x, b.y);
-  assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) < 2, 'the page does not scroll under the finger mid-drag');
+  assert.ok(Math.abs((await page.evaluate(() => scrollY)) - before) < 2, 'the page does not scroll under the finger mid-drag');
   await shot(page, 'library-drop-iphone-mid-drag');
   await finger.up();
   await page.waitForFunction(s => document.querySelector(s).textContent.trim() === '1', `${phoneCol(math)} .lib-n`);
   assert.deepEqual(adds.map(x => x.body), [{ folderId: math.id, kind: 'activity', id: w.made.activity }]);
-  assert.deepEqual(keys(math), [ACT]);
+  assert.deepEqual(await keys(math), [ACT]);
   assert.match(await page.textContent('#toasts'), /Added to Math/);
   assert.equal(new URL(page.url()).search, '?view=library', 'no page change: the lifted row\'s link did not open');
   await shot(page, 'library-drop-iphone-after-drop');
   await page.tap('#toasts .ml-undo button');
   await page.waitForFunction(s => document.querySelector(s).textContent.trim() === '0', `${phoneCol(math)} .lib-n`);
-  assert.deepEqual(keys(math), []);
+  assert.deepEqual(await keys(math), []);
   await noSideScroll(page, 'iPhone after the drop');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -267,12 +267,12 @@ test('iPhone 13, touch: dropped on + New collection, it asks a name and makes on
   await page.fill('dialog.ob-dialog input', 'Place value');
   await Promise.all([page.waitForEvent('load'), page.tap('dialog.ob-dialog [data-ob="ok"]')]);
   await page.waitForSelector('.lib .lib-item:has-text("Place value")');
-  const made = F.foldersOf(w.ana.id).find(f => f.name === 'Place value');
+  const made = (await F.foldersOf(w.ana.id)).find(f => f.name === 'Place value');
   assert.ok(made);
-  assert.deepEqual(keys(made), [`board:${w.made.board}`]);
+  assert.deepEqual(await keys(made), [`board:${w.made.board}`]);
   assert.equal(await count(page, phoneCol(made)), '1');
   assert.deepEqual(adds.map(x => x.body), [{ name: 'Place value', kind: 'board', id: w.made.board, classId: w.cls.id }]);
-  F.deleteFolder(w.ana, made.id);
+  await F.deleteFolder(w.ana, made.id);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -280,7 +280,7 @@ test('iPhone 13, touch: dropped on + New collection, it asks a name and makes on
 for (const [label, opts, phone] of [['Pixel 7 (412), touch', PIXEL, true], ['tablet 1024, touch', TABLET, false]]) {
   test(`${label}: long-press drag of an activity onto a collection adds it`, async t => {
     if (skip) return t.skip(skip);
-    empty(math);
+    await empty(math);
     const { ctx, page, errors, adds, finger } = await open(opts);
     await page.goto(`${base}/class/${w.cls.id}?view=library`);
     const row = phone ? `${phoneRow('activity')} .ml-cover` : sideRow('activity');
@@ -289,7 +289,7 @@ for (const [label, opts, phone] of [['Pixel 7 (412), touch', PIXEL, true], ['tab
     assert.equal(await dragOnto(page, finger, row, col), true, 'the collection lights up under the finger');
     await page.waitForFunction(s => document.querySelector(s).textContent.trim() === '1', `${col} ${phone ? '.lib-n' : '.n'}`);
     assert.deepEqual(adds.map(x => x.body), [{ folderId: math.id, kind: 'activity', id: w.made.activity }]);
-    assert.deepEqual(keys(math), [ACT]);
+    assert.deepEqual(await keys(math), [ACT]);
     await noSideScroll(page, label);
     assert.deepEqual(errors, []);
     await ctx.close();

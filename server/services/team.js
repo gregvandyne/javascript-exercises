@@ -19,7 +19,7 @@
 // A child's reply goes through the same filters, pause and rate limits as friends' chat; every team message to a child
 // is in the audit log with its text.
 import crypto from 'node:crypto';
-import { q, uid, now, tx, audit, setting } from '../db.js';
+import { uid, now, audit, setting, qa, txa } from '../db.js';
 import { getUser, getUserByName, createUser, OFFICIAL, accountKind, onFirstSignIn, onSignIn } from '../auth.js';
 import { onStaffJoin } from './schools.js';
 import { onRequestDone } from './school-requests.js';
@@ -37,28 +37,28 @@ export const AUDIENCES = ['all', 'kids', 'grownups', 'staff', 'school'];
 export const TEAM_KINDS = ['team', 'notice', 'announce', 'copy'];
 
 /** The official account the team writes as (made here if the seed hasn't run, e.g. in tests). */
-export function teamUser() {
-  const u = getUserByName(OFFICIAL);
+export async function teamUser() {
+  const u = await getUserByName(OFFICIAL);
   if (u) return u;
-  return createUser({ username: OFFICIAL, password: crypto.randomBytes(24).toString('hex'), displayName: BRAND, avatar: '🎮', color: '#66C792' });
+  return await createUser({ username: OFFICIAL, password: crypto.randomBytes(24).toString('hex'), displayName: BRAND, avatar: '🎮', color: '#66C792' });
 }
 export const isTeamName = name => String(name || '').toLowerCase() === OFFICIAL.toLowerCase();
 
 /** A child, for this rule: a kid account (not a grown-up, not school staff, not a platform admin). */
-export function isChild(u) {
+export async function isChild(u) {
   if (!u || u.is_guest) return false;
   if (u.account_type === 'grownup' || u.role === 'admin') return false;
-  return accountKind(u) !== 'staff';
+  return (await accountKind(u)) !== 'staff';
 }
 /** The grown-ups who see a child's team thread: the family grown-up they are linked to (a confirmed link), and for a
  *  school student the active admins of their school. Never a banned account. */
-export function guardiansOf(child) {
+export async function guardiansOf(child) {
   if (!child) return [];
-  const rows = q.all(`SELECT f.owner_id AS id FROM families f JOIN family_children fc ON fc.family_id=f.id
+  const rows = await qa.all(`SELECT f.owner_id AS id FROM families f JOIN family_children fc ON fc.family_id=f.id
       WHERE fc.child_id=? AND fc.status='linked' AND fc.unlinked_at IS NULL
     UNION SELECT a.user_id AS id FROM school_members s JOIN school_members a ON a.school_id=s.school_id
       WHERE s.user_id=? AND s.status='active' AND s.role='student' AND a.role='admin' AND a.status='active'`, child.id, child.id);
-  return rows.map(r => getUser(r.id)).filter(g => g && !g.banned && !g.is_guest && g.id !== child.id);
+  return (await Promise.all(rows.map(async r => await getUser(r.id)))).filter(g => g && !g.banned && !g.is_guest && g.id !== child.id);
 }
 
 /** A team message or a grown-up's reply keeps its line breaks and blank lines (paragraphs, bullet lines), at most one
@@ -66,92 +66,97 @@ export function guardiansOf(child) {
 export const cleanBody = s => String(s ?? '').replace(/\r\n?/g, '\n').split('\n').map(cleanLine).join('\n')
   .replace(/\n{3,}/g, '\n\n').trim();
 
-const insert = (from, to, kind, body, sentBy = null, at = now()) => {
+const insert = async (from, to, kind, body, sentBy = null, at = now()) => {
   const id = uid(14);
-  q.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at, sent_by) VALUES (?,?,?,?,?,?,?,?)', id, from, to, body, kind, 'ok', at, sentBy);
+  await qa.run('INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at, sent_by) VALUES (?,?,?,?,?,?,?,?)', id, from, to, body, kind, 'ok', at, sentBy);
   return id;
 };
-const copyTo = (guardians, child, dir, text, sentBy, { seen = false } = {}) => {
-  const team = teamUser();
+const copyTo = async (guardians, child, dir, text, sentBy, { seen = false } = {}) => {
+  const team = await teamUser();
   for (const g of guardians) {
-    const id = insert(team.id, g.id, 'copy', JSON.stringify({ child: child.id, name: child.display_name, dir, text }), sentBy);
+    const id = await insert(team.id, g.id, 'copy', JSON.stringify({ child: child.id, name: child.display_name, dir, text }), sentBy);
     // seen: kept in the grown-up's team thread as always, but not counted as new (the automatic welcome: a teacher who
     // makes 25 login cards would otherwise see "9+" on Me, and wonder whether students are writing to them)
-    if (seen) q.run('UPDATE chat_messages SET read_at=? WHERE id=?', now(), id);
+    if (seen) await qa.run('UPDATE chat_messages SET read_at=? WHERE id=?', now(), id);
   }
 };
 const fail = (code, error) => ({ ok: false, code, error });
 
 /** Has the team ever written to this person? (Replies are only for a thread the team started.) */
-const teamWrote = (userId, team = teamUser()) => !!q.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', team.id, userId);
+const teamWrote = async (userId, team) => {
+  if (team === undefined)
+    team = await teamUser();
+
+  return !!(await qa.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', team.id, userId));
+};
 
 /** May an admin send this person a direct message? -> { ok, child, guardians, code, error } (English: admin pages). */
-export function canMessage(user) {
+export async function canMessage(user) {
   if (!user) return fail('missing', 'User not found.');
   if (user.is_guest) return fail('guest', 'Guests have no inbox.');
   if (user.username === OFFICIAL) return fail('self', 'That is the team account itself.');
   if (user.banned) return fail('banned', 'This account is banned.');
-  const child = isChild(user);
-  const guardians = child ? guardiansOf(user) : [];
+  const child = await isChild(user);
+  const guardians = child ? await guardiansOf(user) : [];
   return { ok: true, child, guardians };
 }
 
 /** An admin writes to one person, as the Oomba team. A child's message is copied to their grown-ups and audited with its text. */
-export function sendDirect(admin, user, text) {
+export async function sendDirect(admin, user, text) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
-  const c = canMessage(user); if (!c.ok) return c;
+  const c = await canMessage(user); if (!c.ok) return c;
   const body = cleanBody(text);
   if (!body) return fail('empty', 'Write a message first.');
   if (body.length > MAX_TEAM_LEN) return fail('long', `Keep it under ${MAX_TEAM_LEN} characters.`);
-  const team = teamUser();
+  const team = await teamUser();
   let id = '';
-  tx(() => {
-    id = insert(team.id, user.id, 'team', body, admin.id);
-    if (c.child) copyTo(c.guardians, user, 'to', body, admin.id);
+  await txa(async () => {
+    id = await insert(team.id, user.id, 'team', body, admin.id);
+    if (c.child) await copyTo(c.guardians, user, 'to', body, admin.id);
   });
-  audit(admin.id, 'admin.message', user.id, c.child ? { message: id, child: true, copiedTo: c.guardians.map(g => g.id), text: body.slice(0, 500) } : { message: id });
+  await audit(admin.id, 'admin.message', user.id, c.child ? { message: id, child: true, copiedTo: c.guardians.map(g => g.id), text: body.slice(0, 500) } : { message: id });
   return { ok: true, id, copiedTo: c.guardians };
 }
 
 /** An automatic notice (e.g. a review result). notice: { k, title, slug, reason, note }. Not copied (it is about the
  *  person's own game, the same words the Studio shows). */
-export function notify(userId, notice) {
-  const u = getUser(userId);
+export async function notify(userId, notice) {
+  const u = await getUser(userId);
   if (!u || u.is_guest || u.username === OFFICIAL) return null;
-  return insert(teamUser().id, u.id, 'notice', JSON.stringify(notice));
+  return await insert((await teamUser()).id, u.id, 'notice', JSON.stringify(notice));
 }
 
 // ---------------------------------------------------------------- replies
 /** May this person write to the team now? -> { ok, code, reason } in their language (t). */
-export function canReply(me, t = tEn) {
+export async function canReply(me, t = tEn) {
   const no = code => ({ ok: false, code, reason: t(`team.cant.${code}`) });
   if (!me || me.is_guest) return no('guest');
   if (me.banned) return no('banned');
   if (me.username === OFFICIAL) return no('guest');
-  if (!teamWrote(me.id)) return no('notYet');
+  if (!(await teamWrote(me.id))) return no('notYet');
   return { ok: true, code: 'ok', reason: '' };
 }
 
 /** A person replies to the team. kind: 'text' | 'quick' (quick phrases for kids). */
-export function reply(me, { kind = 'text', body = '' } = {}, t = tEn) {
-  me = me && getUser(me.id);
-  const c = canReply(me, t);
+export async function reply(me, { kind = 'text', body = '' } = {}, t = tEn) {
+  me = me && (await getUser(me.id));
+  const c = await canReply(me, t);
   if (!c.ok) return { ok: false, code: c.code, error: c.reason };
   if (!['text', 'quick'].includes(kind)) return { ok: false, code: 'kind', error: t('chat.errors.kind') };
-  const team = teamUser();
+  const team = await teamUser();
   const at = now();
-  const recent = q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, at - RATE_WINDOW).n;
+  const recent = (await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND created_at>?', me.id, at - RATE_WINDOW)).n;
   if (recent >= RATE_MAX) return { ok: false, code: 'rate', error: t('chat.errors.rate') };
   const dayStart = Date.UTC(new Date(at).getUTCFullYear(), new Date(at).getUTCMonth(), new Date(at).getUTCDate());
-  if (q.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND created_at>=?', me.id, team.id, dayStart).n >= TEAM_DAILY_REPLIES) return { ok: false, code: 'daily', error: t('chat.errors.daily') };
-  const child = isChild(me);
+  if ((await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND created_at>=?', me.id, team.id, dayStart)).n >= TEAM_DAILY_REPLIES) return { ok: false, code: 'daily', error: t('chat.errors.daily') };
+  const child = await isChild(me);
   let text;
   if (kind === 'quick') {
     text = QUICK_IDS.includes(String(body)) || QUICK_EMOJI.includes(String(body)) ? String(body) : null;
     if (!text) return { ok: false, code: 'quick', error: t('chat.errors.quick') };
   } else if (child) {
     // The same filters as friends' chat (bad words, phone numbers, addresses, links...) and the same pause.
-    const p = pausedUntil(me.id);
+    const p = await pausedUntil(me.id);
     if (p) return { ok: false, code: 'paused', paused: true, until: p, error: t('chat.paused', { minutes: Math.max(1, Math.ceil((p - at) / 60e3)) }) };
     const r = checkText(body, t);
     if (!r.ok) return r;
@@ -163,36 +168,36 @@ export function reply(me, { kind = 'text', body = '' } = {}, t = tEn) {
     if (hasProfanity(text)) return { ok: false, code: 'words', error: t('chat.blocked.words') };
   }
   let id = '';
-  tx(() => {
-    id = insert(me.id, team.id, kind, text, null, at);
-    if (child) copyTo(guardiansOf(me), me, 'from', kind === 'quick' ? quickText(text) : text, null);
+  await txa(async () => {
+    id = await insert(me.id, team.id, kind, text, null, at);
+    if (child) await copyTo(await guardiansOf(me), me, 'from', kind === 'quick' ? quickText(text) : text, null);
   });
-  if (child) audit(me.id, 'team.reply.child', me.id, { message: id, text: (kind === 'quick' ? quickText(text) : text).slice(0, 500) });
-  adminAlert('message', { ref: me.id });   // who wrote, never the text (services/admin-alerts.js); never throws
-  return { ok: true, id, message: q.get('SELECT * FROM chat_messages WHERE id=?', id) };
+  if (child) await audit(me.id, 'team.reply.child', me.id, { message: id, text: (kind === 'quick' ? quickText(text) : text).slice(0, 500) });
+  await adminAlert('message', { ref: me.id });   // who wrote, never the text (services/admin-alerts.js); never throws
+  return { ok: true, id, message: await qa.get('SELECT * FROM chat_messages WHERE id=?', id) };
 }
 
 // ---------------------------------------------------------------- the person's side
 /** The team row for a person's inbox, or null when the team never wrote. */
-export function inboxRow(me, t = tEn, present) {
-  const team = teamUser();
+export async function inboxRow(me, t = tEn, present) {
+  const team = await teamUser();
   if (!me || me.id === team.id) return null;
-  const last = q.get(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND m.status='ok' ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, team.id, me.id, me.id, team.id);
+  const last = await qa.get(`SELECT * FROM chat_messages m WHERE ((m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?)) AND m.status='ok' ORDER BY m.created_at DESC, m.id DESC LIMIT 1`, team.id, me.id, me.id, team.id);
   if (!last) return null;
-  const unread = q.get("SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND read_at IS NULL AND status='ok'", team.id, me.id).n;
-  const shown = present(last, me, t);
+  const unread = (await qa.get("SELECT COUNT(*) n FROM chat_messages WHERE from_id=? AND to_id=? AND read_at IS NULL AND status='ok'", team.id, me.id)).n;
+  const shown = await present(last, me, t);
   const preview = last.from_id === me.id ? t('chat.inbox.you', { text: shown.body }) : shown.body;
   return { id: team.id, username: team.username, displayName: t('team.name'), avatar: team.avatar, color: team.color, photo_at: 0, photo: '', chatOn: true, team: true, last: last.created_at, preview: preview.slice(0, 140), unread };
 }
 /** Unread team messages for this person (the grown-up's Family badge; kids' and staff's count in the chat badge). */
-export const unreadFor = userId => q.get("SELECT COUNT(*) n FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND m.read_at IS NULL AND m.status='ok' AND u.username=?", userId, OFFICIAL).n;
+export const unreadFor = async userId => (await qa.get("SELECT COUNT(*) n FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND m.read_at IS NULL AND m.status='ok' AND u.username=?", userId, OFFICIAL)).n;
 
 // ---------------------------------------------------------------- the admin's side (English)
 /** Threads for the admin's Team inbox: people the team wrote to directly (or copied), or who wrote to the team.
  *  Announcements and automatic notices alone don't make a thread. Unanswered first, then newest. */
-export function adminThreads({ limit = 100 } = {}) {
-  const team = teamUser();
-  return q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.account_type, u.banned,
+export async function adminThreads({ limit = 100 } = {}) {
+  const team = await teamUser();
+  return await qa.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.account_type, u.banned,
       MAX(m.created_at) AS last,
       SUM(CASE WHEN m.from_id=u.id AND m.read_at IS NULL THEN 1 ELSE 0 END) AS unread
     FROM chat_messages m JOIN users u ON u.id = CASE WHEN m.from_id=? THEN m.to_id ELSE m.from_id END
@@ -200,16 +205,16 @@ export function adminThreads({ limit = 100 } = {}) {
     GROUP BY u.id ORDER BY unread>0 DESC, last DESC LIMIT ?`, team.id, team.id, team.id, team.id, limit);
 }
 /** Every message between the team and one person, oldest first (the admin's thread view). */
-export function adminThread(user, limit = 200) {
-  const team = teamUser();
-  return q.all(`SELECT * FROM (SELECT m.*, a.username AS admin_name FROM chat_messages m LEFT JOIN users a ON a.id=m.sent_by
+export async function adminThread(user, limit = 200) {
+  const team = await teamUser();
+  return await qa.all(`SELECT * FROM (SELECT m.*, a.username AS admin_name FROM chat_messages m LEFT JOIN users a ON a.id=m.sent_by
       WHERE (m.from_id=? AND m.to_id=?) OR (m.from_id=? AND m.to_id=?) ORDER BY m.created_at DESC, m.id DESC LIMIT ?) ORDER BY created_at ASC, id ASC`,
   team.id, user.id, user.id, team.id, limit);
 }
 /** The admin opened the thread: the person's messages count as read (for every admin: one team inbox). */
-export const markReadByTeam = user => q.run('UPDATE chat_messages SET read_at=? WHERE from_id=? AND to_id=? AND read_at IS NULL', now(), user.id, teamUser().id).changes;
+export const markReadByTeam = async user => (await qa.run('UPDATE chat_messages SET read_at=? WHERE from_id=? AND to_id=? AND read_at IS NULL', now(), user.id, (await teamUser()).id)).changes;
 /** Team inbox badge: messages to the team nobody opened yet. */
-export const adminUnread = () => q.get('SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL', teamUser().id).n;
+export const adminUnread = async () => (await qa.get('SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL', (await teamUser()).id)).n;
 
 // ---------------------------------------------------------------- announcements
 /** Who an announcement reaches: real (non-guest), not banned accounts, never the team account or the sender. */
@@ -223,52 +228,52 @@ function audienceSql(audience, schoolId) {
   if (audience === 'school') return { sql: `${base} AND EXISTS (SELECT 1 FROM school_members sm WHERE sm.user_id=u.id AND sm.school_id=? AND sm.status='active')`, params: [OFFICIAL, schoolId] };
   return null;
 }
-const recipients = (audience, schoolId, exceptId) => {
+const recipients = async (audience, schoolId, exceptId) => {
   const a = audienceSql(audience, schoolId);
-  return a ? q.all(`SELECT u.id FROM users u WHERE ${a.sql} AND u.id<>?`, ...a.params, exceptId || '').map(r => r.id) : null;
+  return a ? (await qa.all(`SELECT u.id FROM users u WHERE ${a.sql} AND u.id<>?`, ...a.params, exceptId || '')).map(r => r.id) : null;
 };
 const fingerprint = (audience, schoolId, text) => crypto.createHash('sha256').update(JSON.stringify([audience, schoolId || '', text])).digest('base64url').slice(0, 22);
 /** When the next announcement may go out (0 = now), and how many are left today. */
-export function announceLimits(at = now()) {
-  const lastRow = q.get('SELECT MAX(created_at) t FROM announcements');
-  const day = q.get('SELECT COUNT(*) n FROM announcements WHERE created_at>?', at - 24 * 3600e3).n;
+export async function announceLimits(at = now()) {
+  const lastRow = await qa.get('SELECT MAX(created_at) t FROM announcements');
+  const day = (await qa.get('SELECT COUNT(*) n FROM announcements WHERE created_at>?', at - 24 * 3600e3)).n;
   const nextAt = lastRow && lastRow.t ? lastRow.t + ANNOUNCE_GAP_MS : 0;
   return { nextAt: nextAt > at ? nextAt : 0, leftToday: Math.max(0, ANNOUNCE_DAILY - day) };
 }
-function checkAnnouncement(admin, { audience, schoolId, text }) {
+async function checkAnnouncement(admin, { audience, schoolId, text }) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
   if (!AUDIENCES.includes(audience)) return fail('audience', 'Pick who it is for.');
-  if (audience === 'school' && !q.get('SELECT 1 FROM schools WHERE id=? AND archived_at IS NULL', String(schoolId || ''))) return fail('school', 'Pick a school.');
+  if (audience === 'school' && !(await qa.get('SELECT 1 FROM schools WHERE id=? AND archived_at IS NULL', String(schoolId || '')))) return fail('school', 'Pick a school.');
   const body = cleanBody(text);
   if (!body) return fail('empty', 'Write the announcement first.');
   if (body.length > MAX_TEAM_LEN) return fail('long', `Keep it under ${MAX_TEAM_LEN} characters.`);
   return { ok: true, body, school: audience === 'school' ? String(schoolId) : null };
 }
 /** Step 1: who it would reach, and the confirm code for step 2 (the same audience and the same words). */
-export function previewAnnouncement(admin, input) {
-  const c = checkAnnouncement(admin, input); if (!c.ok) return c;
-  const ids = recipients(input.audience, c.school, admin.id);
-  return { ok: true, count: ids.length, confirm: fingerprint(input.audience, c.school, c.body), limits: announceLimits() };
+export async function previewAnnouncement(admin, input) {
+  const c = await checkAnnouncement(admin, input); if (!c.ok) return c;
+  const ids = await recipients(input.audience, c.school, admin.id);
+  return { ok: true, count: ids.length, confirm: fingerprint(input.audience, c.school, c.body), limits: await announceLimits() };
 }
 /** Step 2: send it. confirm must be step 1's code for exactly this audience and text. Rate limited for the whole site. */
-export function sendAnnouncement(admin, input) {
-  const c = checkAnnouncement(admin, input); if (!c.ok) return c;
+export async function sendAnnouncement(admin, input) {
+  const c = await checkAnnouncement(admin, input); if (!c.ok) return c;
   if (!input.confirm || input.confirm !== fingerprint(input.audience, c.school, c.body)) return fail('confirm', 'Check who it goes to first (the audience or the words changed).');
-  const lim = announceLimits();
+  const lim = await announceLimits();
   if (lim.nextAt) return fail('rate', `One announcement every ${ANNOUNCE_GAP_MS / 60e3} minutes. Try again in ${Math.ceil((lim.nextAt - now()) / 60e3)} min.`);
   if (!lim.leftToday) return fail('daily', `At most ${ANNOUNCE_DAILY} announcements a day.`);
-  const ids = recipients(input.audience, c.school, admin.id);
+  const ids = await recipients(input.audience, c.school, admin.id);
   if (!ids.length) return fail('nobody', 'Nobody is in that group.');
-  const team = teamUser(); const id = uid(12); const at = now();
+  const team = await teamUser(); const id = uid(12); const at = now();
   const body = JSON.stringify({ id, text: c.body });
-  tx(() => {
-    q.run('INSERT INTO announcements(id, sent_by, audience, school_id, body, recipients, created_at) VALUES (?,?,?,?,?,?,?)', id, admin.id, input.audience, c.school, c.body, ids.length, at);
-    for (const to of ids) insert(team.id, to, 'announce', body, admin.id, at);
+  await txa(async () => {
+    await qa.run('INSERT INTO announcements(id, sent_by, audience, school_id, body, recipients, created_at) VALUES (?,?,?,?,?,?,?)', id, admin.id, input.audience, c.school, c.body, ids.length, at);
+    for (const to of ids) await insert(team.id, to, 'announce', body, admin.id, at);
   });
-  audit(admin.id, 'admin.announce', id, { audience: input.audience, school: c.school || undefined, recipients: ids.length, text: c.body.slice(0, 500) });
+  await audit(admin.id, 'admin.announce', id, { audience: input.audience, school: c.school || undefined, recipients: ids.length, text: c.body.slice(0, 500) });
   return { ok: true, id, count: ids.length };
 }
-export const recentAnnouncements = (limit = 20) => q.all(`SELECT a.*, u.username AS admin_name, s.name AS school_name,
+export const recentAnnouncements = async (limit = 20) => await qa.all(`SELECT a.*, u.username AS admin_name, s.name AS school_name,
     NOT EXISTS (SELECT 1 FROM chat_messages m WHERE m.kind='announce' AND m.status='ok' AND m.body LIKE '{"id":"' || a.id || '"%') AS unsent
     FROM announcements a LEFT JOIN users u ON u.id=a.sent_by LEFT JOIN schools s ON s.id=a.school_id ORDER BY a.created_at DESC LIMIT ?`, limit);
 
@@ -276,30 +281,30 @@ export const recentAnnouncements = (limit = 20) => q.all(`SELECT a.*, u.username
 // An admin takes back a team message (a typo, a blank left in): it disappears from the person's inbox (status
 // 'unsent'; chat shows only 'ok' messages), and so do the copies their grown-ups got. The admin's thread still shows it,
 // marked unsent, and the audit log keeps the text. Replies and automatic notices can't be unsent here.
-export function unsendDirect(admin, messageId) {
+export async function unsendDirect(admin, messageId) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
-  const team = teamUser();
-  const m = q.get('SELECT * FROM chat_messages WHERE id=?', String(messageId || ''));
+  const team = await teamUser();
+  const m = await qa.get('SELECT * FROM chat_messages WHERE id=?', String(messageId || ''));
   if (!m || m.from_id !== team.id || m.kind !== 'team') return fail('missing', 'No such team message.');
   if (m.status === 'unsent') return { ok: true, id: m.id, copies: 0, already: true };
   let copies = 0;
-  tx(() => {
-    q.run("UPDATE chat_messages SET status='unsent' WHERE id=?", m.id);
+  await txa(async () => {
+    await qa.run("UPDATE chat_messages SET status='unsent' WHERE id=?", m.id);
     // The copies sent with it: same team sender and admin, within a few seconds, about this child, the same words.
-    for (const c of q.all("SELECT id, body FROM chat_messages WHERE from_id=? AND kind='copy' AND status='ok' AND created_at BETWEEN ? AND ?", team.id, m.created_at - 5000, m.created_at + 5000)) {
+    for (const c of await qa.all("SELECT id, body FROM chat_messages WHERE from_id=? AND kind='copy' AND status='ok' AND created_at BETWEEN ? AND ?", team.id, m.created_at - 5000, m.created_at + 5000)) {
       let b = null; try { b = JSON.parse(c.body); } catch { b = null; }
-      if (b && b.child === m.to_id && b.dir === 'to' && b.text === m.body) { q.run("UPDATE chat_messages SET status='unsent' WHERE id=?", c.id); copies++; }
+      if (b && b.child === m.to_id && b.dir === 'to' && b.text === m.body) { await qa.run("UPDATE chat_messages SET status='unsent' WHERE id=?", c.id); copies++; }
     }
   });
-  audit(admin.id, 'admin.message.unsend', m.to_id, { message: m.id, copies, text: String(m.body).slice(0, 500) });
+  await audit(admin.id, 'admin.message.unsend', m.to_id, { message: m.id, copies, text: String(m.body).slice(0, 500) });
   return { ok: true, id: m.id, copies };
 }
-export function unsendAnnouncement(admin, announcementId) {
+export async function unsendAnnouncement(admin, announcementId) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
-  const a = q.get('SELECT * FROM announcements WHERE id=?', String(announcementId || ''));
+  const a = await qa.get('SELECT * FROM announcements WHERE id=?', String(announcementId || ''));
   if (!a) return fail('missing', 'No such announcement.');
-  const n = q.run(`UPDATE chat_messages SET status='unsent' WHERE from_id=? AND kind='announce' AND status='ok' AND body LIKE ?`, teamUser().id, `{"id":"${a.id}"%`).changes;
-  audit(admin.id, 'admin.announce.unsend', a.id, { removed: n, text: String(a.body).slice(0, 500) });
+  const n = (await qa.run(`UPDATE chat_messages SET status='unsent' WHERE from_id=? AND kind='announce' AND status='ok' AND body LIKE ?`, (await teamUser()).id, `{"id":"${a.id}"%`)).changes;
+  await audit(admin.id, 'admin.announce.unsend', a.id, { removed: n, text: String(a.body).slice(0, 500) });
   return { ok: true, id: a.id, removed: n };
 }
 
@@ -419,15 +424,15 @@ const DAY = 86400e3;
 const audienceOf = a => (WELCOME_AUDIENCES.includes(a) ? a : 'kid');
 /** -> { audience, on, text, custom }. custom: the admin's own saved words; otherwise text is today's default (nothing
  *  saved, or a saved text that is a default, today's or a former one: isDefaultText). */
-export function welcomeSettings(audience = 'kid') {
+export async function welcomeSettings(audience = 'kid') {
   const a = audienceOf(audience);
-  let v = null; try { v = JSON.parse(setting(WELCOME_KEYS[a]) || 'null'); } catch { v = null; }
+  let v = null; try { v = JSON.parse((await setting(WELCOME_KEYS[a])) || 'null'); } catch { v = null; }
   const custom = !!(v && typeof v.text === 'string' && v.text.trim() && !isDefaultText(a, v.text));
   return { audience: a, on: v ? v.on !== false : true, text: custom ? v.text : DEFAULT_WELCOMES[a], custom };
 }
 /** Saves a welcome's on/off and text. A text that is a default (or reset: "Use the default text") is not stored, so the
  *  welcome follows the default as it changes; only the admin's own words are kept as theirs. */
-export function saveWelcome(admin, { on, text, audience = 'kid', reset = false }) {
+export async function saveWelcome(admin, { on, text, audience = 'kid', reset = false }) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
   if (!WELCOME_AUDIENCES.includes(audience)) return fail('audience', 'Choose which welcome.');
   const body = reset ? DEFAULT_WELCOMES[audience] : cleanBody(text);
@@ -435,90 +440,90 @@ export function saveWelcome(admin, { on, text, audience = 'kid', reset = false }
   if (body.length > MAX_TEAM_LEN) return fail('long', `Keep it under ${MAX_TEAM_LEN} characters.`);
   const custom = !reset && !isDefaultText(audience, body);
   const value = custom ? { on: !!on, text: body } : { on: !!on };
-  setting(WELCOME_KEYS[audience], JSON.stringify(value));
-  audit(admin.id, 'admin.team.welcome', WELCOME_KEYS[audience], { audience, on: value.on, text: custom ? body.slice(0, 500) : '(the default text)' });
+  await setting(WELCOME_KEYS[audience], JSON.stringify(value));
+  await audit(admin.id, 'admin.team.welcome', WELCOME_KEYS[audience], { audience, on: value.on, text: custom ? body.slice(0, 500) : '(the default text)' });
   return { ok: true, audience, on: value.on, text: custom ? body : DEFAULT_WELCOMES[audience], custom };
 }
 /** A teacher or school admin of a school now (a platform admin is the team itself and is never welcomed). */
-export const isTeacherNow = u => !!u && !u.is_guest && u.role !== 'admin'
-  && !!q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role IN ('teacher','admin')", u.id);
-const welcomeRow = (userId, audience) => q.get('SELECT * FROM team_welcomes WHERE user_id=? AND audience=?', userId, audience) || null;
-const setRow = (userId, audience, state, messageId = null, at = now()) => q.run(`INSERT INTO team_welcomes(user_id, audience, state, message_id, at) VALUES (?,?,?,?,?)
+export const isTeacherNow = async u => !!u && !u.is_guest && u.role !== 'admin'
+  && !!(await qa.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role IN ('teacher','admin')", u.id));
+const welcomeRow = async (userId, audience) => (await qa.get('SELECT * FROM team_welcomes WHERE user_id=? AND audience=?', userId, audience)) || null;
+const setRow = async (userId, audience, state, messageId = null, at = now()) => await qa.run(`INSERT INTO team_welcomes(user_id, audience, state, message_id, at) VALUES (?,?,?,?,?)
   ON CONFLICT(user_id, audience) DO UPDATE SET state=excluded.state, message_id=COALESCE(excluded.message_id, team_welcomes.message_id), at=excluded.at`, userId, audience, state, messageId, at);
 const isNew = (u, at = now()) => u.created_at > at - WELCOME_DAYS * DAY;
 /** Which welcome an account's first sign-in gets: 'teacher' for school staff (and a grown-up who signed up on a
  *  teacher's way), 'grownup' for other grown-ups, 'kid' for kids; null for guests, banned accounts and platform admins. */
-export function welcomeAudience(u, { teacherWay = false } = {}) {
+export async function welcomeAudience(u, { teacherWay = false } = {}) {
   if (!u || u.is_guest || u.banned || u.role === 'admin') return null;
-  if (isTeacherNow(u)) return 'teacher';
+  if (await isTeacherNow(u)) return 'teacher';
   if (u.account_type === 'grownup') return teacherWay ? 'teacher' : 'grownup';
-  return isChild(u) ? 'kid' : null;
+  return (await isChild(u)) ? 'kid' : null;
 }
 /** Send this audience's welcome to this person now (if it is on, they fit the audience, the account is new and they
  *  haven't had it). -> message id or null. */
-export function sendWelcome(user, audience = 'kid', at = now()) {
+export async function sendWelcome(user, audience = 'kid', at = now()) {
   const a = audienceOf(audience);
-  const u = user && getUser(user.id);
+  const u = user && (await getUser(user.id));
   if (!u || u.is_guest || u.banned || u.role === 'admin' || !isNew(u, at)) return null;
-  if (a === 'kid' && !isChild(u)) return null;
-  if (a === 'grownup' && (u.account_type !== 'grownup' || isTeacherNow(u))) return null;
-  if (a === 'teacher' && !(isTeacherNow(u) || u.account_type === 'grownup')) return null;
-  const row = welcomeRow(u.id, a);
+  if (a === 'kid' && !(await isChild(u))) return null;
+  if (a === 'grownup' && (u.account_type !== 'grownup' || (await isTeacherNow(u)))) return null;
+  if (a === 'teacher' && !((await isTeacherNow(u)) || u.account_type === 'grownup')) return null;
+  const row = await welcomeRow(u.id, a);
   if (row && row.state !== 'wait') return null;
-  const w = welcomeSettings(a); if (!w.on) return null;
-  const team = teamUser();
+  const w = await welcomeSettings(a); if (!w.on) return null;
+  const team = await teamUser();
   const first = greetName(u.display_name || u.username);
   const body = cleanBody(w.text.replace(/\{name\}/g, first)).slice(0, MAX_TEAM_LEN);
-  const guardians = a === 'kid' ? guardiansOf(u) : [];
+  const guardians = a === 'kid' ? await guardiansOf(u) : [];
   let id = '';
-  tx(() => {
-    id = insert(team.id, u.id, 'team', body, null, at);
+  await txa(async () => {
+    id = await insert(team.id, u.id, 'team', body, null, at);
     // A school account's welcome isn't a new-message badge either: it pulls a student away from class work.
-    if (a === 'kid' && u.managed_school) q.run('UPDATE chat_messages SET read_at=? WHERE id=?', at, id);
-    if (guardians.length) copyTo(guardians, u, 'to', body, null, { seen: true });
-    setRow(u.id, a, 'sent', id, at);
+    if (a === 'kid' && u.managed_school) await qa.run('UPDATE chat_messages SET read_at=? WHERE id=?', at, id);
+    if (guardians.length) await copyTo(guardians, u, 'to', body, null, { seen: true });
+    await setRow(u.id, a, 'sent', id, at);
   });
-  audit(null, 'team.welcome', u.id, { audience: a, message: id, child: a === 'kid', copiedTo: guardians.map(g => g.id), text: body.slice(0, 500) });
+  await audit(null, 'team.welcome', u.id, { audience: a, message: id, child: a === 'kid', copiedTo: guardians.map(g => g.id), text: body.slice(0, 500) });
   return id;
 }
 /** Someone just became a teacher or school admin: a kid welcome they got (their account looked like a kid's at first)
  *  is taken back unless they wrote to the team or a grown-up got a copy, one still waiting is dropped, and the
  *  teachers' welcome goes. -> message id or null. */
-export function welcomeTeacher(userOrId, at = now()) {
-  const u = getUser(typeof userOrId === 'string' ? userOrId : userOrId && userOrId.id);
-  if (!u || !isTeacherNow(u)) return null;
-  const kid = welcomeRow(u.id, 'kid');
-  if (kid && kid.state === 'wait') setRow(u.id, 'kid', 'skipped', null, at);
+export async function welcomeTeacher(userOrId, at = now()) {
+  const u = await getUser(typeof userOrId === 'string' ? userOrId : userOrId && userOrId.id);
+  if (!u || !(await isTeacherNow(u))) return null;
+  const kid = await welcomeRow(u.id, 'kid');
+  if (kid && kid.state === 'wait') await setRow(u.id, 'kid', 'skipped', null, at);
   if (kid && kid.state === 'sent' && kid.message_id) {
-    const team = teamUser();
-    const wrote = q.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', u.id, team.id);
-    const copied = q.get("SELECT 1 FROM chat_messages WHERE from_id=? AND kind='copy' AND body LIKE ? LIMIT 1", team.id, `{"child":${JSON.stringify(u.id)},%`);
-    if (!wrote && !copied && q.run("UPDATE chat_messages SET status='unsent' WHERE id=? AND status='ok'", kid.message_id).changes) {
-      setRow(u.id, 'kid', 'withdrawn', null, at);
-      audit(null, 'team.welcome.withdraw', u.id, { audience: 'kid', message: kid.message_id, reason: 'became school staff' });
+    const team = await teamUser();
+    const wrote = await qa.get('SELECT 1 FROM chat_messages WHERE from_id=? AND to_id=? LIMIT 1', u.id, team.id);
+    const copied = await qa.get("SELECT 1 FROM chat_messages WHERE from_id=? AND kind='copy' AND body LIKE ? LIMIT 1", team.id, `{"child":${JSON.stringify(u.id)},%`);
+    if (!wrote && !copied && (await qa.run("UPDATE chat_messages SET status='unsent' WHERE id=? AND status='ok'", kid.message_id)).changes) {
+      await setRow(u.id, 'kid', 'withdrawn', null, at);
+      await audit(null, 'team.welcome.withdraw', u.id, { audience: 'kid', message: kid.message_id, reason: 'became school staff' });
     }
   }
-  return sendWelcome(u, 'teacher', at);
+  return await sendWelcome(u, 'teacher', at);
 }
 // First sign-in: the welcome for who they are now. A kid-type account made on a teacher's way waits.
-onFirstSignIn((u, { teacherWay = false } = {}) => {
-  const a = welcomeAudience(u, { teacherWay });
-  if (a === 'kid' && teacherWay) { if (isNew(u)) setRow(u.id, 'kid', 'wait'); return; }
-  if (a) sendWelcome(u, a);
+onFirstSignIn(async (u, { teacherWay = false } = {}) => {
+  const a = await welcomeAudience(u, { teacherWay });
+  if (a === 'kid' && teacherWay) { if (isNew(u)) await setRow(u.id, 'kid', 'wait'); return; }
+  if (a) await sendWelcome(u, a);
 });
 // A later sign-in: a kid welcome that waited goes once the wait is over (if they are still a kid and still new).
-onSignIn(u => {
+onSignIn(async u => {
   if (!u || u.is_guest || !isNew(u)) return;
-  const row = welcomeRow(u.id, 'kid');
+  const row = await welcomeRow(u.id, 'kid');
   if (!row || row.state !== 'wait' || now() - row.at < TEACHER_WAIT_DAYS * DAY) return;
-  if (isTeacherNow(u)) { setRow(u.id, 'kid', 'skipped'); return; }
-  sendWelcome(u, 'kid');
+  if (await isTeacherNow(u)) { await setRow(u.id, 'kid', 'skipped'); return; }
+  await sendWelcome(u, 'kid');
 });
-onStaffJoin(userId => { welcomeTeacher(userId); });
+onStaffJoin(async userId => { await welcomeTeacher(userId); });
 // A "Set up my school" request is done: the adult account that sent it (a grown-up, or staff of another school) gets
 // the teachers' welcome.
-onRequestDone(r => {
-  const u = r && r.user_id ? getUser(r.user_id) : null;
-  if (u && (u.account_type === 'grownup' || isTeacherNow(u))) sendWelcome(u, 'teacher');
+onRequestDone(async r => {
+  const u = r && r.user_id ? await getUser(r.user_id) : null;
+  if (u && (u.account_type === 'grownup' || (await isTeacherNow(u)))) await sendWelcome(u, 'teacher');
 });
 

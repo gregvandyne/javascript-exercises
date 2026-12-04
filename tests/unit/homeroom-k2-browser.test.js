@@ -16,7 +16,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { now, qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -38,41 +38,43 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HR_SHOTS || '';
 const shot = async (page, name) => { if (!SHOTS) return; await page.waitForTimeout(450); await page.screenshot({ path: `${SHOTS}/hrk2-${name}.png` }); };
 
-const boss = createUser({ username: 'K2bBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'K2 Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'K2bBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'K2 Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const cls = S.createClass(boss, oak.id, { name: 'Room K · Bees', teacherId: teacher.id, grade: 'K' }).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room K · Bees', teacherId: teacher.id, grade: 'K' })).class;
 const NAMES = ['Ada Brooks', 'Ben Cruz', 'Cleo Diaz', 'Dev Shah', 'Eli Fox', 'Fay Gold', 'Gus Hart', 'Ivy Jones'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
 const [ada, ben, cleo, dev, eli] = kids;
-H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
-H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Today: count to 20', x: 0.04, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title });
-  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
-  return games.getGame(g.id);
+await H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+await H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Today: count to 20', x: 0.04, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title });
+  const v = await games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, icon=? WHERE id=?", v.id, slug, icon, g.id);
+  return await games.getGame(g.id);
 }
-const bees = made('Counting Bees', 'counting-bees-k2b', '🐝'), shapes = made('Shape Hunt', 'shape-hunt-k2b', '🔷'), rhymes = made('Rhyme Time', 'rhyme-time-k2b', '🎵');
+const bees = await made('Counting Bees', 'counting-bees-k2b', '🐝'), shapes = await made('Shape Hunt', 'shape-hunt-k2b', '🔷'), rhymes = await made('Rhyme Time', 'rhyme-time-k2b', '🎵');
 // Dev was absent yesterday: the handout given then is waiting for him ("Missed while you were out")
-const missed = HO.handOut(teacher, cls, { gameId: rhymes.id, to: { kind: 'all' }, instructions: 'Find two words that rhyme with cat.', order: 'any' });
+const missed = await HO.handOut(teacher, cls, { gameId: rhymes.id, to: { kind: 'all' }, instructions: 'Find two words that rhyme with cat.', order: 'any' });
 const DAY = 86400e3;
-q.run('UPDATE homeroom_handouts SET created_at=created_at-? WHERE class_lesson_id=?', DAY, missed.classLesson.id);
-q.run("INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,'UTC','absent','teacher',?,?)", cls.id, dev.id, AT.localDay('UTC', now() - DAY), teacher.id, now() - DAY);
-const plan = HP.cleanPlan(teacher, cls, { parts: [{ kind: 'work', minutes: 12, title: 'Bee counting', versions: [{ pick: { type: 'game', id: bees.id } }], note: 'Count the bees. Tap the number.' }, { kind: 'break', minutes: 3 }] }).plan;
-assert.ok(HP.usePlan(teacher, cls, plan).ok);
-assert.ok(HO.handOut(teacher, cls, { gameId: shapes.id, to: { kind: 'all' }, instructions: 'Find 3 circles.', order: 'in' }).ok);
+await qa.run('UPDATE homeroom_handouts SET created_at=created_at-? WHERE class_lesson_id=?', DAY, missed.classLesson.id);
+await qa.run("INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,'UTC','absent','teacher',?,?)", cls.id, dev.id, AT.localDay('UTC', now() - DAY), teacher.id, now() - DAY);
+const plan = (await HP.cleanPlan(teacher, cls, { parts: [{ kind: 'work', minutes: 12, title: 'Bee counting', versions: [{ pick: { type: 'game', id: bees.id } }], note: 'Count the bees. Tap the number.' }, { kind: 'break', minutes: 3 }] })).plan;
+assert.ok((await HP.usePlan(teacher, cls, plan)).ok);
+assert.ok((await HO.handOut(teacher, cls, { gameId: shapes.id, to: { kind: 'all' }, instructions: 'Find 3 circles.', order: 'in' })).ok);
 // a Reading handout for Ada, at its notes step (read and quizzed)
 const book = LIB.books().find(b => b.grade === 'k' && b.pages.length >= 4) || LIB.books().find(b => b.pages.length >= 4);
-const rd = HR.handOutReading(teacher, cls, { bookId: book.id, to: { kind: 'desk', id: ada.id }, order: 'any' });
+const rd = await HR.handOutReading(teacher, cls, { bookId: book.id, to: { kind: 'desk', id: ada.id }, order: 'any' });
 assert.ok(rd.ok);
 const t0 = now();
-q.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
+await qa.run(`INSERT INTO homeroom_reading(class_lesson_id, class_id, user_id, book_id, page, pages, read_at, quiz_src, marks, solved, quiz_at, created_at, updated_at)
   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, rd.classLesson.id, cls.id, ada.id, book.id, book.pages.length, book.pages.length, t0, 'library', '111', '111', t0, t0, t0);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -85,7 +87,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(who, path, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
-  if (who) { const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
+  if (who) { const [name, value] = (await cookieOf(who.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]); }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + path);
   return { ctx, page, errors };
@@ -105,25 +107,25 @@ async function draw(page, sel) {
 
 test('a K-2 desk: Next up as one big picture with Read to me and Start, picture tiles, Raise hand as pictures', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  assert.ok(H.setLive(teacher, cls, 'start').ok);
+  assert.ok((await H.setLive(teacher, cls, 'start')).ok);
   for (const [vp, w, touch] of SIZES) {
     const A = await open(ben, `/class/${cls.id}/desk`, vp, touch);
     await A.page.waitForSelector('.hd.hd-k2 .hd-k2hero');
     assert.match(await A.page.textContent('.hd-k2hero'), /Rhyme Time|Counting Bees|Shape Hunt/);
-    assert.ok(await A.page.locator('.hd-k2hero .hr-readbtn').count() === 1, 'Read to me on by default');
+    assert.ok((await A.page.locator('.hd-k2hero .hr-readbtn').count()) === 1, 'Read to me on by default');
     const st = await sizeOf(A.page, '.hd-k2start');
     assert.ok(st.h >= 60, `Start is big (${st.h})`);
-    assert.ok(await A.page.locator('.hd-k2tile').count() >= 1);
+    assert.ok((await A.page.locator('.hd-k2tile').count()) >= 1);
     const dock = await sizeOf(A.page, '.hd-dockbtn');
     assert.ok(dock.h >= 60, `big dock buttons (${dock.h})`);
-    assert.ok(await noSideways(A.page) <= 1, `nothing sideways at ${w}`);
+    assert.ok((await noSideways(A.page)) <= 1, `nothing sideways at ${w}`);
     await shot(A.page, `desk-${w}`);
     await A.page.click('[data-hd="hand"]');
     await A.page.waitForSelector('.hd-k2hands .hd-k2hand');
     assert.equal(await A.page.locator('.hd-k2hands .hd-k2hand').count(), 3);
     const tile = await sizeOf(A.page, '.hd-k2hand');
     assert.ok(tile.h >= 100, `hand pictures are big (${tile.h})`);
-    assert.ok(await noSideways(A.page) <= 1);
+    assert.ok((await noSideways(A.page)) <= 1);
     await shot(A.page, `hand-${w}`);
     if (w === 820) {
       await A.page.click('.hd-k2hand[data-hdhand="raise:help"]');
@@ -149,12 +151,12 @@ test('the K-2 notebook draws or types; K-2 reading notes draw, pick and save', {
     await A.page.waitForSelector('#nb .nb-k2draw.on .dp-svg');
     await draw(A.page, '#nb .nb-k2draw.on .dp-svg');
     await A.page.waitForTimeout(1200);
-    assert.ok(await noSideways(A.page) <= 1);
+    assert.ok((await noSideways(A.page)) <= 1);
     await shot(A.page, `notebook-${w}`);
     await A.page.click('#nb [data-nb="drawdone"]');
     await A.page.waitForSelector('#nb .nb-k2draw .dp-pic');
     if (w === 820) {
-      const pg = q.get("SELECT drawing FROM notebook_pages WHERE user_id=? AND drawing!='' LIMIT 1", ada.id);
+      const pg = await qa.get("SELECT drawing FROM notebook_pages WHERE user_id=? AND drawing!='' LIMIT 1", ada.id);
       assert.ok(pg && JSON.parse(pg.drawing).length >= 1, 'the drawing is saved');
     }
     await A.page.click('#nb [data-nb="close"]');
@@ -165,12 +167,12 @@ test('the K-2 notebook draws or types; K-2 reading notes draw, pick and save', {
     await draw(A.page, '.hd-k2notes .dp-svg');
     await A.page.locator('.hd-k2feelb').nth(0).click();
     await A.page.fill('#hd-rdk2word', 'bunny');
-    assert.ok(await noSideways(A.page) <= 1);
+    assert.ok((await noSideways(A.page)) <= 1);
     await shot(A.page, `reading-notes-${w}`);
     if (w === 390) {
       await A.page.click('.hd-k2notes [type="submit"]');
       await A.page.waitForSelector('.hd-rddone');
-      assert.ok(q.get('SELECT notes_at FROM homeroom_reading WHERE class_lesson_id=? AND user_id=?', rd.classLesson.id, ada.id).notes_at);
+      assert.ok((await qa.get('SELECT notes_at FROM homeroom_reading WHERE class_lesson_id=? AND user_id=?', rd.classLesson.id, ada.id)).notes_at);
     }
     assert.deepEqual(A.errors, []);
     await A.ctx.close();
@@ -183,7 +185,7 @@ test('Missed while you were out, with the teacher\'s words', { timeout: 200000 }
     const A = await open(dev, `/class/${cls.id}/desk`, vp, touch);
     await A.page.waitForSelector('.hd-missed .hd-k2tile');
     assert.match(await A.page.textContent('.hd-missed'), /Missed while you were out[\s\S]*Rhyme Time/);
-    assert.ok(await noSideways(A.page) <= 1);
+    assert.ok((await noSideways(A.page)) <= 1);
     await shot(A.page, `missed-${w}`);
     assert.deepEqual(A.errors, []);
     await A.ctx.close();
@@ -192,8 +194,8 @@ test('Missed while you were out, with the teacher\'s words', { timeout: 200000 }
 
 test('the board: an Absent desk and an At home desk; Today\'s attendance; a question from home in Hands; Finish class', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
-  assert.ok(AT.mark(teacher, cls, dev.id, 'absent').ok);
-  assert.ok(AT.mark(teacher, cls, cleo.id, 'home').ok);
+  assert.ok((await AT.mark(teacher, cls, dev.id, 'absent')).ok);
+  assert.ok((await AT.mark(teacher, cls, cleo.id, 'home')).ok);
   // Cleo at home: no Raise hand, Ask my teacher with pictures
   const C = await open(cleo, `/class/${cls.id}/desk`, TAB, true);
   await C.page.waitForSelector('[data-hd="ask"]');
@@ -220,10 +222,10 @@ test('the board: an Absent desk and an At home desk; Today\'s attendance; a ques
     if (w === 820) {
       await T.page.click(`[data-hratt="${eli.id}:home"]`);
       await atHome(T.page, eli.id);
-      assert.equal(AT.statusOf(cls.id, eli.id), 'home');
+      assert.equal(await AT.statusOf(cls.id, eli.id), 'home');
     }
     await T.page.waitForSelector('.hr-attbox[open] .hr-attlist');
-    assert.ok(await noSideways(T.page) <= 1);
+    assert.ok((await noSideways(T.page)) <= 1);
     await shot(T.page, `today-${w}`);
     // Hands: the question from home, marked At home
     await T.page.click('[data-hrpanel="hands"]');
@@ -252,8 +254,8 @@ test('the board: an Absent desk and an At home desk; Today\'s attendance; a ques
     await T.ctx.close();
   }
   // Finish class: the summary counts the present students and shows the absent apart
-  assert.ok(HP.runAction(teacher, cls, 'start').ok);
-  const fin = HP.runAction(teacher, cls, 'finish');
+  assert.ok((await HP.runAction(teacher, cls, 'start')).ok);
+  const fin = await HP.runAction(teacher, cls, 'finish');
   assert.equal(fin.summary.absent, 1);
   for (const [vp, w, touch] of SIZES) {
     const T = await open(teacher, `/class/${cls.id}/hub`, vp, touch);
@@ -262,7 +264,7 @@ test('the board: an Absent desk and an At home desk; Today\'s attendance; a ques
     await T.page.locator('#hr-planmenu [data-hrplan="summary"]').click();
     await T.page.waitForSelector('.hr-sum');
     assert.match(await T.page.textContent('.hr-sum'), /1 absent[\s\S]*not counted as unfinished/);
-    assert.ok(await noSideways(T.page) <= 1);
+    assert.ok((await noSideways(T.page)) <= 1);
     await shot(T.page, `summary-${w}`);
     assert.deepEqual(T.errors, []);
     await T.ctx.close();

@@ -12,33 +12,33 @@ const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const L = await import('../../public/js/manip-library.js');
 
 let server, base;
 test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
-const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (p, { method = 'GET', body } = {}) => {
-  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  const headers = who ? { cookie: await cookieFor(who.id) } : {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* a page */ }
   return { status: r.status, json, text, headers: r.headers };
 };
 let n = 0;
-const host = () => createUser({ username: `PageBoss${++n}`, password: 'secret123', role: 'admin' });
+const host = async () => await createUser({ username: `PageBoss${++n}`, password: 'secret123', role: 'admin' });
 const TOOLS = ['clock', 'base-ten-blocks', 'fraction-circles', 'number-lines'];
 /** 8 templates and 12 recent boards across four tools, older first (so the newest are the last made). */
-function seed(u, { templates = 8, recent = 12 } = {}) {
+async function seed(u, { templates = 8, recent = 12 } = {}) {
   const t0 = Date.now() - 3600e3;
   for (let i = 0; i < templates; i++) {
-    const id = M.saveBoard(u, { tool: TOOLS[i % 4], title: `Template ${i + 1}`, state: {} }).board.id;
-    q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
+    const id = (await M.saveBoard(u, { tool: TOOLS[i % 4], title: `Template ${i + 1}`, state: {} })).board.id;
+    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
   }
   for (let i = 0; i < recent; i++) {
-    const id = M.autosave(u, { tool: TOOLS[(i + 1) % 4], title: `Recent ${i + 1}`, state: {} }).board.id;
-    q.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
+    const id = (await M.autosave(u, { tool: TOOLS[(i + 1) % 4], title: `Recent ${i + 1}`, state: {} })).board.id;
+    await qa.run('UPDATE manip_boards SET created_at=?, updated_at=?, opened_at=? WHERE id=?', t0 + i * 1000, t0 + i * 1000, t0 + i * 1000, id);
   }
 }
 
@@ -70,7 +70,7 @@ test('byTool: one group per tool, the most recently used tool first, rows inside
 });
 
 test('the state: every template with ?all=1 (the home keeps 100), the count always; nothing is deleted', async () => {
-  const u = host(); seed(u, { templates: 104, recent: 12 });
+  const u = await host(); await seed(u, { templates: 104, recent: 12 });
   const home = await as(u)('/api/manipulatives/state');
   assert.equal(home.status, 200);
   assert.equal(home.json.boards.length, 100); assert.equal(home.json.templateCount, 104);
@@ -78,11 +78,11 @@ test('the state: every template with ?all=1 (the home keeps 100), the count alwa
   assert.equal(home.json.boards[0].title, 'Template 104', 'newest first');
   const all = await as(u)('/api/manipulatives/state?all=1');
   assert.equal(all.json.boards.length, 104); assert.equal(all.json.boards.at(-1).title, 'Template 1');
-  assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?", u.id).n, 116);
+  assert.equal((await qa.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?", u.id)).n, 116);
 });
 
 test('/manipulatives/boards: a host\'s page, never indexed; anyone else (signed out, a student, a plain user) gets the 404', async () => {
-  const u = host(); seed(u);
+  const u = await host(); await seed(u);
   const r = await as(u)('/manipulatives/boards');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('x-robots-tag') || '', /noindex/);
@@ -90,25 +90,25 @@ test('/manipulatives/boards: a host\'s page, never indexed; anyone else (signed 
   assert.match(r.text, /"view":"boards"/); assert.match(r.text, /\/js\/manip\.js/);
   assert.match(r.text, /<title>All boards · Math manipulatives/);
   assert.equal((await as(null)('/manipulatives/boards')).status, 404);
-  const plain = createUser({ username: `PagePlain${++n}`, password: 'secret123' });
+  const plain = await createUser({ username: `PagePlain${++n}`, password: 'secret123' });
   assert.equal((await as(plain)('/manipulatives/boards')).status, 404);
   // A student of a class with a room running can open /manipulatives, but not the teacher's All boards page.
-  const oak = S.createSchool(u, { name: `Page Oak ${n}` }).school;
-  S.addMember(u, oak.id, u.id, 'teacher', { rosterName: 'Ms Page' });
-  const A = S.createClass(u, oak.id, { name: `4P-${n}` }).class;
-  const kid = getUser(S.createSchoolAccount(u, oak.id, { rosterName: 'Pia Pine' }).user.id); S.addToClass(u, A.id, kid.id);
-  const s = M.createSession(u, { classId: A.id, tool: 'clock', title: 'Times' }).session;
-  assert.equal(M.roleOf(kid), 'student');
+  const oak = (await S.createSchool(u, { name: `Page Oak ${n}` })).school;
+  await S.addMember(u, oak.id, u.id, 'teacher', { rosterName: 'Ms Page' });
+  const A = (await S.createClass(u, oak.id, { name: `4P-${n}` })).class;
+  const kid = await getUser((await S.createSchoolAccount(u, oak.id, { rosterName: 'Pia Pine' })).user.id); await S.addToClass(u, A.id, kid.id);
+  const s = (await M.createSession(u, { classId: A.id, tool: 'clock', title: 'Times' })).session;
+  assert.equal(await M.roleOf(kid), 'student');
   assert.equal((await as(kid)('/manipulatives')).status, 200);
   const k = await as(kid)('/manipulatives/boards');
   assert.equal(k.status, 404); assert.doesNotMatch(k.text, /Template 1/);
   const ks = await as(kid)('/api/manipulatives/state?all=1');
   assert.equal(ks.json.role, 'student'); assert.equal(ks.json.boards, undefined, 'no teacher boards for a student');
-  M.end(u, s.id);
+  await M.end(u, s.id);
 });
 
 test('the ⋯ menu\'s actions work on a board the home does not show (the oldest template, the oldest recent board)', async () => {
-  const u = host(); seed(u);
+  const u = await host(); await seed(u);
   const st = (await as(u)('/api/manipulatives/state?all=1')).json;
   const oldTpl = st.boards.at(-1), oldRecent = st.recent.at(-1);
   assert.equal(oldTpl.title, 'Template 1'); assert.equal(oldRecent.title, 'Recent 1');
@@ -121,6 +121,6 @@ test('the ⋯ menu\'s actions work on a board the home does not show (the oldest
   assert.ok(after.boards.some(b => b.title === 'Oldest clock')); assert.ok(after.boards.some(b => b.title === 'Oldest clock (copy)'));
   assert.equal(after.recent.length, 11); assert.ok(!after.recent.some(b => b.id === oldRecent.id));
   // Someone else's board: the same 404 as before.
-  const other = host();
+  const other = await host();
   assert.equal((await as(other)(`/api/manipulatives/boards/${oldTpl.id}/rename`, { method: 'POST', body: { title: 'Mine now' } })).status, 404);
 });

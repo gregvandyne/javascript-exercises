@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const { libraryWorld, builderGame, cookieOf } = await import('../support/my-library-seed.js');
@@ -28,11 +28,11 @@ let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.HUBLIB_SHOTS || '';
 const shot = async (page, name, o = {}) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `hublib-${name}.png`), ...o }); };
 
-const w = libraryWorld({ assign: false });
+const w = await libraryWorld({ assign: false });
 const { ana, cls, kid, made } = w;
 Object.assign(config, { homeroom: true, homeroomUsers: [ana.username.toLowerCase()] });
 // two more games, older: five in the section, so See all shows
-for (const [i, title] of ['Comet Count', 'Moon Maze'].entries()) { const g = builderGame(ana, title); q.run('UPDATE games SET updated_at=? WHERE id=?', Date.now() - (20 + i) * 60e3, g.id); }
+for (const [i, title] of ['Comet Count', 'Moon Maze'].entries()) { const g = await builderGame(ana, title); await qa.run('UPDATE games SET updated_at=? WHERE id=?', Date.now() - (20 + i) * 60e3, g.id); }
 
 let server, BASE;
 test.before(async () => {
@@ -44,7 +44,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 async function open(opts, { lang = '' } = {}) {
   const ctx = await browser.newContext(opts);
-  const c = cookieOf(ana.id);
+  const c = await cookieOf(ana.id);
   await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, ...(lang ? [{ name: 'lang', value: lang, url: BASE }] : [])]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub`);
@@ -54,7 +54,7 @@ async function open(opts, { lang = '' } = {}) {
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const sections = (page, root) => page.$$eval(`${root} [data-catalog] > .hr-csec:not([hidden])`, l => l.map(x => x.dataset.csec));
 const shown = (page, root, sec) => page.$$eval(`${root} [data-csec="${sec}"] .hr-cc:not([hidden]) .hr-itemt`, l => l.filter(x => x.offsetParent).map(x => x.textContent.trim()));
-const setOf = id => q.get("SELECT s.options, s.title FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", id);
+const setOf = async id => await qa.get("SELECT s.options, s.title FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id WHERE cl.id=?", id);
 
 test('iPhone 13: My library above Lessons and lesson plans, See all, the search filters it, and a tap hands the activity out', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
@@ -82,7 +82,7 @@ test('iPhone 13: My library above Lessons and lesson plans, See all, the search 
   await shot(T.page, 'phone-light', SHOT);
   await more.tap();
   assert.equal((await shown(T.page, S, 'library')).length, 8, 'See all shows them all');
-  assert.ok(await sideways(T.page) <= 0, 'no sideways scroll');
+  assert.ok((await sideways(T.page)) <= 0, 'no sideways scroll');
   // the search: the activity found, the rest of the section hidden; a word nothing has hides the section
   await T.page.fill(`${S} [data-cq]`, 'smoke');
   assert.deepEqual(await shown(T.page, S, 'library'), ['Smoke test addition']);
@@ -103,9 +103,9 @@ test('iPhone 13: My library above Lessons and lesson plans, See all, the search 
   assert.match(await T.page.locator('#sheet-title').innerText(), /Smoke test addition for Whole class/);
   await T.page.locator('.hr-giveok').tap();
   await T.page.waitForSelector('.toast', { timeout: 10000 });
-  const h = HO.boardView(cls).handouts.find(x => x.title === 'Smoke test addition');
+  const h = (await HO.boardView(cls)).handouts.find(x => x.title === 'Smoke test addition');
   assert.ok(h, 'on the board as the activity');
-  assert.equal(setOf(h.id).options, `chapter=${made.activity}&lock=1`, 'its game opening at the activity');
+  assert.equal((await setOf(h.id)).options, `chapter=${made.activity}&lock=1`, 'its game opening at the activity');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
 });
@@ -132,8 +132,8 @@ test('desktop dark: the panel\'s catalog, the same order; Select hands out the l
   assert.match(await T.page.textContent('.hrm-form'), /Graded as the plan says/);
   await T.page.click('.hrm-form .hr-giveok');
   await T.page.waitForSelector('.toast', { timeout: 10000 });
-  assert.ok(q.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', cls.id, made.plan), 'the lesson plan is in the class, as Classroom assigns it');
-  assert.ok(HO.boardView(cls).handouts.some(x => x.title === 'Planet Hop'), 'and the game is on the desks');
+  assert.ok(await qa.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', cls.id, made.plan), 'the lesson plan is in the class, as Classroom assigns it');
+  assert.ok((await HO.boardView(cls)).handouts.some(x => x.title === 'Planet Hop'), 'and the game is on the desks');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
 });
@@ -144,7 +144,7 @@ test('tablet 1024, right to left: the section in place, no sideways scroll', { t
   assert.equal(await T.page.evaluate(() => document.documentElement.dir), 'rtl');
   const order = await sections(T.page, '#hr-panel');
   assert.equal(order.indexOf('library') + 1, order.indexOf('lessons'));
-  assert.ok(await sideways(T.page) <= 0);
+  assert.ok((await sideways(T.page)) <= 0);
   await T.page.locator('#hr-panel [data-csec="library"]').scrollIntoViewIfNeeded(); await T.page.waitForTimeout(300);
   await shot(T.page, 'tablet-rtl');
   assert.deepEqual(T.errors, []);

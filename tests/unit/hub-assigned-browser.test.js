@@ -11,7 +11,7 @@ import fs from 'node:fs';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q } = await import('../../server/db.js');
+const { qa } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -32,30 +32,32 @@ const SHOTS = process.env.HUB_ASSIGNED_SHOTS || '';
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
-const boss = createUser({ username: 'HabBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Assigned Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-TOOLS.givePlan(teacher.id);
+const boss = await createUser({ username: 'HabBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Assigned Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+await TOOLS.givePlan(teacher.id);
 await IN.setSeen(teacher, 'tour');
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
-const empty = S.createClass(boss, oak.id, { name: 'New 3A', teacherId: teacher.id }).class;
-const cls = S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id }).class;
+const empty = (await S.createClass(boss, oak.id, { name: 'New 3A', teacherId: teacher.id })).class;
+const cls = (await S.createClass(boss, oak.id, { name: 'Room 12', teacherId: teacher.id })).class;
 const NAMES = ['Ava', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay'];
-const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
-const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
-function made(title, slug, icon) {
-  const g = games.createGame(official.id, { title, icon });
-  const v = games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
-  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
-  return games.getGame(g.id);
+const kids = await Promise.all(
+  NAMES.map(async n => { const u = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: n })).user.id); await S.addToClass(boss, cls.id, u.id); return await getUser(u.id); })
+);
+const official = (await getUserByName(OFFICIAL)) || (await createUser({ username: OFFICIAL, password: 'official-pass-123' }));
+async function made(title, slug, icon) {
+  const g = await games.createGame(official.id, { title, icon });
+  const v = await games.addVersion(g.id, '<!doctype html><title>x</title><p>Game</p><script>1</script>', { createdBy: official.id, safetyStatus: 'pass' });
+  await qa.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=?, plays=? WHERE id=?", v.id, slug, 100 - title.length, g.id);
+  return await games.getGame(g.id);
 }
-const timeMaster = made('Time Master', 'time-master-hab', '⏰');
-const pizza = made('Fraction Pizza', 'fraction-pizza-hab', '🍕');
-const ladder = made('Word Ladder', 'word-ladder-hab', '🪜');
-const maps = made('Map Hop', 'map-hop-hab', '🗺️');
-const room = H.roomOf(cls.id);
-H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: room.groups[0].id, [kids[1].id]: room.groups[0].id, [kids[2].id]: room.groups[0].id } });
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const timeMaster = await made('Time Master', 'time-master-hab', '⏰');
+const pizza = await made('Fraction Pizza', 'fraction-pizza-hab', '🍕');
+const ladder = await made('Word Ladder', 'word-ladder-hab', '🪜');
+const maps = await made('Map Hop', 'map-hop-hab', '🗺️');
+const room = await H.roomOf(cls.id);
+await H.saveGroups(teacher, cls, { groups: room.groups, members: { [kids[0].id]: room.groups[0].id, [kids[1].id]: room.groups[0].id, [kids[2].id]: room.groups[0].id } });
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -68,7 +70,7 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 
 async function open(c, viewport, { touch = false, query = '' } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch && viewport.width < 600 });
-  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   page.on('dialog', d => { errors.push(`browser dialog: ${d.message()}`); d.dismiss(); });
   await page.goto(`${BASE}/class/${c.id}/hub${query}`);
@@ -126,7 +128,7 @@ test('no students: hand out to Whole class, the toast says so, its button opens 
   await settle(page); await shot(page, 'assigned-confirm-1440');
   await dlg.locator('[data-ob="ok"]').click();
   await page.waitForSelector('#hr-dr-assigned .hr-asempty');
-  assert.equal(HO.boardView(empty).handouts.length, 0, 'taken back on the server');
+  assert.equal((await HO.boardView(empty)).handouts.length, 0, 'taken back on the server');
   assert.equal(await page.locator('#hr-rail [data-hrrail="assigned"] .hr-railn').isHidden(), true);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -134,14 +136,14 @@ test('no students: hand out to Whole class, the toast says so, its button opens 
 
 test('with students: sections by who, progress, Assigned in Overview with Remove from class; the phone at 390', { timeout: 150000 }, async t => {
   if (skip) return t.skip(skip);
-  const give = (g, to, instructions = '', dueAt = null) => { const r = HO.handOut(teacher, cls, { gameId: g.id, to, instructions, dueAt }); assert.ok(r.ok, r.code); return r.classLesson.id; };
-  const tm = give(timeMaster, { kind: 'all' }, 'Set each clock to the time on its card, then check with a partner.', '2026-12-04');
-  give(pizza, { kind: 'group', id: room.groups[0].id }, 'Share the pizza fairly: halves, then quarters.');
-  give(ladder, { kind: 'desk', id: kids[4].id });
-  assert.ok(F.assignGame(teacher, cls.id, maps.id, {}).ok);
-  const st = q.get("SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?", tm);
-  q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", tm, st.id, kids[0].id, Date.now(), Date.now(), Date.now());
-  q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, plays, started_at, updated_at) VALUES (?,?,?,'started',40,1,?,?)", tm, st.id, kids[1].id, Date.now(), Date.now());
+  const give = async (g, to, instructions = '', dueAt = null) => { const r = await HO.handOut(teacher, cls, { gameId: g.id, to, instructions, dueAt }); assert.ok(r.ok, r.code); return r.classLesson.id; };
+  const tm = await give(timeMaster, { kind: 'all' }, 'Set each clock to the time on its card, then check with a partner.', '2026-12-04');
+  await give(pizza, { kind: 'group', id: room.groups[0].id }, 'Share the pizza fairly: halves, then quarters.');
+  await give(ladder, { kind: 'desk', id: kids[4].id });
+  assert.ok((await F.assignGame(teacher, cls.id, maps.id, {})).ok);
+  const st = await qa.get("SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?", tm);
+  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", tm, st.id, kids[0].id, Date.now(), Date.now(), Date.now());
+  await qa.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, plays, started_at, updated_at) VALUES (?,?,?,'started',40,1,?,?)", tm, st.id, kids[1].id, Date.now(), Date.now());
 
   const { ctx, page, errors } = await open(cls, { width: 1440, height: 900 }, { query: '?drawer=assigned' });
   await page.waitForSelector('#hr-dr-assigned:not([hidden]) .hr-asrow');

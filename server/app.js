@@ -253,7 +253,7 @@ export function createApp() {
   app.use(countVisits);
   app.use(i18n);
   // Teachers say lessons (docs/decisions.md "Teachers say lessons"): school staff get the teacher variant of shared strings.
-  app.use((req, res, next) => { if (req.user && !req.user.is_guest && isSchoolStaff(req.user)) useTeacherWords(req); next(); });
+  app.use(async (req, res, next) => { if (req.user && !req.user.is_guest && (await isSchoolStaff(req.user))) useTeacherWords(req); next(); });
   app.use(theme);
   // One-click unsubscribe (routes/email.js): a mail provider's POST comes from its own servers; the signed token is the check.
   app.use(emailRoutes);
@@ -267,10 +267,10 @@ export function createApp() {
   // admin and the people of a class that has a course lesson assigned (their lessons, gradebook and standards keep working).
   // Grammar Lab lives under /courses/grammar-lab but has its own flag: it goes through here for whoever GRAMMAR_LAB lets
   // in (services/grammar-lab-access.js), and its own router answers the 404 for everyone else, whatever COURSES says.
-  app.use((req, res, next) => {
-    if (!COURSE_PATH.test(req.path) || mayOpenCourses(req.user)) return next();
-    if (GRAMMAR_LAB_PATH.test(req.path) && mayOpenGrammarLab(req.user)) return next();
-    return req.path.startsWith('/api/') ? res.status(404).json({ error: tReq(req)('errors.api.notFound') }) : notFound(req, res);
+  app.use(async (req, res, next) => {
+    if (!COURSE_PATH.test(req.path) || (await mayOpenCourses(req.user))) return next();
+    if (GRAMMAR_LAB_PATH.test(req.path) && (await mayOpenGrammarLab(req.user))) return next();
+    return req.path.startsWith('/api/') ? res.status(404).json({ error: tReq(req)('errors.api.notFound') }) : await notFound(req, res);
   });
 
   // Oomba Live before the Google routes: /join takes live codes and hands class codes on (routes/live.js).
@@ -279,16 +279,16 @@ export function createApp() {
   for (const r of [authRoutes, onboardingRoutes, passwordResetRoutes, familyRoutes, plansRoutes, teacherPlanRoutes, schoolBillingRoutes, liveEmbedRoutes, quickLiveRoutes, liveRoutes, googleRoutes, gclassroomRoutes, landingRoutes, discoverRoutes, grammarLabRoutes, grammarLabTeachRoutes, deckRoutes, nameIdeaRoutes, courseRoutes, parentRoutes, trustRoutes, compareRoutes, teacherRoutes, kidHomeRoutes, gameRoutes, matchRoutes, adminToolRoutes, buildSetupRoutes, studioRoutes, toolsHomeRoutes, studyRoutes, activityPanelRoutes, gameFolderRoutes, socialRoutes, chatRoutes, adminRoutes, ttsRoutes, teachLoopRoutes, dashRoutes, manipRoutes, homeroomRoutes, homeroomSigninRoutes, homeroomSubRoutes, notebookRoutes, homeroomParentRoutes, figuresRoutes, readingFluencyRoutes, companionRoutes, companionBuildRoutes, companionToolsRoutes, staffInviteRoutes, schoolRoutes, standardsRoutes, csQuestRoutes, cyberRoutes, numberQuestRoutes, moveRoutes, storyRoutes, storybookRoutes, libraryRoutes, librarySuggestRoutes, progressRoutes, rubricRoutes, lessonRoutes, digestRoutes, infoRoutes, kitRoutes]) app.use(r);
 
   app.use('/api', (req, res) => res.status(404).json({ error: tReq(req)('errors.api.notFound') }));
-  app.use((req, res) => notFound(req, res));
+  app.use(async (req, res) => await notFound(req, res));
   // eslint-disable-next-line no-unused-vars
-  app.use((err, req, res, next) => {
+  app.use(async (err, req, res, next) => {
     const t = tReq(req);
     if (err.type === 'encoding.unsupported') return res.status(415).json({ error: t('errors.api.badRequest') });
     log('error', 'unhandled', { path: req.path, error: err.message, stack: err.stack });
     if (err.type === 'entity.too.large') return res.status(413).json({ error: t('errors.api.tooBig') });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: t('errors.api.badRequest') });
     if (req.originalUrl.startsWith('/api/')) return res.status(500).json({ error: t('errors.api.server') });
-    page(req, res, { title: t('errors.broken.title'), body: html`<div class="empty"><div class="emo">🛠️</div><h1>${t('errors.broken.heading')}</h1><p>${t('errors.broken.text')}</p><a class="btn btn-primary" href="/">${t('errors.goHome')}</a></div>` }, 500);
+    await page(req, res, { title: t('errors.broken.title'), body: html`<div class="empty"><div class="emo">🛠️</div><h1>${t('errors.broken.heading')}</h1><p>${t('errors.broken.text')}</p><a class="btn btn-primary" href="/">${t('errors.goHome')}</a></div>` }, 500);
   });
   return app;
 }
