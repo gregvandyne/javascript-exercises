@@ -460,6 +460,23 @@ test('a My desk game opens in a window: a preview that never saves, See it as a 
   await tapCard(page, 'data-hrquiet', 'remis-quiet-meadow', 'Remi\'s Quiet Meadow');
   await page.waitForFunction(() => /remis/.test(document.querySelector('.hw-win.hw-front iframe').getAttribute('src')));
   assert.equal(await page.locator('.hw-win').count(), 2);
+  // a click inside the back window's game brings it forward; a game taking the focus by itself does not (it was no
+  // click: the full run caught Sudoku, reloaded by See it as a student, pulling itself back in front)
+  const pt = await page.evaluate(() => {   // (a spot of Sudoku's frame the other window does not cover)
+    const f = [...document.querySelectorAll('.hw-win iframe')].find(x => /sudoku/.test(x.getAttribute('src'))), R = f.getBoundingClientRect();
+    for (let y = R.top + 20; y < R.bottom - 10; y += 20) for (let x = R.left + 20; x < R.right - 10; x += 20) if (document.elementFromPoint(x, y) === f) return [x, y];
+    return null;
+  });
+  assert.ok(pt, 'part of Sudoku\'s game shows');
+  await page.waitForTimeout(2100);   // (past the 2 s after a frame loads, when its own focus does not count)
+  await page.evaluate(() => { window.focus(); document.activeElement?.blur(); });   // (the focus on the Hub itself, as after a tap on it)
+  await page.mouse.click(pt[0], pt[1]);
+  await page.waitForFunction(() => /sudoku/.test(document.querySelector('.hw-win.hw-front iframe').getAttribute('src')));
+  // the other one loads again and takes the focus as it loads, as a game can: it stays behind
+  await page.evaluate(() => { const f = [...document.querySelectorAll('.hw-win iframe')].find(x => /remis/.test(x.getAttribute('src'))); f.addEventListener('load', () => f.contentWindow.focus(), { once: true }); f.setAttribute('src', f.getAttribute('src')); });
+  await page.waitForFunction(() => /remis/.test(document.activeElement?.getAttribute?.('src') || ''));
+  await page.waitForTimeout(300);
+  assert.match(await page.evaluate(() => document.querySelector('.hw-win.hw-front iframe').getAttribute('src')), /sudoku/, 'a frame taking the focus by itself does not come forward');
   // Close both
   await quiet.locator('.hw-acts [data-hwa="close"]').click();
   await page.click('.hw-win .hw-acts [data-hwa="close"]');

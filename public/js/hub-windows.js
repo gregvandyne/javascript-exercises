@@ -385,10 +385,15 @@ export function hubWindows(ctx) {
     const w = W.get(L.cycle(ids, cur, e.shiftKey));
     if (w) { show(w, { focus: false }); w.el.querySelector('[data-hwa="menu"]').focus({ preventScroll: true }); }
   });
-  // a click inside a window's frame: that window comes forward (the page only sees its focus go to the frame)
+  // a click inside a window's frame: that window comes forward (the page only sees its focus go to the frame). Not while
+  // the frame's page is loading, nor in the first 2 s after: a game that takes the focus by itself as it loads (See it
+  // as a student reloads it) is no click, and pulled its window back in front of the one just opened
+  const loadedAt = new WeakMap();
+  layer.addEventListener('load', e => { if (e.target && e.target.tagName === 'IFRAME') loadedAt.set(e.target, performance.now()); }, true);
+  const loading = f => { try { if (f.contentDocument && f.contentDocument.readyState !== 'complete') return true; } catch { /* another site's page */ } return performance.now() - (loadedAt.get(f) || -1e9) < 2000; };
   addEventListener('blur', () => setTimeout(() => {
     const a = document.activeElement;
-    const el = a && a.tagName === 'IFRAME' ? a.closest('.hw-win') : null;
+    const el = a && a.tagName === 'IFRAME' && !loading(a) ? a.closest('.hw-win') : null;
     if (el && W.has(el.dataset.hw)) raise(W.get(el.dataset.hw));
   }, 0));
   // a press anywhere outside a window shuts its menu
