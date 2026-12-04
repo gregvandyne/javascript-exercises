@@ -42,6 +42,8 @@ import * as DASH from '../services/dash.js';
 import { REASON_ICON } from '../../public/js/dash-class5.js';
 import { emailInvitesPanel } from './staff-invites.js';
 import { companionSettings } from '../views/companion-settings.js';
+import { schoolBrandPanel } from '../views/brand-settings.js';
+import { schoolBrandOf } from '../services/brands.js';
 import { openCount as openEmailInvites } from '../services/staff-email-invites.js';
 import { classBanner as manipBanner } from './manipulatives.js';
 import { deskLink, aidePanel } from './homeroom.js';
@@ -382,7 +384,7 @@ router.get('/school/:slug', requireUser, async (req, res) => {
   const active = member ? (S.membership(s.id, req.user.id).role === 'admin' ? 'school' : 'classes') : S.isSchoolStaff(req.user) ? 'me' : 'schools';
   // The school's own admins are on their first tab (School): no back arrow to Classroom, which is one tab away.
   const back = active === 'school' ? null : member ? '/teach' : '/admin/schools';
-  page(req, res, { title: s.name, active, body, head: CSS, scripts: tab === 'billing' ? ['/js/schools.js', '/js/family.js'] : ['/js/schools.js'],
+  page(req, res, { title: s.name, active, body, head: CSS, scripts: tab === 'billing' ? ['/js/schools.js', '/js/family.js'] : tab === 'settings' ? ['/js/schools.js', '/js/brand.js'] : ['/js/schools.js'],
     back, backLabel: member ? t('school.teach.title') : t('nav.schools') });
 });
 
@@ -579,7 +581,8 @@ function schoolSettings(req, s) {
   </form>
   ${st.chatNotice && st.chat === 'off' ? html`<form id="chat-notice-seen" data-api="/api/schools/${s.id}/settings" data-reload hidden><input type="hidden" name="chatNotice" value="seen"></form>` : ''}</section>
   ${schoolGoogleSettings(req, s)}
-  ${companionSettings(req, s)}`;
+  ${companionSettings(req, s)}
+  ${S.canManageSchool(req.user, s.id) ? schoolBrandPanel(req, s, schoolBrandOf(s)) : ''}`;
 }
 
 // ---- school page APIs

@@ -25,6 +25,7 @@
 // Refused while the child is an active member of any school or class: school records belong to the school (FERPA,
 // legal-review item 36), and a half-deleted account must not sit in a roster.
 import * as blob from './blobstore.js';
+import { forgetUserLogos } from './brands.js';
 import { q, tx, now, audit } from '../db.js';
 import { getUser, endSessions } from '../auth.js';
 import { unlinkAll } from './family.js';
@@ -103,7 +104,7 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
     // 6. the child's rows on other games
     for (const r of q.all('SELECT game_id FROM likes WHERE user_id=?', u.id)) q.run('UPDATE games SET likes=MAX(0, likes-1) WHERE id=?', r.game_id);
     for (const r of q.all('SELECT game_id, stars FROM ratings WHERE user_id=?', u.id)) q.run('UPDATE games SET rating_sum=MAX(0, rating_sum-?), rating_count=MAX(0, rating_count-1) WHERE id=?', r.stars, r.game_id);
-    for (const tbl of ['saves', 'scores', 'ratings', 'likes', 'builder_uploads', 'course_progress', 'course_bands', 'course_pending_wins', 'grammar_lab_quiz', 'grammar_lab_place', 'story_reads', 'nq_xp_events', 'nq_daily_goals', 'nq_daily_activity', 'nq_laps', 'nq_placement', 'nq_sort_runs', 'nq_testout', 'user_days', 'sign_ins', 'team_welcomes', 'email_prefs', 'email_log', 'trial_emails', 'trial_nudges', 'oomba_prefs']) q.run(`DELETE FROM ${tbl} WHERE user_id=?`, u.id);
+    for (const tbl of ['saves', 'scores', 'ratings', 'likes', 'builder_uploads', 'course_progress', 'course_bands', 'course_pending_wins', 'grammar_lab_quiz', 'grammar_lab_place', 'story_reads', 'nq_xp_events', 'nq_daily_goals', 'nq_daily_activity', 'nq_laps', 'nq_placement', 'nq_sort_runs', 'nq_testout', 'user_days', 'sign_ins', 'team_welcomes', 'email_prefs', 'email_log', 'trial_emails', 'trial_nudges', 'oomba_prefs', 'teacher_brands']) q.run(`DELETE FROM ${tbl} WHERE user_id=?`, u.id);
     // their game folders (services/game-folders.js): the folders and what they hold; the games themselves are handled above
     q.run('DELETE FROM game_folder_items WHERE folder_id IN (SELECT id FROM game_folders WHERE owner_id=?)', u.id);
     q.run('DELETE FROM game_folders WHERE owner_id=?', u.id);
@@ -202,6 +203,7 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
   for (const g of gameIds) blob.discardPrefix(uploadPrefix(g));
   for (const v of versionIds) blob.discard(shots.keyFor(v));
   for (const id of storyIds) blob.discardPrefix(storyPrefix(id));
+  forgetUserLogos(u.id);   // their own brand's logo (services/brands.js)
   return { ok: true, games: gameIds };
 }
 

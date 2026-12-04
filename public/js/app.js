@@ -204,6 +204,20 @@ if (FIRST) for (const box of $$('[data-as-who]')) {
   sel.addEventListener('change', sync); sync();
 }
 
+// ---- "Pick a name for me" on the kids' sign-up forms (routes/name-ideas.js): each tap fills the name box with a free,
+// made-up name ("BraveOtter42"); the button stays hidden without this script.
+if (FIRST) for (const b of $$('[data-name-idea]')) b.hidden = false;
+let nameIdeas = [];
+on(document, 'click', async e => {
+  const b = e.target.closest('[data-name-idea]'); if (!b) return;
+  const box = document.getElementById(b.dataset.nameIdea); if (!box) return;
+  try {
+    if (!nameIdeas.length) nameIdeas = ((await api('/api/names/ideas')) || {}).names || [];
+    const name = nameIdeas.shift(); if (!name) throw new Error('none');
+    box.value = name; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus();
+  } catch { toast(t('js.app.nameIdeaFailed'), { bad: true }); }
+});
+
 // ---- Forms with data-api: submit as JSON, show inline errors, then redirect/reload ----
 on(document, 'submit', async e => {
   const f = e.target.closest('form[data-api]'); if (!f) return;

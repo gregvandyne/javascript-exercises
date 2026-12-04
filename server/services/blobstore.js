@@ -1,7 +1,7 @@
 // Where the site's files live (docs/plans/zero-downtime-deploys.md, PR 1; docs/decisions.md "Zero-downtime deploys:
 // the blobstore"). Every file the site keeps outside the database goes through here, by a key:
 //   avatars/<userId>.jpg, shots/<versionId>.jpg, dash-pictures/<id>.(jpg|pdf|file), uploads/<gameId>/<id>,
-//   stories/<id>/..., tts/<2 hex>/<sha256>.mp3
+//   stories/<id>/..., tts/<2 hex>/<sha256>.mp3, brands/(u|s)-<id>/<random>.png (services/brands.js)
 // The key is the file's path under the data folder, so the disk layout is exactly what it was before this module.
 //
 // Backends:
@@ -30,7 +30,7 @@ import { log } from './log.js';
 
 export class BlobError extends Error { constructor(code, message) { super(message || code); this.code = code; } }
 
-export const KINDS = ['avatars', 'shots', 'dash-pictures', 'uploads', 'stories', 'tts'];
+export const KINDS = ['avatars', 'shots', 'dash-pictures', 'uploads', 'stories', 'tts', 'brands'];
 export const R2_SETTINGS = ['BLOB_BUCKET', 'BLOB_ENDPOINT', 'BLOB_ACCESS_KEY_ID', 'BLOB_SECRET_ACCESS_KEY'];
 const PART = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 

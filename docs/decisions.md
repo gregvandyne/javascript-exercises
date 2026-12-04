@@ -21359,6 +21359,82 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
   the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).
 
+
+
+## Course decks as PowerPoint files: a prototype (3 Dec 2026)
+
+A first step toward teachers making and keeping slides: a course step's deck (the slides the course page shows) written
+as an editable .pptx. Nothing on the site offers it yet; `node scripts/deck-pptx.js <course> <step> [out.pptx]` writes
+one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
+
+- **pptxgenjs** (MIT, 4.0.1, pinned) writes the file. It is plain JavaScript, runs in Node or the browser, and makes
+  real text boxes, tables and speaker notes, so the file opens and edits in PowerPoint, Keynote and Google Slides.
+  Chosen over a Markdown slide tool (Marp exports pictures of slides by default, not editable ones) and over running
+  a separate AI deck service (a second stack, and none of the courses' own rules or diagrams).
+- **Fixed layouts per slide kind** (services/deck-pptx.js): a title slide, then text (words left, picture right, the
+  whole width with no picture), example (numbered steps or a table), words (a two-column table) and mission. The
+  look is the site's (Cream ground, Leaf band, Mint edge). Arial: a .pptx cannot carry the site's font and most
+  teachers' computers do not have it.
+- **Pictures as PNG**, made in headless Chromium by the script: a screenshot cut to the slide's view, a drawn diagram
+  from the page's own SVG (views/courses.js visualSvg) in the site's font, a story stage's cast in a row (the animated
+  scene itself has no picture in the file). PowerPoint, Keynote and Google Slides do not all read WebP.
+- **Speaker notes**: what the course reads aloud (say, else the slide's text), the guided-focus cues in order ("Point
+  to: 1. ... 2. ..."), and the picture's alt (also the picture's description in the file).
+- **Body text sizes are set from the text's length**, not left to "shrink on overflow" (PowerPoint only applies that
+  once the text is edited, and LibreOffice shrinks it far too much).
+- Not yet: a Download button on the course or teacher pages, the check questions, the Oomba chat drafting decks, and
+  decks a teacher makes. The Builder and Oomba chat guidance is unchanged: nothing a teacher or the chat can do changed.
+- Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
+  slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
+  text sizes and picture fitting).
+
+## Deck themes and brands (4 Dec 2026)
+
+Steps 1-3 of docs/plans/slides-and-diagrams.md section 4 on top of the prototype ("Course decks as PowerPoint files: a
+prototype"): themes, which brand applies, and Download as PowerPoint on a course step for teachers.
+
+- **Themes** (services/deck-theme.js): one object every layout in services/deck-pptx.js reads: background, ink, two
+  accents, a third colour (table headers), muted, line, panel, a heading and a body font, a decoration and a logo.
+  Presets: **Oomba** (the prototype's look, unchanged), **Futuristic**, **Chalkboard**, **Playful**, **Minimal**. Fonts
+  only from a safe list (Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Times New Roman, Courier New, Comic Sans MS):
+  a .pptx cannot carry a font; the HTML side gets Arial as the fallback.
+- **Contrast fallback**: every text colour is checked against what it sits on (4.5:1, or 3:1 for big bold text: the
+  course name on the title slide, the words table's word). A brand colour that fails is not used for that text: it
+  switches to the theme's ink or white, whichever reads better.
+- **Diagrams in the theme's colours**: the site's ink, green, mint and cream ground in a diagram's SVG become the
+  theme's (themeSvg). Diagrams sit on a light card in every theme, because their labels are ink on coloured parts; an
+  accent too light for the card is deepened until it reads (3:1), so the drawing keeps the theme's hue.
+- **A brand** is a preset to start from, up to three colours, a font and a logo. **Logos**: the browser turns any
+  picture (PNG, JPEG, WebP, GIF, SVG) into a PNG at most 512 pixels on its longest side; the server takes a PNG and
+  nothing else, at most that size and 400 KB, into the blobstore (brands/u-<user>/..., brands/s-<school>/...). A
+  replaced or removed logo is deleted; logos go with the account or the school. A teacher's logo is served to them only,
+  a school's to its staff.
+- **Which brand applies** (services/brands.js brandFor, plan 1.6, one unit test per case): the teacher's own
+  (teacher_brands, migration 0164), else the school's (schools.settings.brand, set by its school admins through
+  updateSchool, on the school's Settings tab), else Oomba. The school is the class's school when the deck is for a
+  class (only a school they are staff in, or a class they teach), else their first active school by join date. The
+  whole brand, never field by field. Resolved when the deck is made or downloaded, never stored in it.
+- **Settings**: /me/settings has "Slides brand" for teachers: "Using your own brand", "Using your school's brand
+  (school)" or "Using the Oomba look"; "Start from my school's brand" copies the school's brand into theirs (its logo
+  copied as their own file, so the school changing its logo never breaks their copy); "Use my school's brand" clears
+  their own. The school's Settings tab has the school's brand for its admins.
+- **Download as PowerPoint** on a course step, for teachers (school staff and the platform admin): made in the browser,
+  so the server needs no Chromium. /api/courses/:slug/:step/deck sends the deck, the resolved theme (with its logo) and
+  where each picture comes from (a diagram's SVG already in the theme's colours, a screenshot's WebP and crop, a story
+  stage's cast); public/js/deck-download.js draws each as a PNG on a canvas and writes the file with public/js/deck-pptx.js,
+  which scripts/build-deck-pptx.js bundles (esbuild) from deck-pptx.js and deck-theme.js with pptxgenjs and JSZip (both
+  MIT, licences at the top of the file). The same layouts as scripts/deck-pptx.js, which now takes --theme=<preset>. The
+  bundle is committed (esbuild is a devDependency) and a test fails when it is out of date.
+- **Defaults for Greg to change** (plan section 5): free for every teacher (no Teacher plan); the five presets above;
+  no school brand lock (a teacher's own brand always wins); no AI pictures.
+- Not in this step: the chat (makeDiagram, decks the chat drafts), teacher decks and their editor, Mermaid, posters,
+  the deck in the Hub. The logo is not screened by AI (teachers and school admins upload it for their own slides).
+- Builder and Oomba chat guidance: unchanged. Nothing the chat can do changed; the Settings page and the course step
+  never mention Oomba.
+- Tests: tests/unit/deck-theme.test.js, tests/unit/brands.test.js (brandFor case by case, logos, the settings APIs
+  and pages, the deck API), tests/unit/deck-pptx.test.js (every preset, a brand's colours, font and logo),
+  tests/unit/deck-download-browser.test.js (the download in Chromium, and the bundle is current).
+
 ## Zero-downtime deploys: the async database API (3 Dec 2026)
 PR 2b of docs/plans/zero-downtime-deploys.md: the async database API beside the synchronous one, so the codemod (2c,
 2d) has something to move the ~5,000 call sites to. Nothing is moved yet and nothing calls it outside its tests:
@@ -21559,6 +21635,109 @@ and parts of some slides were missing altogether. Both came from LibreOffice, no
   image in its PDF and a Calibri Light title is drawn with Carlito. hub-files-browser.test.js presses Delete on a picture
   on the board.
 
+## Usernames: no junk names (4 Dec 2026)
+
+People were signing up as "xxxxxxxxxxxxxxx", "111" or "qqq": the old rules (3 to 16 letters, digits or underscores; no
+word on the lists; no run of 5 digits) let them through.
+
+- **Three more rules** (services/textfilter.js junkName, inside cleanName, so on every new name and every rename,
+  kids, grown-ups and staff alike; names already taken are never checked again):
+  - at least 2 letters ("111", "2024", "_9_" refused);
+  - no character 4 or more times in a row ("xxxxxxxx", "aaaab", "Bo0000");
+  - not the same 1 to 3 characters over and over ("qqq", "xyxyxy", "abcabcabc").
+  Each says why in plain words. "Fewer than 3 different characters" was the first idea for the last rule and was
+  dropped: it refuses real names (Anna, Bob, Ada, Eve, Otto). Short names still pass: Leo, Zoe, Max7, Jo_22, abab.
+- **Pick a name for me** on the kids' sign-up form and on a parent's "make a child's account" form: each tap fills
+  the name box with a free, made-up name ("BraveOtter42": one of Live's kind adjectives and animals, and two digits),
+  checked against the rules and taken names (services/name-ideas.js, GET /api/names/ideas, no account needed, 30 a
+  minute per address). A kid who types junk usually just wants past the box; a ready name is faster. Not on the
+  teachers' forms: a teacher wants their own name. The button is hidden without the page script.
+- Not here: anything for bots (a separate change), keyboard runs ("asdf", "qwerty": too likely to annoy a real
+  person for what they catch), renaming existing junk names (the platform admin can).
+- Builder and Oomba chat guidance: unchanged (nothing the Builder or the chat does changed).
+- Tests: tests/unit/username-rules.test.js.
+
+## Sign-up: bot checks (4 Dec 2026)
+
+Until now the only thing between a script and a new account was the per-address cap (services/ratelimit.js SIGNUP:
+30 accounts an hour, high on purpose because a whole school signs up from one address), and every sign-up API took a
+plain POST. Two checks a person never notices (services/signup-guard.js):
+
+- **A signed form token** on every sign-up form (kids, grown-ups, teachers, Host a game, the school request's "make my
+  account"): a hidden "sg", the time the page was made, signed with the session secret. A sign-up with no token, a
+  forged one, one older than a day, or one sent under 3 seconds after the page was made is refused. Scripts posting
+  straight to the API have none; bots that fill a form at once are too fast. A person whose page sat open for a day
+  is told to reload it.
+- **A honeypot**: a "website" field hidden from people and from Tab (class sr-hp), as the school request form has
+  had from the start. Filled: refused.
+- The old /api/trial/signup (its form is gone) takes the same check, so only a page that had a token reaches it.
+- Each refusal is logged as signup.refused with the check (honeypot, token, fast) and the form, never the address or
+  what was typed: the logs show how many bots there are before anything stronger is chosen.
+- **SIGNUP_GUARD**: on in production unless set to 0 (an emergency switch); off in development, the unit tests and
+  the end-to-end tests unless set to 1 (many post straight to the sign-up APIs, or fill a form in under 3 seconds).
+  tests/unit/signup-guard.test.js turns it on.
+- Not here: Google sign-up (Google's sign-in is the check); a CAPTCHA (Cloudflare Turnstile would be next if the logs
+  show bots getting through, but it is a third party on pages children use: Greg's decision); the junk usernames
+  people type (docs/decisions.md "Usernames: no junk names (4 Dec 2026)").
+- Builder and Oomba chat guidance: unchanged.
+
+## Course decks as PowerPoint files: a prototype (3 Dec 2026)
+
+A first step toward teachers making and keeping slides: a course step's deck (the slides the course page shows) written
+as an editable .pptx. Nothing on the site offers it yet; `node scripts/deck-pptx.js <course> <step> [out.pptx]` writes
+one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
+
+- **pptxgenjs** (MIT, 4.0.1, pinned) writes the file. It is plain JavaScript, runs in Node or the browser, and makes
+  real text boxes, tables and speaker notes, so the file opens and edits in PowerPoint, Keynote and Google Slides.
+  Chosen over a Markdown slide tool (Marp exports pictures of slides by default, not editable ones) and over running
+  a separate AI deck service (a second stack, and none of the courses' own rules or diagrams).
+- **Fixed layouts per slide kind** (services/deck-pptx.js): a title slide, then text (words left, picture right, the
+  whole width with no picture), example (numbered steps or a table), words (a two-column table) and mission. The
+  look is the site's (Cream ground, Leaf band, Mint edge). Arial: a .pptx cannot carry the site's font and most
+  teachers' computers do not have it.
+- **Pictures as PNG**, made in headless Chromium by the script: a screenshot cut to the slide's view, a drawn diagram
+  from the page's own SVG (views/courses.js visualSvg) in the site's font, a story stage's cast in a row (the animated
+  scene itself has no picture in the file). PowerPoint, Keynote and Google Slides do not all read WebP.
+- **Speaker notes**: what the course reads aloud (say, else the slide's text), the guided-focus cues in order ("Point
+  to: 1. ... 2. ..."), and the picture's alt (also the picture's description in the file).
+- **Body text sizes are set from the text's length**, not left to "shrink on overflow" (PowerPoint only applies that
+  once the text is edited, and LibreOffice shrinks it far too much).
+- Not yet: a Download button on the course or teacher pages, the check questions, the Oomba chat drafting decks, and
+  decks a teacher makes. The Builder and Oomba chat guidance is unchanged: nothing a teacher or the chat can do changed.
+- Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
+  slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
+  text sizes and picture fitting).
+
+## Chat: makeDiagram (4 Dec 2026)
+
+Step 2 of docs/plans/slides-and-diagrams.md section 4 (2a): the Oomba chat draws maths diagrams with the course decks'
+own engine.
+
+- **The word is "diagram"** (the plan asked for the chat's new words to be decided here first): a drawing Oomba makes
+  from data. Never "image", "picture generator" or "illustration": the chat draws nothing freely, and says plainly that
+  there is no photo or illustration maker. ("Slides" stays the word for a deck; the chat makes no decks yet.)
+- **The model never draws.** makeDiagram (services/make-diagram.js) takes a type and its data; the decks' own cleaner
+  (services/courses.js cleanSlide, services/diagrams.js, services/diagrams-pro.js) refuses anything malformed, and the
+  decks' own code draws it (views/courses.js visualSvg). The numbers in the picture are the numbers asked for.
+- **14 types** a teacher asks for: number lines (hops, a point, dot plots), bar models and tape diagrams, fraction bars,
+  place-value cards, arrays, shapes, bar charts, tables, tally charts, coordinate planes, box plots, angles, right
+  triangles and function machines. The decks' puzzle pieces (letters, swap, fix...) are left out. The tool's
+  description gives one example per type; a test checks every example cleans and draws. A malformed diagram goes back
+  to the model with what to fix and the example to follow.
+- **Alt text**: the label, then the drawing's data in words (the Pro types' diagramAlt; for the older types, said by
+  make-diagram.js dataInWords: "A number line from 0 to 20, marked 0, 8 and 20. A hop of +3 from 8 to 11.").
+- **In the teacher's slides brand** (services/brands.js brandFor, deck-theme.js themeSvg), resolved when it is drawn.
+- **The card** (public/js/companion-diagram.js): the drawing, Download PNG (drawn on a canvas, the site's font inside),
+  Download SVG (with its alt as its title) and Download as PowerPoint (one slide, no title slide, the picture the whole
+  width, in the brand; deck-pptx.js titleSlide: false). Saved only with the answer: nothing goes in My library, and it
+  is never offered to assign ("assign it" after a diagram asks what to assign).
+- **For every teacher who has the chat** (a Teacher plan feature, like the chat itself). One thing made per answer.
+- **Guidance**: DIAGRAM_LINE in the system prompt and explainOomba; how-tos "diagrams" and "slides-brand" (the brand
+  and Download as PowerPoint from "Deck themes and brands", which the chat could not explain before); guidance-sync group
+  chat-diagrams (make-diagram.js and the diagram cleaners).
+- Not yet: Mermaid diagrams (2b), posters (2c), diagrams inside chat-drafted decks (step 5), adding a diagram to the
+  Hub's board straight from the card.
+- Tests: tests/unit/make-diagram.test.js, tests/unit/make-diagram-browser.test.js.
 ## Fraction Lab: lab samples instead of food (4 Dec 2026)
 
 - The owner asked for something more in keeping with the lab than food. After seeing mockups they chose to replace

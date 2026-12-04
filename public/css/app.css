@@ -2621,3 +2621,23 @@ img.fx[src*="/graduation-cap"],img.fx[src*="/footprints"],img.fx[src*="/ninja"],
 .fcp-table th,.fcp-table td{border:0.75pt solid #000;padding:5pt 7pt;text-align:start;vertical-align:top;break-inside:avoid}
 .fcp-table th{font-weight:800}
 .fcp-table td:first-child{width:36%}
+/* "Pick a name for me" (routes/onboarding.js, routes/family.js) */
+.name-idea{justify-self:start;margin-top:6px}
+
+/* Slides brand (views/brand-settings.js) and Download as PowerPoint on a course step (views/courses.js) */
+.brand-preview{position:relative;display:grid;align-content:center;gap:4px;aspect-ratio:16/9;max-width:320px;padding:14px 18px 18px;border:1px solid;border-radius:10px;overflow:hidden}
+.brand-preview .bp-band{position:absolute;left:0;right:0;bottom:0;height:6px}
+.brand-preview .bp-logo{position:absolute;top:8px;right:10px;max-width:64px;max-height:28px;object-fit:contain}
+.brand-preview .bp-title{font-weight:700;font-size:1.15rem;line-height:1.2}
+.brand-preview .bp-body{font-size:.85rem}
+.brand-preview .bp-word{font-weight:700;font-size:.85rem}
+.brand-colors{border:0;padding:0;margin:0}
+.brand-swatches{display:flex;flex-wrap:wrap;gap:12px}
+.brand-swatch{display:inline-flex;align-items:center;gap:6px}
+.brand-swatch input[type=color]{inline-size:44px;block-size:32px;padding:0;border:1px solid var(--line,#ccc);border-radius:6px;background:none}
+.brand-logo-now{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand-logo-now img{max-width:120px;max-height:56px;object-fit:contain;background:#fff;border:1px solid var(--line,#ddd);border-radius:6px;padding:4px}
+.brand-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.brand-edit>summary{list-style:none;margin-bottom:12px}
+.brand-edit>summary::-webkit-details-marker{display:none}
+.cl-deck-dl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0 0}

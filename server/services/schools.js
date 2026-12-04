@@ -20,6 +20,7 @@ import { createUser, setPassword, getUser, isGrownup } from '../auth.js';
 import { unlinkAll, familiesOn } from './family.js';
 import * as funnel from './funnel.js';
 import { clear, loginLockKey } from './ratelimit.js';
+import { cleanBrand } from './deck-theme.js';
 
 export const ROLES = ['admin', 'teacher', 'student'];
 export const DEFAULT_SETTINGS = {
@@ -32,6 +33,8 @@ export const DEFAULT_SETTINGS = {
   publishing: 'school',          // school accounts: 'school' (share games within the school) | 'public' (allowed to go public)
   googleDomains: [],             // the school's Google Workspace domains, for Sign in with Google (services/google.js); [] = off
   timeZone: '',                  // IANA zone, e.g. 'Europe/London': lessons open and fall due at the school's midnight; '' = not set
+  // brand: { preset, colors, font, logo, logoW, logoH } (services/deck-theme.js cleanBrand), set only when the school
+  // has one: its slides' look (services/brands.js brandFor). No default: without it a teacher's decks use Oomba's.
   builderDailyCap: null,         // school plans: Builder messages per person per day from the pool; null = SCHOOL_DAILY_CAP_DEFAULT
                                  // (never below the free daily messages: services/school-billing.js effectiveCap)
 };
@@ -161,6 +164,8 @@ export function updateSchool(by, schoolId, { name, settings } = {}) {
       if (!Number.isInteger(n) || n < minDailyCap() || n > MAX_DAILY_CAP) return fail('badCap');
       next.builderDailyCap = n;
     }
+    // The school's brand for slides (services/brands.js saveSchoolBrand checks its logo): null removes it.
+    if (settings.brand !== undefined) { const b = cleanBrand(settings.brand); if (b) next.brand = b; else delete next.brand; }
     q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(next), s.id);
   }
   audit(by.id, 'school.update', s.id, { name, settings });
