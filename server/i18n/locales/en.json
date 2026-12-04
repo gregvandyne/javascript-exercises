@@ -201,7 +201,8 @@
       "paused": "This account is paused. A grown-up can contact us.",
       "pickAvatar": "Pick one of the avatars.",
       "pickColor": "Pick one of the colors.",
-      "pickLanguage": "Pick one of the languages."
+      "pickLanguage": "Pick one of the languages.",
+      "reloadSignup": "Something went wrong with this form. Please reload the page and try again."
     },
     "reset": {
       "linkLine": "Teacher, school staff or grown-up? <a href=\"{href}\">Reset your password by email</a>.",

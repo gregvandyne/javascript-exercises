@@ -40,6 +40,7 @@ import { trialLineHtml, seatPaidNotice } from '../views/trial-lines.js';
 import { setMePlanPanels } from './auth.js';
 import { askPanel } from './school-billing.js';
 import * as PA from '../services/plan-asks.js';
+import { signupAllowed } from '../services/signup-guard.js';
 
 export const router = Router();
 const on = req => F.familiesOn(req);
@@ -138,6 +139,8 @@ router.post('/api/trial/signup', rateLimit('trial-signup', 30, 3600e3), async (r
   if (!signedOut(req.user)) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: '/trial' });
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  // Its own form is gone (/trial uses the onboarding pages), so only an old page or a script reaches this now.
+  if (!signupAllowed(req, res, 'trial')) return;
   const errors = {};
   const name = clip(b.name, 60), school = clip(b.school, 80), email = TP.cleanEmail(b.email);
   if (name.length < 2) errors.name = t('plans.trial.errors.name');
