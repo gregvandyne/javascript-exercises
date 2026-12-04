@@ -34,7 +34,7 @@ import * as gameSets from '../services/game-sets.js';
 import * as flashPics from '../services/flash-pics.js';
 import * as flashShare from '../services/flash-share.js';
 import { PIC_LIMITS as BOOK_PIC } from '../services/storybook.js';
-import { draftClues, draftCards, CARDS, DOC_FOCUS_MAX } from '../services/set-ai.js';
+import { draftClues, draftCards, CARDS, DOC_FOCUS_MAX, draftFractions, FRACTIONS } from '../services/set-ai.js';
 import * as VC from '../services/verify-change.js';
 import { wordsFromFile, textFromFile, LIMITS as CW_DOC } from '../services/crossword-doc.js';
 import { quizFromFile } from '../services/atlas-doc.js';
@@ -531,6 +531,9 @@ router.get('/frame/:token', (req, res) => {
     // Flashcards' "Draft cards with AI" (BRB.canWriteClues / BRB.draftCards) and its document upload (BRB.wordsFromDoc,
     // Crossword's path: a word list and its definitions): the same grown-ups, where the fence lets both calls through.
     ...(!preview && cardsGame(g) && liveCanHost(u) && hasModel() && fenceLets(u, 'POST', `/api/games/${g.id}/cards-ai`) && fenceLets(u, 'POST', `/api/games/${g.id}/words-from-doc`) ? { clues: true } : {}),
+    // Fraction Lab's "Make problems with AI" (BRB.canWriteClues / BRB.draftFractions): the same grown-ups, where the
+    // fence lets the call through.
+    ...(!preview && fractionGame(g) && liveCanHost(u) && hasModel() && fenceLets(u, 'POST', `/api/games/${g.id}/fractions-ai`) ? { clues: true } : {}),
     // Mistake Hunt's "Upload a passage" (BRB.canReadDocs / BRB.textFromDoc): the text of a PDF or Word file, no AI, for the
     // same grown-ups as Crossword's word lists (who may host), where the fence lets the call through.
     ...(!preview && docTextGame(g) && liveCanHost(u) && fenceLets(u, 'POST', `/api/games/${g.id}/text-from-doc`) ? { docText: true } : {}),
@@ -709,10 +712,12 @@ const huntGame = g => setGame(g) && g.slug === 'word-hunt';
 const MAKE_GAMES = new Set(['crossword', 'word-hunt', 'atlas-quest', 'typing-zoo', 'flashcards']);
 /** Flashcards: a teacher's term and definition cards (docs/decisions.md "Flashcards"). */
 const cardsGame = g => setGame(g) && g.slug === 'flashcards';
+/** Fraction Lab: a teacher's fraction activities (docs/decisions.md "Fraction Lab"). */
+const fractionGame = g => setGame(g) && g.slug === 'fraction-lab';
 const makeGame = g => setGame(g) && MAKE_GAMES.has(g.slug);
 /** The set games with a "Who's playing?" chooser whose teacher path makes the sets (BRB.asStudent): a student only ever
  *  plays them (a link, a class code, practising alone), so saving or managing a set there is refused for a student. */
-export const CHOOSER_GAMES = new Set(['arithmetic-lab', 'algebra-builder', 'time-master']);
+export const CHOOSER_GAMES = new Set(['arithmetic-lab', 'algebra-builder', 'time-master', 'fraction-lab']);
 const studentRefused = (g, u) => setGame(g) && CHOOSER_GAMES.has(g.slug) && isStudentViewer(u);
 const mayMake = u => !!u && liveCanHost(u);
 /** Flashcards: anyone signed in who is not a guest makes their own sets (students and children: private, no AI, no
@@ -791,6 +796,32 @@ router.post('/api/games/:id/cards-ai', requireUser, rateLimit('game-clues', 30, 
   if (!r.ok) return res.status(r.code === 'topic' ? 400 : 503).json({ error: req.t('errors.api.badRequest'), code: r.code });
   audit(req.user.id, 'game.cards_ai', g.id, { count: r.cards.length });
   res.json({ title: r.title, cards: r.cards, report: VC.kept({ asked: r.asked, kept: r.cards.length, removed: { 'left out by the checks': r.asked - r.cards.length }, noun: 'cards' }) });
+});
+// Fraction Lab's problems with AI (services/set-ai.js draftFractions): Claude picks the numbers for the editor's problem
+// list only (nothing is saved here); every problem is checked by the game's own rules. Body { ask (the teacher's own
+// line, at most 200 characters, through the site's text filter: 400 'askBad' before any AI; may be empty), kind
+// ('whole' | 'multiply'), count (5, 10, 15 or 20) }. -> { title, problems, food? } | { code }. Grown-ups who may host
+// only; 30 an hour each, as clues. The line is never stored or logged.
+router.post('/api/games/:id/fractions-ai', requireUser, rateLimit('game-clues', 30, 3600e3), async (req, res) => {
+  const g = apiGame(req, res); if (!g) return;
+  if (!fractionGame(g)) return res.status(404).json({ error: req.t('game.api.notFound') });
+  if (!liveCanHost(req.user) || !fenceLets(req.user, 'POST', `/api/games/${g.id}/fractions-ai`)) return res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' });
+  const b = req.body || {};
+  if ((b.ask !== undefined && typeof b.ask !== 'string') || (b.ask || '').length > 400 || !FRACTIONS.kinds.includes(b.kind) || !FRACTIONS.counts.includes(b.count)) return res.status(400).json({ error: req.t('errors.api.badRequest'), code: 'ask' });
+  const ask = (b.ask || '').replace(/\s+/g, ' ').trim().slice(0, FRACTIONS.ask).trim();
+  let line = '';
+  if (ask) {
+    const ct = cleanText(ask, FRACTIONS.ask);
+    if (!ct.ok) return res.status(400).json({ error: req.t('errors.api.badRequest'), code: 'askBad' });
+    line = ct.value;
+  }
+  let r;
+  try { r = await draftFractions({ ask: line, kind: b.kind, count: b.count }); }
+  catch { r = { ok: false, code: 'aiFailed' }; }
+  if (!r.ok) return res.status(503).json({ error: req.t('errors.api.badRequest'), code: r.code });
+  const t = r.title ? cleanText(r.title, 60) : { ok: false };
+  audit(req.user.id, 'game.fractions_ai', g.id, { count: r.problems.length });
+  res.json({ title: t.ok ? t.value : '', problems: r.problems, ...(r.food ? { food: r.food } : {}), report: VC.kept({ asked: r.asked, kept: r.problems.length, removed: { 'left out by the checks': r.asked - r.problems.length }, noun: 'problems' }) });
 });
 // Flashcards' pictures (services/flash-pics.js; docs/decisions.md "Flashcards: pictures"). Storybook's picture makers
 // who may save sets only (flashPics.canPicture, and the grown-up fence on saving sets); never a student, a child or a

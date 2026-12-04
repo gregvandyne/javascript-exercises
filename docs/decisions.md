@@ -21266,6 +21266,51 @@ teacher with the flag on only; with it off the guidance is exactly as before.
   with the flag on for that teacher, never with it off or for a teacher not on HUB_WINDOWS_USERS; their labels are
   real; activity, never game; no em dashes); companion-help.test.js checks the new labels in every locale.
 
+## Fraction Lab: a fractions game, in the classroom look, with AI problems (3 Dec 2026)
+- **The owner:** "Build this game into the oomba", from the source of a fractions web app whose author gave permission
+  and asked to stay anonymous; then "Make sure it is built with the oomba branding grid style and enable AI to make and
+  build the questions." The owner chose the name Fraction Lab and to keep it hidden until their own playthrough.
+- **Anonymity, as Box by Box:** nothing in the game or the repository points back to the original. The build
+  (`tools/fraction-lab/build.mjs`) fails when the page, the sources or the tests carry the original's name, its
+  author's site, its analytics or hosting, a help address or any outside web address. The source's license allows the
+  use; attribution is left out with the author's permission.
+- **What it is** (`seed-games/fraction-lab.html`, built from `tools/fraction-lab`, a Svelte app made into one
+  self-contained page): Fraction of a whole (a donut, pizza, cookie, cake, watermelon or cheese cut into equal groups,
+  its toppings shared out and counted, the groups kept: 3/4 of 24) and Multiplying fractions (a see-through overlay on
+  shaded cards, the overlap counted; mixed and whole numbers as several cards). Step by step, with hints, a Watch mode
+  that plays each step, and a step-back button. Grades 3 to 5.
+- **On Oomba:** "Who's playing?" first (a student types a class code or practices alone; a teacher goes to their
+  activities). A teacher's activities live in their game save (`BRB.storage`); Share saves one as a question set
+  (`cleanFractionItems`: numbers, fixed words and factors only), with its class code, student link and Assign to a class;
+  Try it plays it in place. A student's set reports `BRB.setProgress` after each problem and `BRB.gameOver` once at the
+  end; a leave guard asks before leaving a set half done. No fetch, no browser history (the screens and steps are the
+  game's own), no confirm or alert.
+- **The look:** Oomba classroom style 2, as Crossword: the dotted mint board, cream widget cards with a group color on
+  the top edge and an icon chip, the problem in the dark Now bar, pill buttons with the green main button, Bricolage
+  Grotesque from the site's own copy, light and dark from `BRB.theme` (else the device). The food art keeps its colors.
+- **Make problems with AI** (`BRB.draftFractions`, `POST /api/games/:id/fractions-ai`, `services/set-ai.js
+  draftFractions`): for grown-ups who may host, with the AI on. The teacher writes what they want in one optional line
+  ("halves and fourths for grade 3") and picks how many (5 to 20); the line goes to the AI as data in the user message,
+  through the site's text filter first. The AI only picks numbers (and a food); every problem is checked by the game's
+  own rules (`fractionOk`, `productOk`, cross-checked against the game's code in the tests), repeats are dropped, and
+  the problems land in the editor in a grape AI panel for the teacher to check. Nothing is saved until they share.
+- **Left out of the original:** its analytics, help email, backup files, About and Privacy pages, and steps kept in the
+  browser's history.
+- **Hidden** (`HIDDEN_GAMES`): the platform admin opens it by its address (`/play/fraction-lab`) for the playthrough;
+  it is on the Learn shelf and the math hub once it is shown. Every screen is in the 13 site languages, in the player's
+  site language (`BRB.user.lang`; Arabic and Hebrew right to left): English is `tools/fraction-lab/src/lib/strings.ts`,
+  the others `tools/fraction-lab/i18n/<locale>.json` (en-GB only its own changes: pupils, doughnut, biscuit, colour),
+  which the build checks (every line, only the places the game fills) and writes into the page's marked I18N block
+  (lib/i18n.ts `t`, and `tn` for a line that changes with a count, by `Intl.PluralRules`). English says numbers and
+  fractions in words ("three fourths"); the others with digits ("3/4") and each language's own name for the pieces.
+  The problem banner is words, fraction, "of", whole, "?"; a language that says the whole first (`q.order` 'wf':
+  Japanese "20の¾", Chinese "20 的 ¾") swaps the whole and the fraction, in the banner and the editor's rows. Nothing is read aloud (tts-lines.js: registered, silent). The seed card, the Learn line and the cover are
+  in all 13 too.
+- Tests: `tests/unit/fraction-lab.test.js` (the game's own logic tests, the cleaner and its rules against the game's,
+  the AI prompt and checks, the route's permissions), `tests/unit/fraction-lab-browser.test.js` (Chromium in the real
+  frame: a student's set to the end, a class code, practice, a teacher's share, try and assign, the AI panel, a phone),
+  `tests/unit/shelves.test.js`.
+
 ## Hub: a student shows their screen to the class (3 Dec 2026)
 The owner approved the mockups: a teacher asks a student to show their screen to the class, the student says yes, and
 their screen shows on the class screen (the projector) and on the teacher's Hub. Behind `CLASS_SHARE` (off by default;

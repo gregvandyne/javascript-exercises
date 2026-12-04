@@ -166,6 +166,9 @@ const TYPES = {
   'brb:proof': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && Array.isArray(m.edits) && JSON.stringify(m.edits).length <= 60000 && typeof m.handIn === 'boolean'
     && (m.hint === undefined || (Number.isInteger(m.hint) && m.hint >= 0 && m.hint < 100)),
   'brb:trial': m => true,
+  // BRB.draftFractions (Fraction Lab): the teacher's line for AI problems (the server checks who may ask and filters it).
+  'brb:fractions': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && typeof m.ask === 'string' && m.ask.length <= 200
+    && ['whole', 'multiply'].includes(m.kind) && [5, 10, 15, 20].includes(m.count),
   // BRB.draftCards (Flashcards): the teacher's topic for AI cards (the server checks who may ask and filters the topic).
   'brb:cards': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && typeof m.topic === 'string' && m.topic.length >= 1 && m.topic.length <= 200
     && typeof m.level === 'string' && m.level.length <= 60 && [5, 10, 15, 20, 30].includes(m.count),
@@ -378,6 +381,7 @@ addEventListener('message', e => {
     case 'brb:sets': mySetsForGame(m); break;
     case 'brb:clues': cluesForGame(m); break;
     case 'brb:cards': cardsForGame(m); break;
+    case 'brb:fractions': fractionsForGame(m); break;
     case 'brb:fpic-up': case 'brb:fpic-paint': case 'brb:fpic-get': case 'brb:fpic-state': flashPicForGame(m); break;
     case 'brb:flash': flashForGame(m); break;
     case 'brb:fshare': flashShareForGame(m); break;
@@ -607,6 +611,16 @@ async function cardsForGame(m) {
     keptNote(r.report);
   } catch (e) { out = { error: (e.data && e.data.code) || (e.status ? 'aiFailed' : 'offline') }; }
   toFrame({ type: 'brb:cards-done', id: m.id, ...out });
+}
+async function fractionsForGame(m) {
+  let out;
+  try {
+    const r = await api(`/api/games/${d.gameId}/fractions-ai`, { method: 'POST', body: { ask: m.ask, kind: m.kind, count: m.count } });
+    const rows = Array.isArray(r.problems) ? r.problems.filter(p => Array.isArray(p)).slice(0, 20) : [];
+    out = { title: String(r.title || ''), problems: m.kind === 'multiply' ? rows.map(p => [String(p[0]), String(p[1])]) : rows.map(p => [+p[0], +p[1], +p[2]]), ...(typeof r.food === 'string' ? { food: r.food } : {}) };
+    keptNote(r.report);
+  } catch (e) { out = { error: (e.data && e.data.code) || (e.status ? 'aiFailed' : 'offline') }; }
+  toFrame({ type: 'brb:fractions-done', id: m.id, ...out });
 }
 /** BRB.flashPics: Flashcards' pictures. The frame (an opaque origin) can't load our pictures, so the page fetches each
  *  one from our own route and hands it in as a data: URL (kept for this page's life). */

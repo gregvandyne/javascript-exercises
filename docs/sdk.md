@@ -415,6 +415,19 @@ cleaner) can keep a teacher's set on Oomba, so one short link (and its QR code, 
   keeps to playing; in Crossword, Word Hunt and Atlas Quest also anyone without `BRB.canMake`), `true` otherwise. A game hides those buttons when they are `false`.
 - Sets go with their owner's account. Nothing about who played is kept.
 
+## Fraction Lab (`BRB.draftFractions`)
+Fraction Lab's sets are question sets of one item, the game's compact form without the title (the title is the set's own
+name): `{ t?: 'm', p, i?, c?, m?: 'w', r?: 1, g? }`. Fraction of a whole's problems are `[numerator, denominator, whole]`
+(2 to 12 equal groups, a whole up to 60 that splits evenly), Multiplying fractions' are two factors as written
+(`['2 1/3', '3/4']`), 1 to 20 problems; `cleanFractionItems` checks every one by the game's own rules and keeps numbers,
+fixed words and factors only. One call of its own:
+- `BRB.draftFractions(ask, { kind: 'whole' | 'multiply', count })` (`BRB.canWriteClues`: a grown-up who may host, AI on)
+  → a Promise of `{ title, problems, food? }` or `{ error }` (`notAllowed`, `aiOff`, `aiFailed`, `ask`, `askBad`: the
+  site's text filter refused the line, `offline`). `ask` is the teacher's own line (at most 200 characters, may be
+  empty); `count` is 5, 10, 15 or 20. The page posts `POST /api/games/:id/fractions-ai`; the line goes to the AI as data
+  in the user message, never a student's name or work, and every problem that comes back is checked by the game's rules
+  (`fractionOk`, `productOk`). Nothing is saved: the problems land in the editor for the teacher to check.
+
 ## Flashcards (`BRB.draftCards`, `BRB.flashProgress`)
 Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, front?, back?, note?]], a }`: a title,
 2 to 50 cards, and what students answer with in Learn and Test, `'t'` the term or `'d'` the definition; `cleanFlashItems`
