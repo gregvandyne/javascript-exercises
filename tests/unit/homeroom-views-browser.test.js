@@ -168,7 +168,7 @@ test('Classroom keeps its tab and scroll; deep links and a reload on every view;
   assert.equal(await page.evaluate(() => scrollY), 0);
   await goView(page, 'classroom');
   assert.equal(new URL(page.url()).search, '?tab=students');
-  assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 4, 'scroll kept');
+  assert.ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 4, 'scroll kept');
   // a new page on Homeroom (same tab): Classroom opens where it was left
   await page.goto(`${BASE}/class/${cls.id}/hub`); await shown(page, 'homeroom');
   assert.match(await page.getAttribute('#cv-bar a[data-cv-go="classroom"]', 'href'), /\?tab=students$/);
@@ -322,7 +322,7 @@ test('a teacher without Homeroom: the class page and the dashboard as before', {
 
 test('play inside Homeroom: Play on a My desk card opens the game over the board; Back, Escape and a reload', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  const st = HS.stage(teacher, cls, { pick: game.id }); assert.ok(st.ok, st.code);
+  const st = await HS.stage(teacher, cls, { pick: game.id }); assert.ok(st.ok, st.code);
   const { ctx, page, errors } = await open(`/class/${cls.id}/hub`);
   await page.waitForSelector('[data-hrstaged]');
   await page.evaluate(() => { window.__sentinel = 'kept'; });
@@ -346,14 +346,14 @@ test('play inside Homeroom: Play on a My desk card opens the game over the board
   await page.click('[data-hrstaged]'); await page.click('[data-sm="play"]'); await page.waitForSelector('.hr-player');
   await page.goBack(); await page.waitForSelector('.hr-player', { state: 'detached' });
   assert.equal(await page.evaluate(() => window.__sentinel), 'kept', 'never left the page');
-  await page.goto(`${BASE}/class/${cls.id}/hub#play=${encodeURIComponent(st.id || HS.storedOf(cls.id)[0].id)}`);
+  await page.goto(`${BASE}/class/${cls.id}/hub#play=${encodeURIComponent(st.id || (await HS.storedOf(cls.id))[0].id)}`);
   await page.reload();
   await page.waitForSelector('.hr-player iframe');
   await page.click('.hr-playback'); await page.waitForSelector('.hr-player', { state: 'detached' });
   // a phone: the layer under the shared bar
   const ph = await open(`/class/${cls.id}/hub`, { viewport: { width: 390, height: 844 }, touch: true });
   await ph.page.waitForSelector('[data-hrstaged]', { state: 'attached' });
-  await ph.page.evaluate(id => { location.hash = `play=${encodeURIComponent(id)}`; }, HS.storedOf(cls.id)[0].id);
+  await ph.page.evaluate(id => { location.hash = `play=${encodeURIComponent(id)}`; }, (await HS.storedOf(cls.id))[0].id);
   await ph.page.reload(); await ph.page.waitForSelector('.hr-player iframe');
   const top = await ph.page.evaluate(() => [document.getElementById('cv-bar').getBoundingClientRect().bottom, document.querySelector('.hr-player').getBoundingClientRect().top]);
   assert.ok(top[1] >= top[0] - 1, 'below the shared bar');

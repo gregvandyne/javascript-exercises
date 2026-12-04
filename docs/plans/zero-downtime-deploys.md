@@ -1,6 +1,6 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") and PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") and PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -252,9 +252,40 @@ whole unit suite green on SQLite and production unchanged:
 |---|---|---|
 | 2a | Files: every remaining disk-only path (`*Sync`, `localPath`) moved to the blobstore's async API: dash pictures and PDFs, Hub files and an image's type, Builder uploads read for a turn, the AI voice cache check and clean-up, stories built in a temporary folder and put, served and deleted through it. Tests run each path on the disk and on R2 over a fake S3 (tests/unit/blob-paths.test.js) | Built |
 | 2b | The async API beside the old one: `server/db/sqlite.js` adapter, `await q.get/all/run`, `await tx(async () => ...)` with AsyncLocalStorage (any `q` inside a transaction uses its connection), and `scripts/check-awaits.js` (an unawaited `q`/`tx` promise fails CI). Nothing moved yet. Built as `qa`/`txa` (`server/db/async.js`), renamed `q`/`tx` when 2d removes the sync ones; tests/unit/db-async.test.js, tests/unit/check-awaits.test.js | Built |
-| 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e | Next |
+| 2c | The codemod (jscodeshift) and the first batches: leaf services (no callers in other services) and their tests, module by module, the suite green after each batch; each batch's read-modify-write sites listed for 2e. Built: `scripts/db-async-codemod.js` (tests/unit/db-async-codemod.test.js) and 13 services in two batches (below) | Built |
 | 2d | The remaining services, routes, scripts and the boot path (`migrate()` at import, `recover()`s, jobs), then the 25 raw driver calls and the 15 `.pluck/.iterate/.raw`; the sync `q` is removed | |
 | 2e | The race audit: every one of the 231 `tx` blocks and each listed read-modify-write gets an atomic update, an upsert or a `tx` that reads inside it; race tests (100 parallel calls: AI spend, Builder turns, chat usage, login lockout, seat claims) | |
+
+### PR 2c: what moved (4 Dec 2026)
+`node scripts/db-async-codemod.js <files>` is a dry run; `--write` writes. It moves the files' own `q`/`tx` calls to
+`await qa`/`await txa(async ...)`, then follows every function that became async to its callers in server/, scripts/
+and tests/ (named, namespace and dynamic imports), adding `await`/`async` until nothing changes; `.map(cb)` becomes
+`await Promise.all(list.map(async cb))`. It writes nothing and names the place when an `await` can't simply be added: a
+filter/forEach/some/find/reduce/sort callback, any callback of something not known to await it (Express handlers,
+node:test, timers, `then`, `txa` and a local helper that awaits its argument are known), a method, getter or
+generator, `assert.throws`, or a function that became async but is passed as a value.
+
+- **Batch 1** (6): flash-progress, library-suggest, time-master-levels, billing-ready, homeroom-overview, tts-built;
+  with them the routes and tests that call them (routes/tts.js, games.js, progress.js, student-report.js,
+  homeroom-overview.js). Its tests: 1,308 passed, 0 failed.
+- **Batch 2** (7): homeroom-intro, homeroom-staged, move, proof-insights, student-report, also-played, teach-loop; with
+  them routes/homeroom.js, progress.js, schools.js (`/teach`, `/class/:id`). By hand: the browser test's `until()` awaits
+  its check.
+- **Left for 2d, found by the dry runs**: badges (`navBadges` reaches `layout()`, so every page), traffic (a
+  `res.on('finish')` callback and a registered job), stt-live (WebSocket callbacks and methods), plan-asks (a
+  registered retention job and a panel passed as a value), smoke-seed (reaches `scripts/seed.js` and every test that
+  seeds), rubric-standards (`rubricEvidence` is registered as a source and called synchronously by standards-ccss.js).
+  Each needs its caller made async first (2d's order: the callers, then these).
+
+**Read-modify-write for 2e** (read, then a write, not in one transaction; the codemod lists those inside one file,
+following its own helpers; one across modules added by hand):
+- `services/homeroom-staged.js` `stage`, `unstage`: read the staged list, write it back (two tabs adding at once can
+  lose one);
+- `services/move.js` `complete`: whether it was done before, then INSERT OR IGNORE (the "first time" answer can be
+  given twice);
+- `services/proof-insights.js` `ask`: the cached read, then the insert (two asks can both call the AI);
+- `services/flash-progress.js` `record`: the old marks (through `progress.get`), then the update (two saves at once
+  can lose a miss).
 
 Before `BLOB_BACKEND=r2` is switched on (independent of 2b to 2e): the Cloudflare DPA signed and recorded (section 9),
 then on staging `scripts/files-to-r2.js --copy`, the switch, and a smoke of pictures, Hub files, uploads, AI voices and

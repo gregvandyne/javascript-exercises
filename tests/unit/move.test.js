@@ -172,14 +172,14 @@ test('the pages serve: index lists Episode 1, the player carries the data, a bad
 test('completion: a guest stores nothing, a signed-in user stores once, mid-episode writes nothing', async () => {
   const guest = { id: 'move-guest', is_guest: 1 };
   const user = { id: 'move-user-1', is_guest: 0 };
-  assert.deepEqual(MOVE.complete(guest, EP.id), { ok: true, stored: false, already: false }, 'a guest finish is session-only');
-  assert.deepEqual(MOVE.completionsFor(guest), {}, 'a guest has no stored finishes');
-  const first = MOVE.complete(user, EP.id);
+  assert.deepEqual(await MOVE.complete(guest, EP.id), { ok: true, stored: false, already: false }, 'a guest finish is session-only');
+  assert.deepEqual(await MOVE.completionsFor(guest), {}, 'a guest has no stored finishes');
+  const first = await MOVE.complete(user, EP.id);
   assert.deepEqual(first, { ok: true, stored: true, already: false }, 'a signed-in finish is stored');
-  const again = MOVE.complete(user, EP.id);
+  const again = await MOVE.complete(user, EP.id);
   assert.deepEqual(again, { ok: true, stored: true, already: true }, 'a repeat finish is the same record, never two');
-  assert.ok(MOVE.completionsFor(user)[EP.id] > 0, 'the finish is readable back');
-  assert.equal(MOVE.complete(user, 'no-such-episode').ok, false);
+  assert.ok((await MOVE.completionsFor(user))[EP.id] > 0, 'the finish is readable back');
+  assert.equal((await MOVE.complete(user, 'no-such-episode')).ok, false);
   const { base, close } = await server();
   try {
     const r = await fetch(base + '/api/move/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ episode: EP.id }) });

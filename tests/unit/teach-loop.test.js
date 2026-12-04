@@ -74,23 +74,23 @@ test('a new teacher: the card near the top of /teach, nothing ticked, links to t
 });
 
 test('each step ticks itself off from real data: a lesson, assigning it, opening the gradebook, reviewing an answer', async () => {
-  const st = () => TL.loopState(auth.getUser(teacher.id)).done;
-  assert.deepEqual(st(), { plan: false, play: false, check: false, feedback: false });
+  const st = async () => (await TL.loopState(auth.getUser(teacher.id))).done;
+  assert.deepEqual(await st(), { plan: false, play: false, check: false, feedback: false });
   const lesson = L.createLesson(teacher, school.id, { title: 'Loop lesson' }).lesson;
   const q = L.addStep(teacher, lesson.id, { kind: 'question', title: 'Exit ticket', body: 'Why?' }).step;
-  assert.equal(st().plan, true, 'Plan: a lesson in their library');
+  assert.equal((await st()).plan, true, 'Plan: a lesson in their library');
   assert.equal(TL.loopLinks(auth.getUser(teacher.id)).builder, '/build/new', 'New game: the Builder');
   const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
-  assert.equal(st().play, true, 'Play: assigned to a class');
+  assert.equal((await st()).play, true, 'Play: assigned to a class');
   // Check: only the teacher's own class pages count; another teacher's 404 doesn't tick theirs.
   assert.equal((await get(`/class/${cls.id}/progress`, other)).status, 404);
-  assert.equal(TL.loopState(auth.getUser(other.id)).done.check, false);
+  assert.equal((await TL.loopState(auth.getUser(other.id))).done.check, false);
   assert.equal((await get(`/class/${cls.id}/progress`, teacher)).status, 200);
-  assert.equal(st().check, true, 'Check: the gradebook');
+  assert.equal((await st()).check, true, 'Check: the gradebook');
   P.answer(pupil, cl.id, q.id, 'Because.');
-  assert.equal(st().feedback, false);
+  assert.equal((await st()).feedback, false);
   P.review(teacher, cl.id, q.id, pupil.id, 'Good thinking!');
-  assert.equal(st().feedback, true, 'Feedback: an answer reviewed');
+  assert.equal((await st()).feedback, true, 'Feedback: an answer reviewed');
   // All four done: the card goes, the small "How Oomba fits your week" link stays among the tools.
   const r = await get('/teach?all=1', teacher);
   assert.equal(card(r.text), '');
@@ -101,9 +101,9 @@ test('Check from the Standards tab, the CSV and one lesson\'s progress too (and 
   for (const [i, p] of [`/class/${cls.id}/standards`, `/class/${cls.id}/progress.csv`].entries()) {
     const t = SC.createSchoolAccount(head, school.id, { rosterName: `Co Teacher ${'AB'[i]}`, role: 'teacher' }).user;
     assert.ok(SC.addToClass(head, cls.id, t.id, 'teacher').ok);
-    assert.equal(TL.loopState(auth.getUser(t.id)).done.check, false);
+    assert.equal((await TL.loopState(auth.getUser(t.id))).done.check, false);
     assert.equal((await get(p, t)).status, 200, p);
-    assert.equal(TL.loopState(auth.getUser(t.id)).done.check, true, p);
+    assert.equal((await TL.loopState(auth.getUser(t.id))).done.check, true, p);
   }
   const cl = L.classLessons(cls.id)[0];
   const r = await get(`/class/${cls.id}/progress/${cl.id}`, teacher);
