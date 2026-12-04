@@ -2675,7 +2675,9 @@
         "readyLead": "Ready to try first. Students don't see it until you hand it out.",
         "classLead": "Assigned from the class page.",
         "noWindow": "This one doesn't open in a window yet. It's on students' desks.",
-        "nothing": "Nothing to do here."
+        "nothing": "Nothing to do here.",
+        "viewBadge": "Teacher's view",
+        "tryBadge": "Try it: nothing is saved"
       }
     },
     "stories": {
@@ -8192,7 +8194,8 @@
       "gone": "This file was removed.",
       "notYours": "Only the teacher who added this file can open it.",
       "moveHint": "Drag the bar to move it, the corner to resize it.",
-      "openBig": "Open big"
+      "openBig": "Open big",
+      "popOut": "Pop out to a window"
     },
     "reading-fluency": {
       "noClasses": "You have no classes to run a reading with yet.",

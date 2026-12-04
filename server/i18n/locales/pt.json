@@ -2611,7 +2611,9 @@
         "readyLead": "Pronto para testar antes. Os alunos não veem até você distribuir.",
         "classLead": "Atribuído na página da turma.",
         "noWindow": "Isto ainda não abre em uma janela. Está nas carteiras dos alunos.",
-        "nothing": "Nada a fazer aqui."
+        "nothing": "Nada a fazer aqui.",
+        "viewBadge": "Visão do professor",
+        "tryBadge": "Experimente: nada é salvo"
       }
     },
     "stories": {
@@ -7230,7 +7232,8 @@
       "gone": "Este arquivo foi removido.",
       "notYours": "Só o professor que adicionou este arquivo pode abri-lo.",
       "moveHint": "Arraste a barra para movê-lo e o canto para redimensioná-lo.",
-      "openBig": "Abrir grande"
+      "openBig": "Abrir grande",
+      "popOut": "Abrir em uma janela"
     },
     "reading-fluency": {
       "noClasses": "Você ainda não tem turmas para fazer uma leitura.",

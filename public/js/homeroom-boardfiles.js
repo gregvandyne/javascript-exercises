@@ -31,7 +31,8 @@ const HOLD = 450;
 /**
  * ctx: { board (the board's element), view() ({ x, y, z }), toWorld(cx, cy), size() ({ w, h } of the board's box),
  * classId, items (the page's boardFiles), present (the page's), focus(rect) (zoom the board to a rect, board pixels),
- * openBig(file, page) (the file viewer over the board: homeroom-files.js, with Add to my library and Remove) }
+ * openBig(file, page) (the file viewer over the board: homeroom-files.js, with Add to my library and Remove; with the Hub
+ * windows, windows: true, a window of its own: "Pop out to a window", homeroom-files.js fileWindow) }
  * -> { place(file, at?), zoomed(), has(fid), sync(list) }
  */
 export function boardFiles(ctx) {
@@ -50,7 +51,7 @@ export function boardFiles(ctx) {
     return `<span class="hr-bft">${iconHtml(o.gone ? '⚠️' : ICON[o.kind] || '📄', { size: 16 })}<b dir="auto">${esc(o.gone ? tf('gone') : o.title || '')}</b></span>
       ${pdf ? `${b('prev', '<span class="flip" aria-hidden="true">←</span>', tf('prevPage'), o.page <= 1)}<span class="hr-bfpage" aria-live="polite">${n ? esc(`${o.page} / ${n}`) : ''}</span>${b('next', '<span class="flip" aria-hidden="true">→</span>', tf('nextPage'), !!n && o.page >= n)}` : ''}
       ${!o.gone && o.mine ? b('screen', iconHtml('📺', { size: 16 }), tf(on ? 'stopScreen' : 'showScreen'), false, on) : ''}
-      ${!o.gone && o.mine ? b('big', iconHtml('⛶', { size: 16 }), tf('openBig')) : ''}${b('focus', iconHtml('🔍', { size: 16 }), tf('focus'))}${b('off', iconHtml('✕', { size: 16 }), tf('offBoard'))}`;
+      ${!o.gone && o.mine ? b('big', iconHtml('⛶', { size: 16 }), tf(ctx.windows ? 'popOut' : 'openBig')) : ''}${b('focus', iconHtml('🔍', { size: 16 }), tf('focus'))}${b('off', iconHtml('✕', { size: 16 }), tf('offBoard'))}`;
   };
   function frame(o) {
     let el = elOf(o.id);
