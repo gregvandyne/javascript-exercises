@@ -182,6 +182,20 @@ export function personalInfo(s) {
   return null;
 }
 
+/** A name that is clearly not a name (docs/decisions.md "Usernames: no junk names (4 Dec 2026)"), checked on every new
+ *  name and rename, never on names already taken: 'letters' (fewer than 2 letters: "111", "_9_"), 'repeats' (one
+ *  character 4 or more times in a row: "xxxxxxxx", "aaaab"), 'variety' (the same 1-3 characters 3 or more times, case
+ *  ignored: "qqq", "xyxyxy"). -> that code, or null. Short real names pass: "Leo", "Anna", "Bob", "Max7", "Jo_22". */
+export function junkName(v) {
+  const s = String(v || '');
+  if ((s.match(/[A-Za-z]/g) || []).length < 2) return 'letters';
+  if (/(.)\1{3}/i.test(s)) return 'repeats';
+  // The same 1-3 characters over and over ("qqq", "xyxyxy", "abcabcabc"). Not "fewer than 3 different characters":
+  // that would refuse real names such as Anna, Bob, Ada, Eve and Otto.
+  if (/^(.{1,3})\1{2,}$/i.test(s)) return 'variety';
+  return null;
+}
+
 /** Usernames: 3-16 chars, letters/digits/underscore, no profanity, nothing that looks like a phone number or a real full name. */
 /** A sign-in name. Kids' names may not look like a real name or carry a birth year (they are seen by other players);
  *  a grown-up account's name (realNames: true) may be their real name: children never see it, and it is on no
@@ -189,6 +203,8 @@ export function personalInfo(s) {
 export function cleanName(s, t = tEn, { realNames = false } = {}) {
   const v = String(s || '').trim();
   if (!/^[A-Za-z0-9_]{3,16}$/.test(v)) return { ok: false, error: t('textfilter.name.chars') };
+  const junk = junkName(v);
+  if (junk) return { ok: false, error: t(`textfilter.name.${junk}`) };
   if (hasProfanity(v, { names: true })) return { ok: false, error: t('textfilter.name.notAllowed') };
   if (/\d{5,}/.test(v)) return { ok: false, error: t('textfilter.name.numbers') };
   // A family link code as a name would show in search and on profiles (services/family.js).

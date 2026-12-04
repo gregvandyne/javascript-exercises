@@ -21558,3 +21558,25 @@ and parts of some slides were missing altogether. Both came from LibreOffice, no
   PNG, other EMFs are left alone, the zip round-trips, and with LibreOffice installed a deck with such a picture has an
   image in its PDF and a Calibri Light title is drawn with Carlito. hub-files-browser.test.js presses Delete on a picture
   on the board.
+
+## Usernames: no junk names (4 Dec 2026)
+
+People were signing up as "xxxxxxxxxxxxxxx", "111" or "qqq": the old rules (3 to 16 letters, digits or underscores; no
+word on the lists; no run of 5 digits) let them through.
+
+- **Three more rules** (services/textfilter.js junkName, inside cleanName, so on every new name and every rename,
+  kids, grown-ups and staff alike; names already taken are never checked again):
+  - at least 2 letters ("111", "2024", "_9_" refused);
+  - no character 4 or more times in a row ("xxxxxxxx", "aaaab", "Bo0000");
+  - not the same 1 to 3 characters over and over ("qqq", "xyxyxy", "abcabcabc").
+  Each says why in plain words. "Fewer than 3 different characters" was the first idea for the last rule and was
+  dropped: it refuses real names (Anna, Bob, Ada, Eve, Otto). Short names still pass: Leo, Zoe, Max7, Jo_22, abab.
+- **Pick a name for me** on the kids' sign-up form and on a parent's "make a child's account" form: each tap fills
+  the name box with a free, made-up name ("BraveOtter42": one of Live's kind adjectives and animals, and two digits),
+  checked against the rules and taken names (services/name-ideas.js, GET /api/names/ideas, no account needed, 30 a
+  minute per address). A kid who types junk usually just wants past the box; a ready name is faster. Not on the
+  teachers' forms: a teacher wants their own name. The button is hidden without the page script.
+- Not here: anything for bots (a separate change), keyboard runs ("asdf", "qwerty": too likely to annoy a real
+  person for what they catch), renaming existing junk names (the platform admin can).
+- Builder and Oomba chat guidance: unchanged (nothing the Builder or the chat does changed).
+- Tests: tests/unit/username-rules.test.js.

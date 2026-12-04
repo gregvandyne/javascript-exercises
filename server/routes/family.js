@@ -1007,6 +1007,7 @@ function madeFormBox(req, fam, { then = false } = {}) {
   const form = html`<form data-api="/api/family/children/new" novalidate>${backToAdd(then)}
       <div class="field"><label for="made-name"${en('family.made.nameLabel')}>${t('family.made.nameLabel')}</label>
         <input class="input" id="made-name" name="username" dir="ltr" autocomplete="off" required minlength="3" maxlength="16" autocapitalize="off" spellcheck="false" aria-describedby="made-name-hint">
+        <button class="btn btn-sm name-idea" type="button" data-name-idea="made-name" hidden>🎲 ${t('auth.page.pickName')}</button>
         <span class="hint" id="made-name-hint"${en('family.made.nameHint')}>${t('family.made.nameHint')}</span><span class="err" id="made-name-err" aria-live="polite"></span></div>
       <div class="field"><label for="made-pw"${en('family.made.pwLabel')}>${t('family.made.pwLabel')}</label>
         <input class="input" id="made-pw" name="newPassword" type="password" dir="ltr" autocomplete="new-password" required minlength="6" maxlength="72" aria-describedby="made-pw-hint">

@@ -137,7 +137,10 @@
       "notAllowed": "That name isn't allowed. Try something else.",
       "numbers": "No long numbers in names, please. Keep phone numbers private.",
       "birthYear": "Please leave birth years out of your name.",
-      "realName": "That looks like a real name. Pick a fun made-up name instead."
+      "realName": "That looks like a real name. Pick a fun made-up name instead.",
+      "letters": "Use at least 2 letters in your name.",
+      "repeats": "Try fewer of the same letter or number in a row.",
+      "variety": "Try a name that isn't the same few letters over and over."
     },
     "text": {
       "notAllowed": "That text isn't allowed on Oomba Academy.",
@@ -190,7 +193,8 @@
       "showPassword": "Show",
       "hidePassword": "Hide",
       "cardHint": "Login card? Type the password just like on your card, with the little lines (-).",
-      "forgotSchoolAdmin": "School admins: write to us at {email}."
+      "forgotSchoolAdmin": "School admins: write to us at {email}.",
+      "pickName": "Pick a name for me"
     },
     "api": {
       "tooManyGuests": "Too many guests from here. Try again later.",
@@ -2656,7 +2660,8 @@
       "inviteNo": "Not now",
       "ok": "OK",
       "cancel": "Cancel",
-      "fullExit": "Exit full screen"
+      "fullExit": "Exit full screen",
+      "nameIdeaFailed": "No name ideas right now. Please type one."
     },
     "game": {
       "needSignIn": "Tap “Play as guest” or sign in first.",
