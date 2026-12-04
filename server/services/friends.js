@@ -27,7 +27,7 @@ export async function closedToFriends(u) {
 export async function codeOf(u) {
   if (!u || u.is_guest || (await closedToFriends(u))) return null;
   if (u.friend_code) return u.friend_code;
-  const c = friendCode();
+  const c = await friendCode();
   await qa.run('UPDATE users SET friend_code=? WHERE id=? AND friend_code IS NULL', c, u.id);
   return (await qa.get('SELECT friend_code c FROM users WHERE id=?', u.id)).c;
 }

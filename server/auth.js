@@ -1,7 +1,7 @@
 // Sessions, passwords, guests and the kid-safe username rules. Reused from the starter, renamed and tightened.
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { uid, now, today, setting, newFriendCode, qa, txa } from './db.js';
+import { uid, now, today, setting, randomFriendCode, qa, txa } from './db.js';
 import { config } from './config.js';
 import { cleanName, cleanText } from './services/textfilter.js';
 import { tEn, tReq } from './i18n/index.js';
@@ -48,7 +48,9 @@ export const AVATARS = ['🦊', '🐼', '🦦', '🐨', '🐯', '🐧', '🐬', 
 export const GROWNUP_AVATAR = '👤', GROWNUP_COLOR = '#64748b';
 export const COLORS = ['#2f6bff', '#ff5c5c', '#16a34a', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-export const friendCode = () => newFriendCode();
+export const friendCode = async () => {
+  for (;;) { const c = randomFriendCode(); if (!(await qa.get('SELECT 1 FROM users WHERE friend_code=?', c))) return c; }
+};
 
 /** accountType: 'kid' (every player, guest and school account) or 'grownup' (a parent's account: docs/decisions.md
  *  "Paid plans"). Grown-ups get a friend code too, for connections with other grown-ups only (services/friends.js: a
@@ -60,7 +62,7 @@ export async function createUser(
   const hash = password ? bcrypt.hashSync(password, BCRYPT_COST) : null;
   const grownup = accountType === 'grownup' && !isGuest;
   await qa.run('INSERT INTO users(id, username, display_name, password_hash, role, is_guest, avatar, color, friend_code, created_at, last_seen, account_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, username, displayName || username, hash, grownup ? 'player' : role, isGuest ? 1 : 0, avatar || (grownup ? GROWNUP_AVATAR : pick(AVATARS)), color || (grownup ? GROWNUP_COLOR : pick(COLORS)), friendCode(), now(), now(), grownup ? 'grownup' : 'kid');
+    id, username, displayName || username, hash, grownup ? 'player' : role, isGuest ? 1 : 0, avatar || (grownup ? GROWNUP_AVATAR : pick(AVATARS)), color || (grownup ? GROWNUP_COLOR : pick(COLORS)), await friendCode(), now(), now(), grownup ? 'grownup' : 'kid');
   return await getUser(id);
 }
 /** A grown-up account (users.account_type): it can play games, look after a family, build games and connect with other

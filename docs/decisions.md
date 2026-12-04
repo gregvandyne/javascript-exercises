@@ -21266,6 +21266,51 @@ teacher with the flag on only; with it off the guidance is exactly as before.
   with the flag on for that teacher, never with it off or for a teacher not on HUB_WINDOWS_USERS; their labels are
   real; activity, never game; no em dashes); companion-help.test.js checks the new labels in every locale.
 
+## Fraction Lab: a fractions game, in the classroom look, with AI problems (3 Dec 2026)
+- **The owner:** "Build this game into the oomba", from the source of a fractions web app whose author gave permission
+  and asked to stay anonymous; then "Make sure it is built with the oomba branding grid style and enable AI to make and
+  build the questions." The owner chose the name Fraction Lab and to keep it hidden until their own playthrough.
+- **Anonymity, as Box by Box:** nothing in the game or the repository points back to the original. The build
+  (`tools/fraction-lab/build.mjs`) fails when the page, the sources or the tests carry the original's name, its
+  author's site, its analytics or hosting, a help address or any outside web address. The source's license allows the
+  use; attribution is left out with the author's permission.
+- **What it is** (`seed-games/fraction-lab.html`, built from `tools/fraction-lab`, a Svelte app made into one
+  self-contained page): Fraction of a whole (a donut, pizza, cookie, cake, watermelon or cheese cut into equal groups,
+  its toppings shared out and counted, the groups kept: 3/4 of 24) and Multiplying fractions (a see-through overlay on
+  shaded cards, the overlap counted; mixed and whole numbers as several cards). Step by step, with hints, a Watch mode
+  that plays each step, and a step-back button. Grades 3 to 5.
+- **On Oomba:** "Who's playing?" first (a student types a class code or practices alone; a teacher goes to their
+  activities). A teacher's activities live in their game save (`BRB.storage`); Share saves one as a question set
+  (`cleanFractionItems`: numbers, fixed words and factors only), with its class code, student link and Assign to a class;
+  Try it plays it in place. A student's set reports `BRB.setProgress` after each problem and `BRB.gameOver` once at the
+  end; a leave guard asks before leaving a set half done. No fetch, no browser history (the screens and steps are the
+  game's own), no confirm or alert.
+- **The look:** Oomba classroom style 2, as Crossword: the dotted mint board, cream widget cards with a group color on
+  the top edge and an icon chip, the problem in the dark Now bar, pill buttons with the green main button, Bricolage
+  Grotesque from the site's own copy, light and dark from `BRB.theme` (else the device). The food art keeps its colors.
+- **Make problems with AI** (`BRB.draftFractions`, `POST /api/games/:id/fractions-ai`, `services/set-ai.js
+  draftFractions`): for grown-ups who may host, with the AI on. The teacher writes what they want in one optional line
+  ("halves and fourths for grade 3") and picks how many (5 to 20); the line goes to the AI as data in the user message,
+  through the site's text filter first. The AI only picks numbers (and a food); every problem is checked by the game's
+  own rules (`fractionOk`, `productOk`, cross-checked against the game's code in the tests), repeats are dropped, and
+  the problems land in the editor in a grape AI panel for the teacher to check. Nothing is saved until they share.
+- **Left out of the original:** its analytics, help email, backup files, About and Privacy pages, and steps kept in the
+  browser's history.
+- **Hidden** (`HIDDEN_GAMES`): the platform admin opens it by its address (`/play/fraction-lab`) for the playthrough;
+  it is on the Learn shelf and the math hub once it is shown. Every screen is in the 13 site languages, in the player's
+  site language (`BRB.user.lang`; Arabic and Hebrew right to left): English is `tools/fraction-lab/src/lib/strings.ts`,
+  the others `tools/fraction-lab/i18n/<locale>.json` (en-GB only its own changes: pupils, doughnut, biscuit, colour),
+  which the build checks (every line, only the places the game fills) and writes into the page's marked I18N block
+  (lib/i18n.ts `t`, and `tn` for a line that changes with a count, by `Intl.PluralRules`). English says numbers and
+  fractions in words ("three fourths"); the others with digits ("3/4") and each language's own name for the pieces.
+  The problem banner is words, fraction, "of", whole, "?"; a language that says the whole first (`q.order` 'wf':
+  Japanese "20の¾", Chinese "20 的 ¾") swaps the whole and the fraction, in the banner and the editor's rows. Nothing is read aloud (tts-lines.js: registered, silent). The seed card, the Learn line and the cover are
+  in all 13 too.
+- Tests: `tests/unit/fraction-lab.test.js` (the game's own logic tests, the cleaner and its rules against the game's,
+  the AI prompt and checks, the route's permissions), `tests/unit/fraction-lab-browser.test.js` (Chromium in the real
+  frame: a student's set to the end, a class code, practice, a teacher's share, try and assign, the AI panel, a phone),
+  `tests/unit/shelves.test.js`.
+
 ## Hub: a student shows their screen to the class (3 Dec 2026)
 The owner approved the mockups: a teacher asks a student to show their screen to the class, the student says yes, and
 their screen shows on the class screen (the projector) and on the teacher's Hub. Behind `CLASS_SHARE` (off by default;
@@ -21314,6 +21359,8 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
   the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).
 
+
+
 ## Course decks as PowerPoint files: a prototype (3 Dec 2026)
 
 A first step toward teachers making and keeping slides: a course step's deck (the slides the course page shows) written
@@ -21340,6 +21387,53 @@ one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
 - Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
   slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
   text sizes and picture fitting).
+
+## Deck themes and brands (4 Dec 2026)
+
+Steps 1-3 of docs/plans/slides-and-diagrams.md section 4 on top of the prototype ("Course decks as PowerPoint files: a
+prototype"): themes, which brand applies, and Download as PowerPoint on a course step for teachers.
+
+- **Themes** (services/deck-theme.js): one object every layout in services/deck-pptx.js reads: background, ink, two
+  accents, a third colour (table headers), muted, line, panel, a heading and a body font, a decoration and a logo.
+  Presets: **Oomba** (the prototype's look, unchanged), **Futuristic**, **Chalkboard**, **Playful**, **Minimal**. Fonts
+  only from a safe list (Arial, Verdana, Tahoma, Trebuchet MS, Georgia, Times New Roman, Courier New, Comic Sans MS):
+  a .pptx cannot carry a font; the HTML side gets Arial as the fallback.
+- **Contrast fallback**: every text colour is checked against what it sits on (4.5:1, or 3:1 for big bold text: the
+  course name on the title slide, the words table's word). A brand colour that fails is not used for that text: it
+  switches to the theme's ink or white, whichever reads better.
+- **Diagrams in the theme's colours**: the site's ink, green, mint and cream ground in a diagram's SVG become the
+  theme's (themeSvg). Diagrams sit on a light card in every theme, because their labels are ink on coloured parts; an
+  accent too light for the card is deepened until it reads (3:1), so the drawing keeps the theme's hue.
+- **A brand** is a preset to start from, up to three colours, a font and a logo. **Logos**: the browser turns any
+  picture (PNG, JPEG, WebP, GIF, SVG) into a PNG at most 512 pixels on its longest side; the server takes a PNG and
+  nothing else, at most that size and 400 KB, into the blobstore (brands/u-<user>/..., brands/s-<school>/...). A
+  replaced or removed logo is deleted; logos go with the account or the school. A teacher's logo is served to them only,
+  a school's to its staff.
+- **Which brand applies** (services/brands.js brandFor, plan 1.6, one unit test per case): the teacher's own
+  (teacher_brands, migration 0164), else the school's (schools.settings.brand, set by its school admins through
+  updateSchool, on the school's Settings tab), else Oomba. The school is the class's school when the deck is for a
+  class (only a school they are staff in, or a class they teach), else their first active school by join date. The
+  whole brand, never field by field. Resolved when the deck is made or downloaded, never stored in it.
+- **Settings**: /me/settings has "Slides brand" for teachers: "Using your own brand", "Using your school's brand
+  (school)" or "Using the Oomba look"; "Start from my school's brand" copies the school's brand into theirs (its logo
+  copied as their own file, so the school changing its logo never breaks their copy); "Use my school's brand" clears
+  their own. The school's Settings tab has the school's brand for its admins.
+- **Download as PowerPoint** on a course step, for teachers (school staff and the platform admin): made in the browser,
+  so the server needs no Chromium. /api/courses/:slug/:step/deck sends the deck, the resolved theme (with its logo) and
+  where each picture comes from (a diagram's SVG already in the theme's colours, a screenshot's WebP and crop, a story
+  stage's cast); public/js/deck-download.js draws each as a PNG on a canvas and writes the file with public/js/deck-pptx.js,
+  which scripts/build-deck-pptx.js bundles (esbuild) from deck-pptx.js and deck-theme.js with pptxgenjs and JSZip (both
+  MIT, licences at the top of the file). The same layouts as scripts/deck-pptx.js, which now takes --theme=<preset>. The
+  bundle is committed (esbuild is a devDependency) and a test fails when it is out of date.
+- **Defaults for Greg to change** (plan section 5): free for every teacher (no Teacher plan); the five presets above;
+  no school brand lock (a teacher's own brand always wins); no AI pictures.
+- Not in this step: the chat (makeDiagram, decks the chat drafts), teacher decks and their editor, Mermaid, posters,
+  the deck in the Hub. The logo is not screened by AI (teachers and school admins upload it for their own slides).
+- Builder and Oomba chat guidance: unchanged. Nothing the chat can do changed; the Settings page and the course step
+  never mention Oomba.
+- Tests: tests/unit/deck-theme.test.js, tests/unit/brands.test.js (brandFor case by case, logos, the settings APIs
+  and pages, the deck API), tests/unit/deck-pptx.test.js (every preset, a brand's colours, font and logo),
+  tests/unit/deck-download-browser.test.js (the download in Chromium, and the bundle is current).
 
 ## Zero-downtime deploys: the async database API (3 Dec 2026)
 PR 2b of docs/plans/zero-downtime-deploys.md: the async database API beside the synchronous one, so the codemod (2c,
@@ -21482,6 +21576,214 @@ while "deploying": the bar shows on an open page and clears, the GET answers aft
 load shows the updating page and comes back to the real page by itself; and the page in Hebrew, dark.
 tests/unit/companion-build-audit4-browser.test.js's failing build is now the app's own 502 (marked), as it meant.
 
+## Hub: PowerPoint slides open (4 Dec 2026)
+
+The owner asked for PowerPoint decks to open in the Hub ("drag and drop PowerPoint slides, pdfs, word docs ... into the
+hub and then open them"), and chose to convert them on our own server: "Add LibreOffice to the server: each uploaded deck
+becomes a PDF and opens in the existing viewer", accepting the bigger image (about 450 MB) and a 2 GB Render plan so a
+conversion cannot run the site out of memory (production, magic-cup, already runs on 1 CPU and 2 GB, so nothing changes
+there). Until now a deck was refused with "save it as a PDF".
+- **What converts** (services/hub-files.js saveFile, from the bytes as before): PowerPoint .pptx (and .ppsx), the older
+  binary Office files (.ppt, .pps, .doc: an OLE container), and OpenDocument (.odp). The PDF made from it is stored and
+  opened as a PDF (kind 'pdf': the PDF viewer, the board, the class screen and My library all work as for any PDF; its
+  name stays the deck's); the upload's audit row says what it came from (hub.file, from). Still refused: files with macros
+  (.pptm, .docm: macro, as before) and Keynote (keynote: save it as a PDF, as before; LibreOffice's Keynote import is
+  partial). A deck that does not open comes back as convert ("save it as a PDF"), a PDF made over 40 MB as tooBig.
+- **The converter** (services/office-pdf.js): LibreOffice headless (`soffice --convert-to pdf`), one deck at a time, at
+  most 4 waiting (then busy: "try again in a minute"), each killed after 90 seconds (its whole process group). Every run
+  gets its own empty folder under the system temp folder and its own fresh LibreOffice profile, deleted when it ends. The
+  profile turns macros off (security level very high, macro running disabled) and blocks untrusted linked documents, and
+  points every web fetch (HTTP, HTTPS, FTP) at a closed local port, as do the run's proxy variables: a deck's links to
+  pictures on other sites are never fetched (no tracking, nothing on our own network reached). Nothing leaves the server;
+  no AI sees the file.
+- **On or off**: on when LibreOffice is installed (the Docker image: libreoffice-impress and libreoffice-writer without
+  recommends, no Java, plus the Carlito, Caladea, Liberation and DejaVu fonts so Calibri, Cambria, Arial and Times decks
+  keep their layout). SLIDES_TO_PDF=0 turns it off; SOFFICE_PATH names another program. Off, or without LibreOffice,
+  the Hub says what it did before (save it as a PDF), and its words follow: the drawer's line under Upload from your
+  computer (homeroom.files.uploadHintSlides) and the drop target's (js.homeroom-files.dropKindsSlides) name PowerPoint
+  slides only when decks open; dropping a deck says "Turning {name} into pages…" (converting). New words in every
+  language: those three, err.busy and err.convert.
+- **Render**: production runs on the 2 GB plan already (set on the service, not from render.yaml). Staging is on
+  starter (512 MB): a large deck there may be killed for memory, and the teacher is asked for a PDF.
+- The companion's line about your own files and the hub-files how-to say decks open (a few seconds), and when to save as
+  a PDF instead. tests/unit/office-pdf.test.js converts a real three-slide deck (made by the test, no fixture) through
+  the upload route and checks the stored PDF, the busy queue, junk, the off switch and the profile it writes; it is
+  skipped where LibreOffice is not installed.
+
+## Hub: PowerPoint slides: missing pictures and fonts (4 Dec 2026)
+
+The owner dropped a real deck on the Hub and saw two things wrong in the PDF: a title ("Appendix") broke onto two lines,
+and parts of some slides were missing altogether. Both came from LibreOffice, not from the deck.
+- **Missing parts**: Office often stores a chart or picture pasted from Excel or another app as an EMF file that holds
+  only EMF+ records (one bitmap and one "draw it here"). LibreOffice draws nothing for those. Before a deck is converted,
+  services/office-unwrap.js unwraps each such picture: its bitmap becomes a PNG under the same name inside the deck
+  (LibreOffice reads a picture by its bytes, not its name). Only an EMF that is exactly that (a header, EMF+ comments
+  with one image object and one DrawImage, and the end) is changed; any plain EMF drawing, any other EMF+ drawing, a
+  metafile inside, or a pixel format not handled leaves the picture as it was. The deck's other files are copied
+  unchanged; a zip it cannot read (zip64, encrypted, over 5,000 files or 200 MB unpacked) is converted as it came. On
+  the owner's 12-slide deck, four charts were EMF+ pictures; all four now show.
+- **Fonts**: the run uses its own fontconfig file (services/office-fonts/fonts.conf, the system's plus aliases): Calibri
+  and Calibri Light are drawn with Carlito, Cambria with Caladea, Arial and Helvetica with Liberation Sans (Arial Narrow
+  with Liberation Sans Narrow), Times New Roman with Liberation Serif and Courier New with Liberation Mono. These are
+  metric-compatible (each letter the same width), so lines break where PowerPoint breaks them. Before, "Calibri Light"
+  had no match and fell back to a wider font, which pushed titles onto a second line.
+- **Delete on the board**: tapping a file on the board (a PDF, picture, Word file or deck) and pressing Delete or
+  Backspace takes it off the board, as its close button does (it stays in My library if it was kept there). Not while
+  typing in a field or in a window on the board. The companion's hub-files how-to says so.
+- tests/unit/office-unwrap.test.js builds an EMF+ picture in the test (no fixture from the owner's deck): it becomes a
+  PNG, other EMFs are left alone, the zip round-trips, and with LibreOffice installed a deck with such a picture has an
+  image in its PDF and a Calibri Light title is drawn with Carlito. hub-files-browser.test.js presses Delete on a picture
+  on the board.
+
+## Usernames: no junk names (4 Dec 2026)
+
+People were signing up as "xxxxxxxxxxxxxxx", "111" or "qqq": the old rules (3 to 16 letters, digits or underscores; no
+word on the lists; no run of 5 digits) let them through.
+
+- **Three more rules** (services/textfilter.js junkName, inside cleanName, so on every new name and every rename,
+  kids, grown-ups and staff alike; names already taken are never checked again):
+  - at least 2 letters ("111", "2024", "_9_" refused);
+  - no character 4 or more times in a row ("xxxxxxxx", "aaaab", "Bo0000");
+  - not the same 1 to 3 characters over and over ("qqq", "xyxyxy", "abcabcabc").
+  Each says why in plain words. "Fewer than 3 different characters" was the first idea for the last rule and was
+  dropped: it refuses real names (Anna, Bob, Ada, Eve, Otto). Short names still pass: Leo, Zoe, Max7, Jo_22, abab.
+- **Pick a name for me** on the kids' sign-up form and on a parent's "make a child's account" form: each tap fills
+  the name box with a free, made-up name ("BraveOtter42": one of Live's kind adjectives and animals, and two digits),
+  checked against the rules and taken names (services/name-ideas.js, GET /api/names/ideas, no account needed, 30 a
+  minute per address). A kid who types junk usually just wants past the box; a ready name is faster. Not on the
+  teachers' forms: a teacher wants their own name. The button is hidden without the page script.
+- Not here: anything for bots (a separate change), keyboard runs ("asdf", "qwerty": too likely to annoy a real
+  person for what they catch), renaming existing junk names (the platform admin can).
+- Builder and Oomba chat guidance: unchanged (nothing the Builder or the chat does changed).
+- Tests: tests/unit/username-rules.test.js.
+
+## Sign-up: bot checks (4 Dec 2026)
+
+Until now the only thing between a script and a new account was the per-address cap (services/ratelimit.js SIGNUP:
+30 accounts an hour, high on purpose because a whole school signs up from one address), and every sign-up API took a
+plain POST. Two checks a person never notices (services/signup-guard.js):
+
+- **A signed form token** on every sign-up form (kids, grown-ups, teachers, Host a game, the school request's "make my
+  account"): a hidden "sg", the time the page was made, signed with the session secret. A sign-up with no token, a
+  forged one, one older than a day, or one sent under 3 seconds after the page was made is refused. Scripts posting
+  straight to the API have none; bots that fill a form at once are too fast. A person whose page sat open for a day
+  is told to reload it.
+- **A honeypot**: a "website" field hidden from people and from Tab (class sr-hp), as the school request form has
+  had from the start. Filled: refused.
+- The old /api/trial/signup (its form is gone) takes the same check, so only a page that had a token reaches it.
+- Each refusal is logged as signup.refused with the check (honeypot, token, fast) and the form, never the address or
+  what was typed: the logs show how many bots there are before anything stronger is chosen.
+- **SIGNUP_GUARD**: on in production unless set to 0 (an emergency switch); off in development, the unit tests and
+  the end-to-end tests unless set to 1 (many post straight to the sign-up APIs, or fill a form in under 3 seconds).
+  tests/unit/signup-guard.test.js turns it on.
+- Not here: Google sign-up (Google's sign-in is the check); a CAPTCHA (Cloudflare Turnstile would be next if the logs
+  show bots getting through, but it is a third party on pages children use: Greg's decision); the junk usernames
+  people type (docs/decisions.md "Usernames: no junk names (4 Dec 2026)").
+- Builder and Oomba chat guidance: unchanged.
+
+## Course decks as PowerPoint files: a prototype (3 Dec 2026)
+
+A first step toward teachers making and keeping slides: a course step's deck (the slides the course page shows) written
+as an editable .pptx. Nothing on the site offers it yet; `node scripts/deck-pptx.js <course> <step> [out.pptx]` writes
+one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
+
+- **pptxgenjs** (MIT, 4.0.1, pinned) writes the file. It is plain JavaScript, runs in Node or the browser, and makes
+  real text boxes, tables and speaker notes, so the file opens and edits in PowerPoint, Keynote and Google Slides.
+  Chosen over a Markdown slide tool (Marp exports pictures of slides by default, not editable ones) and over running
+  a separate AI deck service (a second stack, and none of the courses' own rules or diagrams).
+- **Fixed layouts per slide kind** (services/deck-pptx.js): a title slide, then text (words left, picture right, the
+  whole width with no picture), example (numbered steps or a table), words (a two-column table) and mission. The
+  look is the site's (Cream ground, Leaf band, Mint edge). Arial: a .pptx cannot carry the site's font and most
+  teachers' computers do not have it.
+- **Pictures as PNG**, made in headless Chromium by the script: a screenshot cut to the slide's view, a drawn diagram
+  from the page's own SVG (views/courses.js visualSvg) in the site's font, a story stage's cast in a row (the animated
+  scene itself has no picture in the file). PowerPoint, Keynote and Google Slides do not all read WebP.
+- **Speaker notes**: what the course reads aloud (say, else the slide's text), the guided-focus cues in order ("Point
+  to: 1. ... 2. ..."), and the picture's alt (also the picture's description in the file).
+- **Body text sizes are set from the text's length**, not left to "shrink on overflow" (PowerPoint only applies that
+  once the text is edited, and LibreOffice shrinks it far too much).
+- Not yet: a Download button on the course or teacher pages, the check questions, the Oomba chat drafting decks, and
+  decks a teacher makes. The Builder and Oomba chat guidance is unchanged: nothing a teacher or the chat can do changed.
+- Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
+  slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
+  text sizes and picture fitting).
+
+## Chat: makeDiagram (4 Dec 2026)
+
+Step 2 of docs/plans/slides-and-diagrams.md section 4 (2a): the Oomba chat draws maths diagrams with the course decks'
+own engine.
+
+- **The word is "diagram"** (the plan asked for the chat's new words to be decided here first): a drawing Oomba makes
+  from data. Never "image", "picture generator" or "illustration": the chat draws nothing freely, and says plainly that
+  there is no photo or illustration maker. ("Slides" stays the word for a deck; the chat makes no decks yet.)
+- **The model never draws.** makeDiagram (services/make-diagram.js) takes a type and its data; the decks' own cleaner
+  (services/courses.js cleanSlide, services/diagrams.js, services/diagrams-pro.js) refuses anything malformed, and the
+  decks' own code draws it (views/courses.js visualSvg). The numbers in the picture are the numbers asked for.
+- **14 types** a teacher asks for: number lines (hops, a point, dot plots), bar models and tape diagrams, fraction bars,
+  place-value cards, arrays, shapes, bar charts, tables, tally charts, coordinate planes, box plots, angles, right
+  triangles and function machines. The decks' puzzle pieces (letters, swap, fix...) are left out. The tool's
+  description gives one example per type; a test checks every example cleans and draws. A malformed diagram goes back
+  to the model with what to fix and the example to follow.
+- **Alt text**: the label, then the drawing's data in words (the Pro types' diagramAlt; for the older types, said by
+  make-diagram.js dataInWords: "A number line from 0 to 20, marked 0, 8 and 20. A hop of +3 from 8 to 11.").
+- **In the teacher's slides brand** (services/brands.js brandFor, deck-theme.js themeSvg), resolved when it is drawn.
+- **The card** (public/js/companion-diagram.js): the drawing, Download PNG (drawn on a canvas, the site's font inside),
+  Download SVG (with its alt as its title) and Download as PowerPoint (one slide, no title slide, the picture the whole
+  width, in the brand; deck-pptx.js titleSlide: false). Saved only with the answer: nothing goes in My library, and it
+  is never offered to assign ("assign it" after a diagram asks what to assign).
+- **For every teacher who has the chat** (a Teacher plan feature, like the chat itself). One thing made per answer.
+- **Guidance**: DIAGRAM_LINE in the system prompt and explainOomba; how-tos "diagrams" and "slides-brand" (the brand
+  and Download as PowerPoint from "Deck themes and brands", which the chat could not explain before); guidance-sync group
+  chat-diagrams (make-diagram.js and the diagram cleaners).
+- Not yet: Mermaid diagrams (2b), posters (2c), diagrams inside chat-drafted decks (step 5), adding a diagram to the
+  Hub's board straight from the card.
+- Tests: tests/unit/make-diagram.test.js, tests/unit/make-diagram-browser.test.js.
+## Fraction Lab: lab samples instead of food (4 Dec 2026)
+
+- The owner asked for something more in keeping with the lab than food. After seeing mockups they chose to replace
+  all six items and keep the germ faces. Fraction of a whole is now worked on a Petri dish (germs), a microscope view
+  (cells), a colony plate (colonies), a crystal dish (crystals), a beaker (bubbles) or a seed tray (sprouts). Colonies,
+  bubbles and sprouts grow in place; the others are thrown on, as before.
+- Old links, saved activities and shared sets still name foods. Each food opens as the sample that took its place
+  (donut → Petri dish, pizza → microscope view, cookie → colony plate, cake → crystal dish, watermelon → beaker,
+  cheese → seed tray): items.ts itemOf in the game, game-sets.js cleanFractionItems on the server. Nothing stored was
+  rewritten.
+- The AI draft still answers with a `food` field (so older code reading it keeps working); its choices are the six
+  sample ids, with petri the default.
+- Toppings are a little smaller than the food ones (radius 11 to 12.5) so 12 groups of the most toppings still leave a
+  clear gap; tools/fraction-lab/tests/logic.test.ts checks every item at 2 to 12 groups.
+## Hub: the Teacher Area (4 Dec 2026)
+
+- Plan PR 3 of docs/plans/hub-teacher-area.md (the owner's decisions in its section 0). With Hub windows on
+  (`HUB_WINDOWS`, on for every teacher), a teacher-only panel across the top of the Hub's stage, in screen space (it
+  never zooms with the board, and is never on the class screen or projector): "Teacher Area". public/js/hub-area.js
+  draws it; public/js/hub-area-list.js (pure, tests/unit/hub-tracker.test.js) makes its cards.
+- A card for everything students have from the class now (the Assigned list's rows: Hub handouts, a lesson's versions as
+  one, Manipulatives tools handed out, lessons assigned in Overview): who has it (Whole class, a group in its color, a
+  student's name or "3 students"), its kind, due date, a progress bar with words, how many need help (students with a
+  stuck, tries or reading reason on it in Needs a look; a hand up or overdue work is about the student, not the card),
+  how many are working on it now (live desks on it, not away), All done and After due. Fixed order, no filters: working
+  now, needs help, then by due date, then newest; then the Ready cards. A search box only in See all past 12 cards.
+- My desk's items are the Ready cards (dashed, last; students never see them). The desk is not drawn on the teacher's
+  board, its place kept (`TEACHER_DESK`, `tdeskOf`), so no seat moves; students see no change. Picking an activity
+  offers "Teacher Area" where it offered My desk; the chat's Keep it for later says it waits there.
+- A tap on a game's card opens it in a Hub window as a preview that never saves: boardView now gives each game handout
+  `play` (the game at the same activity, without lesson and step; homeroom-handouts.js previewOf), never the students'
+  link. A Ready game, lesson or Manipulatives tool opens the same way. Cards with no window yet (a lesson plan of several
+  steps, reading, a Manipulatives practice set, a tool) open their ⋯ menu instead; plan PR 4 gives them windows.
+- ⋯: Open in a window; Hand out and Take off the Teacher Area (Ready); Take back (asks first, the same call and words
+  as the Assigned drawer's); Remove from class (assigned in Overview). An aide sees the cards read only, without Ready
+  cards.
+- The yellow band on the teacher's board says "Front board (the class sees this)", so "Teacher Area" means one thing;
+  students' and the projector's wording is unchanged.
+- The rail's Assigned (and ?drawer=assigned, ?area=all) opens See all: every card over the stage; Esc closes it. The
+  Assigned drawer is not opened while the Teacher Area is on (its count on the rail stays). ▾ folds the area to its title
+  bar, remembered on that device.
+- Windows open under the Teacher Area, never over its cards (hub-windows-layout.js workArea areaBottom); See all covers
+  them.
+- Guidance: companion-help.js `win` steps in hub-assigned, hub-handout, hub-tool-start and hub-windows; companion.js
+  HUB_WINDOWS_LINE; CLAUDE.md. Still to come (plan PRs 4 to 6): windows for lesson plans, worksheets and Manipulatives;
+  due date from a card; the tour's My desk step; retiring the drawer's code.
 ## Zero-downtime deploys: the codemod (4 Dec 2026)
 PR 2c of docs/plans/zero-downtime-deploys.md: `scripts/db-async-codemod.js` (jscodeshift, a dev dependency only) and the
 first 13 services moved to the async database API with it, in two batches, each batch's tests green.
@@ -21502,3 +21804,51 @@ first 13 services moved to the async database API with it, in two batches, each 
   The list is in the plan.
 - **Express 5** passes a rejected async handler to the error handler, so routes that became async need no wrapper.
 - Behaviour is unchanged: the same SQL on the same connection; `scripts/check-awaits.js` passes.
+
+## Hub: lessons, worksheets and Manipulatives in windows (4 Dec 2026)
+
+- Plan PR 4 of docs/plans/hub-teacher-area.md (its first part; section 2.4). With Hub windows on, every Teacher Area
+  card but a book's now opens in a window when tapped, as a game's card already did (it supersedes "Cards with no window
+  yet ... open their ⋯ menu instead" in "Hub: the Teacher Area (4 Dec 2026)"):
+  - a lesson plan of several steps, a Figures worksheet, a Manipulatives practice set, grammar work or a lesson assigned
+    in Overview: the lesson as the class's teachers see it (`/class/:cid/lessons/:clid`, its progress and steps), with
+    the badge "Teacher's view". boardView gives these handouts `view` (homeroom-handouts.js previewOf), never `play`;
+  - a Manipulatives tool handed out: its own page to try (`/manipulatives#<tool>`), badge "Try it: nothing is saved";
+  - a Ready worksheet or Figures (My desk's items): the Figures page itself.
+  - A book's card still opens its ⋯ menu ("doesn't open in a window"): the reader is the book's own page.
+- services/hr-embed.js `hrFrame(req, res)`: a page asked for with `?in=hr` from a frame (Sec-Fetch-Dest: iframe), and
+  only once the route has let the user in, is served without the site's chrome (req.hrEmbed, views/layout.js) and may be
+  framed by this site only (frame-ancestors 'self'), as the play page's and the Manipulatives page's `?in=hr`. Used by
+  the class lesson page (the class's teachers only: a student's request is never framed) and every Figures page (after
+  its gate). Every other request is exactly as before.
+- In such a window a link to another page opens a new tab (public/js/hr-window-page.js, added by the layout when
+  req.hrWin): the Hub stays where it is, and the window never tries to show a page that refuses to be framed. Links
+  within the page and its buttons work as usual.
+- A board file's Open big is labelled "Pop out to a window" while the windows are on (it already opened one).
+- Tests: tests/unit/hub-window-embeds.test.js (view on the handout and the card, framing only for the class's teachers,
+  Figures, a tool's slug); tests/unit/hub-teacher-area-browser.test.js (a worksheet's card opens the lesson in a window
+  without the site's chrome, its links open a new tab; a tool's card opens the tool).
+- Still to come in plan PR 4: the owner's decisions 7 and 8 (one behaviour for Manipulatives and Figures, retiring the
+  board takeovers "Start with my class" and Figures' "Show on my screen"; only the Hub or the Dashboard on the class
+  screen). They reverse earlier decisions and remove working features, so they come as their own pull request.
+
+## Hub: activities in windows on Safari; no toast for a resized Teacher Area (4 Dec 2026)
+
+- On Safari an activity opened in a Hub window stayed black: the play page loaded, but its sandboxed game frame was never
+  requested (production logs: no /frame request after /play?in=hr). The "Oomba is updating" worker (public/sw-updating.js)
+  took every GET navigation, a frame's included; Safari does not load a sandboxed frame nested in a frame through it. The
+  worker now answers only whole-page loads (destination 'document'); loads inside any frame go to the network as if
+  there were no worker. The updating screen was only ever meant for whole pages. tests/unit/updating.test.js covers it.
+- Resizing the yellow area on the teacher's board no longer shows a "Teacher's area resized" toast (the owner: not
+  needed); it is saved as before.
+
+## Fraction Lab shown: on the site and in Teaching tools (4 Dec 2026)
+
+- The owner: "make sure that fractions lab is live for everyone on the site and shows under teaching tools." Fraction
+  Lab leaves the hidden list (services/game-focus.js HIDDEN_GAMES), so it is on the Learn shelf, the math hub, search,
+  the sitemap and the chat's activity picks like every shown official game ("Fraction Lab", Hidden, is superseded).
+- Teaching tools' Make (routes/tools-home.js toolCards) has a Fraction Lab card after Flashcards: "Make a fraction
+  activity", opening the game (/play/fraction-lab), whose first screen has the teacher's activity maker, as the other
+  activity cards do. Its words in every language (toolsHome.cards.fractionLab). A HIDDEN_GAMES env list that names it
+  would still hide it and its card.
+- Tests: tests/unit/tools-home.test.js (the card, its words in every language).

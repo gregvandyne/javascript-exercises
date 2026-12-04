@@ -277,7 +277,7 @@ test('signed out → pick a plan → grown-up sign-up keeps it → /family asks 
   assert.match(su.text, /href="\/login\?next=%2Ffamily%3Fplan%3Dfamily%26interval%3Dyear"/);
   const li = await call(null, '/login?next=%2Ffamily%3Fplan%3Dbasic%26interval%3Dmonth');
   assert.match(li.text, /<input type="hidden" name="next" value="\/family\?plan=basic&amp;interval=month">/);
-  assert.match((await call(null, '/signup/parent?plan=nope')).text, /<form data-api="\/api\/grown-ups\/signup" novalidate>\s*<div class="field ob-adult">/, 'an unknown plan is ignored');
+  assert.match((await call(null, '/signup/parent?plan=nope')).text, /<form data-api="\/api\/grown-ups\/signup" novalidate><input type="hidden" name="sg" value="[\w.-]+"><div class="sr-hp" aria-hidden="true">[^]*?<\/div>\s*<div class="field ob-adult">/, 'an unknown plan is ignored (only the bot checks\' fields, services/signup-guard.js)');
   // A fixed name (the database is new for each run): a random one can trip the name filters.
   const name = 'PlansParent';
   const r = await call(null, '/api/grown-ups/signup', { method: 'POST', body: { username: name, password: PW, confirm: PW, adult: '1', plan: 'family', interval: 'year' } });

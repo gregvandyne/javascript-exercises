@@ -31,7 +31,11 @@ COPY --from=deps /app/node_modules ./node_modules
 # screenshots: cover pictures and the Builder's playtests (in the app on Render, in the worker container elsewhere).
 # ffmpeg (with libass) and the CJK fallback font: the Story Builder voices its lines and assembles each video here when
 # the scenes are rendered elsewhere (docs/story-builder.md; it is off unless STORY_BUILDER=1).
+# LibreOffice (Impress and Writer, no Java) and the fonts PowerPoint decks use most (Carlito and Caladea draw Calibri and
+# Cambria at the same size, Liberation Arial and Times): a deck dropped on the Hub becomes a PDF here
+# (server/services/office-pdf.js, docs/decisions.md "Hub: PowerPoint slides open (4 Dec 2026)"). About 450 MB.
 RUN apt-get update && apt-get install -y --no-install-recommends tini ffmpeg fonts-noto-cjk \
+  libreoffice-impress libreoffice-writer fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation2 fonts-dejavu-core \
   && node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium \
   && rm -rf /var/lib/apt/lists/* /tmp/*
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream

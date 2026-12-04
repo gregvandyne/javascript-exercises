@@ -157,6 +157,36 @@ test('sticker panel: "Search stickers", live counts for the owner\'s six queries
 /** A sticker's place on screen: its centre and its box (unturned). */
 const boxOf = (page, sid) => page.evaluate(id => { const n = document.querySelector(`.dash-stk[data-sid="${id}"]`); if (!n) return null; return { cx: n.offsetLeft + n.offsetWidth / 2, cy: n.offsetTop + n.offsetHeight / 2, w: n.offsetWidth, h: n.offsetHeight, r: n.style.transform }; }, sid);
 
+test('sticker panel: spans the dashboard\'s own height, never over the site\'s bar or the Stickers, Projector and Edit screen buttons, also when scrolled', { skip, timeout: 120e3 }, async () => {
+  const E = await setup();
+  await setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'nz', type: 'noise', x: 0, y: 2, w: 3, h: 3, s: {} }, { id: 'tm', type: 'timer', x: 3, y: 0, w: 3, h: 5, s: {} }]);
+  const { page, ctx, errors } = await E.open('desk');
+  await page.click('#dash-stickers-btn');
+  await page.locator('.dash-stkpanel').waitFor();
+  const check = async when => {
+    await page.waitForTimeout(150);
+    const m = await page.evaluate(() => {
+      const r = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+      const b = document.querySelector('#dash-stickers-btn').getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      // (the site's bar, where the page has one and it sticks: else nothing above the board to keep clear of)
+      const bar = [...document.querySelectorAll('.topbar, .dash-switch')].filter(e => ['sticky', 'fixed'].includes(getComputedStyle(e).position)).reduce((m, e) => Math.max(m, e.getBoundingClientRect().bottom), 0);
+      return { panel: r('.dash-stkpanel'), grid: r('#dash-grid'), bar: { bottom: bar }, btnFree: !!hit && !hit.closest('.dash-stkpanel'), h: innerHeight };
+    });
+    assert.ok(m.panel.top >= Math.max(m.grid.top, m.bar.bottom) - 1, `${when}: the panel starts at the dashboard (${m.panel.top} vs board ${m.grid.top}, bar ${m.bar.bottom})`);
+    assert.ok(m.panel.bottom <= Math.min(m.grid.bottom, m.h) + 1, `${when}: and ends with it (${m.panel.bottom} vs ${m.grid.bottom})`);
+    assert.ok(m.panel.height > 200, `${when}: room for the stickers (${m.panel.height})`);
+    assert.ok(m.btnFree, `${when}: the Stickers button is not under the panel`);
+  };
+  await check('opened');
+  await page.mouse.wheel(0, 300);
+  await check('scrolled');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await check('resized');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('the owner\'s save test, with a mouse: place three different stickers, resize one, move one, reload: all three are back in place at the right sizes', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
   await setWidgets([{ id: 'cl', type: 'clock', x: 0, y: 0, w: 3, h: 2, s: {} }, { id: 'tx', type: 'text', x: 3, y: 0, w: 6, h: 4, s: { title: 'Today' } }]);

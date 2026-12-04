@@ -195,14 +195,17 @@ function start() {
   // Another class: the same view of it (a new page).
   // All classes (the last option): the teacher's list of classes. Coming back to this page (Back, the page cache) shows
   // this class in the switcher again.
+  // (the switcher is a menu of links, routes/homeroom-views.js classPicker: each one is kept on the view shown, the
+  // current class just closes the menu, and coming back to this page from the page cache finds it closed)
   const sw = bar.querySelector('[data-cv-switch]');
-  addEventListener('pageshow', () => { if (sw && sw.value !== CID) sw.value = CID; });
-  sw?.addEventListener('change', e => {
-    const opt = e.target.selectedOptions && e.target.selectedOptions[0];
-    if (opt && opt.dataset.cvHref) { location.href = opt.dataset.cvHref; return; }
-    const id = e.target.value; if (!id || id === CID) return;
+  addEventListener('pageshow', () => { if (sw) sw.open = false; });
+  sw?.addEventListener('click', e => {
+    const a = e.target instanceof Element && e.target.closest('a[data-cv-class]');
+    if (!a) return;
+    const id = a.dataset.cvClass;
+    if (id === CID) { e.preventDefault(); sw.open = false; sw.querySelector('summary')?.focus(); return; }
     const base = `/class/${encodeURIComponent(id)}`;
-    location.href = cur === 'homeroom' ? `${base}/hub` : cur === 'dashboard' ? `${base}/dashboard` : base;
+    a.href = cur === 'homeroom' ? `${base}/hub` : cur === 'dashboard' ? `${base}/dashboard` : base;
   });
   // Back and Forward between views. A Classroom address other than the one kept on the page (and not one the Games
   // tab's own list manages, public/js/shelf.js) is loaded as a page.

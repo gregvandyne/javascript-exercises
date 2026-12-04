@@ -9,9 +9,11 @@
 //   - pdf: the "%PDF-" header (dash.js isPdf);
 //   - image: PNG, JPEG, GIF or WebP by their signatures (never SVG: it can carry scripts);
 //   - docx: a zip with word/document.xml and no macros (vbaProject.bin: a .docm is refused).
-// A PowerPoint, Keynote or OpenDocument file is not opened here (the owner, 1 Dec 2026: "Save as PDF for now"): the
-// teacher is asked to save it as a PDF first, which keeps every slide as it was drawn. Anything else is refused with what
-// works. At most 10 MB.
+// A PowerPoint deck (.pptx, the older .ppt and other old Office files, OpenDocument) becomes a PDF here (docs/decisions.md
+// "Hub: PowerPoint slides open (4 Dec 2026)": services/office-pdf.js, LibreOffice on our own server) and is stored and
+// opened as one, every slide a page; its name stays the deck's. Where that is off (SLIDES_TO_PDF=0, or no LibreOffice),
+// and for Keynote, the teacher is asked to save it as a PDF first, as before. Macros: always refused. Anything else is
+// refused with what works. At most 10 MB.
 //
 // Who sees a file: its owner, and, while the owner shows it on the class screen (homeroom-present.js, kind 'file'), the
 // class's projector and the class's other teachers in the Hub. Never a student's own device, never another teacher
@@ -23,6 +25,7 @@ import { now, uid, audit, qa } from '../db.js';
 import * as D from './dash.js';
 import * as H from './homeroom.js';
 import { presentOf } from './homeroom-present.js';
+import * as OP from './office-pdf.js';
 
 export const MAX_BYTES = D.PDF_MAX_BYTES;   // 10 MB, as the Class Board's PDFs
 export const UNKEPT_MAX = 12;
@@ -95,13 +98,24 @@ export async function mimeOf(pic) {
 /** May this person open the Hub here as its teacher (the class's own teachers, as the Hub page itself)? */
 const staffHere = async (u, c) => !!u && !!c && !u.is_guest && (await H.canUseClass(u, c));
 
+/** The kinds a deck can be that become a PDF here (services/office-pdf.js), when that is on. */
+export const SLIDES = ['pptx', 'odf', 'oldOffice'];
+/** Does this server turn decks into PDFs (the Hub's words about what opens follow it)? */
+export const slidesOpen = () => OP.enabled();
 /**
  * Store a file a teacher dropped on the Hub (or picked) for this class. -> Promise<{ ok, file } | { ok: false, code }>
- * (code: notFound, empty, tooBig, badType, oldOffice, pptx, macro, tooMany). The file is stored before its row.
+ * (code: notFound, empty, tooBig, badType, oldOffice, pptx, odf, keynote, macro, tooMany; for a deck: busy, convert). A
+ * deck is stored as the PDF made from it. The file is stored before its row.
  */
 export async function saveFile(u, c, bytes, name = '') {
   if (!(await staffHere(u, c)) || u.role === 'student') return fail('notFound');
-  const s = sniff(bytes);
+  let s = sniff(bytes), from = '';
+  if (s.code && SLIDES.includes(s.code) && OP.enabled()) {
+    const r = await OP.toPdf(bytes, s.code);
+    if (!r.ok) return fail(r.code === 'off' ? s.code : r.code);
+    if (!D.isPdf(r.pdf)) return fail('convert');
+    from = s.code; bytes = r.pdf; s = { kind: 'pdf', mime: 'application/pdf' };
+  }
   if (s.code) return fail(s.code);
   const id = uid(16), title = cleanTitle(name) || s.kind.toUpperCase();
   await blob.put(D.hubKey(id), bytes, { type: s.mime });
@@ -110,7 +124,7 @@ export async function saveFile(u, c, bytes, name = '') {
   const shown = ((await presentOf(c.id)) || {}).file || '';
   const old = (await qa.all("SELECT id FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0 ORDER BY created_at DESC, rowid DESC", u.id)).slice(UNKEPT_MAX);
   for (const p of old) if (p.id !== shown) await D.dropPicture(p.id);
-  await audit(u.id, 'hub.file', c.id, { file: id, kind: s.kind, bytes: bytes.length });
+  await audit(u.id, 'hub.file', c.id, { file: id, kind: s.kind, bytes: bytes.length, ...(from ? { from } : {}) });
   return ok({ file: viewOf(await fileOf(id)) });
 }
 export const fileOf = async id => { const p = await D.getPicture(id); return p && p.use === 'hub' ? p : null; };

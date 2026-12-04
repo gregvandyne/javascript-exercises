@@ -22,10 +22,12 @@ const clampN = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 /**
  * The room windows may use, inside the stage: the stage less a gap, above the dock, and beside the open Oomba chat
  * (never under it: CLAUDE.md). stage: { width, height }; dockTop: the dock's top in stage pixels, or null; chat: the
- * open chat's { left, right } in stage pixels (only while it floats over the Hub), or null.
+ * open chat's { left, right } in stage pixels (only while it floats over the Hub), or null; areaBottom: the Teacher
+ * Area's bottom in stage pixels (windows open under it, never over its cards: public/js/hub-area.js), or null.
  */
-export function workArea({ width, height }, { dockTop = null, chat = null, gap = GAP } = {}) {
+export function workArea({ width, height }, { dockTop = null, chat = null, areaBottom = null, gap = GAP } = {}) {
   let left = gap, right = num(width) - gap, top = gap, bottom = num(height) - gap;
+  if (areaBottom != null && num(areaBottom) > 0) top = Math.max(top, num(areaBottom) + gap);
   if (dockTop != null && dockTop > top) bottom = Math.min(bottom, num(dockTop) - gap);
   if (chat && chat.right > left && chat.left < right) {
     // the chat on the end side (its middle past the stage's middle): the room stops before it; else it starts after it

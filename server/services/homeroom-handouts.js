@@ -196,6 +196,14 @@ async function gameInfo(cache, id, locale) {
   if (!cache.has(id)) { const g = await games.getGame(id); cache.set(id, g ? games.localizeGame(g, locale) : null); }
   return cache.get(id);
 }
+/** The teacher's preview of a game handout, for the Teacher Area's card to open in a Hub window: the game at the same
+ *  activity, without the lesson and step (so nothing is recorded as a student's work; the window adds hpv=1, services/
+ *  hub-preview.js). Anything else but a book (lessons of several steps, Manipulatives sets, Figures worksheets,
+ *  grammar) has view instead: the lesson as the class's teachers see it, in a Hub window (routes/progress.js with
+ *  services/hr-embed.js). A book has neither: it opens the reader's own page (docs/plans/hub-teacher-area.md 2.4). */
+const previewOf = (r, g, cid) => (!r.page && !['story', 'manip', 'grammar'].includes(r.step_kind) && g && g.slug
+  ? { play: `/play/${encodeURIComponent(g.slug)}${r.options ? `?${r.options}` : ''}` }
+  : r.step_kind !== 'story' && cid ? { view: `/class/${encodeURIComponent(cid)}/lessons/${encodeURIComponent(r.id)}` } : {});
 /** Title as students see it: an Oomba game in their language, a teacher's own game by its name, a lesson by its own. */
 // (an official game opening at one of the teacher's activities, chapter=<set>: the activity's own name, as Classroom names it)
 const titleOf = (r, g) => (r.hl || r.step_kind === 'story' || (r.title && /(^|&)chapter=s-/.test(r.options || '')) ? r.title : g && g.source === 'seed' ? g.title : r.title || (g ? g.title : ''));
@@ -237,7 +245,7 @@ export async function boardView(c, locale = 'en', { assigned = true } = {}) {
     const g = r.game_id ? await gameInfo(cache, r.game_id, locale) : null, who = picks.get(r.id);
     return { id: r.id, title: titleOf(r, g), icon: r.page ? PAGE_ICON : r.step_kind === 'story' ? READ_ICON : r.step_kind === 'manip' ? manipIcon(r) : r.step_kind === 'grammar' ? GRAMMAR_ICON : (g && g.icon) || '🎮',
       ...(r.step_kind === 'grammar' ? { grammar: true, n: (grammarSnap(r) || { topics: [] }).topics.length } : {}), ...readingPart(r), ...manipPart(r), instructions: r.page ? '' : r.body || '', inOrder: !!r.in_order, grade: r.grade, target: r.target || (who ? 'desk' : 'all'), ...(await dueFields(c, r)),
-      students: who ? ids.filter(id => who.has(id)).length : ids.length, ...(who ? { ids: ids.filter(id => who.has(id)) } : {}), at: r.created_at, ...lessonOf(r, g), ...(r.hl ? { version: r.version || '', batch: r.batch || '' } : {}), ...(r.cls ? { cls: true } : {}), ...(r.page ? { page: true, n: r.nsteps } : {}) };
+      students: who ? ids.filter(id => who.has(id)).length : ids.length, ...(who ? { ids: ids.filter(id => who.has(id)) } : {}), at: r.created_at, ...lessonOf(r, g), ...(r.hl ? { version: r.version || '', batch: r.batch || '' } : {}), ...(r.cls ? { cls: true } : {}), ...(r.page ? { page: true, n: r.nsteps } : {}), ...previewOf(r, g, c.id) };
   }));
   const desks = {}, t = now(), dueBy = new Map(handouts.map(h => [h.id, h.dueBy])), excused = new Set(await AT.missedPairs(c.id, t));
   for (const sid of ids) {

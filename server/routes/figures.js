@@ -48,6 +48,7 @@ import { planLink, libraryHref } from '../services/teacher-tools.js';
 import { requireUser } from '../auth.js';
 import { ico } from '../views/icon.js';
 import { decodeData, SOON } from '../../public/js/figures-catalog.js';
+import { hrFrame } from '../services/hr-embed.js';
 
 export const router = Router();
 const STATUS = { teacherPlan: 403, notFound: 404, tooMany: 409, fullSheet: 409, tooBig: 413 };
@@ -65,6 +66,8 @@ router.use(['/figures', '/api/figures'], async (req, res, next) => {
   if (!role) return next('router');
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
   req.figRole = role;
+  // (a Figures page in a Hub window, ?in=hr: a worksheet or the menu from the Teacher Area or My desk; services/hr-embed.js)
+  if ((req.method === 'GET' || req.method === 'HEAD') && /^\/figures(\/|\?|$)/.test(req.originalUrl)) hrFrame(req, res);
   next();
 });
 

@@ -137,7 +137,10 @@
       "notAllowed": "That name isn't allowed. Try something else.",
       "numbers": "No long numbers in names, please. Keep phone numbers private.",
       "birthYear": "Please leave birth years out of your name.",
-      "realName": "That looks like a real name. Pick a fun made-up name instead."
+      "realName": "That looks like a real name. Pick a fun made-up name instead.",
+      "letters": "Use at least 2 letters in your name.",
+      "repeats": "Try fewer of the same letter or number in a row.",
+      "variety": "Try a name that isn't the same few letters over and over."
     },
     "text": {
       "notAllowed": "That text isn't allowed on Oomba Academy.",
@@ -190,7 +193,8 @@
       "showPassword": "Show",
       "hidePassword": "Hide",
       "cardHint": "Login card? Type the password just like on your card, with the little lines (-).",
-      "forgotSchoolAdmin": "School admins: write to us at {email}."
+      "forgotSchoolAdmin": "School admins: write to us at {email}.",
+      "pickName": "Pick a name for me"
     },
     "api": {
       "tooManyGuests": "Too many guests from here. Try again later.",
@@ -201,7 +205,8 @@
       "paused": "This account is paused. A grown-up can contact us.",
       "pickAvatar": "Pick one of the avatars.",
       "pickColor": "Pick one of the colors.",
-      "pickLanguage": "Pick one of the languages."
+      "pickLanguage": "Pick one of the languages.",
+      "reloadSignup": "Something went wrong with this form. Please reload the page and try again."
     },
     "reset": {
       "linkLine": "Teacher, school staff or grown-up? <a href=\"{href}\">Reset your password by email</a>.",
@@ -2632,6 +2637,47 @@
         "fullPage": "Full page",
         "figShow": "Show on my screen",
         "figLead": "Show one of your worksheets on the class screen, one question at a time."
+      },
+      "area": {
+        "title": "Teacher Area",
+        "frontBoard": "Front board (the class sees this)",
+        "tapWhere": "Now tap a desk, a group, Whole class or Teacher Area.",
+        "tapMine": "Now tap Teacher Area to keep it there.",
+        "ready": "Ready, not handed out",
+        "someStudents": "{count, plural, one {# student} other {# students}}",
+        "done": "{count} done",
+        "started": "{count} started",
+        "notStarted": "{count} not started",
+        "working": "{count} working now",
+        "needs": "{count, plural, one {# needs help} other {# need help}}",
+        "allDone": "All done",
+        "late": "After due",
+        "kindActivity": "Activity",
+        "kindLesson": "Lesson plan",
+        "kindTool": "Tool",
+        "kindClass": "Assigned in Overview",
+        "moreFor": "More for {title}",
+        "empty": "Nothing assigned yet. Find an activity in Activities and hand it out.",
+        "emptyNoStudents": "Nothing assigned yet. Cards show here for students who join.",
+        "activities": "Activities",
+        "fold": "Fold the Teacher Area",
+        "unfold": "Unfold the Teacher Area",
+        "count": "{count, plural, one {# assigned} other {# assigned}}",
+        "search": "Search the cards",
+        "close": "Close",
+        "seeAll": "See all ({count})",
+        "noMatch": "No card matches.",
+        "open": "Open in a window",
+        "handOut": "Hand out",
+        "takeOff": "Take off the Teacher Area",
+        "remove": "Remove from class",
+        "takeBack": "Take back",
+        "readyLead": "Ready to try first. Students don't see it until you hand it out.",
+        "classLead": "Assigned from the class page.",
+        "noWindow": "This one doesn't open in a window yet. It's on students' desks.",
+        "nothing": "Nothing to do here.",
+        "viewBadge": "Teacher's view",
+        "tryBadge": "Try it: nothing is saved"
       }
     },
     "stories": {
@@ -2656,7 +2702,8 @@
       "inviteNo": "Not now",
       "ok": "OK",
       "cancel": "Cancel",
-      "fullExit": "Exit full screen"
+      "fullExit": "Exit full screen",
+      "nameIdeaFailed": "No name ideas right now. Please type one."
     },
     "game": {
       "needSignIn": "Tap “Play as guest” or sign in first.",
@@ -5181,7 +5228,9 @@
         "boardReady": "Got a board ready for you to check",
         "lessonReady": "Got a lesson plan ready for you to check",
         "passageMade": "{n, plural, one {Wrote a reading passage of # word} other {Wrote a reading passage of # words}}",
-        "passageNo": "Couldn't write that passage"
+        "passageNo": "Couldn't write that passage",
+        "diagramMade": "Drew a diagram",
+        "diagramNo": "Couldn't draw that diagram"
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
@@ -5519,11 +5568,16 @@
           "board": "The board wasn't made. Nothing was saved.",
           "sheet": "The worksheet wasn't made. Nothing was saved.",
           "lesson": "The lesson plan wasn't made. Nothing was saved.",
-          "passage": "The passage wasn't made. Nothing was saved."
+          "passage": "The passage wasn't made. Nothing was saved.",
+          "diagram": "The diagram wasn't drawn."
         },
         "passageEdit": "Edit",
         "passagePrivate": "Saved to your Reading fluency passages. Only you can see it.",
-        "passageOff": "You asked for {target} ({scale}). The text measured {level}, so it is saved at {level}."
+        "passageOff": "You asked for {target} ({scale}). The text measured {level}, so it is saved at {level}.",
+        "diagramPng": "Download PNG",
+        "diagramSvg": "Download SVG",
+        "diagramPptx": "Download as PowerPoint",
+        "diagramFailed": "That download didn't work. Please try again."
       },
       "pts": {
         "empty": "{name} has no students yet, so no points can be given.",
@@ -8082,7 +8136,8 @@
           "hand": "Hand out",
           "handText": "Pick the whole class, a group or some desks.",
           "keep": "Keep it for later",
-          "keepText": "It waits on My desk in the Hub."
+          "keepText": "It waits on My desk in the Hub.",
+          "keepAreaText": "It waits in the Teacher Area in the Hub, ready to hand out."
         },
         "board": {
           "start": "Start with my class",
@@ -8110,7 +8165,9 @@
       "label": "Your file",
       "dropHere": "Drop to open it here",
       "dropKinds": "PDFs, pictures and Word files. For PowerPoint or Keynote, save it as a PDF first.",
+      "dropKindsSlides": "PDFs, PowerPoint slides, pictures and Word files. For Keynote, save it as a PDF first.",
       "opening": "Opening {name}…",
+      "converting": "Turning {name} into pages…",
       "failed": "That file didn't open. Please try again.",
       "tooBig": "That file is too big. Files can be up to 10 MB.",
       "loading": "Loading…",
@@ -8137,7 +8194,8 @@
       "gone": "This file was removed.",
       "notYours": "Only the teacher who added this file can open it.",
       "moveHint": "Drag the bar to move it, the corner to resize it.",
-      "openBig": "Open big"
+      "openBig": "Open big",
+      "popOut": "Pop out to a window"
     },
     "reading-fluency": {
       "noClasses": "You have no classes to run a reading with yet.",
@@ -8425,6 +8483,14 @@
       "page": "Page {page} of {pages}",
       "cover": "The cover",
       "readLabel": "{name} is reading {title}"
+    },
+    "deck-download": {
+      "making": "Making the file…",
+      "failed": "The PowerPoint file could not be made. Please try again.",
+      "done": "PowerPoint file downloaded"
+    },
+    "brand": {
+      "badLogo": "That logo could not be read. Pick a PNG, JPEG, WebP, GIF or SVG picture."
     }
   },
   "favorites": {
@@ -11011,7 +11077,8 @@
       "mistakeHunt": "Find and fix the mistakes in a short passage: teachers paste their own text, plant spelling, grammar and punctuation mistakes, then share, assign or print it.",
       "typingZoo": "Learn to type one key at a time, with colors for each finger: 40 short lessons from the home row to numbers and symbols, timed tests, and an egg to crack with a new pet after every lesson.",
       "flashcards": "Term and definition cards for any subject: make your own, paste a list or let AI draft them, or start from the ready-made library, then study with Flip, Learn, Match and Test.",
-      "timeMaster": "Learn to tell time with Time Bot: drag the clock's hands, read o'clock to the minute, work out elapsed time on a timeline, and plan a day that fits."
+      "timeMaster": "Learn to tell time with Time Bot: drag the clock's hands, read o'clock to the minute, work out elapsed time on a timeline, and plan a day that fits.",
+      "fractionLab": "Fractions you can see: split a Petri dish of germs into equal groups to find 3/4 of 24, and multiply fractions with see-through overlays on shaded cards."
     },
     "hubs": {
       "math": {
@@ -13906,7 +13973,9 @@
       "talk": "Talk about it",
       "complete": "Step done",
       "playToFinish": "Play it to finish this step.",
-      "nextStep": "Next step"
+      "nextStep": "Next step",
+      "downloadPptx": "Download as PowerPoint",
+      "downloadPptxHint": "For teachers: these slides as a PowerPoint file you can change, in your slides brand."
     },
     "check": {
       "h": "Quick check",
@@ -19749,10 +19818,13 @@
         "tooMany": "My library is full. Remove a file you no longer need, then try again.",
         "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
         "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here.",
+        "busy": "Other slides are being opened right now. Try again in a minute.",
+        "convert": "That file didn't open here. Save it as a PDF (File, Save as, PDF), then drop the PDF here.",
         "boardFull": "The board has as many files as it can hold. Take one off first."
       },
       "upload": "Upload from your computer",
       "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",
+      "uploadHintSlides": "Or drop a file on the Hub: PDFs, PowerPoint slides, pictures and Word files open here.",
       "kind": {
         "pdf": "PDF",
         "image": "Picture",
@@ -20184,6 +20256,10 @@
         "name": "Reading fluency",
         "desc": "A student reads a passage aloud. Get words correct per minute, accuracy and an estimated reading level.",
         "go": "Run a reading"
+      },
+      "fractionLab": {
+        "desc": "Fractions students can see: lab samples split into equal groups, and overlays to multiply fractions.",
+        "go": "Make a fraction activity"
       }
     },
     "recent": {
@@ -20363,6 +20439,54 @@
       "levelAtLeast": "Estimated level ({scale}): at least {level} (not tested above yet).",
       "levelRange": "Estimated level ({scale}): between {from} and {to}.",
       "levelBelow": "Estimated level ({scale}): below {level} (not tested below yet)."
+    }
+  },
+  "brands": {
+    "heading": "Slides brand",
+    "text": "Download as PowerPoint uses this look for your slides: its colours, its font and your logo.",
+    "usingOwn": "Using your own brand",
+    "usingSchool": "Using your school's brand ({school})",
+    "usingOomba": "Using the Oomba look",
+    "startFromSchool": "Start from my school's brand",
+    "useSchool": "Use my school's brand",
+    "useSchoolConfirm": "Use your school's brand? Your own brand and its logo are removed.",
+    "useOomba": "Use the Oomba look",
+    "useOombaConfirm": "Use the Oomba look? Your own brand and its logo are removed.",
+    "make": "Make my own brand",
+    "change": "Change my brand",
+    "preset": "Start from",
+    "presetHint": "Oomba, Futuristic, Chalkboard, Playful or Minimal: its background, decoration and colours.",
+    "colors": "Colours",
+    "ownColors": "Use my own colours",
+    "color1": "Main colour",
+    "color2": "Second colour",
+    "color3": "Third colour",
+    "colorsHint": "Text in a colour that would be hard to read on the slide is shown in black or white instead.",
+    "font": "Font",
+    "presetFont": "The look's own font",
+    "logo": "Logo",
+    "logoNow": "The logo now",
+    "removeLogo": "Remove the logo",
+    "logoHint": "A PNG, JPEG, WebP, GIF or SVG picture. It is turned into a PNG, at most {max} pixels on its longest side.",
+    "save": "Save the brand",
+    "saved": "Brand saved",
+    "copied": "Your school's brand is now your own, to change",
+    "cleared": "Brand removed",
+    "previewTitle": "Equivalent fractions",
+    "previewBody": "Two fractions can name the same amount.",
+    "previewWord": "numerator",
+    "schoolHeading": "Slides brand",
+    "schoolText": "Your teachers' slides use this look, unless a teacher sets their own brand.",
+    "schoolHas": "Your school has a brand",
+    "schoolNone": "No brand yet: teachers' slides use the Oomba look",
+    "schoolRemove": "Remove the school's brand",
+    "schoolRemoveConfirm": "Remove the school's brand? Teachers who use it go back to the Oomba look.",
+    "errors": {
+      "logoType": "That logo could not be read. Pick a PNG, JPEG, WebP, GIF or SVG picture.",
+      "logoBig": "That logo is too big. Pick a smaller picture.",
+      "noSchoolBrand": "Your school has no brand yet.",
+      "notAllowed": "Only the school's admins can change its brand.",
+      "notFound": "Not found"
     }
   }
 }

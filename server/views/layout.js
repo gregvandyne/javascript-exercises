@@ -15,7 +15,7 @@ import { avatar, BRAND, wordmark, appMark } from './components.js';
 import { accountKind, STAFF_PASSWORD_MIN, isGrownup, longPasswordKind } from '../auth.js';
 import { config } from '../config.js';
 import { ICONS_V } from './brand.js';
-import { navBadges } from '../services/badges.js';
+import { navBadges, unreadHref } from '../services/badges.js';
 import { inAnySchool, isSchoolStaff, noFriendsAccount, isPlatformAdmin, adminSchools, soloSchoolAdmin, staffName, schoolsOf, getClass, teaches } from '../services/schools.js';
 import { availableLocales, localeInfo, tReq, tHtml, clientStrings, DEFAULT_LOCALE, localPath } from '../i18n/index.js';
 import { THEMES, THEME_ICONS, BAR_COLORS } from '../theme.js';
@@ -220,9 +220,9 @@ export const plansInMenu = async (u, req) => (await legalReader(u)) && familiesO
  *   Settings: Theme (Light, Dark, Same as my device), Plans (adults, plansInMenu), All settings (/me/settings or
  *   /family/account).
  */
-export async function accountMenu(req, { shell, name, badge, active, unread = 0 }) {
+export async function accountMenu(req, { shell, name, badge, active, unread = 0, news = null }) {
   const t = tReq(req); const u = req.user;
-  if (shell.role === 'teacher' || shell.role === 'schoolAdmin') return await staffMenu(req, { name, badge, active, unread });
+  if (shell.role === 'teacher' || shell.role === 'schoolAdmin') return await staffMenu(req, { name, badge, active, unread, news });
   const storiesKey = tabKey(t, 'stories');
   const grownup = shell.role === 'grownup';
   const settingsHref = grownup ? '/family/account' : '/me/settings';
@@ -235,6 +235,7 @@ export async function accountMenu(req, { shell, name, badge, active, unread = 0 
   return html`<details class="acctpick" data-acctpick>
     <summary class="me-btn${active ? ' is-current' : ''}" aria-label="${t('layout.meLabel', { name })}">${avatar(u, 38)}<span class="name">${name}</span>${badge('me')}</summary>
     <div class="acct-menu">
+      ${grownup ? '' : await newsList(req, news)}
       ${grownup ? '' : html`<ul class="acct-list">
         ${item('/me', u.photo_at ? '🙂' : u.avatar, t('nav.me'), { extra: badge('me'), avatar: !u.photo_at })}
         ${school ? item('/school', '🏛️', t('me.tiles.school'), { on: req.path === '/school' || req.path.startsWith('/school/') }) : ''}
@@ -251,13 +252,26 @@ export async function accountMenu(req, { shell, name, badge, active, unread = 0 
   </details>`;
 }
 
+/** What lit the avatar's badge, said at the top of the account menu and one tap from it:
+ *  new messages open the thread they are in (the inbox when they are from more than one
+ *  person), friend requests open Friends. Before, the menu only had Me, and Me only had Friends, and Friends had the
+ *  chat: three pages to find one message. */
+async function newsList(req, news) {
+  if (!news || !req.user) return '';
+  const t = tReq(req);
+  const row = (href, emo, label, n) => html`<li><a href="${href}"><span class="theme-ico" aria-hidden="true">${ico(emo, { size: 20 })}</span><span>${label}</span><span class="badge" aria-hidden="true">${n > 9 ? '9+' : n}</span></a></li>`;
+  const items = [news.unread ? row(await unreadHref(req.user), '💬', t('layout.acct.newMessages', { count: news.unread }), news.unread) : '',
+    news.requests ? row('/friends', '👫', t('me.tiles.requests', { count: news.requests }), news.requests) : ''].filter(Boolean);
+  return items.length ? html`<ul class="acct-list acct-news" data-acct-news>${items}</ul>` : '';
+}
+
 /**
  * School staff's account menu (docs/decisions.md "Teachers' account menu"): a card that opens Me (the avatar, the name,
  * the school, and how many messages are new), Learn and Read as two tiles (a teacher's bars have neither), My school
  * (a school admin), Plans (plansInMenu), Settings and Sign out, and the theme as one Auto / Light / Dark switch at the
  * bottom (plain links, as in themeLinks, so it works with no JavaScript; app.js switches at once).
  */
-async function staffMenu(req, { name, badge, active, unread }) {
+async function staffMenu(req, { name, badge, active, unread, news }) {
   const t = tReq(req); const u = req.user;
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const school = ((await schoolsOf(u.id))[0] || {}).name || '';
@@ -270,7 +284,8 @@ async function staffMenu(req, { name, badge, active, unread }) {
   return html`<details class="acctpick" data-acctpick>
     <summary class="me-btn${active ? ' is-current' : ''}" aria-label="${t('layout.meLabel', { name })}">${avatar(u, 38)}<span class="name">${name}</span>${badge('me')}</summary>
     <div class="acct-menu acct-staff">
-      <a class="acct-card" href="/me" ${req.path === '/me' ? raw('aria-current="page"') : ''}>${avatar(u, 48)}<span class="acct-card-t"><b dir="auto">${name}</b>${school ? html`<small dir="auto">${school}</small>` : ''}${unread ? html`<span class="acct-card-msg" aria-hidden="true">${ico('💬', { size: 16 })} ${t('layout.acct.newMessages', { count: unread })} ›</span>` : ''}</span></a>
+      <a class="acct-card" href="/me" ${req.path === '/me' ? raw('aria-current="page"') : ''}>${avatar(u, 48)}<span class="acct-card-t"><b dir="auto">${name}</b>${school ? html`<small dir="auto">${school}</small>` : ''}</span></a>
+      ${await newsList(req, news || { unread })}
       <div class="acct-tiles">
         <a href="/learn" ${here('/learn') ? raw('aria-current="page"') : ''}${en(learnKey)}><span class="acct-tile-e" aria-hidden="true">${ico('💡', { size: 32 })}</span>${t(learnKey)}</a>
         <a href="/read" ${here('/read') ? raw('aria-current="page"') : ''}${en(readKey)}><span class="acct-tile-e" aria-hidden="true">${ico('📚', { size: 32 })}</span>${t(readKey)}</a>
@@ -297,10 +312,13 @@ export async function layout(
   const t = tReq(req);
   const locale = req.locale || DEFAULT_LOCALE; const info = localeInfo(locale);
   const u = req.user;
-  // A live page Homeroom frames (?in=hr: routes/homeroom-liveembed.js): the same page without the site's chrome (its
-  // menu, footer, banners, a Back link and the Oomba chat), as a bare page has none.
+  // A page Homeroom frames (?in=hr: a live page, routes/homeroom-liveembed.js; a lesson or a Figures page in a Hub window,
+  // services/hr-embed.js): the same page without the site's chrome (its menu, footer, banners, a Back link and the Oomba
+  // chat), as a bare page has none.
   const inHr = !!req.hrEmbed && !bare, chromeless = bare || inHr;
   if (inHr) { back = null; bodyClass = `${bodyClass} lv-inhr`.trim(); }
+  // (in a Hub window, its links to other pages open in a new tab: public/js/hr-window-page.js)
+  if (inHr && req.hrWin && !scripts.includes('/js/hr-window-page.js')) scripts = [...scripts, '/js/hr-window-page.js'];
   // The menus for this person's role (shellFor). Signed out means signed out or a guest: a parent who plays one game
   // becomes a guest (routes/games.js) and must keep every grown-up door.
   const shell = await shellFor(u, req);
@@ -360,7 +378,7 @@ export async function layout(
       ${shell.top.map(([k, href, emo]) => { const l = label(k); return html`<a class="navlink" href="${href}" ${cur(k)}${l.attr}>${k === 'me' ? html`<span class="emo">${avatar(u, 30)}</span>` : html`<span class="emo" aria-hidden="true">${ico(emo, { size: 28 })}</span>`}${t(l.key)}${badge(k)}</a>`; })}
     </nav>`}
     ${langPicker(req)}
-    ${quiet || kids ? '' : u && !out ? await accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
+    ${quiet || kids ? '' : u && !out ? await accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0, news: { unread: badges.unread || 0, requests: staff ? 0 : badges.requests || 0 } }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
     ${joinNow}
   </header>
   <nav class="tabbar" aria-label="${t('layout.mainNav')}">

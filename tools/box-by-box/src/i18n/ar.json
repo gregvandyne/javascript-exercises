@@ -386,6 +386,7 @@
 "q.pressCheck":"اضغط «تحقّق» أو Enter.",
 "q.skip.addCarried":"{a} × {b} = {p}. الآن أضف الـ {c} المحمول: كم {p} + {c}؟",
 "q.notQuite":"ليس تمامًا.",
+"q.notYet": "ليس بعد.",
 "q.skip.notIt":"ليس {x}. عُدّ بـ ▲ لتجده.",
 "q.skip.notItMul":"{x} ليس {a} × {b}. عُدّ بـ {a} بـ ▲ لتجده.",
 "q.skip.first":"عُدّ بـ ▲ أولًا.",

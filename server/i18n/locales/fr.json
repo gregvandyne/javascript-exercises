@@ -2572,6 +2572,47 @@
         "fullPage": "Pleine page",
         "figShow": "Afficher sur mon écran",
         "figLead": "Affichez une de vos fiches sur l'écran de la classe, une question à la fois."
+      },
+      "area": {
+        "title": "Espace enseignant",
+        "frontBoard": "Tableau de devant (la classe le voit)",
+        "tapWhere": "Touche maintenant un pupitre, un groupe, Toute la classe ou Espace enseignant.",
+        "tapMine": "Touche maintenant Espace enseignant pour le garder là.",
+        "ready": "Prêt, pas encore distribué",
+        "someStudents": "{count, plural, one {# élève} other {# élèves}}",
+        "done": "{count} ont fini",
+        "started": "{count} ont commencé",
+        "notStarted": "{count} pas commencé",
+        "working": "{count} travaillent en ce moment",
+        "needs": "{count, plural, one {# a besoin d'aide} other {# ont besoin d'aide}}",
+        "allDone": "Tous ont fini",
+        "late": "Après l'échéance",
+        "kindActivity": "Activité",
+        "kindLesson": "Plan de leçon",
+        "kindTool": "Outil",
+        "kindClass": "Assigné dans Vue d'ensemble",
+        "moreFor": "Plus pour {title}",
+        "empty": "Rien d'assigné pour l'instant. Trouve une activité dans Activités et distribue-la.",
+        "emptyNoStudents": "Rien d'assigné pour l'instant. Les cartes s'affichent ici pour les élèves qui rejoignent.",
+        "activities": "Activités",
+        "fold": "Replier l'Espace enseignant",
+        "unfold": "Déplier l'Espace enseignant",
+        "count": "{count, plural, one {# assigné} other {# assignés}}",
+        "search": "Chercher dans les cartes",
+        "close": "Fermer",
+        "seeAll": "Tout voir ({count})",
+        "noMatch": "Aucune carte ne correspond.",
+        "open": "Ouvrir dans une fenêtre",
+        "handOut": "Distribuer",
+        "takeOff": "Retirer de l'Espace enseignant",
+        "remove": "Retirer de la classe",
+        "takeBack": "Reprendre",
+        "readyLead": "Prêt à essayer d'abord. Les élèves ne le voient pas tant que tu ne l'as pas distribué.",
+        "classLead": "Assigné depuis la page de la classe.",
+        "noWindow": "Ceci ne s'ouvre pas encore dans une fenêtre. C'est sur les pupitres des élèves.",
+        "nothing": "Rien à faire ici.",
+        "viewBadge": "Vue enseignant",
+        "tryBadge": "Essai : rien n'est enregistré"
       }
     },
     "stories": {
@@ -7132,7 +7173,8 @@
           "hand": "Distribuer",
           "handText": "Toute la classe, un groupe ou quelques bureaux.",
           "keep": "Garder pour plus tard",
-          "keepText": "Il attend sur Mon bureau dans le Hub."
+          "keepText": "Il attend sur Mon bureau dans le Hub.",
+          "keepAreaText": "Il attend dans l'Espace enseignant du Hub, prêt à être distribué."
         },
         "board": {
           "start": "Commencer avec ma classe",
@@ -7160,7 +7202,9 @@
       "label": "Votre fichier",
       "dropHere": "Déposez pour l’ouvrir ici",
       "dropKinds": "PDF, images et fichiers Word. Pour PowerPoint ou Keynote, enregistrez d’abord en PDF.",
+      "dropKindsSlides": "PDF, diapositives PowerPoint, images et fichiers Word. Pour Keynote, enregistrez d’abord en PDF.",
       "opening": "Ouverture de {name}…",
+      "converting": "Transformation de {name} en pages…",
       "failed": "Ce fichier ne s’est pas ouvert. Veuillez réessayer.",
       "tooBig": "Ce fichier est trop volumineux. Les fichiers peuvent faire jusqu’à 10 Mo.",
       "loading": "Chargement…",
@@ -7187,7 +7231,8 @@
       "gone": "Ce fichier a été supprimé.",
       "notYours": "Seul l’enseignant qui a ajouté ce fichier peut l’ouvrir.",
       "moveHint": "Faites glisser la barre pour le déplacer, et le coin pour le redimensionner.",
-      "openBig": "Ouvrir en grand"
+      "openBig": "Ouvrir en grand",
+      "popOut": "Ouvrir dans une fenêtre"
     },
     "reading-fluency": {
       "noClasses": "Vous n’avez pas encore de classe pour faire une lecture.",
@@ -9729,7 +9774,8 @@
       "mistakeHunt": "Trouve et corrige les fautes d'un court texte : l'enseignant colle son propre texte, y place des fautes d'orthographe, de grammaire et de ponctuation, puis le partage, l'assigne ou l'imprime.",
       "typingZoo": "Apprends à taper une touche à la fois, avec une couleur par doigt : 40 petites leçons de la rangée de repos aux phrases, et après chaque leçon un œuf à casser avec un nouvel animal.",
       "flashcards": "Des cartes mot et définition pour toutes les matières : crée les tiennes, colle une liste ou laisse l'IA les rédiger, ou pars de la bibliothèque prête à l'emploi, puis révise avec Retourner, Apprendre, Associer et Test.",
-      "timeMaster": "Apprends à lire l'heure avec Time Bot : fais tourner les aiguilles, lis l'heure pile jusqu'à la minute près, calcule une durée sur une frise et organise une journée qui tient dans le temps."
+      "timeMaster": "Apprends à lire l'heure avec Time Bot : fais tourner les aiguilles, lis l'heure pile jusqu'à la minute près, calcule une durée sur une frise et organise une journée qui tient dans le temps.",
+      "fractionLab": "Des fractions qu'on voit : partage une boîte de Petri pleine de microbes en parts égales pour trouver 3/4 de 24, et multiplie des fractions avec des calques transparents sur des cartes coloriées."
     },
     "hubs": {
       "math": {
@@ -18134,10 +18180,13 @@
         "tooMany": "Ma bibliothèque est pleine. Supprimez un fichier dont vous n’avez plus besoin, puis réessayez.",
         "keynote": "Enregistrez-le en PDF dans Keynote (Fichier → Exporter vers → PDF), puis déposez-le ici. Chaque diapositive garde son apparence.",
         "odf": "Enregistrez-le d’abord en PDF (dans LibreOffice : Fichier → Exporter au format PDF), puis déposez-le ici.",
+        "busy": "D’autres diapositives sont en cours d’ouverture. Réessayez dans une minute.",
+        "convert": "Ce fichier ne s’ouvre pas ici. Enregistrez-le en PDF (Fichier, Enregistrer sous, PDF), puis déposez le PDF ici.",
         "boardFull": "Le tableau contient déjà autant de fichiers que possible. Retirez-en un d’abord."
       },
       "upload": "Importer depuis votre ordinateur",
       "uploadHint": "Ou déposez un fichier sur le Hub : les PDF, les images et les fichiers Word s’ouvrent ici.",
+      "uploadHintSlides": "Ou déposez un fichier sur le Hub : les PDF, les diapositives PowerPoint, les images et les fichiers Word s’ouvrent ici.",
       "kind": {
         "pdf": "PDF",
         "image": "Image",
@@ -18574,6 +18623,10 @@
         "name": "Fluence en lecture",
         "desc": "Un élève lit un texte à voix haute. Obtenez les mots corrects par minute, la précision et un niveau de lecture estimé.",
         "go": "Faire une lecture"
+      },
+      "fractionLab": {
+        "desc": "Des fractions qu'on voit : des échantillons partagés en parts égales et des calques pour multiplier.",
+        "go": "Créer une activité de fractions"
       }
     },
     "recent": {

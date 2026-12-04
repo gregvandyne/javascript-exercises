@@ -185,6 +185,106 @@ export function cleanTimeItems(raw) {
 /** How many problems a Time Master set plays (each part's own number, or the set's). */
 export const timeTotal = it => it.p.reduce((t, x) => t + (it.n || TIME_PARTS[it.b][x]), 0);
 
+// ---------------------------------------------------------------- Fraction Lab: one activity per set
+// One item, the game's compact form without the title (tools/fraction-lab/src/lib/activity.ts toItem; the title is the
+// set's own name): { t?: 'm' (Multiplying fractions; none: Fraction of a whole), p: problems (1 to 20), i?: the lab
+// sample (Fraction of a whole; a food named by an older set is kept as the sample that replaced it, FRACTION.former), c?: [card, overlay] colors (Multiplying), m?: 'w' (Watch), r?: 1 (a new set for each student),
+// g?: the problem settings (with r only) }. Numbers, fixed words and factors like "2 1/3" only, never free text. A
+// problem is checked by the game's own rules (tools/fraction-lab/src/lib/problem.ts isValidProblem, product.ts
+// productIssues), mirrored here and cross-checked against them in tests/unit/fraction-lab.test.js.
+export const FRACTION = {
+  max: 20, items: ['petri', 'scope', 'colony', 'crystal', 'beaker', 'seeds'],
+  // the foods the samples replaced (docs/decisions.md "Fraction Lab: lab samples instead of food"; items.ts FORMER)
+  former: { donut: 'petri', pizza: 'scope', cookie: 'colony', cake: 'crystal', watermelon: 'beaker', cheese: 'seeds' },
+  colors: ['blue', 'yellow', 'red', 'green', 'orange', 'purple', 'pink', 'teal'] };
+/** Fraction of a whole: numerator/denominator of whole, 2 to 12 equal groups, a whole up to 60 that splits evenly. */
+export const fractionOk = ([n, d, w]) => [n, d, w].every(Number.isInteger) && d >= 2 && d <= 12 && n >= 1 && n < d && w >= d && w <= 60 && w % d === 0;
+/** "2 1/3", "3" or "2/3" as { whole, numerator, denominator }, or null (product.ts parseFactor). */
+export function fractionFactor(text) {
+  if (typeof text !== 'string' || text.length > 12) return null;
+  const t = text.trim().replace(/\s+/g, ' ');
+  let m = t.match(/^(\d+)$/);
+  if (m) { const whole = Number(m[1]); return whole === 1 ? { whole: 0, numerator: 1, denominator: 1 } : { whole, numerator: 0, denominator: 1 }; }
+  m = t.match(/^(\d+) ?\/ ?(\d+)$/);
+  if (m) return { whole: 0, numerator: Number(m[1]), denominator: Number(m[2]) };
+  m = t.match(/^(\d+) (\d+) ?\/ ?(\d+)$/);
+  if (m) return { whole: Number(m[1]), numerator: Number(m[2]), denominator: Number(m[3]) };
+  return null;
+}
+/** A factor as the game writes it: "2 1/3", "3", "2/3". */
+export const factorText = f => (!f.numerator ? String(f.whole) : f.whole ? `${f.whole} ${f.numerator}/${f.denominator}` : `${f.numerator}/${f.denominator}`);
+/** A factor that productOk allows, written as the game keeps it ("1" is "1/1", "1 0/3" is "1/1"). */
+export const factorTidy = t => factorText(fractionFactor(factorText(fractionFactor(t))));
+const factorOk = f => {
+  if (!f || !Number.isInteger(f.denominator) || f.denominator < 1 || f.denominator > 12 || f.whole > 3) return false;
+  if (f.whole === 0) return f.numerator >= 1 && f.numerator <= f.denominator;
+  return !(f.numerator && f.denominator < 2) && f.numerator < f.denominator;
+};
+/** Multiplying fractions: two factors the cards and the overlay can show (product.ts productIssues is empty). */
+export function productOk(a, b) {
+  // as the game does (product.ts isValidProduct): each factor written out and read again first, so "1 0/3" is "1"
+  const tidy = t => { const f = fractionFactor(t); return f && fractionFactor(factorText(f)); };
+  const x = tidy(a), y = tidy(b);
+  return factorOk(x) && factorOk(y) && !(x.whole > 0 && y.whole > 0);
+}
+const rangeOk = (v, lo, hi) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger) && lo <= v[0] && v[0] <= v[1] && v[1] <= hi;
+function fractionPlan(g, multiply) {
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
+  const keys = multiply ? ['c', 'o', 'u', 'm', 'w'] : ['d', 'w', 'u'];
+  if (Object.keys(g).some(k => !keys.includes(k)) || (g.u !== undefined && g.u !== 1)) return null;
+  if (multiply) {
+    if (!rangeOk(g.c, 1, 12) || !rangeOk(g.o, 1, 12) || (g.m !== undefined && g.m !== 1)) return null;
+    if (g.m === 1 ? !rangeOk(g.w, 1, 3) : g.w !== undefined) return null;
+    return { c: g.c, o: g.o, ...(g.u ? { u: 1 } : {}), ...(g.m ? { m: 1, w: g.w } : {}) };
+  }
+  if (!rangeOk(g.d, 2, 12) || !rangeOk(g.w, 2, 60)) return null;
+  return { d: g.d, w: g.w, ...(g.u ? { u: 1 } : {}) };
+}
+export function cleanFractionItems(raw) {
+  if (!Array.isArray(raw) || raw.length !== 1) return null;
+  const it = raw[0];
+  if (!it || typeof it !== 'object' || Array.isArray(it) || Object.keys(it).some(k => !['t', 'p', 'i', 'c', 'm', 'r', 'g'].includes(k))) return null;
+  if (it.t !== undefined && it.t !== 'm') return null;
+  const multiply = it.t === 'm';
+  if (!Array.isArray(it.p) || !it.p.length || it.p.length > FRACTION.max) return null;
+  const p = [];
+  for (const row of it.p) {
+    if (!Array.isArray(row)) return null;
+    if (multiply) {
+      if (row.length !== 2 || !productOk(row[0], row[1])) return null;
+      p.push([factorTidy(row[0]), factorTidy(row[1])]);
+    } else {
+      if (row.length !== 3 || !fractionOk(row)) return null;
+      p.push([row[0], row[1], row[2]]);
+    }
+  }
+  const out = { ...(multiply ? { t: 'm' } : {}), p };
+  if (multiply) {
+    if (it.i !== undefined) return null;
+    if (it.c !== undefined) {
+      if (!Array.isArray(it.c) || it.c.length !== 2 || !it.c.every(c => FRACTION.colors.includes(c))) return null;
+      out.c = [it.c[0], it.c[1]];
+    }
+  } else {
+    if (it.c !== undefined) return null;
+    if (it.i !== undefined) {
+      const i = Object.hasOwn(FRACTION.former, it.i) ? FRACTION.former[it.i] : it.i;
+      if (i !== 'mixed' && !FRACTION.items.includes(i)) return null;
+      out.i = i;
+    }
+  }
+  if (it.m !== undefined) { if (it.m !== 'w') return null; out.m = 'w'; }
+  if (it.r !== undefined) { if (it.r !== 1) return null; out.r = 1; }
+  if (it.g !== undefined) {
+    if (!out.r) return null;
+    const g = fractionPlan(it.g, multiply);
+    if (!g) return null;
+    out.g = g;
+  }
+  return [out];
+}
+const FRACTION_ITEM = { petri: 'Petri dish', scope: 'microscope view', colony: 'colony plate', crystal: 'crystal dish', beaker: 'beaker', seeds: 'seed tray', mixed: 'mixed lab samples' };
+
 // ---------------------------------------------------------------- Crossword: one puzzle per set
 // [{ t: title ('' allowed), w: [[word, clue], ...] (3-30), r: the layout's seed, b: word bank shown, h: hints allowed }].
 // Unlike the math games, a crossword is the teacher's own words, so it holds free text: every word, clue and the title
@@ -572,7 +672,7 @@ export function cleanCanvasItems(raw, html) {
  *  library): a teacher may still assign them as they are, from the class page or a folder, as before they kept sets. */
 export const OPEN_SET_GAMES = new Set(['word-hunt', 'typing-zoo', 'flashcards']);
 /** Official games that may keep question sets (slug -> the cleaner of their sets). */
-export const SET_GAMES = new Map([['algebra-builder', cleanItems], ['arithmetic-lab', cleanBoxItems], ['crossword', cleanCrossItems], ['mistake-hunt', cleanProofItems], ['word-hunt', cleanHuntItems], ['atlas-quest', cleanAtlasItems], ['typing-zoo', cleanTypingItems], ['flashcards', cleanFlashItems], ['time-master', cleanTimeItems]]);
+export const SET_GAMES = new Map([['algebra-builder', cleanItems], ['arithmetic-lab', cleanBoxItems], ['crossword', cleanCrossItems], ['mistake-hunt', cleanProofItems], ['word-hunt', cleanHuntItems], ['atlas-quest', cleanAtlasItems], ['typing-zoo', cleanTypingItems], ['flashcards', cleanFlashItems], ['time-master', cleanTimeItems], ['fraction-lab', cleanFractionItems]]);
 
 // New codes leave out letters and digits that read alike (i l 1, o 0), since a student may type one as a class code.
 // (Codes made before keep working: SET_ID still takes any letter or digit.)
@@ -672,6 +772,7 @@ export function sizeOf(slug, items) {
   if (slug === 'typing-zoo') return typeof a.x === 'string' ? a.x.length : 0;
   if (slug === 'arithmetic-lab') return a.d ? (a.p.length || (a.k === 'divide' ? 16 : 12)) : a.p.length;
   if (slug === 'time-master') return timeTotal(a);
+  if (slug === 'fraction-lab') return Array.isArray(a.p) ? a.p.length : 0;
   if (slug === 'mistake-hunt') return items.reduce((n, it) => n + (Array.isArray(it.m) ? it.m.length : 0), 0);
   return items.length;   // Algebra Builder's questions, a classroom activity's problems
 }
@@ -773,6 +874,10 @@ export function labelOf(slug, items) {
     const n = timeTotal(a);
     return `Time Master, grades ${a.b === 'k2' ? 'K-2' : '3-5'}: ${a.p.map(x => TIME_NAME[x]).join(', ')} (${n} problem${n === 1 ? '' : 's'}${a.d ? ', different for each student' : ''})`;
   }
+  if (slug === 'fraction-lab') {
+    const n = a.p.length;
+    return `${a.t === 'm' ? 'Multiplying fractions' : `Fraction of a whole (${FRACTION_ITEM[FRACTION.former[a.i] || a.i || 'petri'] || 'Petri dish'})`}, ${n} problem${n === 1 ? '' : 's'}${a.r ? ' (different for each student)' : ''}${a.m === 'w' ? ', Watch' : ''}`;
+  }
   if (slug === CANVAS_KIND) return `${items.length} question${items.length === 1 ? '' : 's'}`;
   if (slug === 'mistake-hunt') {
     const n = sizeOf(slug, items);
@@ -791,8 +896,8 @@ export async function describe(gameId, params, slug = 'algebra-builder') {
     if (!s) return null;
     // Arithmetic Lab keeps the teacher's own name for an activity beside its items (the set's title): it is what the
     // lesson is called, and the label ("Long division, 16 problems, Guided") goes under it.
-    if ((slug === 'arithmetic-lab' || slug === 'time-master') && s.title) return { kind: 'one', label: labelOf(slug, s.items), title: s.title };
-    if (slug === 'crossword' || slug === 'word-hunt' || slug === 'arithmetic-lab' || slug === 'mistake-hunt' || slug === 'atlas-quest' || slug === 'typing-zoo' || slug === 'flashcards' || slug === 'time-master') return { kind: 'one', label: labelOf(slug, s.items) };
+    if ((slug === 'arithmetic-lab' || slug === 'time-master' || slug === 'fraction-lab') && s.title) return { kind: 'one', label: labelOf(slug, s.items), title: s.title };
+    if (slug === 'crossword' || slug === 'word-hunt' || slug === 'arithmetic-lab' || slug === 'mistake-hunt' || slug === 'atlas-quest' || slug === 'typing-zoo' || slug === 'flashcards' || slug === 'time-master' || slug === 'fraction-lab') return { kind: 'one', label: labelOf(slug, s.items) };
     return { kind: 'set', n: s.items.length };
   }
   if (slug !== 'algebra-builder') return null;

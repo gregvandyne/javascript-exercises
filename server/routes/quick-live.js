@@ -28,6 +28,7 @@ import { cleanText } from '../services/textfilter.js';
 import { rateLimit, allow, count, ipOf, SIGNUP } from '../services/ratelimit.js';
 import { ico } from '../views/icon.js';
 import { quickPlan, openQuick } from '../services/quick-live.js';
+import { signupAllowed, guardFields } from '../services/signup-guard.js';
 
 // The pick and the room-opening code live in services/quick-live.js (Oomba's hostLive action opens the same room).
 export { QUICK_COUNT, levelForGrade, quickPick, quickPlan, openQuick, pickLine } from '../services/quick-live.js';
@@ -57,7 +58,7 @@ router.get(HOST_URL, on, async (req, res) => {
   await show(html`<h1>${ico('📡', { size: 36 })} ${el(t, 'span', 'quickLive.host.h')}</h1>${el(t, 'p', 'quickLive.host.lead', {}, ' class="lead"')}
   <ol class="ql-steps">${[1, 2, 3].map(n => el(t, 'li', `quickLive.host.step${n}`))}</ol>
   <section class="panel" aria-labelledby="ql-su-h"><h2 id="ql-su-h">${el(t, 'span', 'quickLive.signup.h')}</h2>
-    <form data-api="/api/teachers/host-signup" id="ql-signup" novalidate>
+    <form data-api="/api/teachers/host-signup" id="ql-signup" novalidate>${guardFields()}
       <input type="hidden" name="tz" data-browser-tz>
       <div class="field">${el(t, 'label', 'plans.trial.signup.name', {}, ' for="ql-name"')}<input class="input" id="ql-name" name="name" required maxlength="60" autocomplete="name" aria-describedby="ql-name-hint">
         ${el(t, 'span', 'plans.trial.signup.nameHint', {}, ' class="hint" id="ql-name-hint"')}${errs('ql-name')}</div>
@@ -82,6 +83,7 @@ router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3
   if (!signedOut(req.user)) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: HOST_URL });
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!signupAllowed(req, res, 'host')) return;
   const errors = {};
   const name = clip(b.name, 60);
   // The name is what a class sees as its teacher: the same word and contact rules as anything else a child may read.

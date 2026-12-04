@@ -49,6 +49,7 @@ const SVG = {
   mistakeHunt: '<path d="M4 7h10M4 12h16M4 17h8"/><circle cx="18" cy="17" r="3"/>',
   typing: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   flashcards: '<rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 012 2v9"/>',
+  fractionLab: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12H3"/>',
   liveQuestions: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><path d="M12 17h.01"/>',
   readingFluency: '<path d="M3 5h6a3 3 0 013 3v12a2 2 0 00-2-2H3z"/><path d="M21 5h-6a3 3 0 00-3 3v12a2 2 0 012-2h7z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -59,7 +60,7 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
  * The tools on Make, each with its own way in (the create entry point each tool already has):
  *   Figures        /figures/worksheets/new (the worksheet builder, as the Figures menu's "Start from scratch")
  *   Manipulatives  /manipulatives (its boards; a new board starts there)
- *   Crossword, Mistake Hunt, Typing Zoo, Flashcards: the game itself (/play/<slug>), whose first screen has its own
+ *   Crossword, Mistake Hunt, Typing Zoo, Flashcards, Fraction Lab: the game itself (/play/<slug>), whose first screen has its own
  *                  "Make your own" builder for teachers (Make a crossword, Make a passage set, Write a lesson, Make a
  *                  set: BRB.canMake). None of them opens straight into its builder from an address.
  *   Live game questions  /live/sets (My question sets) and /teach/make (Turn your notes into a lesson): live games
@@ -76,7 +77,7 @@ async function toolCards(req) {
     (await freeToolAccess(u, config.figures)) && { key: 'figures', name: t('figures.tools.figures'), href: '/figures/worksheets/new', tile: 'mint' },
     (await M.canHost(u)) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
     ...(await Promise.all(
-      [['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft']]
+      [['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft'], ['fractionLab', 'fraction-lab', 'mint']]
         .map(async ([key, slug, tile]) => { const name = await game(slug); return name && { key, name, href: `/play/${slug}`, tile }; })
     )),
     (await fluencyFor(u)) && { key: 'readingFluency', name: t('toolsHome.cards.readingFluency.name'), href: '/teach/reading-fluency', tile: 'mint' },

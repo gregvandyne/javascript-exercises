@@ -33,15 +33,15 @@ await friends.addByCode(kid, pal.friend_code); await friends.accept(pal, kid.id)
 
 test('only a small JPEG is accepted; metadata is removed; guests cannot; the safety check can refuse', async () => {
   const err = async (p, code) => { await assert.rejects(p, e => e instanceof photos.PhotoError && e.code === code); };
-  await err(await photos.savePhoto(await createGuest(), jpeg(), { screen: ok }), 'guest');
-  await err(await photos.savePhoto(kid, Buffer.from('<svg onload=alert(1)>'), { screen: ok }), 'badType');
-  await err(await photos.savePhoto(kid, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]), { screen: ok }), 'badType');
-  await err(await photos.savePhoto(kid, jpeg(4000, 3000), { screen: ok }), 'badType');
-  await err(await photos.savePhoto(kid, jpeg(64, 64, photos.MAX_BYTES), { screen: ok }), 'tooBig');
-  await err(await photos.savePhoto(kid, jpeg(), { screen: async () => 'unsafe' }), 'unsafe');
-  await err(await photos.savePhoto(kid, jpeg(), { screen: async () => 'personal_info' }), 'personal_info');
+  await err(photos.savePhoto(await createGuest(), jpeg(), { screen: ok }), 'guest');
+  await err(photos.savePhoto(kid, Buffer.from('<svg onload=alert(1)>'), { screen: ok }), 'badType');
+  await err(photos.savePhoto(kid, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]), { screen: ok }), 'badType');
+  await err(photos.savePhoto(kid, jpeg(4000, 3000), { screen: ok }), 'badType');
+  await err(photos.savePhoto(kid, jpeg(64, 64, photos.MAX_BYTES), { screen: ok }), 'tooBig');
+  await err(photos.savePhoto(kid, jpeg(), { screen: async () => 'unsafe' }), 'unsafe');
+  await err(photos.savePhoto(kid, jpeg(), { screen: async () => 'personal_info' }), 'personal_info');
   assert.ok(await qa.get("SELECT 1 FROM audit_log WHERE action='user.photo_refused' AND target=?", kid.id));
-  await err(await photos.savePhoto(kid, jpeg()), 'resting'); // no API key: no check, no photo
+  await err(photos.savePhoto(kid, jpeg()), 'resting'); // no API key: no check, no photo
   assert.equal((await qa.get('SELECT photo_at FROM users WHERE id=?', kid.id)).photo_at, 0);
   const at = await photos.savePhoto(kid, jpeg(), { screen: ok });
   assert.ok(at > 0);

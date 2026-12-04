@@ -606,6 +606,18 @@ async function safetyChecks() {
   assert.ok(levelOf(Uint8Array.from({ length: 512 }, (_, i) => (i % 2 ? 200 : 56))) > 80);
 }
 
+test('the voice meter is sensitive enough: talking sits mid-bar, a quiet room low, a busy room high; it rises fast, falls slowly', async () => {
+  const { levelOf, smoothed, ZONES } = await import('../../public/js/dash-noise.js');
+  // A steady sound at a given loudness (dBFS), as the browser's float samples.
+  const at = db => levelOf(Float32Array.from({ length: 1024 }, (_, i) => Math.pow(10, db / 20) * Math.SQRT2 * Math.sin(i / 5)));
+  assert.ok(at(-36) > ZONES.whisper && at(-36) <= ZONES.talk, `normal talking in the Talk zone (${at(-36)})`);
+  assert.ok(at(-50) <= ZONES.whisper, `a quiet room is Silent or Whisper (${at(-50)})`);
+  assert.ok(at(-26) > ZONES.talk, `a busy room is past Talk (${at(-26)})`);
+  assert.equal(at(-90), 0, 'below the floor: nothing');
+  assert.equal(levelOf(new Float32Array(1024).fill(0.3)), 0, 'a steady offset is not sound');
+  assert.ok(smoothed(0, 60) - 0 > 60 - smoothed(60, 0), 'a new sound shows faster than it fades');
+});
+
 test('ending a quick check\'s push in "Sent today" ends the check: no answer card left on student screens', async () => {
   const w = await world(); const T = as(w.T), A1 = as(w.a1);
   await T(`/class/${w.A.id}/dashboard`);

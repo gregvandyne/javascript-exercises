@@ -1781,6 +1781,13 @@ export const MIGRATIONS = [
   ['0162_reading_fluency_starters', `
     ALTER TABLE reading_fluency ADD COLUMN starter_id TEXT NOT NULL DEFAULT '';
     ALTER TABLE reading_passages ADD COLUMN credits TEXT NOT NULL DEFAULT '';`],
+  // Fraction Lab (seed-games/fraction-lab.json) is a Learn game: its own shelf step, as each new Learn game gets.
+  ['0163_fraction_lab_shelf', "UPDATE games SET shelf='learn' WHERE source='seed' AND slug='fraction-lab';"],
+  // A teacher's own brand for slides (services/brands.js; docs/decisions.md "Deck themes and brands (4 Dec 2026)"):
+  // JSON { preset, colors, font, logo, logoW, logoH } (deck-theme.js cleanBrand), the logo a blobstore key
+  // (brands/u-<id>/<random>.png). One row per teacher who set one; no row: their school's brand, else Oomba's. A school's
+  // brand is in schools.settings (brand), not here. Goes with the account.
+  ['0164_teacher_brands', `CREATE TABLE IF NOT EXISTS teacher_brands (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, brand TEXT NOT NULL, updated_at INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later
@@ -1836,10 +1843,12 @@ export function retireLessons(conn) {
 }
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-/** A new 6-character friend code no account has (no 0/O, 1/I/L, so it reads aloud clearly). */
-export function newFriendCode(conn = db) {
+/** A random 6-character friend code (no 0/O, 1/I/L, so it reads aloud clearly); auth.js friendCode makes it unused. */
+export const randomFriendCode = () => Array.from({ length: 6 }, () => CODE_LETTERS[crypto.randomInt(CODE_LETTERS.length)]).join('');
+/** A new friend code no account has, on the driver: only for the migration that gives every account one, at import. */
+function newFriendCode(conn = db) {
   const taken = conn.prepare('SELECT 1 FROM users WHERE friend_code=?');
-  for (;;) { const c = Array.from({ length: 6 }, () => CODE_LETTERS[crypto.randomInt(CODE_LETTERS.length)]).join(''); if (!taken.get(c)) return c; }
+  for (;;) { const c = randomFriendCode(); if (!taken.get(c)) return c; }
 }
 
 db.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)');

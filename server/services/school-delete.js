@@ -21,6 +21,7 @@
 // Refused while the school has a Stripe subscription that will still charge (cancel it first), so nobody is billed for
 // a school that no longer exists.
 import * as blob from './blobstore.js';
+import { forgetSchoolLogos } from './brands.js';
 import { audit, qa, txa } from '../db.js';
 import { getSchool, settingsOf, classDeleted } from './schools.js';
 import { unlinkAll } from './family.js';
@@ -146,5 +147,6 @@ export async function deleteSchool(by, schoolId) {
   });
   // A dash_pictures row is a picture (<id>.jpg), a Class Board PDF (<id>.pdf) or a Hub file (<id>.file): every file goes.
   for (const id of pictureIds) for (const k of [picKey(id), pdfKey(id), hubKey(id)]) blob.discard(k);   // services/blobstore.js
+  forgetSchoolLogos(s);   // the school's brand's logo (services/brands.js)
   return { ok: true, counts };
 }

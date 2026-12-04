@@ -1,0 +1,96 @@
+// The chat's diagram card in a real browser (public/js/companion-diagram.js; docs/decisions.md "Chat: makeDiagram (4 Dec
+// 2026)"): a teacher asks Oomba for a bar model; the card shows the drawing with its alt text and three downloads, each a
+// real file: a PNG, an SVG with the site's font and its alt as its title, and a one-slide PowerPoint with the picture.
+// Nothing sideways on a phone; no console errors (the CSP included). DIA_SHOTS=<dir> saves a screenshot. Skipped with no
+// Chromium.
+import './_setup.js';
+process.env.BRB_DATA_DIR = (await import('node:os')).tmpdir() + '/brb-diagram-browser-' + process.pid;
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import JSZip from 'jszip';
+
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+const { createApp } = await import('../../server/app.js');
+const auth = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const MD = await import('../../server/services/make-diagram.js');
+const CO = await import('../../server/services/companion.js');
+
+let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'];
+const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
+async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
+
+test('a teacher asks for a bar model: the card, its alt, and PNG, SVG and PowerPoint downloads', async t => {
+  if (!pw) return t.skip('needs Playwright');
+  let browser; try { browser = await launch(); } catch { return t.skip('no Chromium'); }
+  const boss = await auth.createUser({ username: 'DiaBrBoss', password: 'a-long-password-1', role: 'admin' });
+  const oak = (await S.createSchool(boss, { name: 'Diagram Browser Oak' })).school;
+  const teacher = await auth.getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Bea Bars', role: 'teacher' })).user.id);
+  await S.createClass(boss, oak.id, { name: '5B', grade: '5', teacherId: teacher.id });
+  config.manipulativesUsers = [...(config.manipulativesUsers || []), teacher.username.toLowerCase()];
+  let n = 0;
+  CO.hooks.create = async params => {
+    const base0 = { model: params.model, usage: { input_tokens: 5, output_tokens: 5 } };
+    if (n++) return { ...base0, stop_reason: 'end_turn', content: [{ type: 'text', text: 'Here is a bar model for 3/4 of 24.' }] };
+    return { ...base0, stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu1', name: 'makeDiagram', input: MD.KINDS.bars.example }] };
+  };
+  const server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let cookie = ''; await auth.startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, teacher.id);
+  const [name, value] = cookie.split('=');
+  try {
+    for (const viewport of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+      n = 0;
+      const ctx = await browser.newContext({ acceptDownloads: true, viewport });
+      await ctx.addCookies([{ name, value, url: base }]);
+      const page = await ctx.newPage();
+      const problems = [];
+      page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+      page.on('pageerror', e => problems.push(String(e)));
+      await page.goto(`${base}/teach`);
+      await page.click('#oc-bubble');
+      await page.waitForSelector('#oc-in', { state: 'visible' });
+      await page.fill('#oc-in', 'A bar model for 3/4 of 24');
+      await page.click('#oc-send');
+      const card = await page.waitForSelector('.oc-made[data-made="diagram"]', { timeout: 30000 });
+      assert.match(await card.$eval('h4', h => h.textContent), /3\/4 of 24/);
+      assert.match(await card.$eval('figure', f => f.getAttribute('aria-label')), /A bar for 24 in 4 parts: 6, 6, 6 and unknown/);
+      assert.equal(await card.$eval('figure', f => f.getAttribute('role')), 'img');
+      const box = await card.$eval('figure svg', s => { const b = s.getBoundingClientRect(); return { w: b.width, h: b.height }; });
+      assert.ok(box.w > 150 && box.h > 30, `the drawing shows (${JSON.stringify(box)})`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, `${viewport.width}: no sideways scroll`);
+      if (process.env.DIA_SHOTS) await card.screenshot({ path: `${process.env.DIA_SHOTS}/diagram-card-${viewport.width}.png` });
+      if (viewport.width > 400) {
+        const get = async kind => {
+          const [d] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), card.$eval(`[data-oc-dia="${kind}"]`, b => b.click())]);
+          return { file: d.suggestedFilename(), bytes: fs.readFileSync(await d.path()) };
+        };
+        const png = await get('png');
+        assert.equal(png.file, '3 4 of 24.png');
+        assert.equal(png.bytes.subarray(1, 4).toString(), 'PNG');
+        assert.ok(png.bytes.length > 3000, 'a real picture');
+        const svg = await get('svg');
+        assert.equal(svg.file, '3 4 of 24.svg');
+        const text = svg.bytes.toString();
+        assert.match(text, /^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+        assert.match(text, /<title>3\/4 of 24\. A bar for 24/);
+        assert.match(text, /@font-face\{font-family:B;src:url\(data:font\/woff2;base64,/);
+        assert.doesNotMatch(text, /aria-hidden/);
+        const pptx = await get('pptx');
+        assert.equal(pptx.file, '3 4 of 24.pptx');
+        const zip = await JSZip.loadAsync(pptx.bytes);
+        const slides = Object.keys(zip.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f));
+        assert.equal(slides.length, 1, 'one slide, no title slide');
+        const xml = await zip.file(slides[0]).async('string');
+        assert.match(xml, /3\/4 of 24/); assert.match(xml, /<p:pic>/); assert.match(xml, /descr="3\/4 of 24\. A bar for 24/);
+      }
+      assert.deepEqual(problems.filter(p => !/favicon/.test(p)), [], 'no errors and nothing the CSP refused');
+      await ctx.close();
+    }
+  } finally {
+    CO.hooks.create = null; await browser.close(); server.close();
+  }
+});

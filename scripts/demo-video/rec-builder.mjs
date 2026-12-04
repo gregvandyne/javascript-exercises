@@ -59,7 +59,7 @@ await ctx.addInitScript(() => {
           if (!ev) { ctl.enqueue(enc.encode(raw + '\n\n')); continue; }
           const d = JSON.parse(data);
           if (ev === 'turn') { building = true; got = []; window.__demoTurn = d; continue; }
-          if (building) { got.push({ ev, d }); if (ev === 'done') { building = false; play(window.__demoTurn); } continue; }
+          if (building) { got.push({ ev, d }); if (ev === 'done') { building = false; await play(window.__demoTurn); } continue; }
           ctl.enqueue(enc.encode(raw + '\n\n'));
         }
       }
@@ -96,7 +96,7 @@ await cap.seconds(0.25);
 await glide(cap, p, p.locator('#st-send'), { sec: 0.4 }); mark('send');
 // the steps play (replayed on the virtual clock), until the reply's chips show
 const chips0 = await p.locator('.qchips').count();
-for (let i = 0; i < 30 * 40; i++) { if (await p.locator('.qchips').count() > chips0) break; await cap.frame(); }
+for (let i = 0; i < 30 * 40; i++) { if ((await p.locator('.qchips').count()) > chips0) break; await cap.frame(); }
 mark('done'); console.log('done at', M.done);
 await cap.seconds(1.6);
 // the board wants room: the sideways preview

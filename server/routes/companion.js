@@ -39,6 +39,7 @@ import { sttEnabled, liveEnabled, RATE, transcribe, sniff, baseMime, MIMES, KIND
 import * as sttUsage from '../services/stt-usage.js';
 import { consumeFallback, COMPANION_KEY } from '../services/stt-live.js';
 import { audit } from '../db.js';
+import { hubWindowsFor } from '../services/hub-windows.js';
 
 export const router = Router();
 const body = req => (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {});
@@ -82,7 +83,8 @@ router.get('/api/companion/assign-targets/:classId', may, rateLimit('homeroom-st
 // Open in Hub's class menu on a page with no class of its own: the classes whose Hub this teacher runs ({ id, name }).
 router.get('/api/companion/hub-classes', may, rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ ok: true, classes: (await CA.hubClasses(req.user)).map(c => ({ id: c.id, name: c.name })) });
+  // (area: Hub windows, so Keep it for later waits in the Teacher Area: public/js/companion-assign.js)
+  res.json({ ok: true, classes: (await CA.hubClasses(req.user)).map(c => ({ id: c.id, name: c.name })), area: hubWindowsFor(req.user) });
 });
 // The page loaded: a request Oomba carried here (Go there) continues, once, on this exact page.
 router.post('/api/companion/resume', may, rateLimit('companion-act', 300, 3600e3), async (req, res) => {

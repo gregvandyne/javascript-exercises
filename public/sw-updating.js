@@ -4,7 +4,8 @@
  * (a network error while the device is online) or gets the edge's outage answer (502, 503 or 504 without the app's own
  * X-Oomba mark: the app's MAINTENANCE_MODE page and its own errors are shown as they are) does it answer with the
  * /updating.html it saved at install, which polls /health and reloads into the real page.
- * It never answers anything else (no respondWith for files, APIs, forms or frames) and never saves any other answer.
+ * It never answers anything else (no respondWith for files, APIs, forms, or any load inside a frame: destination
+ * 'document' only) and never saves any other answer.
  *
  * Kill switch: set KILL to true (and bump VERSION). Browsers fetch this file without their cache on every check
  * (Cache-Control: no-cache, updateViaCache: 'none'), so within a page load or two the new copy installs, deletes its
@@ -54,6 +55,8 @@ async function navigate(request) {
 
 self.addEventListener('fetch', event => {
   const r = event.request;
-  if (KILL || r.mode !== 'navigate' || r.method !== 'GET') return;   // everything else: the browser as if no worker
+  // (a whole page only: never a frame's load, such as a game in the play page's sandboxed frame inside a Hub window,
+  // which Safari would not load through a worker: the window stayed black)
+  if (KILL || r.mode !== 'navigate' || r.method !== 'GET' || (r.destination && r.destination !== 'document')) return;   // everything else: the browser as if no worker
   event.respondWith(navigate(r));
 });

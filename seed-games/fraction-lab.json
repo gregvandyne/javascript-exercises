@@ -1,0 +1,77 @@
+{
+  "slug": "fraction-lab",
+  "title": "Fraction Lab",
+  "icon": "🍩",
+  "cover": "mint",
+  "category": "puzzle",
+  "shelf": "learn",
+  "tags": "fractions,fraction of a whole,fraction of a number,equal groups,equal shares,unit fractions,multiplying fractions,fraction times a fraction,mixed numbers,area model,visual fractions,math,grade 3,grade 4,grade 5,3.NF.A.1,4.NF.B.4,5.NF.B.4,teacher",
+  "description": "Fractions you can see. Split a Petri dish of germs, a microscope view of cells or a beaker of bubbles into equal groups and share them out to find 3/4 of 24, step by step, or lay a see-through overlay on shaded cards and count the cells to multiply fractions and mixed numbers. Practice on your own, or play the activity your teacher made with its class code. Teachers make activities (or let the AI draft the problems), try them, share them with a link or a class code, or assign them to a class. Watch mode shows each step played through.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "Hand-written as its own page in the classroom look (Oomba classroom style 2: the dotted mint board, cream widget cards, the dark Now bar, pill buttons, Bricolage Grotesque from the site's own copy, light and dark from BRB.theme), outside the Oomba Kit. Built by tools/fraction-lab/build.mjs from tools/fraction-lab (a Svelte app made into one self-contained page; its sounds inlined). Two kinds of activity: Fraction of a whole (a lab sample such as a Petri dish split into equal groups, its germs, cells or bubbles shared out and counted, the groups kept) and Multiplying fractions (shaded cards and a see-through overlay, the overlap counted). A teacher's activities are kept in their game save (BRB.storage 'fraction-lab-activities-v1'); sharing saves one as a question set (server/services/game-sets.js cleanFractionItems: numbers, fixed words and factors only, never free text), with a class code, a link and Assign. Make problems with AI (BRB.draftFractions, grown-ups who may host) drafts problems from the teacher's line; every one is checked by the game's rules. Each finished problem calls BRB.setProgress; the end card calls BRB.gameOver once.",
+  "l10n_note": "For translators: \"Fraction Lab\" is a math game where children see fractions: a lab sample (a Petri dish of germs, a microscope view of cells, a beaker of bubbles) is split into equal groups to find a fraction of a number, and see-through overlays on shaded cards show multiplying fractions. Give each language a short, natural name, not a word-for-word translation. Keep the description and tags plain, so search still finds fractions.",
+  "l10n": {
+    "en-GB": {
+      "description": "Fractions you can see. Split a Petri dish of germs, a microscope view of cells or a beaker of bubbles into equal groups and share them out to find 3/4 of 24, step by step, or lay a see-through overlay on shaded cards and count the cells to multiply fractions and mixed numbers. Practise on your own, or play the activity your teacher made with its class code. Teachers make activities (or let the AI draft the problems), try them, share them with a link or a class code, or set them for a class. Watch mode shows each step played through.",
+      "tags": "fractions,fraction of an amount,equal groups,equal shares,unit fractions,multiplying fractions,mixed numbers,area model,maths,year 4,year 5,year 6,teacher"
+    },
+    "es": {
+      "title": "Laboratorio de fracciones",
+      "description": "Fracciones que se ven. Divide una placa de Petri con gérmenes, una vista al microscopio con células o un vaso de precipitados con burbujas en grupos iguales y repártelos para hallar 3/4 de 24, paso a paso, o pon una lámina transparente sobre tarjetas sombreadas y cuenta las casillas para multiplicar fracciones y números mixtos. Practica por tu cuenta o juega la actividad de tu docente con su código de clase. El docente crea actividades (o deja que la IA proponga los problemas), las prueba, las comparte con un enlace o un código de clase, o las asigna a una clase. El modo Ver muestra cada paso.",
+      "tags": "fracciones,fracción de un número,grupos iguales,repartos iguales,fracciones unitarias,multiplicar fracciones,números mixtos,modelo de área,matemáticas,primaria"
+    },
+    "fr": {
+      "title": "Labo des fractions",
+      "description": "Des fractions qu'on voit. Partage une boîte de Petri pleine de microbes, une vue au microscope pleine de cellules ou un bécher plein de bulles en parts égales et répartis-les pour trouver 3/4 de 24, étape par étape, ou pose un calque transparent sur des cartes coloriées et compte les cases pour multiplier des fractions et des nombres mixtes. Entraîne-toi seul ou joue l'activité de ton enseignant avec son code de classe. L'enseignant crée des activités (ou laisse l'IA proposer les problèmes), les essaie, les partage avec un lien ou un code de classe, ou les assigne à une classe. Le mode Regarder montre chaque étape.",
+      "tags": "fractions,fraction d'une quantité,parts égales,partage,fractions unitaires,multiplier des fractions,nombres mixtes,modèle d'aire,mathématiques,primaire"
+    },
+    "de": {
+      "title": "Bruchlabor",
+      "description": "Brüche zum Anschauen. Teile eine Petrischale mit Keimen, einen Blick ins Mikroskop mit Zellen oder ein Becherglas mit Blasen in gleiche Gruppen und verteile sie, um 3/4 von 24 zu finden, Schritt für Schritt, oder lege eine durchsichtige Folie auf schattierte Karten und zähle die Felder, um Brüche und gemischte Zahlen zu multiplizieren. Übe allein oder spiele die Aktivität deiner Lehrkraft mit ihrem Klassencode. Lehrkräfte erstellen Aktivitäten (oder lassen die KI die Aufgaben entwerfen), probieren sie aus, teilen sie per Link oder Klassencode oder weisen sie einer Klasse zu. Der Zuschauen-Modus zeigt jeden Schritt.",
+      "tags": "Brüche,Bruchteil einer Zahl,gleiche Gruppen,gerecht teilen,Stammbrüche,Brüche multiplizieren,gemischte Zahlen,Flächenmodell,Mathematik,Grundschule"
+    },
+    "it": {
+      "title": "Laboratorio delle frazioni",
+      "description": "Frazioni da vedere. Dividi una piastra di Petri con i germi, una vista al microscopio con le cellule o un becher con le bolle in gruppi uguali e distribuiscili per trovare i 3/4 di 24, passo dopo passo, oppure appoggia un foglio trasparente su carte colorate e conta le caselle per moltiplicare frazioni e numeri misti. Esercitati da solo o gioca l'attività del tuo insegnante con il suo codice classe. L'insegnante crea attività (o lascia che l'IA proponga i problemi), le prova, le condivide con un link o un codice classe, o le assegna a una classe. La modalità Guarda mostra ogni passo.",
+      "tags": "frazioni,frazione di un numero,gruppi uguali,parti uguali,frazioni unitarie,moltiplicare le frazioni,numeri misti,modello dell'area,matematica,primaria"
+    },
+    "pt": {
+      "title": "Laboratório de frações",
+      "description": "Frações que dá para ver. Divida uma placa de Petri com germes, uma visão no microscópio com células ou um béquer com bolhas em grupos iguais e reparta-os para achar 3/4 de 24, passo a passo, ou coloque uma lâmina transparente sobre cartões sombreados e conte os quadradinhos para multiplicar frações e números mistos. Pratique sozinho ou jogue a atividade do seu professor com o código da turma. O professor cria atividades (ou deixa a IA sugerir os problemas), testa, compartilha com um link ou um código de turma, ou atribui a uma turma. O modo Assistir mostra cada passo.",
+      "tags": "frações,fração de um número,grupos iguais,partes iguais,frações unitárias,multiplicar frações,números mistos,modelo de área,matemática,ensino fundamental"
+    },
+    "nl": {
+      "title": "Breukenlab",
+      "description": "Breuken die je ziet. Verdeel een petrischaal met bacteriën, een microscoopbeeld met cellen of een bekerglas met bellen in gelijke groepen en deel ze uit om 3/4 van 24 te vinden, stap voor stap, of leg een doorzichtig vel op gekleurde kaarten en tel de vakjes om breuken en gemengde getallen te vermenigvuldigen. Oefen zelf of speel de activiteit van je leerkracht met de klascode. Leerkrachten maken activiteiten (of laten de AI de opgaven voorstellen), proberen ze uit, delen ze met een link of een klascode, of geven ze aan een klas. De Kijken-stand laat elke stap zien.",
+      "tags": "breuken,deel van een getal,gelijke groepen,eerlijk verdelen,stambreuken,breuken vermenigvuldigen,gemengde getallen,oppervlaktemodel,rekenen,basisschool"
+    },
+    "ru": {
+      "title": "Лаборатория дробей",
+      "description": "Дроби, которые видно. Раздели чашку Петри с микробами, вид в микроскоп с клетками или химический стакан с пузырьками на равные группы и разложи их, чтобы найти 3/4 от 24, шаг за шагом, или положи прозрачную накладку на закрашенные карточки и посчитай клетки, чтобы умножить дроби и смешанные числа. Тренируйся сам или играй в задание учителя по коду класса. Учитель создаёт задания (или поручает ИИ предложить задачи), пробует их, делится ссылкой или кодом класса или назначает классу. Режим «Смотреть» показывает каждый шаг.",
+      "tags": "дроби,дробь от числа,равные группы,деление поровну,единичные дроби,умножение дробей,смешанные числа,модель площади,математика,начальная школа"
+    },
+    "ja": {
+      "title": "分数ラボ",
+      "description": "見てわかる分数。シャーレのばいきん、けんびきょうの中のさいぼう、ビーカーのあわを同じ数ずつのグループに分けて配り、24の3/4を一歩ずつ見つけよう。色をぬったカードにとうめいシートを重ねてマスを数え、分数や帯分数のかけ算もできます。ひとりで練習することも、先生のクラスコードで先生の活動に取り組むこともできます。先生は活動を作り（AIに問題の案を出してもらうこともできます）、ためしてから、リンクやクラスコードで共有したりクラスに割り当てたりできます。「見る」モードでは一歩ずつ見せてくれます。",
+      "tags": "分数,分数倍,同じ数ずつ分ける,等分,単位分数,分数のかけ算,帯分数,面積図,算数,小学校"
+    },
+    "zh-Hant": {
+      "title": "分數實驗室",
+      "description": "看得見的分數。把培養皿裡的細菌、顯微鏡下的細胞或燒杯裡的氣泡平分成幾組，分配下去，一步一步找出 24 的 3/4；或把透明片疊在塗色卡片上，數一數格子，算出分數和帶分數的乘法。可以自己練習，也可以用老師的班級代碼玩老師出的活動。老師可以建立活動（或讓 AI 先擬好題目），試玩後用連結或班級代碼分享，或指派給班級。「觀看」模式會一步一步示範。",
+      "tags": "分數,一個數的幾分之幾,平分,等分,單位分數,分數乘法,帶分數,面積模型,數學,國小"
+    },
+    "ar": {
+      "title": "مختبر الكسور",
+      "description": "كسور تراها بعينك. قسّم طبق بتري فيه جراثيم أو منظر مجهر فيه خلايا أو كأس مختبر فيها فقاعات إلى مجموعات متساوية ووزّعها لتجد 3/4 العدد 24 خطوة بخطوة، أو ضع طبقة شفافة فوق بطاقات مظلّلة وعُدّ الخانات لتضرب الكسور والأعداد الكسرية. تدرّب وحدك أو العب نشاط معلّمك برمز الصف. ينشئ المعلّم أنشطة (أو يترك الذكاء الاصطناعي يقترح المسائل)، ويجرّبها، ويشاركها برابط أو برمز الصف، أو يسندها إلى صف. يعرض وضع المشاهدة كل خطوة.",
+      "tags": "كسور,كسر من عدد,مجموعات متساوية,تقسيم بالتساوي,كسور الوحدة,ضرب الكسور,أعداد كسرية,نموذج المساحة,رياضيات,ابتدائي"
+    },
+    "he": {
+      "title": "מעבדת שברים",
+      "description": "שברים שאפשר לראות. מחלקים צלחת פטרי עם חיידקים, מבט במיקרוסקופ עם תאים או כוס מעבדה עם בועות לקבוצות שוות ומחלקים אותם כדי למצוא 3/4 מ־24, צעד אחר צעד, או מניחים שקף על כרטיסים צבועים וסופרים משבצות כדי לכפול שברים ומספרים מעורבים. מתרגלים לבד, או משחקים בפעילות של המורה עם קוד הכיתה. המורה יוצר פעילויות (או נותן לבינה המלאכותית להציע את התרגילים), מנסה אותן, משתף בקישור או בקוד כיתה, או משייך לכיתה. מצב צפייה מראה כל צעד.",
+      "tags": "שברים,שבר ממספר,קבוצות שוות,חלוקה שווה,שברי יחידה,כפל שברים,מספרים מעורבים,מודל שטח,מתמטיקה,יסודי"
+    }
+  }
+}

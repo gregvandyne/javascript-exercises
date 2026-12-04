@@ -2573,6 +2573,47 @@
         "fullPage": "Ganze Seite",
         "figShow": "Auf meinem Bildschirm zeigen",
         "figLead": "Zeige eines deiner Arbeitsblätter auf dem Klassenbildschirm, eine Frage nach der anderen."
+      },
+      "area": {
+        "title": "Lehrerbereich",
+        "frontBoard": "Vordere Tafel (die Klasse sieht das)",
+        "tapWhere": "Tippe jetzt auf einen Tisch, eine Gruppe, Ganze Klasse oder Lehrerbereich.",
+        "tapMine": "Tippe jetzt auf Lehrerbereich, um es dort zu behalten.",
+        "ready": "Bereit, nicht ausgeteilt",
+        "someStudents": "{count, plural, one {# Kind} other {# Kinder}}",
+        "done": "{count} fertig",
+        "started": "{count} angefangen",
+        "notStarted": "{count} nicht angefangen",
+        "working": "{count} arbeiten gerade",
+        "needs": "{count, plural, one {# braucht Hilfe} other {# brauchen Hilfe}}",
+        "allDone": "Alle fertig",
+        "late": "Nach dem Termin",
+        "kindActivity": "Aktivität",
+        "kindLesson": "Stundenplan",
+        "kindTool": "Werkzeug",
+        "kindClass": "In der Übersicht zugewiesen",
+        "moreFor": "Mehr zu {title}",
+        "empty": "Noch nichts zugewiesen. Such eine Aktivität unter Aktivitäten und teile sie aus.",
+        "emptyNoStudents": "Noch nichts zugewiesen. Karten erscheinen hier für Kinder, die dazukommen.",
+        "activities": "Aktivitäten",
+        "fold": "Lehrerbereich einklappen",
+        "unfold": "Lehrerbereich aufklappen",
+        "count": "{count, plural, one {# zugewiesen} other {# zugewiesen}}",
+        "search": "Karten durchsuchen",
+        "close": "Schließen",
+        "seeAll": "Alle ansehen ({count})",
+        "noMatch": "Keine Karte passt.",
+        "open": "In einem Fenster öffnen",
+        "handOut": "Austeilen",
+        "takeOff": "Aus dem Lehrerbereich nehmen",
+        "remove": "Aus der Klasse entfernen",
+        "takeBack": "Zurücknehmen",
+        "readyLead": "Bereit zum Ausprobieren. Die Kinder sehen es erst, wenn du es austeilst.",
+        "classLead": "Auf der Klassenseite zugewiesen.",
+        "noWindow": "Das öffnet sich noch nicht in einem Fenster. Es liegt auf den Tischen der Kinder.",
+        "nothing": "Hier gibt es nichts zu tun.",
+        "viewBadge": "Ansicht für Lehrkräfte",
+        "tryBadge": "Ausprobieren: nichts wird gespeichert"
       }
     },
     "stories": {
@@ -7133,7 +7174,8 @@
           "hand": "Austeilen",
           "handText": "Die ganze Klasse, eine Gruppe oder einzelne Tische.",
           "keep": "Für später aufheben",
-          "keepText": "Es wartet im Hub auf meinem Tisch."
+          "keepText": "Es wartet im Hub auf meinem Tisch.",
+          "keepAreaText": "Es wartet im Lehrerbereich im Hub, bereit zum Austeilen."
         },
         "board": {
           "start": "Mit meiner Klasse starten",
@@ -7161,7 +7203,9 @@
       "label": "Deine Datei",
       "dropHere": "Loslassen, um sie hier zu öffnen",
       "dropKinds": "PDFs, Bilder und Word-Dateien. PowerPoint oder Keynote speicherst du zuerst als PDF.",
+      "dropKindsSlides": "PDFs, PowerPoint-Folien, Bilder und Word-Dateien. Keynote speicherst du zuerst als PDF.",
       "opening": "{name} wird geöffnet…",
+      "converting": "{name} wird in Seiten umgewandelt…",
       "failed": "Die Datei hat sich nicht geöffnet. Bitte versuche es noch einmal.",
       "tooBig": "Diese Datei ist zu groß. Dateien dürfen bis zu 10 MB groß sein.",
       "loading": "Wird geladen…",
@@ -7188,7 +7232,8 @@
       "gone": "Diese Datei wurde entfernt.",
       "notYours": "Nur die Lehrkraft, die diese Datei hinzugefügt hat, kann sie öffnen.",
       "moveHint": "Zieh an der Leiste, um sie zu verschieben, und an der Ecke, um die Größe zu ändern.",
-      "openBig": "Groß öffnen"
+      "openBig": "Groß öffnen",
+      "popOut": "In einem Fenster öffnen"
     },
     "reading-fluency": {
       "noClasses": "Sie haben noch keine Klasse, mit der Sie eine Lesung machen können.",
@@ -9730,7 +9775,8 @@
       "mistakeHunt": "Finde und verbessere die Fehler in einem kurzen Text: Lehrkräfte fügen ihren eigenen Text ein, bauen Rechtschreib-, Grammatik- und Zeichensetzungsfehler ein und teilen, verteilen oder drucken ihn.",
       "typingZoo": "Lerne Tippen, eine Taste nach der anderen, mit einer Farbe für jeden Finger: 40 kurze Lektionen von der Grundreihe bis zu Sätzen und nach jeder Lektion ein Ei mit einem neuen Tier.",
       "flashcards": "Karteikarten mit Begriff und Erklärung für jedes Fach: selbst erstellen, eine Liste einfügen oder von der KI entwerfen lassen oder aus der fertigen Sammlung wählen, dann mit Umdrehen, Lernen, Paare und Test üben.",
-      "timeMaster": "Lerne mit Time Bot die Uhr lesen: Zeiger bewegen, volle Stunden bis auf die Minute lesen, Zeitspannen am Zeitstrahl berechnen und einen Tag planen, der passt."
+      "timeMaster": "Lerne mit Time Bot die Uhr lesen: Zeiger bewegen, volle Stunden bis auf die Minute lesen, Zeitspannen am Zeitstrahl berechnen und einen Tag planen, der passt.",
+      "fractionLab": "Brüche zum Anschauen: Teile eine Petrischale mit Keimen in gleiche Gruppen, um 3/4 von 24 zu finden, und multipliziere Brüche mit durchsichtigen Folien auf schattierten Karten."
     },
     "hubs": {
       "math": {
@@ -18135,10 +18181,13 @@
         "tooMany": "Meine Bibliothek ist voll. Entferne eine Datei, die du nicht mehr brauchst, und versuche es dann noch einmal.",
         "keynote": "Speichere sie in Keynote als PDF (Ablage → Exportieren → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
         "odf": "Speichere sie zuerst als PDF (in LibreOffice: Datei → Als PDF exportieren) und zieh sie dann hierher.",
+        "busy": "Gerade werden andere Folien geöffnet. Versuch es in einer Minute noch einmal.",
+        "convert": "Diese Datei lässt sich hier nicht öffnen. Speichere sie als PDF (Datei, Speichern unter, PDF) und zieh das PDF hierher.",
         "boardFull": "Auf der Tafel sind so viele Dateien, wie sie fassen kann. Nimm zuerst eine herunter."
       },
       "upload": "Von deinem Computer hochladen",
       "uploadHint": "Oder zieh eine Datei auf den Hub: PDFs, Bilder und Word-Dateien öffnen sich hier.",
+      "uploadHintSlides": "Oder zieh eine Datei auf den Hub: PDFs, PowerPoint-Folien, Bilder und Word-Dateien öffnen sich hier.",
       "kind": {
         "pdf": "PDF",
         "image": "Bild",
@@ -18575,6 +18624,10 @@
         "name": "Leseflüssigkeit",
         "desc": "Ein Kind liest einen Text laut vor. Sie erhalten richtige Wörter pro Minute, Genauigkeit und ein geschätztes Leseniveau.",
         "go": "Lesung starten"
+      },
+      "fractionLab": {
+        "desc": "Brüche zum Anschauen: Laborproben in gleiche Gruppen teilen und Brüche mit Folien multiplizieren.",
+        "go": "Bruch-Aktivität erstellen"
       }
     },
     "recent": {

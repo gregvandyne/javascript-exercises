@@ -2573,6 +2573,47 @@
         "fullPage": "Pagina intera",
         "figShow": "Mostra sul mio schermo",
         "figLead": "Mostra una delle tue schede sullo schermo della classe, una domanda alla volta."
+      },
+      "area": {
+        "title": "Area insegnante",
+        "frontBoard": "Lavagna davanti (la classe la vede)",
+        "tapWhere": "Ora tocca un banco, un gruppo, Tutta la classe o Area insegnante.",
+        "tapMine": "Ora tocca Area insegnante per tenerlo lì.",
+        "ready": "Pronto, non distribuito",
+        "someStudents": "{count, plural, one {# studente} other {# studenti}}",
+        "done": "{count} finito",
+        "started": "{count} iniziato",
+        "notStarted": "{count} non iniziato",
+        "working": "{count} al lavoro ora",
+        "needs": "{count, plural, one {# ha bisogno di aiuto} other {# hanno bisogno di aiuto}}",
+        "allDone": "Tutti hanno finito",
+        "late": "Dopo la scadenza",
+        "kindActivity": "Attività",
+        "kindLesson": "Piano di lezione",
+        "kindTool": "Strumento",
+        "kindClass": "Assegnato in Panoramica",
+        "moreFor": "Altro per {title}",
+        "empty": "Ancora niente di assegnato. Trova un'attività in Attività e distribuiscila.",
+        "emptyNoStudents": "Ancora niente di assegnato. Qui compaiono le schede per gli studenti che si uniscono.",
+        "activities": "Attività",
+        "fold": "Chiudi l'Area insegnante",
+        "unfold": "Apri l'Area insegnante",
+        "count": "{count, plural, one {# assegnata} other {# assegnate}}",
+        "search": "Cerca tra le schede",
+        "close": "Chiudi",
+        "seeAll": "Vedi tutto ({count})",
+        "noMatch": "Nessuna scheda corrisponde.",
+        "open": "Apri in una finestra",
+        "handOut": "Distribuisci",
+        "takeOff": "Togli dall'Area insegnante",
+        "remove": "Togli dalla classe",
+        "takeBack": "Ritira",
+        "readyLead": "Pronto da provare prima. Gli studenti non lo vedono finché non lo distribuisci.",
+        "classLead": "Assegnato dalla pagina della classe.",
+        "noWindow": "Questo non si apre ancora in una finestra. È sui banchi degli studenti.",
+        "nothing": "Niente da fare qui.",
+        "viewBadge": "Vista docente",
+        "tryBadge": "Prova: non viene salvato nulla"
       }
     },
     "stories": {
@@ -7133,7 +7174,8 @@
           "hand": "Distribuisci",
           "handText": "Tutta la classe, un gruppo o alcuni banchi.",
           "keep": "Tienilo per dopo",
-          "keepText": "Aspetta sulla Mia scrivania nel Hub."
+          "keepText": "Aspetta sulla Mia scrivania nel Hub.",
+          "keepAreaText": "Aspetta nell'Area insegnante dell'Hub, pronto da distribuire."
         },
         "board": {
           "start": "Inizia con la mia classe",
@@ -7161,7 +7203,9 @@
       "label": "Il tuo file",
       "dropHere": "Rilascia per aprirlo qui",
       "dropKinds": "PDF, immagini e file Word. Per PowerPoint o Keynote, salvalo prima come PDF.",
+      "dropKindsSlides": "PDF, diapositive PowerPoint, immagini e file Word. Per Keynote, salvalo prima come PDF.",
       "opening": "Apertura di {name}…",
+      "converting": "Trasformazione di {name} in pagine…",
       "failed": "Il file non si è aperto. Riprova.",
       "tooBig": "Questo file è troppo grande. I file possono arrivare fino a 10 MB.",
       "loading": "Caricamento…",
@@ -7188,7 +7232,8 @@
       "gone": "Questo file è stato rimosso.",
       "notYours": "Solo l’insegnante che ha aggiunto questo file può aprirlo.",
       "moveHint": "Trascina la barra per spostarlo e l’angolo per ridimensionarlo.",
-      "openBig": "Apri in grande"
+      "openBig": "Apri in grande",
+      "popOut": "Apri in una finestra"
     },
     "reading-fluency": {
       "noClasses": "Non hai ancora classi con cui fare una lettura.",
@@ -9730,7 +9775,8 @@
       "mistakeHunt": "Trova e correggi gli errori in un breve testo: l'insegnante incolla il proprio testo, inserisce errori di ortografia, grammatica e punteggiatura, poi lo condivide, lo assegna o lo stampa.",
       "typingZoo": "Impara a scrivere un tasto alla volta, con un colore per ogni dito: 40 brevi lezioni dalla riga centrale alle frasi e, dopo ogni lezione, un uovo da rompere con un nuovo cucciolo.",
       "flashcards": "Schede con termine e definizione per ogni materia: creale tu, incolla un elenco o falle scrivere all'IA, oppure parti dalla raccolta pronta, poi studia con Gira, Impara, Abbina e Verifica.",
-      "timeMaster": "Impara a leggere l'ora con Time Bot: muovi le lancette, leggi dalle ore in punto fino al minuto, calcola il tempo trascorso su una linea del tempo e pianifica una giornata che funzioni."
+      "timeMaster": "Impara a leggere l'ora con Time Bot: muovi le lancette, leggi dalle ore in punto fino al minuto, calcola il tempo trascorso su una linea del tempo e pianifica una giornata che funzioni.",
+      "fractionLab": "Frazioni da vedere: dividi una piastra di Petri con i germi in gruppi uguali per trovare i 3/4 di 24 e moltiplica le frazioni con fogli trasparenti su carte colorate."
     },
     "hubs": {
       "math": {
@@ -18135,10 +18181,13 @@
         "tooMany": "La mia libreria è piena. Rimuovi un file che non ti serve più, poi riprova.",
         "keynote": "Salvalo come PDF in Keynote (Archivio → Esporta come → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
         "odf": "Salvalo prima come PDF (in LibreOffice: File → Esporta nel formato PDF), poi trascinalo qui.",
+        "busy": "Si stanno già aprendo altre diapositive. Riprova tra un minuto.",
+        "convert": "Questo file non si apre qui. Salvalo come PDF (File, Salva con nome, PDF), poi trascina qui il PDF.",
         "boardFull": "La lavagna ha già tutti i file che può contenere. Togline uno prima."
       },
       "upload": "Carica dal tuo computer",
       "uploadHint": "Oppure trascina un file sull’Hub: PDF, immagini e file Word si aprono qui.",
+      "uploadHintSlides": "Oppure trascina un file sull’Hub: PDF, diapositive PowerPoint, immagini e file Word si aprono qui.",
       "kind": {
         "pdf": "PDF",
         "image": "Immagine",
@@ -18575,6 +18624,10 @@
         "name": "Fluidità di lettura",
         "desc": "Uno studente legge un testo ad alta voce. Ottieni le parole corrette al minuto, la precisione e un livello di lettura stimato.",
         "go": "Fai una lettura"
+      },
+      "fractionLab": {
+        "desc": "Frazioni da vedere: campioni di laboratorio in gruppi uguali e fogli trasparenti per moltiplicare.",
+        "go": "Crea un'attività sulle frazioni"
       }
     },
     "recent": {

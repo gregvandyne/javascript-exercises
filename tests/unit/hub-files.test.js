@@ -97,12 +97,15 @@ test('upload: the class\'s teacher only; a wrong type and too big refused; the o
   // a student and another class's teacher cannot upload here
   assert.notEqual((await upload(kid, A, PDF, 'x.pdf')).status, 200);
   assert.notEqual((await upload(other, A, PDF, 'x.pdf')).status, 200);
-  // wrong types and too big: refused with words that say what works
+  // wrong types and too big: refused with words that say what works (decks: with turning them into PDFs off; on, see
+  // tests/unit/office-pdf.test.js)
+  config.slidesToPdf = false;
   for (const [bytes, name, code] of [[SVG, 'pic.svg', 'badType'], [DOCM, 'x.docm', 'macro'], [PPTX, 'deck.pptx', 'pptx'], [OLE, 'old.ppt', 'oldOffice'], [PDF.subarray(0, 0), 'e.pdf', 'empty']]) {
     const x = await upload(lane, A, bytes, name);
     assert.equal(x.status, 400, name); const j = await x.json();
     assert.equal(j.code, code, name); assert.ok(j.error && !/homeroom\.files/.test(j.error), `${name}: words, not a key`);
   }
+  config.slidesToPdf = true;
   const big = await upload(lane, A, Buffer.concat([PDF, Buffer.alloc(HF.MAX_BYTES + 10)]), 'big.pdf');
   assert.equal(big.status, 413);
 });

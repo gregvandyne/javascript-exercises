@@ -617,6 +617,8 @@ export function liveBoard(ctx) {
     resume() { LV.paused = false; if (live()) poll(); else pollNeeds(); },
     /** Needs a look as it is now (the board's page data, the pulse, a mark). */
     needs: () => LV.needs,
+    /** The live desks now ({ [studentId]: { st, on } }), or {} when the class isn't live (the Teacher Area's cards). */
+    desks: () => (live() && LV.data && LV.data.desks) || {},
     escape() { if (LV.open) { openPanel(LV.open); return true; } return false; },
   };
 }

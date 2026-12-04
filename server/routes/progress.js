@@ -58,6 +58,7 @@ import * as FP from '../services/flash-progress.js';
 import { flashResultsHtml } from '../views/flash-step.js';
 import { alsoPlayed } from '../services/also-played.js';
 import { alsoPlayedPanel } from '../views/also-played.js';
+import { hrFrame } from '../services/hr-embed.js';
 import { filterAsync, someAsync } from '../db/each.js';
 /** The class teams editor's script (Oomba Live part 3; the page shows the saved state without it). */
 const CLASS_TEAMS_JS = fs.existsSync(fileURLToPath(new URL('../../public/js/live-class-teams.js', import.meta.url)));
@@ -240,8 +241,8 @@ router.get('/class/:id/progress', requireUser, async (req, res) => {
   const body = html`
   ${gb.lessons.length && gb.students.length ? html`<div class="row gb-tools" id="gb"><details class="gbhelp" data-open-wide><summary>ⓘ ${t('cs.standards.legend.h')}</summary><div class="small muted gbhelp-text"><p>${t('progress.gradebook.text')}</p><p><b>${t('gradebook.workDone')}:</b> ${t('gradebook.help.workDone')}</p><p><b>${t('gradebook.score')}:</b> ${t('gradebook.help.score')} ${t('gradebook.help.scoreGames')}</p><p><b>${ico('⏰', { size: 18 })} ${t('lessons.class.late')}:</b> ${t('gradebook.help.late')} ${await zoneNote(t, c.school_id)}</p><p>${t('gradebook.help.names')}</p></div></details><a class="btn btn-sm" href="/class/${c.id}/progress.csv" download>${ico('⬇️', { size: 18 })} ${t('progress.gradebook.csv')}</a></div>` : ''}
   ${toReview.length ? html`<p class="notice gb-review" id="to-review">${ico('✍️', { size: 18 })} <b>${t('progress.gradebook.toReviewList')}</b> ${toReview.map((r, i) => html`${i ? ' · ' : ''}<a href="/class/${c.id}/progress/${r.cl}#answers" dir="auto">${t('progress.gradebook.reviewLink', { title: r.title, count: r.n })}</a>`)}</p>` : ''}
-  ${!gb.lessons.length ? html`<section class="panel">${emptyState({ emoji: '🎮', title: t('folders.classEmpty'), text: t('folders.progressEmptyText') })}${sampleTable()}<p class="small muted gb-empty-what">${t('progress.gradebook.emptyWhat')}</p></section>`
-    : !gb.students.length ? html`<section class="panel">${emptyState({ emoji: '👩‍🎓', title: t('progress.gradebook.noStudents'), text: t('progress.gradebook.noStudentsText') })}${sampleTable()}<p class="small muted gb-empty-what">${t('progress.gradebook.emptyWhat')}</p></section>`
+  ${!gb.lessons.length ? html`<section class="panel">${emptyState({ emoji: '🎮', title: t('folders.classEmpty'), text: t('folders.progressEmptyText') })}${await sampleTable()}<p class="small muted gb-empty-what">${t('progress.gradebook.emptyWhat')}</p></section>`
+    : !gb.students.length ? html`<section class="panel">${emptyState({ emoji: '👩‍🎓', title: t('progress.gradebook.noStudents'), text: t('progress.gradebook.noStudentsText') })}${await sampleTable()}<p class="small muted gb-empty-what">${t('progress.gradebook.emptyWhat')}</p></section>`
     : html`<section class="panel">${gb.students.length > 8 ? nameFilter(t, 'gb-lessons') : ''}${table}<p class="small muted gb-key"><span>${ico('✅', { size: 18 })} ${t('progress.key.done')}</span><span><span class="pbar"><span style="width:60%"></span></span> ${t('progress.key.steps')}</span><span class="gb-late-key">${ico('⏰', { size: 18 })} ${t('progress.key.late')}</span><span>${ico('🎯', { size: 18 })} ${t('gradebook.key.score')}</span><span>${ico('✍️', { size: 18 })} ${t('progress.key.toRead')}</span>${gb.anyRubric ? html`<span>${ico('📏', { size: 18 })} ${t('rubrics.gradebook.key')}</span>` : ''}</p></section>`}`;
   // Courses: per-student completion status, step progress and recorded check scores for every registered
   // course, for this class's students only (the same roster the gradebook above is built from, and the
@@ -660,6 +661,8 @@ router.get('/class/:cid/lessons/:clid', requireUser, async (req, res) => {
     return res.redirect(302, `/library/${bk.id}/read${student ? `?cl=${encodeURIComponent(cl.id)}&step=${encodeURIComponent(s.id)}` : ''}`);
   }
   const teacher = await S.canManageClass(u, c);
+  // (the class's teachers may open it in a Hub window, ?in=hr: a Teacher Area card; services/hr-embed.js)
+  if (teacher) hrFrame(req, res);
   const student = !teacher && (await S.classMember(c.id, u.id))?.role === 'student';
   // Not open to them yet (Homeroom: an In order handout waiting on their desk; services/lessons.js lessonWait).
   const wait = student ? await L.lessonWait(u, cl, t) : null;

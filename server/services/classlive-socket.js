@@ -68,7 +68,13 @@ function connection(ws, req) {
   }, hooks.pingMs);
   ping.unref?.();
 
-  ws.on('message', async (data, isBinary) => {
+  // One message at a time, in order (docs/plans/zero-downtime-deploys.md PR 2d): handling can wait on the database
+  // (hello looks up the sign-in), and a message that came in meanwhile must not start before it (else the player's
+  // next message would be read as a second hello). The close runs after what is queued.
+  let queue = Promise.resolve();
+  const inOrder = fn => { queue = queue.then(fn).catch(e => hooks.log('error', 'live message failed', { sid: s ? s.id : null, error: e.message })); };
+  ws.on('message', (data, isBinary) => inOrder(() => onMessage(data, isBinary)));
+  async function onMessage(data, isBinary) {
     if (isBinary) return close(1003, 'binary');
     const raw = String(data);
     const max = role === 'host' ? P.MAX.host : P.MAX.player;
@@ -80,11 +86,13 @@ function connection(ws, req) {
     if (b && !b.take(m.t)) { if (b.dropped(m.t)) close(4429, 'flood'); return; }
     if (s.phase === 'ended') return;
     try { if (role === 'host') await fromHost(m); else await fromPlayer(m); } catch (e) { hooks.log('error', 'live message failed', { sid: s.id, error: e.message }); }
-  });
-  ws.on('close', async () => {
+  }
+  ws.on('close', () => {
     clearTimeout(helloTimer); clearInterval(ping); live.delete(ws);
-    if (!s) return;
-    if (role === 'host') LS.detachHost(s, ws); else await LS.detachSeat(s, seat, ws);
+    inOrder(async () => {
+      if (!s) return;
+      if (role === 'host') LS.detachHost(s, ws); else await LS.detachSeat(s, seat, ws);
+    });
   });
   ws.on('error', () => {});
 

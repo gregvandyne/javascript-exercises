@@ -2572,6 +2572,47 @@
         "fullPage": "完整頁面",
         "figShow": "在我的螢幕上顯示",
         "figLead": "在班級螢幕上顯示你的一份學習單,一次一題。"
+      },
+      "area": {
+        "title": "教師區",
+        "frontBoard": "前方白板（全班看得到）",
+        "tapWhere": "現在點一張桌子、一個小組、全班或教師區。",
+        "tapMine": "現在點教師區，把它留在那裡。",
+        "ready": "準備好，尚未發下",
+        "someStudents": "{count} 位學生",
+        "done": "{count} 人完成",
+        "started": "{count} 人已開始",
+        "notStarted": "{count} 人未開始",
+        "working": "{count} 人正在做",
+        "needs": "{count} 人需要協助",
+        "allDone": "全部完成",
+        "late": "已過期限",
+        "kindActivity": "活動",
+        "kindLesson": "教案",
+        "kindTool": "工具",
+        "kindClass": "在總覽中指派",
+        "moreFor": "{title} 的更多選項",
+        "empty": "還沒有指派任何東西。到「活動」找一個活動發下去。",
+        "emptyNoStudents": "還沒有指派任何東西。加入的學生的卡片會出現在這裡。",
+        "activities": "活動",
+        "fold": "收起教師區",
+        "unfold": "展開教師區",
+        "count": "已指派 {count} 項",
+        "search": "搜尋卡片",
+        "close": "關閉",
+        "seeAll": "查看全部（{count}）",
+        "noMatch": "沒有符合的卡片。",
+        "open": "在視窗中開啟",
+        "handOut": "發下",
+        "takeOff": "從教師區移除",
+        "remove": "從班級移除",
+        "takeBack": "收回",
+        "readyLead": "可以先試試看。發下之前學生看不到。",
+        "classLead": "從班級頁面指派。",
+        "noWindow": "這個還不能在視窗中開啟。它在學生的桌上。",
+        "nothing": "這裡沒有可做的事。",
+        "viewBadge": "教師檢視",
+        "tryBadge": "試用：不會儲存任何內容"
       }
     },
     "stories": {
@@ -7132,7 +7173,8 @@
           "hand": "發下去",
           "handText": "全班、一個小組或幾張桌子。",
           "keep": "留著稍後用",
-          "keepText": "會放在 Hub 的「我的桌子」上。"
+          "keepText": "會放在 Hub 的「我的桌子」上。",
+          "keepAreaText": "它會在 Hub 的教師區等著，隨時可以發下。"
         },
         "board": {
           "start": "和全班一起開始",
@@ -7160,7 +7202,9 @@
       "label": "你的檔案",
       "dropHere": "放開即可在這裡開啟",
       "dropKinds": "PDF、圖片和 Word 檔案。PowerPoint 或 Keynote 請先存成 PDF。",
+      "dropKindsSlides": "PDF、PowerPoint 投影片、圖片和 Word 檔案。Keynote 請先存成 PDF。",
       "opening": "正在開啟 {name}…",
+      "converting": "正在把 {name} 轉成頁面…",
       "failed": "檔案沒有開啟，請再試一次。",
       "tooBig": "這個檔案太大了。檔案最大可到 10 MB。",
       "loading": "載入中…",
@@ -7187,7 +7231,8 @@
       "gone": "這個檔案已被移除。",
       "notYours": "只有加入這個檔案的老師可以開啟。",
       "moveHint": "拖曳橫列來移動，拖曳角落來調整大小。",
-      "openBig": "放大開啟"
+      "openBig": "放大開啟",
+      "popOut": "在視窗中開啟"
     },
     "reading-fluency": {
       "noClasses": "你還沒有可以進行朗讀的班級。",
@@ -9729,7 +9774,8 @@
       "mistakeHunt": "找出並改正短文裡的錯誤：老師貼上自己的文章，放進拼寫、文法和標點的錯誤，再分享、指派或列印。",
       "typingZoo": "一次學一個鍵，每根手指都有自己的顏色：從基本列到句子共 40 個短課程，每完成一課就能敲開一顆蛋，得到新寵物。",
       "flashcards": "適用於任何科目的詞語與解釋字卡：自己製作、貼上清單或讓 AI 起草，也可以從現成的字卡庫開始，再用翻卡、學習、配對和測驗來練習。",
-      "timeMaster": "跟著 Time Bot 學看時鐘：拖動指針，從整點讀到每一分鐘，在時間線上算出經過的時間，再安排剛剛好的一天。"
+      "timeMaster": "跟著 Time Bot 學看時鐘：拖動指針，從整點讀到每一分鐘，在時間線上算出經過的時間，再安排剛剛好的一天。",
+      "fractionLab": "看得見的分數：把培養皿裡的細菌平分成幾組，找出 24 的 3/4，再把透明片疊在塗色卡片上算分數乘法。"
     },
     "hubs": {
       "math": {
@@ -18134,10 +18180,13 @@
         "tooMany": "我的資料庫已滿。請移除一個不再需要的檔案，然後再試一次。",
         "keynote": "請在 Keynote 中存成 PDF（檔案 → 輸出為 → PDF），再拖放到這裡。每張投影片都會保持原樣。",
         "odf": "請先存成 PDF（在 LibreOffice 中：檔案 → 匯出為 PDF），再拖放到這裡。",
+        "busy": "現在正在開啟其他投影片。請一分鐘後再試一次。",
+        "convert": "這個檔案無法在這裡開啟。請存成 PDF（檔案、另存新檔、PDF），再把 PDF 拖放到這裡。",
         "boardFull": "白板上的檔案已達上限。請先移除一個。"
       },
       "upload": "從你的電腦上傳",
       "uploadHint": "或把檔案拖放到 Hub：PDF、圖片和 Word 檔案會在這裡開啟。",
+      "uploadHintSlides": "或把檔案拖放到 Hub：PDF、PowerPoint 投影片、圖片和 Word 檔案會在這裡開啟。",
       "kind": {
         "pdf": "PDF",
         "image": "圖片",
@@ -18574,6 +18623,10 @@
         "name": "朗讀流暢度",
         "desc": "學生大聲朗讀一篇文章。取得每分鐘正確字數、準確率和估計的閱讀等級。",
         "go": "進行一次朗讀"
+      },
+      "fractionLab": {
+        "desc": "看得見的分數：把實驗樣本平分成組，用透明片算分數乘法。",
+        "go": "建立分數活動"
       }
     },
     "recent": {

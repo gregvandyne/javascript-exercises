@@ -63,7 +63,10 @@ function connection(ws, { s, who, u }) {
   }, hooks.pingMs);
   ping.unref?.();
   ws.on('pong', () => { alive = true; });
-  ws.on('message', async (data, isBinary) => {
+  // One message at a time, in order: a recheck waits on the database, and a hand or cursor sent meanwhile must not pass it.
+  let queue = Promise.resolve();
+  ws.on('message', (data, isBinary) => { queue = queue.then(() => onMessage(data, isBinary)).catch(() => {}); });
+  async function onMessage(data, isBinary) {
     if (isBinary || data.length > 200) return;
     if (!allow(`mws:${sid}:${key}`, LIMITS.perSecond, 1000)) return;   // a flood is dropped, not answered
     let m; try { m = JSON.parse(String(data)); } catch { return; }
@@ -72,7 +75,7 @@ function connection(ws, { s, who, u }) {
     if (m.t === 'h') { if (who.role === 'student') M.handFor(sid, key, !!m.up); return; }   // a student's own hand only
     if (!Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
     LIVE.setCursor(sid, key, { x: m.x, y: m.y, touch: !!m.touch });
-  });
+  }
   ws.on('close', () => { clearInterval(ping); off(); LIVE.connected(sid, key, -1); });
   ws.on('error', () => {});
 }

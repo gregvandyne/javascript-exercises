@@ -11,6 +11,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const { config } = await import('../../server/config.js');
+const { deckOf } = await import('./_deck.js');
 config.anthropicKey = '';
 const { createApp } = await import('../../server/app.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -170,7 +171,7 @@ test('a PDF dropped on the Hub opens over the board; Next and Back; Show on clas
   await ctx.close();
 });
 
-test('Upload from your computer: a Word file draws in its sandboxed frame; a picture opens; PowerPoint and a wrong type say what to do', { timeout: 120000 }, async t => {
+test('Upload from your computer: a Word file draws in its sandboxed frame; a picture opens; a PowerPoint deck opens as pages; a wrong type says what to do', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await pageFor();
   await drawer(page);
@@ -188,14 +189,29 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
   await dropFile(page, PNG, 'map.png', 'image/png');
   await page.waitForSelector('.hr-bf img.hfv-img', { timeout: 15000 });
   const placed = await page.locator('.hr-bf').count();
-  // PowerPoint: save it as a PDF first; a wrong type: what works
-  await drawer(page);
-  await choose(PPTX, 'Deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-  await page.waitForSelector('.toast.bad', { timeout: 10000 });
-  assert.match(await page.locator('.toast.bad').last().innerText(), /Save it as PDF in PowerPoint/);
+  // PowerPoint (docs/decisions.md "Hub: PowerPoint slides open"): a real deck lands on the board as pages; one that does
+  // not open says save it as a PDF; with the converter off, the old answer. A wrong type: what works.
+  const DECK = deckOf(['Slide one: halves', 'Slide two: thirds']);
+  const pptx = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  if (DECK) {
+    assert.match(await page.locator('#hr-panel .hr-cuploadhint').innerText(), /PowerPoint slides/);
+    await dropFile(page, DECK, 'Week 3.pptx', pptx);
+    await page.waitForFunction(n => document.querySelectorAll('.hr-bf').length > n && [...document.querySelectorAll('.hr-bf')].some(b => b.querySelector('.hfv-page')), placed, { timeout: 60000 });
+    await shot(page, 'pptx-open');
+    await drawer(page);
+    await choose(PPTX, 'Hollow.pptx', pptx);
+    await page.waitForFunction(() => [...document.querySelectorAll('.toast.bad')].some(x => /Save it as a PDF/.test(x.textContent)), null, { timeout: 60000 });
+  }
+  config.slidesToPdf = false;
+  try {
+    await drawer(page);
+    await choose(PPTX, 'Deck.pptx', pptx);
+    await page.waitForFunction(() => [...document.querySelectorAll('.toast.bad')].some(x => /Save it as PDF in PowerPoint/.test(x.textContent)), null, { timeout: 10000 });
+  } finally { config.slidesToPdf = true; }
+  const placedNow = await page.locator('.hr-bf').count();
   await dropFile(page, Buffer.from('just some text'), 'notes.txt', 'text/plain');
   await page.waitForFunction(() => [...document.querySelectorAll('.toast.bad')].some(x => /can't open in the Hub/.test(x.textContent)), null, { timeout: 10000 });
-  assert.equal(await page.locator('.hr-bf').count(), placed, 'nothing placed');
+  assert.equal(await page.locator('.hr-bf').count(), placedNow, 'nothing placed');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -217,6 +233,30 @@ test('a PDF kept in My library opens at once on a fresh page (pdf.js is ready be
   await page.waitForFunction(() => [...document.querySelectorAll('.hr-bf')].some(b => /^1 \/ 3$/.test(b.querySelector('.hr-bfpage')?.textContent || '') && b.querySelector('.hfv-page')), null, { timeout: 15000 });
   const ms = Date.now() - t0;
   assert.ok(ms < 1500, `drawn in ${ms} ms`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a file on the board: tap it and press Delete, and it goes (typing elsewhere never takes it off)', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor();
+  const before = await page.locator('.hr-bf').count();
+  await dropFile(page, PNG, 'delete me.png', 'image/png');
+  await page.waitForFunction(n => document.querySelectorAll('.hr-bf').length === n + 1, before, { timeout: 15000 });
+  const bf = page.locator('.hr-bf').last();
+  // Delete with nothing chosen does nothing
+  await page.click('#hr-stage', { position: { x: 5, y: 5 } }).catch(() => {});
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('.hr-bf').count(), before + 1, 'nothing chosen: still there');
+  // chosen, then Delete: off the board, and the board's own list says so
+  const b = await bf.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForFunction(() => document.querySelector('.hr-bf.on'));
+  await page.keyboard.press('Delete');
+  await page.waitForFunction(n => document.querySelectorAll('.hr-bf').length === n, before, { timeout: 10000 });
+  await page.reload(); await page.waitForSelector('#hr-stage'); await page.waitForTimeout(500);
+  assert.equal(await page.locator('.hr-bf').count(), before, 'gone after a reload too');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -51,9 +51,10 @@ test('/me/settings: the sections in order with their nav; a kid has no plan sect
   // Same forms and APIs as before.
   assert.match(k.text, /id="lang-select" name="lang"/); assert.match(k.text, /<form action="\/me\/settings#appearance" method="get" id="themeform">/);
   assert.match(k.text, /data-api="\/api\/me\/password"/); assert.match(k.text, /data-api="\/api\/auth\/logout"/);
-  // Billing off (unit default): a teacher has the same four, no plan section.
+  // Billing off (unit default): a teacher has the same four, no plan section, and their Slides brand after Appearance
+  // (views/brand-settings.js; docs/decisions.md "Deck themes and brands (4 Dec 2026)").
   const t = await get('/me/settings', teacher);
-  assert.deepEqual(hrefs(t.text), ['language-sec', 'appearance-sec', 'password-sec', 'signout-sec']);
+  assert.deepEqual(hrefs(t.text), ['language-sec', 'appearance-sec', 'brand-sec', 'password-sec', 'signout-sec']);
   // A guest: no password section.
   const g = await auth.createGuest();
   assert.deepEqual(hrefs((await get('/me/settings', g)).text), ['language-sec', 'appearance-sec', 'signout-sec']);

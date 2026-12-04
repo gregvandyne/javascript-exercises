@@ -754,7 +754,7 @@ export function afterSection(t, c, step, s, next) {
 }
 
 /** A course step: the slides, the quick check and the game module. */
-export function stepPage({ course: c, s, total, next, seed, result, signedIn, slides: deckSlides }) {
+export function stepPage({ course: c, s, total, next, seed, result, signedIn, slides: deckSlides, deck = false }) {
   const { t } = current();
   const { step } = s;
   const qs = C.questions(step, seed);
@@ -765,6 +765,8 @@ export function stepPage({ course: c, s, total, next, seed, result, signedIn, sl
     <header class="cl-head">
       <p class="cl-kicker">${t(`${c.key}.title`)} · ${t('courses.lesson.of', { n: step.index + 1, total })} · <span${en}>${step.topic}</span></p>
       <h1${en}>${step.title}</h1>
+      ${deck ? html`<p class="cl-deck-dl"><button class="btn btn-sm" type="button" id="deck-pptx" data-api="/api/courses/${c.slug}/${step.key}/deck" aria-describedby="deck-pptx-hint">${ico('⬇️', { size: 18 })} ${t('courses.lesson.downloadPptx')}</button>
+        <span class="small muted" id="deck-pptx-hint">${t('courses.lesson.downloadPptxHint')}</span></p>` : ''}
     </header>
     <div class="deck" id="deck" lang="en" dir="ltr" role="region" aria-roledescription="carousel" aria-label="${step.title}">
       ${slides.map((sl, i) => slide(t, sl, i, n, step))}

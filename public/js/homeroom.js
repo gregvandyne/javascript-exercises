@@ -70,6 +70,7 @@ import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
+import { teacherArea } from '/js/hub-area.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
 import { hubFiles, fileWindow } from '/js/homeroom-files.js';
@@ -152,6 +153,11 @@ function sizeWorld() {
   return w;
 }
 const tdesk = () => tdeskOf(H.frame);
+/** The Teacher Area (public/js/hub-area.js; docs/decisions.md "Hub: the Teacher Area (4 Dec 2026)"): with Hub windows
+ *  on, a panel over the board holds the cards, My desk's items are its Ready cards, and the desk is not drawn (its place
+ *  stays, so no seat moves). */
+const AREA_ON = !!D.hubWindows;
+let TA = null;
 function areaInner() { return `<div class="rm-in hr-areain">${ed.html()}</div>`; }
 /** The board's handouts view as the server sent it (services/homeroom-handouts.js boardView), every part kept. */
 const hoOf = r => ({ handouts: r.handouts || [], desks: r.desks || {}, tools: r.tools || [], room: r.room || null, att: r.att || {}, present: r.present || {}, asks: r.asks || [] });
@@ -229,6 +235,8 @@ function teamHtml(tm) {
 // ---------------------------------------------------------------- the teacher's own desk (staged items)
 const STAGED_SHOWN = 3;
 const stagedById = id => H.staged.find(x => x.id === id) || null;
+/** A My desk item that is a Figures page (a worksheet, or Figures itself): it opens in a Hub window (routes/figures.js ?in=hr). */
+const opensFigures = x => !!x && !!x.href && (x.kind === 'sheet' || x.ref === 'figures') && /^\/figures(\/|$)/.test(x.href);
 /** My desk: a card per staged game, lesson or tool (tap: Play / Preview, Hand out, Take off my desk; drag: hand out). */
 function tdeskInner() {
   const list = H.staged, many = list.length > STAGED_SHOWN + 1, shown = many ? list.slice(0, STAGED_SHOWN) : list;
@@ -238,7 +246,7 @@ function tdeskInner() {
     ${list.length ? `<div class="hr-scards">${shown.map(card).join('')}${many ? btn('hr-scard hr-smore', 'data-hrstagedall', esc(th('ho.more', { count: list.length - STAGED_SHOWN }))) : ''}</div>`
       : `<span class="hr-tdeskempty">${esc(th('my.empty'))}</span>`}`;
 }
-function renderTdesk() { const el = $('hr-tdesk'); if (el) el.innerHTML = tdeskInner(); renderGivebar(); }
+function renderTdesk() { const el = $('hr-tdesk'); if (el) el.innerHTML = tdeskInner(); renderGivebar(); if (TA) TA.render(); }
 async function stagedApi(bodyIn) {
   try {
     const r = await api(api2('staged'), { method: 'POST', body: bodyIn });
@@ -286,6 +294,7 @@ function renderDesks() {
   }
   for (const tm of H.teams) { const el = worldEl.querySelector(`.hr-team[data-team="${CSS.escape(tm.id)}"]`); if (el) el.innerHTML = teamInner(tm); }
   if (AS) AS.render();   // the Assigned drawer and its count follow the board's handouts
+  if (TA) TA.render();   // and the Teacher Area's cards
   if (CR) CR.sync();   // the class's tool room on the board follows them too (homeroom-classroom.js)
   LV.paint();
   if (LGH) LGH.paint();
@@ -298,8 +307,8 @@ function renderWorld() {
   // (homeroom-seats.js frameOf): they may sit anywhere on the board, inside it or around the desks. The teacher pulls
   // its edges and corners to resize it (frameHandles).
   worldEl.innerHTML = `<section class="rm-area teach${AIDE ? '' : ' editable'} hr-area${H.mode !== 'move' && MODES.includes(H.mode) ? ' drawing' : ''}" data-key="t" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px" aria-label="${esc(tm('teacherArea'))}">
-      <header class="rm-label">✦ ${esc(tm('teacherArea'))} · ${esc(tm('teacherAreaNote'))}</header><div class="hr-areabody" style="left:${AREA.x - f.x}px;top:${AREA.y - f.y}px;width:${AREA.w}px;height:${AREA.h}px">${areaInner()}</div>${frameHandles()}</section>
-    <div class="hr-tdesk" id="hr-tdesk"${AIDE ? ' hidden' : ''} role="group" aria-label="${esc(th('my.label'))}" style="left:${td.x}px;top:${td.y}px;width:${td.w}px;height:${td.h}px">${tdeskInner()}</div>
+      <header class="rm-label">✦ ${AREA_ON ? esc(th('area.frontBoard')) : `${esc(tm('teacherArea'))} · ${esc(tm('teacherAreaNote'))}`}</header><div class="hr-areabody" style="left:${AREA.x - f.x}px;top:${AREA.y - f.y}px;width:${AREA.w}px;height:${AREA.h}px">${areaInner()}</div>${frameHandles()}</section>
+    <div class="hr-tdesk" id="hr-tdesk"${AIDE || AREA_ON ? ' hidden' : ''} role="group" aria-label="${esc(th('my.label'))}" style="left:${td.x}px;top:${td.y}px;width:${td.w}px;height:${td.h}px">${tdeskInner()}</div>
     ${soloStudents().map(deskHtml).join('')}${H.teams.map(teamHtml).join('')}
     ${H.students.length ? '' : AIDE ? `<p class="hr-nostudents" style="left:${f.x}px;top:${td.y + td.h + 46}px;width:${f.w}px">${esc(th('noStudents'))}</p>` : `<p class="hr-nostudents" style="left:${f.x}px;top:${td.y + td.h + 46}px;width:${f.w}px">${esc(th('noStudents'))} <a href="/class/${esc(D.classId)}?tab=students">${esc(th('addStudents'))}</a></p>`}
     <svg class="hr-ink" id="hr-ink" aria-hidden="true" focusable="false"></svg><svg class="hr-ink hr-smarks" id="hr-smarks" aria-hidden="true" focusable="false"></svg>`;
@@ -591,6 +600,7 @@ function moveDeskEl(sid) {
 // More and End class; before class, Start class, the sign-in code, Projector and More. An aide's dock has Hands, Look
 // and Projector (the server refuses them the rest anyway).
 function renderLive() {
+  if (TA) TA.render();   // (who is working now, who needs help)
   const dot = $('hr-live');
   $('homeroom')?.classList.toggle('hr-islive', !!H.live);
   barActs()?.classList.toggle('hr-islive', !!H.live);
@@ -854,7 +864,7 @@ function renderGivebar() {
   // The groups and Whole class again in the bar, so they are one tap away wherever the panel is scrolled (a phone).
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
   const chips = [...(H.pick && mineOnly(H.pick) ? [] : [btn('hr-gchip whole', 'data-hrto="all"', esc(th('ho.wholeClass'))), ...H.groups.filter(g => count(g)).map(g => btn('hr-gchip', `data-hrto="group:${esc(g.id)}" style="--gc:${esc(g.color)}"`, `<span class="rm-dot" style="--c:${esc(g.color)}"></span>${esc(groupName(g))}`))]),
-    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:') || H.pick.id.startsWith('B:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
+    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:') || H.pick.id.startsWith('B:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th(AREA_ON ? 'area.title' : 'my.title'))}`)])].join('');
   // (a saved board B:<id> and a worksheet W:<id> from My library or the chat's Open in Hub get a tool's bar too)
   const toolPick = !!(H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:') || ((H.pick.id === 'T:figures' || H.pick.id.startsWith('W:')) && D.figures)) && !onMine && !H.pick.multi);
   // a tool picked: its own bar offers Start with my class, so the drawer's Whole class chip and its hint step aside
@@ -864,7 +874,7 @@ function renderGivebar() {
   el.classList.toggle('hr-giveroom', toolPick && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:')));
   if (toolPick) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
   el.classList.remove('hr-givetool');
-  el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
+  el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? (AREA_ON ? 'area.tapMine' : 'my.tapMine') : onMine ? 'ho.tapWhere' : AREA_ON ? 'area.tapWhere' : 'my.tapWhere'))}</span></span>
     <span class="hr-giveto">${chips}</span>${btn('btn btn-sm hr-chunk', 'data-hr="unpick"', esc(th('ho.cancel')))}` : '';
 }
 // A teaching tool's choices in the yellow bar (docs/decisions.md "Hub: Start with my class"), two rows: the tool, one
@@ -1499,7 +1509,6 @@ function frameDone(f0) {
     for (const tm of H.teams) teamsApi({ action: 'move', id: tm.id, x: tm.x, y: tm.y });
   }
   renderWorld(); queueSave();
-  toast(th('frame.saved'));
 }
 function togglePick(sid) {
   const list = H.teamPick; if (!list) return;
@@ -1640,8 +1649,19 @@ const PL = gamePlayer({
     // a game's door (Atlas Quest's Live games card: Play, Host live, Build a lesson), opened to try, never assigned
     // (try: in a window, a preview that never saves, with As a student)
     if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote'), try: true } : null; }
-    // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so)
-    const x = stagedById(id); return x && x.href && (!x.tool || x.manip) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote'), try: true }) } : null;
+    // a Teacher Area card of a game handed out: its preview (homeroom-handouts.js previewOf), never the students' link
+    // (or anything else handed out but a book: the lesson as the class's teachers see it, view; a Manipulatives tool: its
+    // page to try, nothing saved; docs/decisions.md "Hub: lessons, worksheets and Manipulatives in windows (4 Dec 2026)")
+    if (/^area:[A-Za-z0-9_-]{1,80}$/.test(id)) {
+      const k = id.slice(5), h = (H.ho.handouts || []).find(x => x.id === k);
+      if (h && h.play) return { href: h.play, title: h.title, icon: h.icon || '🎮', badge: th('my.previewNote'), try: true };
+      if (h && h.view) return { href: h.view, title: h.title, icon: h.icon || '📘', badge: th('area.viewBadge') };
+      const tl = (H.ho.tools || []).find(x => x.id === k);
+      return tl && tl.tool ? { href: `/manipulatives#${encodeURIComponent(tl.tool)}`, title: tl.title, icon: tl.icon || '🧮', badge: th('area.tryBadge') } : null;
+    }
+    // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so; with the windows, a worksheet
+    // or Figures opens in one too)
+    const x = stagedById(id); return x && x.href && (!x.tool || x.manip || (AREA_ON && opensFigures(x))) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote'), try: true }) } : null;
   },
   away: () => H.away,
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
@@ -1682,6 +1702,25 @@ let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI =
 // Hub windows (public/js/hub-windows.js; docs/decisions.md "Hub: windows (3 Dec 2026)"): only while HUB_WINDOWS is on
 // for this teacher (D.hubWindows); off, it is never loaded and nothing below changes.
 let WIN = null;
+/** The Teacher Area: mounted once the rail is (it takes over the rail's Assigned). */
+function mountArea() {
+  const stage = $('hr-stage');
+  TA = teacherArea({ H, ro: AIDE, stage, groupName,
+    needs: () => LV.needs(), live: () => LV.desks(),
+    canOpen: c => (c.kind === 'ready' ? (x => !!(x && x.href && (!x.tool || x.manip || opensFigures(x))))(stagedById(c.id)) : !!(c.play || c.view || c.manip)),
+    open: c => PL.open(c.kind === 'ready' ? c.id : `area:${c.id}`),
+    handOut: c => { const x = stagedById(c.id); if (!x) return; if (H.seatsOpen) openSeats(false); setPick(pickOfStaged(x)); },
+    takeOff: c => stagedApi({ action: 'remove', id: c.id }),
+    takeBack: b => (AS ? AS.takeBack(b) : Promise.resolve()), removeClass: b => (AS ? AS.removeClass(b) : Promise.resolve()),
+    activities: () => { if (HUB) HUB.set('lessons', { focus: true }); },
+    onSize: h => stage.style.setProperty('--ha-h', `${h}px`) });
+  // the rail's Assigned: the area's whole list instead of the drawer (and a drawer left open from before is shut)
+  $('hr-rail')?.addEventListener('click', e => {
+    if (!e.target.closest('[data-hrrail="assigned"]')) return;
+    e.stopPropagation(); if (HUB.cur()) HUB.set('', { save: false }); TA.all();
+  }, true);
+  if (HUB.cur() === 'assigned') HUB.set('', { save: false });
+}
 /** The windows once loaded (a promise of them, or of null), only while HUB_WINDOWS is on: games, quiet games and live
  *  games open in them too (homeroom-player.js, homeroom-livegame.js; docs/decisions.md "Hub: games, quiet games and live
  *  in windows (3 Dec 2026)"). */
@@ -1739,22 +1778,26 @@ function start() {
     // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
     // paged there; Open big is the file viewer (homeroom-files.js)
     if (D.hubWindows) winReady = import('/js/hub-windows.js').then(m => (WIN = m.hubWindows({ stage: $('hr-stage'), dock: () => $('hr-dock'), onDock: () => renderDock() }))).catch(() => null);   // (failed: Open big stays the viewer, games the layer)
-    BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
+    BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, windows: !!D.hubWindows, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
       focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
       // (HUB_WINDOWS: in a Hub window instead, public/js/homeroom-files.js fileWindow)
       openBig: (f, page) => (WIN ? fileWindow(WIN, { classId: D.classId, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) }, f, page) : HFI && HFI.open(f, page)) });
-    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
+    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, slides: !!D.slides, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
       place: (f, at) => BF.place(f, at), onRemoved: fid => BF.dropFile(fid) });
   }
+  // the Teacher Area (public/js/hub-area.js): the cards over the board; the rail's Assigned opens its whole list
+  if (AREA_ON && HUB) mountArea();
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
+  // (with the Teacher Area: only its count and its Take back, the list is the area's)
   if (!AIDE && HUB) {
     AS = assignedDrawer({ D, H, api2: path => api2(path), groupName, onBoard: r => { H.ho = hoOf(r); renderDesks(); },
-      body: () => HUB.body('assigned'), open: () => HUB.set('assigned', { focus: true }), badge: (n, label) => HUB.badge('assigned', n, label) });
+      body: () => HUB.body('assigned'), open: () => (TA ? TA.all(true) : HUB.set('assigned', { focus: true })), badge: (n, label) => HUB.badge('assigned', n, label) });
     AS.render();
     // a link to it (the chat's "See what's assigned": ?drawer=assigned): open it, and the address forgets it
     const sp = new URLSearchParams(location.search);
-    if (sp.get('drawer') === 'assigned') {
-      sp.delete('drawer'); HUB.set('assigned', { save: false });
+    if (sp.get('drawer') === 'assigned' || (TA && sp.get('area') === 'all')) {
+      sp.delete('drawer'); sp.delete('area');
+      if (TA) TA.all(true); else HUB.set('assigned', { save: false });
       try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
     }
     // Oomba handed something out or took it back here (public/js/companion.js 'oomba:handouts'): the board and the list
@@ -1763,7 +1806,8 @@ function start() {
       const d = e.detail || {}; if (d.classId && d.classId !== D.classId) return;
       try { H.ho = hoOf(await api(api2('handouts'), { background: true })); renderDesks(); } catch { /* the poll brings it */ }
       if (d.action === 'handOut' && d.to) handed(d.to, {});
-      if (d.action === 'takeBack' && HUB.cur() !== 'assigned' && !HUB.overlay()) HUB.set('assigned', { save: false });
+      if (d.action === 'takeBack' && TA) TA.all(true);
+      else if (d.action === 'takeBack' && HUB.cur() !== 'assigned' && !HUB.overlay()) HUB.set('assigned', { save: false });
     });
   }
   renderLive();

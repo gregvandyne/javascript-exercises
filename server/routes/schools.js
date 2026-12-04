@@ -42,6 +42,8 @@ import * as DASH from '../services/dash.js';
 import { REASON_ICON } from '../../public/js/dash-class5.js';
 import { emailInvitesPanel } from './staff-invites.js';
 import { companionSettings } from '../views/companion-settings.js';
+import { schoolBrandPanel } from '../views/brand-settings.js';
+import { schoolBrandOf } from '../services/brands.js';
 import { openCount as openEmailInvites } from '../services/staff-email-invites.js';
 import { classBanner as manipBanner } from './manipulatives.js';
 import { deskLink, aidePanel } from './homeroom.js';
@@ -316,7 +318,7 @@ router.post('/api/admin/schools/setup', requireAdmin, rateLimit('school-setup', 
     if (!made.ok) return made.code === 'usernameTaken' || made.code === 'badUsername' ? fieldErr(res, 'newUsername', 'That username is taken. Try another one.') : err(req, res, made.code);
     user = made.user;
     // Kept for a day in case the email can't go: the platform admin can print it and send it themselves.
-    cardKey = keepCards(req.user, [card(made, 'admin')], { schoolId: school.id });
+    cardKey = keepCards(req.user, [await card(made, 'admin')], { schoolId: school.id });
   } else if (account === 'existing') {
     const m = await S.membership(school.id, user.id);
     if (!m || m.role !== 'admin') { const added = await S.addMember(req.user, school.id, user.id, 'admin', { rosterName }); if (!added.ok) return err(req, res, added.code); }
@@ -384,7 +386,7 @@ router.get('/school/:slug', requireUser, async (req, res) => {
   const active = member ? ((await S.membership(s.id, req.user.id)).role === 'admin' ? 'school' : 'classes') : (await S.isSchoolStaff(req.user)) ? 'me' : 'schools';
   // The school's own admins are on their first tab (School): no back arrow to Classroom, which is one tab away.
   const back = active === 'school' ? null : member ? '/teach' : '/admin/schools';
-  await page(req, res, { title: s.name, active, body, head: CSS, scripts: tab === 'billing' ? ['/js/schools.js', '/js/family.js'] : ['/js/schools.js'],
+  await page(req, res, { title: s.name, active, body, head: CSS, scripts: tab === 'billing' ? ['/js/schools.js', '/js/family.js'] : tab === 'settings' ? ['/js/schools.js', '/js/brand.js'] : ['/js/schools.js'],
     back, backLabel: member ? t('school.teach.title') : t('nav.schools') });
 });
 
@@ -558,7 +560,7 @@ async function schoolPeople(req, s) {
   ${students.length > 8 ? nameFilter(t, 'student-list', { toggle: unplaced ? [`${t('school.people.noClass')} (${unplaced})`, 'noclass'] : null }) : ''}
   ${table(students, t('school.people.grade'), t('school.people.noStudents'), 'student-list')}`;
 }
-function schoolSettings(req, s) {
+async function schoolSettings(req, s) {
   const t = req.t; const st = S.settingsOf(s); const tz = S.zoneOf(s);
   const yn = (name, val) => html`<select class="input" id="set-${name}" name="${name}"><option value="1" ${selected(val)}>${t('school.settings.yes')}</option><option value="0" ${selected(!val)}>${t('school.settings.no')}</option></select>`;
   // One form (one Save) in three groups: the school itself, classes and joining, and the game-site rules.
@@ -583,7 +585,8 @@ function schoolSettings(req, s) {
   </form>
   ${st.chatNotice && st.chat === 'off' ? html`<form id="chat-notice-seen" data-api="/api/schools/${s.id}/settings" data-reload hidden><input type="hidden" name="chatNotice" value="seen"></form>` : ''}</section>
   ${schoolGoogleSettings(req, s)}
-  ${companionSettings(req, s)}`;
+  ${companionSettings(req, s)}
+  ${(await S.canManageSchool(req.user, s.id)) ? schoolBrandPanel(req, s, schoolBrandOf(s)) : ''}`;
 }
 
 // ---- school page APIs
@@ -624,7 +627,7 @@ router.post('/api/schools/:id/staff', requireUser, rateLimit('school-add', 120, 
   }
   const r = await S.createSchoolAccount(req.user, s.id, { rosterName, role });
   if (!r.ok) return err(req, res, r.code);
-  res.json({ ok: true, redirect: `/cards/${keepCards(req.user, [card(r, role)], { schoolId: s.id })}` });
+  res.json({ ok: true, redirect: `/cards/${keepCards(req.user, [await card(r, role)], { schoolId: s.id })}` });
 });
 router.post('/api/schools/:id/invites/:uid/cancel', requireUser, async (req, res) => {
   const s = await schoolApi(req, res); if (!s) return;
@@ -845,7 +848,7 @@ router.post('/api/teach/keep-scores', requireUser, rateLimit('class-new', 60, 36
   const r = await S.createClass(u, s.id, { name, grade });
   if (!r.ok) return err(req, res, r.code);
   const made = [];
-  for (const n of names) { const a = await S.createSchoolAccount(u, s.id, { rosterName: n, grade }); if (a.ok) { await S.addToClass(u, r.class.id, a.user.id, 'student'); made.push(card(a)); } }
+  for (const n of names) { const a = await S.createSchoolAccount(u, s.id, { rosterName: n, grade }); if (a.ok) { await S.addToClass(u, r.class.id, a.user.id, 'student'); made.push(await card(a)); } }
   // No account could be made: no empty class is left behind and no empty page of cards is shown.
   if (!made.length) { await S.deleteClass(u, r.class.id); return fieldErr(res, 'names', t('school.errors.names')); }
   res.json({ ok: true, redirect: `/cards/${keepCards(u, made, { schoolId: s.id, classId: r.class.id })}` });
@@ -1034,6 +1037,10 @@ async function teacherClass(req, res, c) {
       <span class="err form-err" role="alert"></span>
       <div><button class="btn btn-primary" type="submit">${ico('➕', { size: 18 })} ${t('school.class.addToClass')}</button></div>
     </form></details>` : '';
+  // The Google ways in, one card under New school accounts (the way most classes start): invites by school Google
+  // account, and Google Classroom's import at its foot. The import alone (Google sign-in off) is a card of its own.
+  const gcHint = await gcRosterHint(req, c);
+  const googlePanel = (await classInvitesPanel(req, c, s, gcHint)) || (gcHint ? html`<section class="panel" id="gc-import">${gcHint}</section>` : '');
   // Login cards this teacher made for this class in the last day, still here to print (only for them).
   const myCards = [...CARDS.entries()].filter(([, v]) => v.by === req.user.id && v.classId === c.id && v.exp > Date.now()).sort((a, z) => z[1].exp - a[1].exp);
   const studentsTab = html`
@@ -1048,8 +1055,6 @@ async function teacherClass(req, res, c) {
       ${students.map(p => studentRow(req, c, s, p, others, ginfo))}
     </tbody></table></div></section>`
     : emptyState({ emoji: '👩‍🎓', title: t('school.class.noStudents'), text: `${pickFirst ? t('school.class.noStudentsPick', { school: s.name }) : t('school.class.noStudentsText')}${st.allowOwnAccounts ? ` ${t('school.class.noStudentsCode')}` : ''}` })}
-  ${await classInvitesPanel(req, c, s)}
-  ${await gcRosterHint(req, c)}
   ${pickFirst ? pickPanel : ''}
   <section class="panel" id="add-students"><h2>${ico('🪪', { size: 28 })} ${t('school.class.newAccounts')}</h2>
     <form class="formgrid" data-api="/api/classes/${c.id}/students" novalidate>
@@ -1057,6 +1062,7 @@ async function teacherClass(req, res, c) {
       <div class="field"><label for="as-g">${optional(t, t('school.people.grade'))}</label><input class="input" id="as-g" name="grade" maxlength="12" value="${c.grade}"></div>
       <div class="formacts"><button class="btn btn-primary" type="submit">${ico('🪪', { size: 18 })} ${t('school.class.createCards')}</button></div>
     </form></section>
+  ${googlePanel}
   ${schoolStudents.length && !pickFirst ? pickPanel : ''}
   <section class="panel joincode" id="class-code"><div><h2>${ico('🔑', { size: 28 })} ${t('school.class.joinCode')}</h2><p class="small muted">${st.allowOwnAccounts ? t('school.class.joinCodeTextOn', { school: s.name }) : t('school.class.joinCodeTextOff', { school: s.name })}</p></div>
     <div class="jc-code" dir="ltr">${c.join_code}</div>
@@ -1243,7 +1249,7 @@ router.post('/api/classes/:id/students', requireUser, rateLimit('school-add', 12
   const same = await sameNames(s.id, names);
   if (same.length) return fieldErr(res, 'names', sameNamesError(req, s, same));
   const made = [];
-  for (const n of names) { const r = await S.createSchoolAccount(req.user, s.id, { rosterName: n, grade: b(req).grade }); if (r.ok) { await S.addToClass(req.user, c.id, r.user.id, 'student'); made.push(card(r)); } }
+  for (const n of names) { const r = await S.createSchoolAccount(req.user, s.id, { rosterName: n, grade: b(req).grade }); if (r.ok) { await S.addToClass(req.user, c.id, r.user.id, 'student'); made.push(await card(r)); } }
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, made, { schoolId: s.id, classId: c.id })}` });
 });
 // New login cards for every school-account student in the class (old passwords stop working; they are signed out).

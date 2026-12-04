@@ -154,7 +154,7 @@ router.get('/teach/assign', requireUser, async (req, res) => {
   // Arithmetic Lab with nothing made yet: straight into the game to make one (it opens at Your activities with New
   // activity open; Save and assign then comes back here with the activity), not a page that says to go and make it.
   // Time Master the same way: straight into its set maker.
-  if (sa && !sa.what && (g0.slug === 'arithmetic-lab' || g0.slug === 'time-master') && g0.source === 'seed') return res.redirect(302, `/play/${g0.slug}?mode=assign`);
+  if (sa && !sa.what && (g0.slug === 'arithmetic-lab' || g0.slug === 'time-master' || g0.slug === 'fraction-lab') && g0.source === 'seed') return res.redirect(302, `/play/${g0.slug}?mode=assign`);
   // Mistake Hunt (services/proof-steps.js): the teacher's own passage set is either handed in for a grade or played as practice
   // in the game (the game step below); the teacher picks one, nothing is picked for them.
   const proofSet = g0.slug === PS.SLUG && sa && sa.what ? await PS.ownSet(u, parseParams(sa.opts).chapter) : null;

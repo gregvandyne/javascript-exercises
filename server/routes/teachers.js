@@ -59,6 +59,7 @@ import { loopLinks } from '../services/teach-loop.js';
 import { seeIt, readyVideos, videoLink, videoReady, videoDialog } from '../views/see-it.js';
 import { freeToolAccess, plansOn } from '../services/teacher-tools.js';
 import { enabled as classroomOn } from '../services/gclassroom.js';
+import { botReason, formToken } from '../services/signup-guard.js';
 
 import { filterAsync } from '../db/each.js';
 
@@ -188,7 +189,7 @@ async function setupBlock(req, { sent = false, failed = false } = {}) {
         <div class="field">${lab('sr-country', 'teachers.setup.country')}
           <input class="input" id="sr-country" name="country" required minlength="2" maxlength="${SR.LIMITS.country}" autocomplete="country-name">${errs('sr-country')}</div>
       </div>
-      <div class="sr-hp" aria-hidden="true"><label for="sr-website">Website</label><input id="sr-website" name="website" tabindex="-1" autocomplete="off"></div>
+      <input type="hidden" name="sg" value="${formToken()}"><div class="sr-hp" aria-hidden="true"><label for="sr-website">Website</label><input id="sr-website" name="website" tabindex="-1" autocomplete="off"></div>
       ${failed ? el(t, 'p', 'teachers.setup.errors.again', {}, ' class="err"') : ''}
       <p class="err form-err" aria-live="polite"></p>
       <button class="btn btn-primary btn-big" type="submit">${t(staffForm ? 'teachers.setup.submitStaff' : 'teachers.setup.submit')}</button>
@@ -248,6 +249,9 @@ router.post('/api/teachers/school-request', express.urlencoded({ extended: false
 async function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   const t = req.t;
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return fail(429, t('auth.api.tooManySignups'));
+  // The form's token (services/signup-guard.js; its honeypot is checked above for every request).
+  const why = config.signupGuard && botReason(body);
+  if (why) { log('info', 'signup.refused', { why, form: 'school' }); return fail(400, t('auth.api.reloadSignup')); }
   const v = SR.validate(body);
   const errors = {};
   if (!v.ok) for (const f of v.fields) errors[f] = t(`teachers.setup.errors.${f}`);

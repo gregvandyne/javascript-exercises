@@ -15,6 +15,8 @@ const AREA = { x: 8, y: 8, w: 1000, h: 600 };
 test('workArea: the stage less a gap, above the dock, beside the open chat (never under it)', () => {
   assert.deepEqual(L.workArea({ width: 1200, height: 800 }), { x: 8, y: 8, w: 1184, h: 784 });
   assert.deepEqual(L.workArea({ width: 1200, height: 800 }, { dockTop: 720 }), { x: 8, y: 8, w: 1184, h: 704 }, 'stops 8px above the dock');
+  assert.deepEqual(L.workArea({ width: 1200, height: 800 }, { dockTop: 720, areaBottom: 150 }), { x: 8, y: 158, w: 1184, h: 554 }, 'starts 8px under the Teacher Area');
+  assert.deepEqual(L.workArea({ width: 1200, height: 800 }, { areaBottom: 0 }), { x: 8, y: 8, w: 1184, h: 784 });
   // the chat floats at the end side (LTR: the right)
   const a = L.workArea({ width: 1200, height: 800 }, { chat: { left: 780, right: 1184 } });
   assert.equal(a.x + a.w, 772, 'stops 8px before the chat');

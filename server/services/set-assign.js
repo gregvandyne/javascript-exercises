@@ -15,7 +15,7 @@ export const needsSet = g => setGameOf(g) && !gameSets.OPEN_SET_GAMES.has(g.slug
 export const setOptions = setId => `chapter=${setId}&lock=1`;
 /** Where a teacher makes a set for this game: Arithmetic Lab opens at New activity, Time Master at its set maker; any
  *  other, the game itself. */
-export const OPENS_AT_EDITOR = new Set(['arithmetic-lab', 'time-master']);
+export const OPENS_AT_EDITOR = new Set(['arithmetic-lab', 'time-master', 'fraction-lab']);
 export const editorHref = g => (OPENS_AT_EDITOR.has(g.slug) ? `/play/${g.slug}?mode=assign` : `/play/${g.slug}`);
 
 /** The lesson options a set game's Assign carries (opts), and the lesson's name after them.

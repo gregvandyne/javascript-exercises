@@ -128,7 +128,9 @@ router.get('/courses/:slug/:step', async (req, res) => {
   const result = r === null ? null : { score: r, passed: r >= C.PASS, results: lastWrong(req, step) };
   await page(req, res, { title: `${step.title} · ${req.t(`${c.key}.title`)}`, active: 'learn', mid: true,
     head: c.slug === NQ.COURSE_SLUG ? NQ_CSS : '',
-    body: stepPage({ course: c, s, total: all.length, next: all[step.index + 1] || null, seed: seedOf(u), result, signedIn: !!u, slides: await C.slidesFor(u, c, step) }), scripts: ['/js/course.js'] });
+    // Teachers get Download as PowerPoint (routes/decks.js; written in the browser by public/js/deck-download.js).
+    body: stepPage({ course: c, s, total: all.length, next: all[step.index + 1] || null, seed: seedOf(u), result, signedIn: !!u, slides: await C.slidesFor(u, c, step), deck: await preview(u) }),
+    scripts: (await preview(u)) ? ['/js/course.js', '/js/deck-download.js'] : ['/js/course.js'] });
 });
 /** The wrong answers of a check sent without the script come back in the query (?w=<id>,<id>), as ids only. */
 const lastWrong = (req, step) => String(req.query.w || '').split(',').filter(id => step.check.includes(id)).map(id => ({ id, ...C.answerOne(step, id, null) }));

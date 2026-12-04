@@ -204,6 +204,20 @@ if (FIRST) for (const box of $$('[data-as-who]')) {
   sel.addEventListener('change', sync); sync();
 }
 
+// ---- "Pick a name for me" on the kids' sign-up forms (routes/name-ideas.js): each tap fills the name box with a free,
+// made-up name ("BraveOtter42"); the button stays hidden without this script.
+if (FIRST) for (const b of $$('[data-name-idea]')) b.hidden = false;
+let nameIdeas = [];
+on(document, 'click', async e => {
+  const b = e.target.closest('[data-name-idea]'); if (!b) return;
+  const box = document.getElementById(b.dataset.nameIdea); if (!box) return;
+  try {
+    if (!nameIdeas.length) nameIdeas = ((await api('/api/names/ideas')) || {}).names || [];
+    const name = nameIdeas.shift(); if (!name) throw new Error('none');
+    box.value = name; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus();
+  } catch { toast(t('js.app.nameIdeaFailed'), { bad: true }); }
+});
+
 // ---- Forms with data-api: submit as JSON, show inline errors, then redirect/reload ----
 on(document, 'submit', async e => {
   const f = e.target.closest('form[data-api]'); if (!f) return;
@@ -264,11 +278,12 @@ on(window, 'pageshow', e => { if (e.persisted) $$('[data-busy]').forEach(b => { 
 
 // ---- 🌐 language menu and the account menu behind the avatar (Me, My school, Settings: Theme, Plans): a <details> of
 // plain links (works without JS); here we add Escape, outside-click and arrow keys ----
-if (FIRST) for (const d of $$('[data-langpick],[data-acctpick]')) {
+if (FIRST) for (const d of $$('[data-langpick],[data-acctpick],[data-classpick]')) {
   const links = () => $$('li > a', d);
   const close = (focus = true) => { if (!d.open) return; d.open = false; if (focus) $('summary', d).focus(); };
-  // The language menu opens on the current language, the account menu on its first item.
-  const first = () => (d.matches('[data-langpick]') && links().find(a => a.getAttribute('aria-current') === 'true')) || links()[0];
+  // The language menu opens on the current language, the class switcher (routes/homeroom-views.js) on the current class,
+  // the account menu on its first item.
+  const first = () => (d.matches('[data-langpick],[data-classpick]') && links().find(a => a.getAttribute('aria-current') === 'true')) || links()[0];
   d.addEventListener('toggle', () => { if (d.open) { const a = first(); if (a) a.focus(); } });
   d.addEventListener('keydown', e => {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }

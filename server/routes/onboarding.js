@@ -37,6 +37,7 @@ import { wantedNext, homeFor } from './auth.js';
 import { nextFor, chosenPlan, planName } from './family.js';
 import * as TP from '../services/teacher-plan.js';
 import { trialLineHtml } from '../views/trial-lines.js';
+import { signupAllowed, guardFields } from '../services/signup-guard.js';
 
 import { someAsync } from '../db/each.js';
 
@@ -125,9 +126,10 @@ router.get('/signup/kid', async (req, res) => {
   if (u && !u.is_guest) return res.redirect(nextFor(u, next) || (await homeFor(u)));
   const upgrading = !!(u && u.is_guest);
   const body = html`${upgrading ? html`<p class="notice good">${tHtml(t, 'auth.page.upgradeNotice')}</p>` : ''}
-    <form data-api="/api/auth/signup" data-next="${kidAfter(next)}" novalidate>
+    <form data-api="/api/auth/signup" data-next="${kidAfter(next)}" novalidate>${guardFields()}
       <div class="field"><label for="username">${t('auth.page.nameLabelSignup')}</label>
         <input class="input" id="username" name="username" dir="ltr" autocomplete="username" required minlength="3" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="${t('auth.page.namePlaceholder')}" aria-describedby="username-hint">
+        <button class="btn btn-sm name-idea" type="button" data-name-idea="username" hidden>🎲 ${t('auth.page.pickName')}</button>
         <span class="hint" id="username-hint">${t('auth.page.nameHint')}</span>${errSpan('username')}</div>
       <div class="field"><label for="password">${t('auth.page.passwordLabel')}</label>
         <span class="pw-row"><input class="input" id="password" name="password" type="password" dir="ltr" autocomplete="new-password" required minlength="6" aria-describedby="password-hint">
@@ -184,7 +186,7 @@ router.get('/signup/parent', async (req, res) => {
   const signedInKid = u && !u.is_guest;
   const picked = chosen ? html`<p class="notice" role="status"><span aria-hidden="true">🧾</span> ${t('family.signup.chosen', { plan: planName(t, chosen.plan) })}</p>` : '';
   const body = signedInKid ? signOutFirst(req) : html`${picked}${googleNotice(req)}
-    <form data-api="/api/grown-ups/signup" novalidate>${chosen ? html`<input type="hidden" name="plan" value="${chosen.plan}"><input type="hidden" name="interval" value="${chosen.interval}">` : ''}${wanted ? html`<input type="hidden" name="next" value="${wanted}">` : ''}
+    <form data-api="/api/grown-ups/signup" novalidate>${guardFields()}${chosen ? html`<input type="hidden" name="plan" value="${chosen.plan}"><input type="hidden" name="interval" value="${chosen.interval}">` : ''}${wanted ? html`<input type="hidden" name="next" value="${wanted}">` : ''}
       ${adultBox(t, 'family.signup.adult')}
       ${googleWay(req)}
       ${adultFields(req, auth.STAFF_PASSWORD_MIN, 'family.signup.signInNameHint')}
@@ -209,7 +211,7 @@ router.get('/signup/teacher', async (req, res) => {
   }
   const signedIn = u && !u.is_guest;
   const body = signedIn ? signOutFirst(req) : html`${googleNotice(req)}
-    <form data-api="/api/onboarding/teacher" novalidate>${carryInputs(tr)}${join ? html`<input type="hidden" name="next" value="${join}">` : ''}
+    <form data-api="/api/onboarding/teacher" novalidate>${guardFields()}${carryInputs(tr)}${join ? html`<input type="hidden" name="next" value="${join}">` : ''}
       ${adultBox(t, 'plans.trial.signup.adult')}
       ${googleWay(req)}
       ${adultFields(req, auth.STAFF_PASSWORD_MIN, 'plans.trial.signup.usernameHint')}
@@ -229,6 +231,7 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   if (req.user && !req.user.is_guest) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: await homeFor(req.user) });
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!signupAllowed(req, res, 'teacher')) return;
   if (!yes(body.adult)) return res.status(400).json({ error: t('plans.trial.errors.adult'), field: 'adult' });
   if (body.via === 'google') {
     if (!googleEnabled()) return res.status(404).json({ error: t('errors.api.notFound') });

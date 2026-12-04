@@ -441,7 +441,7 @@ async function liveShots({ person, shot }, ids) {
   const liveFrame = async (page, ready) => {
     for (let i = 0; i < 300; i++) {
       const f = page.frames().find(x => /\/live\/frame\//.test(x.url()));
-      if (f) { try { const st = await f.evaluate(() => window.__brbTest && window.__brbTest.state && window.__brbTest.state()); if (st && (!ready || ready(st))) return f; } catch { /* loading */ } }
+      if (f) { try { const st = await f.evaluate(() => window.__brbTest && window.__brbTest.state && window.__brbTest.state()); if (st && (!ready || (await ready(st)))) return f; } catch { /* loading */ } }
       await page.waitForTimeout(150);
     }
     throw new Error('live: no game frame');

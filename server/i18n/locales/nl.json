@@ -2573,6 +2573,47 @@
         "fullPage": "Hele pagina",
         "figShow": "Op mijn scherm tonen",
         "figLead": "Toon een van je werkbladen op het klasscherm, één vraag tegelijk."
+      },
+      "area": {
+        "title": "Leerkrachtgedeelte",
+        "frontBoard": "Bord vooraan (de klas ziet dit)",
+        "tapWhere": "Tik nu op een tafel, een groep, Hele klas of Leerkrachtgedeelte.",
+        "tapMine": "Tik nu op Leerkrachtgedeelte om het daar te houden.",
+        "ready": "Klaar, niet uitgedeeld",
+        "someStudents": "{count, plural, one {# leerling} other {# leerlingen}}",
+        "done": "{count} klaar",
+        "started": "{count} begonnen",
+        "notStarted": "{count} niet begonnen",
+        "working": "{count} nu bezig",
+        "needs": "{count, plural, one {# heeft hulp nodig} other {# hebben hulp nodig}}",
+        "allDone": "Iedereen klaar",
+        "late": "Na de inleverdatum",
+        "kindActivity": "Activiteit",
+        "kindLesson": "Lesplan",
+        "kindTool": "Hulpmiddel",
+        "kindClass": "Toegewezen in Overzicht",
+        "moreFor": "Meer voor {title}",
+        "empty": "Nog niets toegewezen. Zoek een activiteit bij Activiteiten en deel die uit.",
+        "emptyNoStudents": "Nog niets toegewezen. Hier komen kaarten voor leerlingen die erbij komen.",
+        "activities": "Activiteiten",
+        "fold": "Leerkrachtgedeelte inklappen",
+        "unfold": "Leerkrachtgedeelte uitklappen",
+        "count": "{count, plural, one {# toegewezen} other {# toegewezen}}",
+        "search": "Kaarten doorzoeken",
+        "close": "Sluiten",
+        "seeAll": "Alles bekijken ({count})",
+        "noMatch": "Geen kaart past.",
+        "open": "Openen in een venster",
+        "handOut": "Uitdelen",
+        "takeOff": "Uit het leerkrachtgedeelte halen",
+        "remove": "Uit de klas halen",
+        "takeBack": "Terugnemen",
+        "readyLead": "Klaar om eerst uit te proberen. Leerlingen zien het pas als je het uitdeelt.",
+        "classLead": "Toegewezen op de klaspagina.",
+        "noWindow": "Dit opent nog niet in een venster. Het ligt op de tafels van de leerlingen.",
+        "nothing": "Hier valt niets te doen.",
+        "viewBadge": "Weergave voor leraren",
+        "tryBadge": "Uitproberen: er wordt niets opgeslagen"
       }
     },
     "stories": {
@@ -7133,7 +7174,8 @@
           "hand": "Uitdelen",
           "handText": "De hele klas, een groep of een paar tafels.",
           "keep": "Bewaren voor later",
-          "keepText": "Het wacht op Mijn bureau in de Hub."
+          "keepText": "Het wacht op Mijn bureau in de Hub.",
+          "keepAreaText": "Het wacht in het leerkrachtgedeelte in de Hub, klaar om uit te delen."
         },
         "board": {
           "start": "Starten met mijn klas",
@@ -7161,7 +7203,9 @@
       "label": "Je bestand",
       "dropHere": "Loslaten om het hier te openen",
       "dropKinds": "PDF's, afbeeldingen en Word-bestanden. Sla PowerPoint of Keynote eerst op als PDF.",
+      "dropKindsSlides": "PDF's, PowerPoint-dia's, afbeeldingen en Word-bestanden. Sla Keynote eerst op als PDF.",
       "opening": "{name} wordt geopend…",
+      "converting": "{name} wordt omgezet in pagina's…",
       "failed": "Dat bestand ging niet open. Probeer het opnieuw.",
       "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
       "loading": "Laden…",
@@ -7188,7 +7232,8 @@
       "gone": "Dit bestand is verwijderd.",
       "notYours": "Alleen de leraar die dit bestand heeft toegevoegd kan het openen.",
       "moveHint": "Sleep de balk om het te verplaatsen en de hoek om het formaat te wijzigen.",
-      "openBig": "Groot openen"
+      "openBig": "Groot openen",
+      "popOut": "Openen in een venster"
     },
     "reading-fluency": {
       "noClasses": "Je hebt nog geen klassen om een leesbeurt mee te doen.",
@@ -9730,7 +9775,8 @@
       "mistakeHunt": "Vind en verbeter de fouten in een korte tekst: leraren plakken hun eigen tekst, zetten er spel-, grammatica- en interpunctiefouten in en delen, geven op of printen hem.",
       "typingZoo": "Leer typen, één toets tegelijk, met een kleur voor elke vinger: 40 korte lessen van de thuisrij tot zinnen, en na elke les een ei met een nieuw dier.",
       "flashcards": "Kaartjes met begrip en uitleg voor elk vak: maak ze zelf, plak een lijst of laat AI ze opstellen, of begin met de kant-en-klare verzameling, en oefen met Omdraaien, Leren, Koppelen en Toets.",
-      "timeMaster": "Leer klokkijken met Time Bot: sleep de wijzers, lees hele uren tot op de minuut, reken verstreken tijd uit op een tijdlijn en plan een dag die past."
+      "timeMaster": "Leer klokkijken met Time Bot: sleep de wijzers, lees hele uren tot op de minuut, reken verstreken tijd uit op een tijdlijn en plan een dag die past.",
+      "fractionLab": "Breuken die je ziet: verdeel een petrischaal met bacteriën in gelijke groepen om 3/4 van 24 te vinden, en vermenigvuldig breuken met doorzichtige vellen op gekleurde kaarten."
     },
     "hubs": {
       "math": {
@@ -18135,10 +18181,13 @@
         "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw.",
         "keynote": "Sla het in Keynote op als PDF (Archief → Exporteer naar → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
         "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen.",
+        "busy": "Er worden nu andere dia's geopend. Probeer het over een minuut opnieuw.",
+        "convert": "Dat bestand opent hier niet. Sla het op als PDF (Bestand, Opslaan als, PDF) en sleep de PDF hierheen.",
         "boardFull": "Er staan al zoveel bestanden op het bord als erop passen. Haal er eerst een af."
       },
       "upload": "Uploaden vanaf je computer",
       "uploadHint": "Of sleep een bestand naar de Hub: PDF's, afbeeldingen en Word-bestanden openen hier.",
+      "uploadHintSlides": "Of sleep een bestand naar de Hub: PDF's, PowerPoint-dia's, afbeeldingen en Word-bestanden openen hier.",
       "kind": {
         "pdf": "PDF",
         "image": "Afbeelding",
@@ -18575,6 +18624,10 @@
         "name": "Leesvloeiendheid",
         "desc": "Een leerling leest een tekst hardop voor. Krijg goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
         "go": "Leesbeurt starten"
+      },
+      "fractionLab": {
+        "desc": "Breuken die je ziet: labmonsters in gelijke groepen en doorzichtige vellen om breuken te vermenigvuldigen.",
+        "go": "Maak een breukenactiviteit"
       }
     },
     "recent": {

@@ -50,6 +50,7 @@ import { coverArt, statusLabel } from '../views/components.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import * as team from '../services/team.js';
 import { present as presentMessage } from '../services/chat.js';
+import { signupAllowed } from '../services/signup-guard.js';
 
 /** "Messages from the Oomba team" on the Family page, once the team ever wrote (also copies of what the team and a linked
  *  child said to each other). */
@@ -339,6 +340,7 @@ router.post('/api/grown-ups/signup', on, async (req, res) => {
   const t = req.t, ip = ipOf(req);
   if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
   if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!signupAllowed(req, res, 'grownup')) return;
   if (req.user && !req.user.is_guest) return res.status(409).json({ error: t('family.signup.signOutFirst') });
   const { username, password, confirm, adult } = req.body || {};
   // "Sign up with Google" (the sign-up's parent step): the box first, then on to Google, which makes the account
@@ -1009,6 +1011,7 @@ async function madeFormBox(req, fam, { then = false } = {}) {
   const form = html`<form data-api="/api/family/children/new" novalidate>${backToAdd(then)}
       <div class="field"><label for="made-name"${en('family.made.nameLabel')}>${t('family.made.nameLabel')}</label>
         <input class="input" id="made-name" name="username" dir="ltr" autocomplete="off" required minlength="3" maxlength="16" autocapitalize="off" spellcheck="false" aria-describedby="made-name-hint">
+        <button class="btn btn-sm name-idea" type="button" data-name-idea="made-name" hidden>🎲 ${t('auth.page.pickName')}</button>
         <span class="hint" id="made-name-hint"${en('family.made.nameHint')}>${t('family.made.nameHint')}</span><span class="err" id="made-name-err" aria-live="polite"></span></div>
       <div class="field"><label for="made-pw"${en('family.made.pwLabel')}>${t('family.made.pwLabel')}</label>
         <input class="input" id="made-pw" name="newPassword" type="password" dir="ltr" autocomplete="new-password" required minlength="6" maxlength="72" aria-describedby="made-pw-hint">

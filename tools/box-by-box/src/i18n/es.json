@@ -413,6 +413,7 @@
 "q.pressCheck":"Toca Comprobar o Enter.",
 "q.skip.addCarried":"{a} × {b} = {p}. Ahora suma el {c} que llevas: ¿cuánto es {p} + {c}?",
 "q.notQuite":"Casi.",
+"q.notYet": "Todavía no.",
 "q.skip.notIt":"{x} no es. Cuenta con ▲ para encontrarlo.",
 "q.skip.notItMul":"{x} no es {a} × {b}. Cuenta de {a} en {a} con ▲ para encontrarlo.",
 "q.skip.first":"Primero cuenta con ▲.",

@@ -386,6 +386,7 @@
 "q.pressCheck":"按「檢查」或 Enter。",
 "q.skip.addCarried":"{a} × {b} = {p}。現在加上進位的 {c}：{p} + {c} 是多少？",
 "q.notQuite":"差一點。",
+"q.notYet": "還沒有。",
 "q.skip.notIt":"不是 {x}。用 ▲ 數數看。",
 "q.skip.notItMul":"{x} 不是 {a} × {b}。用 ▲ {a} 一次一次數來找。",
 "q.skip.first":"先用 ▲ 數。",

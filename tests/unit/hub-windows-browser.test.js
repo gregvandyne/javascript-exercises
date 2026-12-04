@@ -91,6 +91,8 @@ test.after(async () => { for (const x of LS.openSessions()) await LS.endSession(
 async function pageFor(vp = { width: 1280, height: 820 }, { noFullscreen = false, lang = '', dark = false } = {}) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: vp.width < 500, colorScheme: dark ? 'dark' : 'light' });
   const [name, value] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  // (the Teacher Area folded to its title bar, as a teacher can: these tests move windows about in the room under it)
+  await ctx.addInitScript(() => { try { localStorage.setItem('hr-area-size', 'fold'); } catch { /* */ } });
   if (noFullscreen) await ctx.addInitScript(() => { delete Element.prototype.requestFullscreen; Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); });
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}/class/${cls.id}/hub${lang ? `?lang=${lang}` : ''}`);
@@ -342,8 +344,14 @@ async function hubFor(vp = { width: 1280, height: 820 }) {
   await page.waitForSelector('#hr-stage');
   return { ctx, page, errors };
 }
-/** My desk's Sudoku card: Play. */
+/** Sudoku: its Ready card in the Teacher Area (HUB_WINDOWS on), or My desk's card and Play (off, as before). */
 async function playSudoku(page) {
+  if (await page.locator('#hr-area-panel').count()) {
+    const fold = page.locator('#hr-area-panel [data-haact="fold"][aria-expanded="false"]');
+    if (await fold.count()) await fold.click();
+    await page.click('#hr-area-panel .ha-card.st-ready .ha-open');
+    return;
+  }
   await page.click('.hr-tdesk [data-hrstaged]');
   await page.click('.hr-smenu [data-sm="play"]');
 }

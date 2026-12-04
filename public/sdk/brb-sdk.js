@@ -1149,6 +1149,32 @@
     if (Array.isArray(m.words) && m.words.every(function (p) { return Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && typeof p[1] === 'string'; })) w({ title: typeof m.title === 'string' ? m.title : '', words: m.words.slice(0, 30), cut: m.cut === true, ai: m.ai !== false });
     else w({ error: typeof m.error === 'string' ? m.error : 'offline' });
   });
+  // Fraction Lab's "Make problems with AI" (BRB.canWriteClues: a grown-up who may host, with AI on):
+  // BRB.draftFractions(ask, { kind: 'whole' | 'multiply', count: 5 | 10 | 15 | 20 }) asks the page, which asks the server;
+  // a Promise of { title, problems, food? } (problems: [[numerator, denominator, whole]] or [[a, b]], each one checked
+  // by the game's rules) or { error } ('notAllowed', 'aiOff', 'aiFailed', 'ask', 'askBad' (the site's text filter
+  // refused the line), 'offline'). The problems are for the teacher to read and edit; nothing is saved.
+  var fracWait = {}, fracSeq = 0;
+  function draftFractions(ask, opts) {
+    if (typeof Promise !== 'function') return null;
+    return new Promise(function (res) {
+      if (INIT.clues !== true) return res({ error: 'notAllowed' });
+      if (ask !== undefined && (typeof ask !== 'string' || ask.length > 200)) return res({ error: 'ask' });
+      var kind = opts && opts.kind === 'multiply' ? 'multiply' : 'whole';
+      var count = opts && [5, 10, 15, 20].indexOf(opts.count) >= 0 ? opts.count : 10;
+      var n = ++fracSeq, timer = setTimeout(function () { delete fracWait[n]; res({ error: 'offline' }); }, 100000);
+      fracWait[n] = function (r) { clearTimeout(timer); delete fracWait[n]; res(r); };
+      send('brb:fractions', { id: n, ask: (ask || '').replace(/\s+/g, ' ').trim(), kind: kind, count: count });
+    });
+  }
+  window.addEventListener('message', function (e) {
+    if (e.source !== parentWin) return;
+    var m = e.data; if (!m || typeof m !== 'object' || m.brb !== 1 || m.type !== 'brb:fractions-done' || typeof m.id !== 'number') return;
+    var w = fracWait[m.id]; if (!w) return;
+    var okRow = function (p) { return Array.isArray(p) && ((p.length === 3 && p.every(function (x) { return typeof x === 'number' && x % 1 === 0; })) || (p.length === 2 && typeof p[0] === 'string' && typeof p[1] === 'string')); };
+    if (Array.isArray(m.problems) && m.problems.length && m.problems.length <= 20 && m.problems.every(okRow)) w({ title: typeof m.title === 'string' ? m.title.slice(0, 60) : '', problems: m.problems.map(function (p) { return p.slice(); }), food: typeof m.food === 'string' ? m.food : undefined });
+    else w({ error: typeof m.error === 'string' ? m.error : 'offline' });
+  });
   // Flashcards' "Draft cards with AI" (BRB.canWriteClues: a grown-up who may host, with AI on): BRB.draftCards(topic,
   // { level, count }) asks the page, which asks the server; a Promise of { title, cards: [[term, definition, emoji]] } or
   // { error } ('notAllowed', 'aiOff', 'aiFailed', 'topic', 'topicBad' (the site's text filter refused the topic),
@@ -1673,6 +1699,7 @@
     canWriteClues: INIT.clues === true,
     writeClues: writeClues,
     draftCards: draftCards,
+    draftFractions: draftFractions,
     flashProgress: flashProgress,
     wordsFromDoc: wordsFromDoc,
     canReadDocs: INIT.docText === true,

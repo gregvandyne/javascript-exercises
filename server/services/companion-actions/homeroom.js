@@ -92,8 +92,8 @@ async function ownLesson(u, ctx, ref) {
   if (!hit.length) hit = mine.filter(x => sameTitle(ctx, x.title, r));
   if (!hit.length) hit = mine.filter(x => titleHas(ctx, x.title, r));
   if (hit.length === 1) return { l: hit[0] };
-  if (!hit.length) return no(`None of the teacher's lesson plans has that name. They have: ${names(mine)}.`);
-  return no(`More than one lesson plan fits: ${names(hit)}. Ask the teacher which one.`);
+  if (!hit.length) return no(`None of the teacher's lesson plans has that name. They have: ${await names(mine)}.`);
+  return no(`More than one lesson plan fits: ${await names(hit)}. Ask the teacher which one.`);
 }
 /** Who a handout goes to: "everyone", a group's name or a student placeholder. -> { to } | { error } */
 async function targetOf(ctx, c, to) {

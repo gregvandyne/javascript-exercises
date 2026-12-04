@@ -413,6 +413,7 @@
 "q.pressCheck":"Toque em Verificar ou Enter.",
 "q.skip.addCarried":"{a} × {b} = {p}. Agora some o {c} que vai: quanto é {p} + {c}?",
 "q.notQuite":"Quase.",
+"q.notYet": "Ainda não.",
 "q.skip.notIt":"{x} não é. Conte com ▲ para achar.",
 "q.skip.notItMul":"{x} não é {a} × {b}. Conte de {a} em {a} com ▲ para achar.",
 "q.skip.first":"Primeiro conte com ▲.",

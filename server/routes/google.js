@@ -397,14 +397,15 @@ function inviteList(req, list) {
     : html`<div class="ginvites"><h3>${head}</h3><ul class="plain">${items}</ul></div>`;
 }
 
-/** Students tab: invite by school Google email. */
-export async function classInvitesPanel(req, c, s) {
+/** Students tab: invite by school Google email. extra: more Google ways in, at the panel's foot (the Google Classroom
+ *  import, routes/gclassroom.js gcRosterHint), so they are one card and not a stray line between two. */
+export async function classInvitesPanel(req, c, s, extra = '') {
   if (!googleEnabled()) return '';
   const t = req.t; const domains = G.schoolDomains(s);
   if (!domains.length) {
     const link = (await S.canManageSchool(req.user, s.id)) ? html`<a href="/school/${s.slug}?tab=settings#google">${t('google.invites.settingsLink')}</a>` : null;
     return html`<section class="panel" id="google-invites"><h2>🔐 ${t('google.invites.heading')}</h2>
-      <p class="small muted">${link ? tHtml(t, 'google.invites.noDomainsAdmin', { link }) : t('google.invites.noDomainsTeacher')}</p></section>`;
+      <p class="small muted">${link ? tHtml(t, 'google.invites.noDomainsAdmin', { link }) : t('google.invites.noDomainsTeacher')}</p>${extra}</section>`;
   }
   return html`<section class="panel" id="google-invites"><h2>🔐 ${t('google.invites.heading')}</h2>
     <p class="small muted">${t('google.invites.text')}</p>
@@ -414,7 +415,7 @@ export async function classInvitesPanel(req, c, s) {
         <span class="err" id="gi-e-err" aria-live="polite"></span><span class="hint">${t('google.invites.hint', { domains: domainList(req, domains) })}</span></div>
       <div class="formacts"><button class="btn btn-primary" type="submit">${t('google.invites.submit')}</button></div></form>
     <p class="small muted">${t('google.invites.howTo')} <a href="/google-setup">${t('google.invites.setupLink')}</a></p>
-    ${inviteList(req, await G.invitesOfClass(c.id))}</section>`;
+    ${inviteList(req, await G.invitesOfClass(c.id))}${extra}</section>`;
 }
 /** The join-code panel's Google option (off by default, only once the school has Google domains). */
 export function classGoogleJoin(req, c, s) {

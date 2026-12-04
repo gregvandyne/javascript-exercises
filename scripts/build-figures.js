@@ -165,4 +165,4 @@ async function main() {
   fs.writeFileSync(lockFile, lockText());
   for (const k of Object.keys(built).filter(f => f.endsWith('.js'))) console.log(`oomba-figures ${v} ${k}: ${(built[k].length / 1024).toFixed(1)} KB, ${sri(built[k])}`);
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) await main();

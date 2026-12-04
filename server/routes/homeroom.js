@@ -442,7 +442,7 @@ function catalogHtml(req, lists) {
       <label class="sr-only" for="hr-cq">${t('homeroom.catalog.search')}</label>
       <input class="input hr-cq" id="hr-cq" type="search" data-cq placeholder="${t('homeroom.catalog.search')}" autocomplete="off">
       <div class="hr-cfrow"><button type="button" class="chip hr-cselect" data-cselect aria-pressed="false">${ico('☑️', { size: 14 })} ${t('homeroom.multi.select')}</button></div>
-      ${L.upload ? html`<button type="button" class="btn hr-chunk hr-cupload" data-hrupload>${ico('📤', { size: 18 })} <span>${t('homeroom.files.upload')}</span></button><p class="small muted hr-cuploadhint">${t('homeroom.files.uploadHint')}</p>` : ''}
+      ${L.upload ? html`<button type="button" class="btn hr-chunk hr-cupload" data-hrupload>${ico('📤', { size: 18 })} <span>${t('homeroom.files.upload')}</span></button><p class="small muted hr-cuploadhint">${t(HF.slidesOpen() ? 'homeroom.files.uploadHintSlides' : 'homeroom.files.uploadHint')}</p>` : ''}
       <p class="small muted hr-cnone" data-cnone hidden>${t('homeroom.catalog.none')}</p>
       <p class="sr-only" aria-live="polite" data-cstatus data-one="${t('homeroom.catalog.found', { count: 1 })}" data-many="${t('homeroom.catalog.found', { count: 2 }).replace('2', '{n}')}"></p>
     </div>
@@ -521,7 +521,7 @@ router.get('/class/:id/hub', async (req, res) => {
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: await H.liveOf(c.id), handouts: await HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : await gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
       // Hub: a Figures worksheet on the class screen (services/homeroom-present.js), shown again after a reload
-      present: aide ? null : await HPR.viewOf(c.id, null, { lang: req.locale }), boardFiles: aide ? [] : await HF.boardOf(u, c), figures: !aide && (await FG.canMake(u)),
+      present: aide ? null : await HPR.viewOf(c.id, null, { lang: req.locale }), boardFiles: aide ? [] : await HF.boardOf(u, c), slides: !aide && HF.slidesOpen(), figures: !aide && (await FG.canMake(u)),
       lessons: aide ? [] : await HL.listMine(u, req.locale), staged: aide ? [] : await HS.stagedFor(u, c, req.locale, t), stagedMax: HS.STAGED_MAX, lessonGames: aide ? [] : await HL.lessonGames(u, req.locale), lessonsMax: HL.LESSONS_MAX, titleMax: HL.TITLE_MAX, ai: !aide && hasModel() && (await liveCanHost(u)),
       // the ⋯ menu's Host a live game (the Classroom view no longer has one; docs/decisions.md "A calmer Classroom view on phones")
       hostLive: !aide && !c.archived_at && liveOn() && (await liveCanHost(u)) ? `/live?class=${c.id}` : '',

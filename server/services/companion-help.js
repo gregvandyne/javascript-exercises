@@ -163,14 +163,14 @@ export const HELP = Object.freeze({
   ] },
   // The Activities drawer (docs/decisions.md "Hub: the Lessons drawer is search only"): one search box, no filter chips
   // and no grade menu; it finds by name, subject, grade and kind, every word together.
-  // A teacher's own files in the Hub (docs/decisions.md "Hub: open your own files (1 Dec 2026)").
+  // A teacher's own files in the Hub (docs/decisions.md "Hub: open your own files (1 Dec 2026)", "Hub: PowerPoint slides open (4 Dec 2026)").
   'hub-files': { title: 'Put your own file (PDF, slides, Word, a picture) on the Hub\'s board', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
-    step('Drag a file from your computer onto the board: it lands where you drop it. Or tap {b:js.homeroom.hub.rail.lessons} on the rail and then {b:homeroom.files.upload}: it goes in the middle of what you see. PDFs, pictures and Word files (.docx) work, up to 10 MB.'),
-    step('For PowerPoint or Keynote slides, save the deck as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF), then drop the PDF: every slide keeps its look.'),
+    step('Drag a file from your computer onto the board: it lands where you drop it. Or tap {b:js.homeroom.hub.rail.lessons} on the rail and then {b:homeroom.files.upload}: it goes in the middle of what you see. PDFs, PowerPoint slides (.pptx, .ppt, .odp), pictures and Word files (.docx) work, up to 10 MB.'),
+    step('A PowerPoint deck takes a few seconds to become pages, then opens like a PDF, one slide a page. If it does not open, or for Keynote slides, save the deck as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF) and drop the PDF.'),
     step('Drag the file\'s bar to move it (a picture moves by a drag anywhere on it, on a phone too; a PDF by its page with a mouse, or with a finger press and hold on it, then drag) and pull a corner to resize it. Zoom the board in and out as usual (pinch on a tablet): the page stays sharp. Use the arrows on its bar, or tap it and use the arrow keys (or swipe on a tablet), to turn the pages; a Word file scrolls inside it. It stays where you left it, on its page.'),
-    step('On its bar: {b:js.homeroom-files.showScreen} puts the same page on the class screen and follows as you turn pages; {b:js.homeroom-files.focus} zooms the board to it; {b:js.homeroom-files.openBig} opens it over the whole board, with {b:js.homeroom-files.addLibrary} (then it is in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class) and Remove; {b:js.homeroom-files.offBoard} takes it off the board (it stays in My library).', null, '', { win: false }),
-    step('On its bar: {b:js.homeroom-files.showScreen} puts the same page on the class screen and follows as you turn pages; {b:js.homeroom-files.focus} zooms the board to it; {b:js.homeroom-files.openBig} opens it in a window on the board that you can move, resize, put side by side with another or make full screen, with Back and Next for its pages and {b:js.homeroom-files.addLibrary} (then it is in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class); {b:js.homeroom-files.offBoard} takes it off the board (it stays in My library).', null, '', { win: true }),
+    step('On its bar: {b:js.homeroom-files.showScreen} puts the same page on the class screen and follows as you turn pages; {b:js.homeroom-files.focus} zooms the board to it; {b:js.homeroom-files.openBig} opens it over the whole board, with {b:js.homeroom-files.addLibrary} (then it is in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class) and Remove; {b:js.homeroom-files.offBoard} takes it off the board (it stays in My library); so does tapping it and pressing Delete.', null, '', { win: false }),
+    step('On its bar: {b:js.homeroom-files.showScreen} puts the same page on the class screen and follows as you turn pages; {b:js.homeroom-files.focus} zooms the board to it; {b:js.homeroom-files.popOut} opens it in a window on the board that you can move, resize, put side by side with another or make full screen, with Back and Next for its pages and {b:js.homeroom-files.addLibrary} (then it is in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class); {b:js.homeroom-files.offBoard} takes it off the board (it stays in My library); so does tapping it and pressing Delete.', null, '', { win: true }),
     step('Only you see your file\'s pages: another teacher of the class sees its name only, students never get it, and the class sees it on the class screen only while you show it.'),
   ] },
   // The quiet games, on the teacher's own screen (docs/decisions.md "Hub: the quiet games on my screen (1 Dec 2026)").
@@ -188,7 +188,8 @@ export const HELP = Object.freeze({
     step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has just one search box: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets. Something just made in Oomba shows first with a {b:js.homeroom-use.new} tag. A saved board or a worksheet works like a teaching tool: tap it for {b:js.homeroom.tool.start} (a board) or {b:js.homeroom.tool.figShow} (a worksheet), {b:js.homeroom.tool.handOut} or {b:js.homeroom.tool.fullPage}.'),
     step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once. Every Oomba activity is there, Arithmetic Lab and Algebra Builder too (type their name or math). A student opens Arithmetic Lab, Algebra Builder or Time Master at their own screen, never Who is playing or I am a teacher.'),
     step('From an activity\'s card in this chat: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.hand}: the Hub opens with it picked, ready for a desk, a group or {b:js.homeroom.ho.wholeClass}.'),
-    step('To try an activity yourself first, tap it, then {b:js.homeroom.my.title}, and tap {b:js.homeroom.my.play} on its card there: it opens in a window as a preview where nothing is saved, with {b:js.hub-windows.asStudent} to see the student\'s path.', null, '', { win: true }),
+    step('To try an activity yourself first, tap it, then {b:js.homeroom.area.title}: it waits there as a Ready card (students never see it). Tap the card: it opens in a window as a preview where nothing is saved, with {b:js.hub-windows.asStudent} to see the student\'s path. Its {b:js.homeroom.area.handOut} (on the card\'s ⋯) hands it out.', null, '', { win: true }),
+    step('Everything you hand out gets a card in {b:js.homeroom.area.title} across the top of the Hub. Tap an activity\'s card to try it in a window, a preview where nothing is saved.', null, '', { win: true }),
   ] },
   // Teaching tools on the board (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool started with the whole
   // class makes the board its live room (every desk gets it); its controls are in the dock; Figures shows a worksheet.
@@ -200,7 +201,7 @@ export const HELP = Object.freeze({
     step('When you are done, tap {b:js.homeroom-classroom.endBack} and say yes: the tool leaves every desk, everyone\'s work is saved, and the desks come back.'),
     step('A saved board of yours (My library in the same drawer) starts the same way: {b:js.homeroom.tool.start} opens its tool\'s room with your board in your area, its steps too. If that tool\'s room is already running, the Hub asks before it replaces what is in your area.'),
     step('For Figures, tap it and then {b:js.homeroom.tool.figShow}, pick a worksheet, and go through it with Next. {b:js.homeroom-figscreen.showAnswer} shows the answer on the projector too; {b:js.homeroom-figscreen.handOut} gives it to every desk to answer.'),
-    step('A Manipulatives tool kept on {b:js.homeroom.my.title} opens just for you in a window with {b:js.homeroom.my.open}; {b:js.homeroom.tool.start} still makes the whole board the tool\'s room.', null, '', { win: true }),
+    step('A Manipulatives tool kept in {b:js.homeroom.area.title} (its Ready card) opens just for you in a window when you tap the card; {b:js.homeroom.tool.start} still makes the whole board the tool\'s room.', null, '', { win: true }),
   ] },
   'hub-seats': { title: 'Arrange seats in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
@@ -233,8 +234,11 @@ export const HELP = Object.freeze({
   // students or nobody signed in too; Take back and Remove from class ask first.
   'hub-assigned': { title: 'See or take back what\'s assigned', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
-    step('Tap {b:js.homeroom.hub.rail.assigned} on the rail: everything students have from this class now, by Whole class, each group and each student, with due dates and how many are done.'),
-    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: it leaves their desks. Their work is kept, and it comes back if you hand it out again. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
+    step('Tap {b:js.homeroom.hub.rail.assigned} on the rail: everything students have from this class now, by Whole class, each group and each student, with due dates and how many are done.', null, '', { win: false }),
+    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: it leaves their desks. Their work is kept, and it comes back if you hand it out again. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.', null, '', { win: false }),
+    step('{b:js.homeroom.area.title} across the top of the Hub has a card for everything students have from this class now: who has it (Whole class, a group in its color, or students), when it is due, how many are done, started and not started, how many need help and how many are working on it right now. Cards working now and needing help come first, then by due date, then the newest. Your Ready cards (kept for later, not handed out) come last.', null, '', { win: true }),
+    step('Tap an activity\'s card to try it in a window, a preview where nothing is saved. A lesson plan, worksheet or Manipulatives practice set opens in a window as your teacher\'s view of it; a Manipulatives tool opens there for you to try. A book\'s card opens its ⋯ instead. {b:js.homeroom.hub.rail.assigned} on the rail, or the area\'s See all, shows every card over the board (with a search box when there are many); ▾ folds the area to its title.', null, '', { win: true }),
+    step('Tap ⋯ on a card, then {b:js.homeroom.area.takeBack}, and say yes: it leaves their desks. Their work is kept, and it comes back if you hand it out again. Lessons assigned in Overview have {b:js.homeroom.area.remove} instead; a Ready card has {b:js.homeroom.area.handOut} and {b:js.homeroom.area.takeOff}.', null, '', { win: true }),
   ] },
   // The dock's More (public/js/homeroom.js): the class's helpers and the Hub's own settings. Aides: Plan, Today and
   // Supports read only, never Start or End class (docs/decisions.md "Hub layout: rail, drawers and dock").
@@ -250,11 +254,11 @@ export const HELP = Object.freeze({
   // (when: 'hubwin'); off, this task is not offered at all (tasksFor).
   'hub-windows': { title: 'Use windows in the Hub: open, move, resize, side by side, full screen', need: 'class', when: 'hubwin', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
-    step('These open in a window on the board, so the board stays usable around them: a board file\'s {b:js.homeroom-files.openBig}, an activity on {b:js.homeroom.my.title} ({b:js.homeroom.my.play}), a Manipulatives tool on {b:js.homeroom.my.title} ({b:js.homeroom.my.open}), a quiet game, and a live activity. Tap the same one again to bring its window to the front.'),
+    step('These open in a window on the board, so the board stays usable around them: a board file\'s {b:js.homeroom-files.popOut}, a card in {b:js.homeroom.area.title} (an activity, a lesson plan, a worksheet, a Manipulatives tool or set, or a Ready card: a tap on it), a quiet game, and a live activity. Windows open under {b:js.homeroom.area.title}, never over its cards. Tap the same one again to bring its window to the front.'),
     step('Drag a window by its title bar to move it, and pull an edge or a corner to resize it. Drag it to the left or right side to fill that half, so two sit side by side; drag it to the top, or double-click its title bar, to maximize it (double-click again to restore). It never covers the open Oomba chat.'),
     step('On its title bar: {b:js.hub-windows.minimize} puts it in the {b:js.hub-windows.windows} group at the start of the dock (tap its chip to bring it back); {b:js.hub-windows.maximize} and {b:js.hub-windows.restore}; {b:js.hub-windows.close} closes it.'),
     step('{b:js.hub-windows.full} fills the whole screen with that window alone: the Hub and the chat are hidden until you tap {b:js.hub-windows.exitFull} or use the Esc key, then everything is back as it was.'),
-    step('An activity from {b:js.homeroom.my.title} opens as a preview: its window says {b:js.hub-windows.badgePreview}, and nothing you do in it is saved. Tap {b:js.hub-windows.asStudent} to see the student\'s path (no Who\'s playing? and no teacher screen); it still saves nothing, and the window says {b:js.hub-windows.badgeStudent}.'),
+    step('An activity from a card in {b:js.homeroom.area.title} opens as a preview: its window says {b:js.hub-windows.badgePreview}, and nothing you do in it is saved. Tap {b:js.hub-windows.asStudent} to see the student\'s path (no Who\'s playing? and no teacher screen); it still saves nothing, and the window says {b:js.hub-windows.badgeStudent}.'),
     step('With a keyboard: the window menu (the icon at the start of the title bar) has {b:js.hub-windows.move} and {b:js.hub-windows.resize}: use the arrow keys, Enter to finish, Esc to put it back. Alt+F6 goes to the next window.'),
     step('Up to 6 windows can be open: close one to open another. Up to 3 activities, quiet games and live rooms run at once; another one pauses one (a minimized one first), which then says "Paused to save memory. Tap to resume." and loads again when you tap it. A file\'s window never pauses.'),
     step('On a phone each window fills the screen, one at a time: switch with the chips in the dock. Windows are only on your screen; students never get them on their devices.'),
@@ -377,6 +381,21 @@ export const HELP = Object.freeze({
     step('With their yes, the class screen (Projector in the dock) shows their activity live with their first name, the activity and the class. At their desk, on their doodle pad or reading, it shows that instead: their desk\'s cards, their drawing or the page they are on, never their notebook. One student at a time: a new yes replaces the one shown. Their desk shows a red bar, Your class can see your screen, with {b:js.homeroom-desk.share.stop}.'),
     step('To end it, tap {b:js.homeroom-live.share.stop} (in their large view, or on the bar over the board). It also ends when they stop, at End class, Pause screens, or when they are marked Absent or At home. Your aide can ask and stop too; a sub\'s link cannot. Students marked Absent or At home are never asked.'),
     step('Nothing is recorded: what shows is kept in memory only while they show.'),
+  ] },
+  // Diagrams the chat draws, and the slides brand (docs/decisions.md "Chat: makeDiagram (4 Dec 2026)", "Deck themes
+  // and brands (4 Dec 2026)").
+  'diagrams': { title: 'Make a maths diagram (a number line, a bar model, fraction bars...)', steps: [
+    step('Ask Oomba, this chat, for the picture with its numbers: "a number line from 0 to 20 with hops of 2 from 8", "a bar model for 3/4 of 24", "fraction bars for 1/2, 2/4 and 4/8", "a tally chart of cats 7 and dogs 12".'),
+    step('Oomba draws it from those numbers: number lines, bar models and tape diagrams, fraction bars, place-value cards, arrays, shapes, bar charts, tables, tally charts, coordinate planes, box plots, angles, right triangles and function machines. It does not make photos or free illustrations.'),
+    step('The card under the answer shows the diagram. Tap {b:js.companion.made.diagramPng} for a picture, {b:js.companion.made.diagramSvg} for a drawing that stays sharp at any size, or {b:js.companion.made.diagramPptx} for a slide.'),
+    step('It is drawn in your slides brand: set yours on {link}.', 'settings', 'your Settings'),
+  ] },
+  'slides-brand': { title: 'Choose the look of your slides (your brand or your school\'s)', steps: [
+    step('Open {link} and find {b:brands.heading}. It says whether your slides use your own brand, your school\'s or the Oomba look.', 'settings', 'your Settings'),
+    step('Tap {b:brands.make} to pick a look to start from (Oomba, Futuristic, Chalkboard, Playful or Minimal), up to three colours, a font and your logo, then {b:brands.save}. Or tap {b:brands.startFromSchool} to copy your school\'s brand and change it.'),
+    step('{b:brands.useSchool} removes your own brand: your slides go back to your school\'s.'),
+    step('A school admin sets the school\'s brand on {link}.', 'schoolSettings', 'the school\'s Settings tab'),
+    step('On a course step, {b:courses.lesson.downloadPptx} gives you its slides as a PowerPoint file you can change, in the brand that applies.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),

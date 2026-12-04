@@ -48,6 +48,19 @@ export async function markView(req, c, view, actions = '') {
   return true;
 }
 
+/** The class switcher: our own menu (a <details> of plain links, as the language and account menus: public/js/app.js
+ *  adds Escape, outside-click and the arrow keys), not the browser's select. Each class opens in the view on screen
+ *  (public/js/class-views.js keeps the links on the view shown); All classes, the teacher's list, at its foot. */
+function classPicker(t, c, view, classes) {
+  return html`<details class="cv-class" id="hr-class" data-cv-switch data-classpick>
+    <summary class="cv-classbtn" title="${t('homeroom.switchClass')}"><span class="sr-only">${t('homeroom.switchClass')}: </span><span class="cv-classname" dir="auto">${c.name}</span><span class="cv-chev" aria-hidden="true">▾</span></summary>
+    <div class="cv-classmenu">
+      <ul class="cv-classlist">${classes.map(x => html`<li><a href="${urlOf(x, view)}" data-cv-class="${x.id}"${x.id === c.id ? raw(' aria-current="true"') : ''}><span class="cv-check" aria-hidden="true">${x.id === c.id ? '✓' : ''}</span><span dir="auto">${x.name}</span></a></li>`)}</ul>
+      <ul class="cv-classlist cv-classall"><li><a href="/teach?all=1" data-cv-all><span class="cv-check" aria-hidden="true"></span><span>${t('teach.home.allClasses')}</span></a></li></ul>
+    </div>
+  </details>`;
+}
+
 async function shell(req, c, view, { content, actions, bodyClass, mid }) {
   const t = req.t, u = req.user;
   const classes = await H.switchable(u);
@@ -56,8 +69,7 @@ async function shell(req, c, view, { content, actions, bodyClass, mid }) {
   return html`<div class="cv" id="cv" data-class="${c.id}" data-view="${view}" data-urls="${JSON.stringify(urls)}">
     <header class="cv-bar" id="cv-bar">
       <div class="cv-nav">
-        <label class="sr-only" for="hr-class">${t('homeroom.switchClass')}</label>
-        <select class="input cv-class" id="hr-class" data-cv-switch autocomplete="off">${classes.map(x => html`<option value="${x.id}"${x.id === c.id ? raw(' selected') : ''}>${x.name}</option>`)}<option value="" data-cv-href="/teach?all=1">${t('teach.home.allClasses')}</option></select>
+        ${classPicker(t, c, view, classes)}
         ${await homeroomTabs(req, c, view)}
       </div>
       <p class="sr-only" id="cv-say" aria-live="polite"></p>
