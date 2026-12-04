@@ -21983,3 +21983,41 @@ teacher decks, and 1.4, the chat drafting one). This entry is 1.3; the chat's `m
 - Words: "slides" for the thing a teacher makes (en: "Slides", "Make slides"); a deck is not an activity and is never
   assigned. The chat guidance is unchanged by this entry (the chat does not list or change decks yet); 1.4 adds it.
 
+
+## Chat: makeDeck (4 Dec 2026)
+
+Step 5 of docs/plans/slides-and-diagrams.md (1.4): the Oomba chat makes slides. A teacher asked "Build me a PowerPoint
+for multiplying fractions. A step by step guide for this." and the chat said it could not build a deck; it drew one
+diagram and offered steps. Now it makes the deck.
+
+- **The word is "slides"** (en: "Open the slides", "Made and checked: 9 slides"), as on Teaching tools and in My library.
+  Teachers may say a slide deck, a PowerPoint or a presentation: the chat calls makeDeck for all of them. Slides are not
+  an activity and are never assigned ("assign it" after slides asks what to assign).
+- **The model never designs a slide.** makeDeck (services/companion-deck.js) takes the teacher decks' own format: a
+  title and up to 20 slides, each one of the nine layouts filled in. Its description and schema are written from
+  services/deck-layouts.js LAYOUTS (every field and list with its limit, what is required), so what the model is told
+  is what cleanDeck enforces; a test checks every layout's line against LAYOUTS. A diagram slide's diagram is
+  makeDiagram's data, checked and drawn by the same code; the description asks for one where a picture helps (fraction
+  bars or a bar model for fractions).
+- **Checked before anything is saved**: services/deck-format.js cleanDeck, strict. Too long, too many or missing goes back
+  to the model as errorText ("Slide 4 (steps): at most 5 items fit on this slide...") to fix and call again with the
+  whole deck. The limits are the ones tests/unit/teacher-decks-browser.test.js checks fit on the slide, so a deck that
+  passes is drawn without overflow. A deck that names one of the teacher's students, or a placeholder like
+  [student 1], goes back too: a deck never has a student's name. The title the model hears back is filtered like every
+  title (titleText).
+- **Saved with the answer** (the made pattern of the other makes, saveMade): services/teacher-decks.js createDeck with
+  source 'chat', the teacher's own deck in My library (Slides), opened, edited, presented and downloaded like any other.
+  One thing made per answer (a diagram and slides in one answer: the second is refused, nothing saved).
+- **The card** (public/js/companion-deck.js): the deck's first 8 slides drawn by the server with slideHtml in the brand
+  that applies now (the slides' CSS, public/css/teacher-decks.css, now loads with the chat), "+N more" for the rest,
+  Open the slides (the slideshow), Edit (the editor), Download as PowerPoint (deck-download.js makeDeck, the editor's own
+  file) and Open in Hub. Open in Hub has one choice for slides, Show on my screen: the slideshow in a Hub window (with
+  HUB_WINDOWS; the same window as My library's deck card, homeroom.js openDeck), or its page without windows.
+- **Who**: a teacher with the chat (the Teacher plan, companionFor) who has decks (teacher-decks.js canMake: school
+  staff). Not offered or named otherwise. Making slides by hand stays free for every teacher.
+- **Guidance**: DECK_LINE in the system prompt and explainOomba ("Never say you cannot make slides or a PowerPoint");
+  Slides named in "Where things are" (the Make card, My library); a how-to "make-slides" (Teaching tools, the Slides
+  card, the editor, Present, Download as PowerPoint, the Hub; Oomba named as the Teacher plan's); CLAUDE.md's slides
+  bullet; guidance-sync group chat-slides (the deck format, layouts, storage and routes).
+- Not yet: the chat changing a deck it made (it makes a new one), slides in the Hub's day plan, the benchmark (1.5).
+- Tests: tests/unit/make-deck.test.js; the card in a real browser in tests/unit/make-diagram-browser.test.js.

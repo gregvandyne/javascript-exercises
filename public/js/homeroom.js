@@ -1699,11 +1699,16 @@ document.addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   if (a.closest('.hr-cselecting')) { toast(th('liveNotSelect')); return; }
   a.closest('.sheet-bg')?.querySelector('.close')?.click();
+  openDeck(a.dataset.hrdeck, a.querySelector('.hr-itemt')?.textContent || '');
+}, true);
+/** A deck's slideshow on this screen: in a Hub window (the page framed), or its own page without windows. Also the
+ *  chat's Open in Hub, Show on my screen on a slides card (public/js/homeroom-use.js). */
+function openDeck(id, title) {
+  if (!WIN) { location.href = `/decks/${encodeURIComponent(id)}`; return; }
   if (HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
-  const id = a.dataset.hrdeck, title = a.querySelector('.hr-itemt')?.textContent || '';
   WIN.open({ key: `deck:${id}`, title, iconHtml: iconHtml('🖼️', { size: 20 }), frame: true, size: { w: 960, h: 600 },
     mount: body => { body.innerHTML = `<iframe class="hr-playframe" src="/decks/${encodeURIComponent(id)}?in=hr" title="${esc(title)}" allow="fullscreen" allowfullscreen></iframe>`; } });
-}, true);
+}
 
 // Several at once from Find lessons (public/js/homeroom-multi.js): one sheet, then each on the desks in the order picked.
 const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), whoLabel: to => whoLabel(to), putLabel, emptyNote, gcField, gcPicked,
@@ -1876,7 +1881,7 @@ function start() {
     document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.room(); });
   }
   // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
-  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, quiet: slug => PL.open(`quiet:${slug}`), setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
+  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, quiet: slug => PL.open(`quiet:${slug}`), deck: (id, title) => (wins ? wins().then(() => openDeck(id, title)) : openDeck(id, title)), setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
     hostLive: id => { if (LGH) { liveAsked = true; LGH.openSoon(liveHref(`game=${id}`, D.classId)); } else toast(th('lib.noLive'), { bad: true }); } });
   PL.sync();   // a game the address names (#play=<card>): open over the board
   if (!AIDE) HLP.notes();   // what a sub did, until Got it

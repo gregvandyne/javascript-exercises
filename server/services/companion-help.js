@@ -390,6 +390,16 @@ export const HELP = Object.freeze({
     step('The card under the answer shows the diagram. Tap {b:js.companion.made.diagramPng} for a picture, {b:js.companion.made.diagramSvg} for a drawing that stays sharp at any size, or {b:js.companion.made.diagramPptx} for a slide.'),
     step('It is drawn in your slides brand: set yours on {link}.', 'settings', 'your Settings'),
   ] },
+  // Slides (docs/decisions.md "Teacher decks (4 Dec 2026)", "Chat: makeDeck (4 Dec 2026)"): free for every teacher;
+  // Oomba drafting them is the Teacher plan's, and the step says so.
+  'make-slides': { title: 'Make slides (a slide deck or a PowerPoint) for a lesson', steps: [
+    step('Open {link}. On {b:toolsHome.tabs.make}, find the Slides card and tap {b:toolsHome.cards.slides.go}.', 'tools', 'Teaching tools'),
+    step('Each slide has a layout (a title, a big idea, two columns, a diagram, a worked example, your turn, key words, a summary, an exit check): tap {b:decks.addSlide}, pick one and type in its places. A diagram slide draws fraction bars, a number line, a bar model and more from your numbers. Your slides save as you type.'),
+    step('Tap {b:decks.present} to show them one at a time (arrow keys, full screen), or {b:decks.downloadPptx} for a PowerPoint file you can change.'),
+    step('Your slides are in {link} under {b:myLibrary.types.decks}. In a class\'s Hub, search the Activities drawer for "slides" to show them on the board.', 'myLibrary', 'My library'),
+    step('With the Teacher plan, Oomba (the chat) can make the slides for you: ask, for example, "slides on multiplying fractions for grade 5, step by step". The card under the answer has {b:js.companion.made.open.deck}, {b:js.companion.made.deckEdit}, {b:js.companion.made.deckPptx} and {b:js.companion-assign.hub.btn}.'),
+    step('They are drawn in your slides brand: set yours on {link}.', 'settings', 'your Settings'),
+  ] },
   'slides-brand': { title: 'Choose the look of your slides (your brand or your school\'s)', steps: [
     step('Open {link} and find {b:brands.heading}. It says whether your slides use your own brand, your school\'s or the Oomba look.', 'settings', 'your Settings'),
     step('Tap {b:brands.make} to pick a look to start from (Oomba, Futuristic, Chalkboard, Playful or Minimal), up to three colours, a font and your logo, then {b:brands.save}. Or tap {b:brands.startFromSchool} to copy your school\'s brand and change it.'),

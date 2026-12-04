@@ -405,3 +405,9 @@ body:has(.cv-bar) .sheet-bg{z-index:84}
 .oc-lvrows dt{font-size:.8rem;font-weight:700;color:var(--muted)}
 .oc-lvrows dd{margin:0;font-weight:800;font-size:.9rem;overflow-wrap:anywhere}
 .oc-lverr:empty{display:none}
+/* Slides Oomba made (public/js/companion-deck.js): the first slides in a row that scrolls sideways (the slides' own
+   styles: public/css/teacher-decks.css, loaded with the chat). */
+.oc-deck-strip{list-style:none;margin:6px 0 8px;padding:0 0 6px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity}
+.oc-deck-strip>li{flex:0 0 min(62%,170px);scroll-snap-align:start;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.oc-deck-strip .oc-deck-more{display:flex;align-items:center;justify-content:center;flex-basis:90px;font-weight:700;box-shadow:none;color:var(--muted,#555)}
+.oc-deck .oc-acts{display:flex;flex-wrap:wrap;gap:6px}

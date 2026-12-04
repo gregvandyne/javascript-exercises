@@ -1050,13 +1050,14 @@
    "server/services/companion-assign.js": "5e8e6e5b6b0ecda4",
    "server/services/companion-book.js": "c3dfd1d016f74db1",
    "server/services/companion-build.js": "d1e745015ab5e851",
+   "server/services/companion-deck.js": "91a042fcb3a96b50",
    "server/services/companion-fluency.js": "31908f58b7aa3ead",
    "server/services/companion-games.js": "4da55dc8c7098f1d",
-   "server/services/companion-help.js": "d81743849f21eedf",
+   "server/services/companion-help.js": "e01279e02a2a6582",
    "server/services/companion-make.js": "d16f09cced991da6",
    "server/services/companion-settings.js": "fac600e25eac7dd5",
    "server/services/companion-tools.js": "24ed8aa4353f2b07",
-   "server/services/companion.js": "e8dbdc358f0ac69a"
+   "server/services/companion.js": "9e979e996863a7a4"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "f87958135d822b8a",
@@ -1130,6 +1131,12 @@
    "server/services/diagrams-pro.js": "82b765b7f1ea2566",
    "server/services/diagrams.js": "49804d08f9f9a14a",
    "server/services/make-diagram.js": "65fedc889edc1f04"
+  },
+  "chat-slides": {
+   "server/routes/teacher-decks.js": "74c45d126f1f2046",
+   "server/services/deck-format.js": "71325a5af366003f",
+   "server/services/deck-layouts.js": "c8ac47f89ab4512a",
+   "server/services/teacher-decks.js": "ce404440363804d1"
   }
  }
 }

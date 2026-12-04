@@ -4859,7 +4859,9 @@
         "boardReady": "Ein Brett zum Prüfen vorbereitet",
         "lessonReady": "Einen Unterrichtsplan zum Prüfen vorbereitet",
         "passageMade": "{n, plural, one {Einen Lesetext mit # Wort geschrieben} other {Einen Lesetext mit # Wörtern geschrieben}}",
-        "passageNo": "Dieser Lesetext ließ sich nicht schreiben"
+        "passageNo": "Dieser Lesetext ließ sich nicht schreiben",
+        "deckMade": "{n, plural, one {# Folie erstellt} other {# Folien erstellt}}",
+        "deckNo": "Die Folien konnten nicht erstellt werden"
       },
       "stepsSum": "{n, plural, one {# Schritt} other {# Schritte}} · {s} s",
       "prog": {
@@ -5141,17 +5143,24 @@
           "board": "Brett öffnen",
           "sheet": "Arbeitsblatt öffnen",
           "lesson": "Unterrichtsplan öffnen",
-          "passage": "In Leseflüssigkeit öffnen"
+          "passage": "In Leseflüssigkeit öffnen",
+          "deck": "Folien öffnen"
         },
         "no": {
           "board": "Das Brett wurde nicht erstellt. Nichts wurde gespeichert.",
           "sheet": "Das Arbeitsblatt wurde nicht erstellt. Nichts wurde gespeichert.",
           "lesson": "Der Unterrichtsplan wurde nicht erstellt. Nichts wurde gespeichert.",
-          "passage": "Der Lesetext wurde nicht erstellt. Nichts wurde gespeichert."
+          "passage": "Der Lesetext wurde nicht erstellt. Nichts wurde gespeichert.",
+          "deck": "Die Folien wurden nicht erstellt. Nichts wurde gespeichert."
         },
         "passageEdit": "Bearbeiten",
         "passagePrivate": "In deinen Texten für Leseflüssigkeit gespeichert. Nur du siehst ihn.",
-        "passageOff": "Gewünscht war {target} ({scale}). Gemessen am Text ist es {level}, deshalb ist er mit {level} gespeichert."
+        "passageOff": "Gewünscht war {target} ({scale}). Gemessen am Text ist es {level}, deshalb ist er mit {level} gespeichert.",
+        "deck": "{n, plural, one {Erstellt und geprüft: # Folie} other {Erstellt und geprüft: # Folien}}",
+        "deckEdit": "Bearbeiten",
+        "deckPptx": "Als PowerPoint herunterladen",
+        "deckMore": "+{n} weitere",
+        "deckFailed": "Der Download hat nicht geklappt. Bitte versuche es noch einmal."
       },
       "pts": {
         "empty": "{name} hat noch keine Schülerinnen und Schüler, also können keine Punkte vergeben werden.",
@@ -7192,6 +7201,10 @@
           "liveText": "Auf dem Klassenbildschirm mit allen spielen.",
           "screen": "Auf meinem Bildschirm zeigen",
           "screenText": "Es öffnet sich auf deinem Bildschirm im Hub und hört nur, wie laut es im Raum ist. Nichts wird aufgenommen."
+        },
+        "deck": {
+          "show": "Auf meinem Bildschirm zeigen",
+          "showText": "Die Präsentation öffnet sich auf deinem Bildschirm im Hub."
         }
       }
     },

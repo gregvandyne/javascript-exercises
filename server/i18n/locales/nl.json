@@ -4859,7 +4859,9 @@
         "boardReady": "Een bord klaargezet om te controleren",
         "lessonReady": "Een lesplan klaargezet om te controleren",
         "passageMade": "{n, plural, one {Een leestekst van # woord geschreven} other {Een leestekst van # woorden geschreven}}",
-        "passageNo": "Die tekst kon niet worden geschreven"
+        "passageNo": "Die tekst kon niet worden geschreven",
+        "deckMade": "{n, plural, one {# dia gemaakt} other {# dia’s gemaakt}}",
+        "deckNo": "Kon die dia’s niet maken"
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
@@ -5141,17 +5143,24 @@
           "board": "Open het bord",
           "sheet": "Open het werkblad",
           "lesson": "Het lesplan openen",
-          "passage": "Openen in Leesvloeiendheid"
+          "passage": "Openen in Leesvloeiendheid",
+          "deck": "Dia’s openen"
         },
         "no": {
           "board": "Het bord is niet gemaakt. Er is niets bewaard.",
           "sheet": "Het werkblad is niet gemaakt. Er is niets bewaard.",
           "lesson": "Het lesplan is niet gemaakt. Er is niets bewaard.",
-          "passage": "De tekst is niet gemaakt. Er is niets bewaard."
+          "passage": "De tekst is niet gemaakt. Er is niets bewaard.",
+          "deck": "De dia’s zijn niet gemaakt. Er is niets opgeslagen."
         },
         "passageEdit": "Bewerken",
         "passagePrivate": "Bewaard bij je teksten voor Leesvloeiendheid. Alleen jij ziet hem.",
-        "passageOff": "Je vroeg om {target} ({scale}). De tekst meet {level}, dus hij is bewaard op {level}."
+        "passageOff": "Je vroeg om {target} ({scale}). De tekst meet {level}, dus hij is bewaard op {level}.",
+        "deck": "{n, plural, one {Gemaakt en gecontroleerd: # dia} other {Gemaakt en gecontroleerd: # dia’s}}",
+        "deckEdit": "Bewerken",
+        "deckPptx": "Downloaden als PowerPoint",
+        "deckMore": "+{n} meer",
+        "deckFailed": "Die download is niet gelukt. Probeer het opnieuw."
       },
       "pts": {
         "empty": "{name} heeft nog geen leerlingen, dus er kunnen geen punten gegeven worden.",
@@ -7192,6 +7201,10 @@
           "liveText": "Speel het met iedereen op het klasscherm.",
           "screen": "Op mijn scherm tonen",
           "screenText": "Het opent op jouw scherm in de Hub en hoort alleen hoe luid het in de klas is. Er wordt niets opgenomen."
+        },
+        "deck": {
+          "show": "Op mijn scherm tonen",
+          "showText": "De diavoorstelling opent op je scherm in de Hub."
         }
       }
     },

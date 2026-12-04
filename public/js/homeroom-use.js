@@ -3,16 +3,18 @@
 //     'oomba:hub' event, anywhere else it comes here as ?use=<kind>:<id>:<how> (read once on load, then the address
 //     forgets it, as ?live= does). kind: sheet | board | game; how: show (a worksheet on the class screen), hand (picked
 //     in the yellow bar, ready for a desk or a group), keep (on My desk), start (Start with my class: a board loaded into
-//     its tool's room), full (a board's own page), live (Host live).
+//     its tool's room), full (a board's own page), live (Host live); deck: show (the slideshow, in a Hub window when the
+//     Hub has them: docs/decisions.md "Chat: makeDeck (4 Dec 2026)").
 //   - My library in the Activities drawer shows a new build at once: the chat's 'oomba:made' (and coming back to the tab)
 //     reads GET /api/homeroom/:id/library, whose markup comes from the page's own renderer, and puts what was just made
 //     first with a yellow New tag, kept in this browser until it is first used (public/js/oomba-made.js).
-// ctx: { classId, panel (#hr-panel), setPick(p), toolStart(p), stage(pickId), hostLive(gameId), quiet(slug), aide }.
+// ctx: { classId, panel (#hr-panel), setPick(p), toolStart(p), stage(pickId), hostLive(gameId), quiet(slug), deck(id, title),
+//   aide }.
 import { t, api, toast, esc } from '/js/app.js';
 import { madeList, usedMade } from '/js/oomba-made.js';
 
 const tu = (k, v) => t(`js.homeroom-use.${k}`, v);
-const KIND = { sheet: 'worksheet', board: 'board', game: 'game' };
+const KIND = { sheet: 'worksheet', board: 'board', game: 'game', deck: 'deck' };
 
 export function hubUse(ctx) {
   const S = { items: null, busy: null };
@@ -83,6 +85,10 @@ export function hubUse(ctx) {
       const p = { id: `B:${id}`, icon: ref.icon || '🧮', title, tool, full: `/manipulatives#board/${encodeURIComponent(id)}` };
       if (how === 'start') { ctx.toolStart(p); return; }
       if (how === 'hand') { usedMade('board', id); ctx.setPick(p); return; }
+    }
+    if (kind === 'deck') {
+      if (how === 'show' && ctx.deck && /^[A-Za-z0-9]{6,24}$/.test(id)) { usedMade('deck', id); ctx.deck(id, title); }
+      return;
     }
     if (kind === 'game') {
       if (how === 'live') { usedMade('game', id); ctx.hostLive(id); return; }

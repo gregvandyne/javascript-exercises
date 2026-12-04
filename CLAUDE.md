@@ -13,7 +13,7 @@ Oomba really does, so the two move in sync.
   - what the chat can act on: chat actions and tools, assigning, the library and its folders, worksheets, the Hub.
   - words: a playable thing is an "activity" for everyone, teachers included: never a "game", and never a "lesson";
     "lesson plan" is only a lesson with steps (docs/decisions.md "Teachers say activities (30 Nov 2026)"). The chat's
-    vocabulary is activity, lesson plan, worksheet.
+    vocabulary is activity, lesson plan, worksheet, and slides for a deck.
   - live games: they start only in a class's Hub (its live layer); /live and every Host live link redirect there
     (docs/decisions.md "Live games start in the Hub"), so guidance never sends a teacher to a Live page or tab.
     From the chat, hostLive's card asks the setup questions itself (activity, questions, who can join, most players,
@@ -61,6 +61,13 @@ Oomba really does, so the two move in sync.
     student's own yes is always needed (Share with the class on their desk, even in the room), the class screen shows
     their first name, one student at a time, memory only (never the database, a log or homeroom_rooms.present); the
     class's teachers and aides ask and stop, never a sub's link; never Absent or At home.
+  - slides (docs/decisions.md "Teacher decks (4 Dec 2026)", "Chat: makeDeck (4 Dec 2026)"): the word is "slides" (a deck
+    is not an activity and is never assigned). The chat's makeDeck (services/companion-deck.js, DECK_LINE; Teacher plan
+    teachers who have decks) fills the decks' fixed layouts, its description written from services/deck-layouts.js
+    LAYOUTS so the limits never drift; cleanDeck's error goes back to the model and nothing is saved until it passes; a
+    student's name or placeholder never goes in a deck. Its card shows the first slides with Open the slides, Edit,
+    Download as PowerPoint and Open in Hub (Show on my screen). Guidance never says the chat cannot make slides or a
+    PowerPoint; help that teachers without the chat read (companion-help.js make-slides) says Oomba is the Teacher plan's.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

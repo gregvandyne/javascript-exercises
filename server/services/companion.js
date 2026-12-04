@@ -84,6 +84,8 @@ import * as J from './oomba-jobs.js';
 import * as CB from './companion-build.js';
 import * as CT from './companion-tools.js';
 import * as MD from './make-diagram.js';
+import * as DK from './companion-deck.js';
+import * as TD from './teacher-decks.js';
 import { brandFor } from './brands.js';
 import { themeFor } from './deck-theme.js';
 import * as SA from './set-assign.js';
@@ -1398,7 +1400,9 @@ export async function toolsFor(page, u = null) {
   // (mayWrite), never named otherwise.
   const withPassage = (await FL.mayWrite(u)) ? [...made, FL.TOOL] : made;
   // Diagrams (make-diagram.js): for every teacher who has the chat.
-  const out = u ? [...withPassage, MD.TOOL] : withPassage;
+  const withDiagram = u ? [...withPassage, MD.TOOL] : withPassage;
+  // Slides (companion-deck.js): a teacher with the chat who has decks (school staff).
+  const out = u && (await companionFor(u)) && (await TD.canMake(u)) ? [...withDiagram, DK.TOOL] : withDiagram;
   // howTo names only the tasks this teacher has (a flagged-off tool, reading fluency, is never named)
   const tasks = await H.tasksFor(u);
   return tasks.length === (await H.tasksFor(null)).length ? out : out.map(x => (x.name === 'howTo' ? howToTool(tasks) : x));
@@ -1433,10 +1437,13 @@ export const FLUENCY_WRITE_LINE = 'Reading fluency passages written by you: when
 /** Diagrams the chat draws (services/make-diagram.js; docs/decisions.md "Chat: makeDiagram (4 Dec 2026)"): every teacher
  *  who has the chat. The word is "diagram" (never "image" or "picture generator"): drawn from data by Oomba's code. */
 export const DIAGRAM_LINE = 'Diagrams: when the teacher asks for a maths picture (a number line, a bar model or tape diagram, fraction bars, place-value cards, an array, shapes, a bar chart, a table, a tally chart, a coordinate plane, a box plot, angles, a right triangle, a function machine), call makeDiagram with the type and the teacher\'s numbers. Oomba draws it from that data in the teacher\'s slides brand (Settings, Slides brand), so its numbers are exactly right; its card has Download PNG, Download SVG and Download as PowerPoint, to put it on a slide, a worksheet or the board. You never draw or describe a picture freely, and there is no photo or illustration maker: for anything that is not one of these types, say plainly that Oomba draws only these.';
+/** Slides the chat makes (services/companion-deck.js; docs/decisions.md "Chat: makeDeck (4 Dec 2026)"): a teacher with
+ *  the chat who has decks. The word is "slides" (a deck, a PowerPoint and a presentation are what teachers may call them). */
+export const DECK_LINE = 'Slides: when the teacher asks for slides, a slide deck, a PowerPoint, a presentation or a step by step guide to show the class, call makeDeck with the whole deck: you can make one. Each slide is one of the layouts in its description, filled in with short lines; use a diagram slide (makeDiagram\'s data) where a picture helps. Oomba draws them in the teacher\'s slides brand and saves them to their My library (Slides); the card under your answer shows the first slides with Open, Edit, Download as PowerPoint and Open in Hub. A teacher can change every word in the editor and present the slides from the Hub. When makeDeck returns an error, fix what it names and call it again. Slides are never assigned. Never say you cannot make slides or a PowerPoint.';
 /** What explainOomba says to this teacher: Grammar Lab and reading fluency named only where they let them in. */
 export const explainFor = async u => {
   const gl = CM.mayGrammar(u);
-  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && (await fluencyFor(u)) ? `\n${FLUENCY_LINE}` : '') + (u && hubWindowsFor(u) ? `\n${HUB_WINDOWS_LINE}` : '') + ((await FL.mayWrite(u)) ? `\n${FLUENCY_WRITE_LINE}` : '') + `\n${DIAGRAM_LINE}`;
+  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && (await fluencyFor(u)) ? `\n${FLUENCY_LINE}` : '') + (u && hubWindowsFor(u) ? `\n${HUB_WINDOWS_LINE}` : '') + ((await FL.mayWrite(u)) ? `\n${FLUENCY_WRITE_LINE}` : '') + `\n${DIAGRAM_LINE}` + ((await deckFor(u)) ? `\n${DECK_LINE}` : '');
 };
 
 /** Two editWorksheet calls in one answer, written as one change (one Undo): the second's numbers are the worksheet's
@@ -1858,6 +1865,7 @@ export async function runTool(name, input, ctx) {
     case 'makeLesson': return lessonTool(i, ctx);
     case 'makeFluencyPassage': return fluencyTool(i, ctx);
     case 'makeDiagram': return diagramTool(i, ctx);
+    case 'makeDeck': return await deckTool(i, ctx);
     case 'changeGame': return await CB.changeTool(i, ctx);
     case 'changeItem': return await CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
@@ -2144,6 +2152,21 @@ async function diagramTool(i, ctx) {
   return { result: { made: true, type: r.diagram.type, alt: r.alt,
     note: 'Drawn: the card under your answer shows it, with Download PNG, Download SVG and Download as PowerPoint. Say in one short line what it shows; never describe a picture you did not make.' }, step: { k: 'diagramMade' } };
 }
+/** Who the chat makes slides for: a teacher with the chat (the Teacher plan) who has decks (school staff). */
+const deckFor = async u => !!u && (await companionFor(u)) && (await TD.canMake(u));
+/** makeDeck (services/companion-deck.js; docs/decisions.md "Chat: makeDeck (4 Dec 2026)"): the model's deck, checked
+ *  now by the decks' own cleaner (a problem goes back to the model in words, to fix and call again) and saved with the
+ *  answer as the teacher's own deck (saveMade). One thing made per answer. */
+async function deckTool(i, ctx) {
+  const u = ctx.user;
+  if (!(await deckFor(u))) return { result: { made: false, error: 'Slides are not available for this teacher. Nothing was made.' }, step: { k: 'deckNo' } };
+  if (ctx.out.made || ctx.out.makeAsk) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'deckNo' } };
+  const r = DK.checkDeck(i, ctx.names);
+  if (!r.ok) return { result: { made: false, error: r.error }, step: { k: 'deckNo' } };
+  ctx.out.made = { kind: 'deck', deck: r.deck };
+  return { result: { made: true, title: await titleText(u, r.deck.title, ctx.names), slides: r.deck.slides.length, layouts: r.deck.slides.map(s => s.layout),
+    note: 'Saved with your answer to the teacher\'s My library (Slides); the card under it shows the first slides with Open, Edit, Download as PowerPoint and Open in Hub. Say in one or two sentences what the slides cover; never repeat every slide.' }, step: { k: 'deckMade', n: r.deck.slides.length } };
+}
 /** makeLesson: the library's Draft with AI (services/lesson-draft.js), checked in a dry run and saved with the answer.
  *  The topic must be in the teacher's own words (never guessed from the chat), and only when they asked to build. */
 async function lessonTool(i, ctx) {
@@ -2261,12 +2284,13 @@ async function system(u, lang, page, settings) {
     'Offers: offer to assign only what the assign tools can take: an activity or book from a search, a lesson plan of the teacher\'s own (findLesson lessonPlans, doAction assignLesson; one makeLesson just made is one of them), a saved set in an activity like Arithmetic Lab (assign with set) or a Grammar Lab unit or topic. Never offer something and then take it back: check with findLesson first when unsure.',
     ...(u && (await fluencyFor(u)) ? [FLUENCY_LINE] : []), ...((await FL.mayWrite(u)) ? [FLUENCY_WRITE_LINE] : []),
     DIAGRAM_LINE,
+    ...((await deckFor(u)) ? [DECK_LINE] : []),
     ...(u && hubWindowsFor(u) ? [HUB_WINDOWS_LINE] : []),
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
     'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0 is the class empty, and then the app says so in its own line above your answer, so do not repeat or rephrase it: give only how to add students. Otherwise never say the class has no students.',
     'Web search, when you have it: only for teaching questions Oomba\'s own tools cannot answer (methods, background facts). Short plain queries, never anything personal, never a person, a school or a town. Say the answer in your own words; the app shows the sources. Never write links or site names in your answer.',
     // docs/decisions.md "Teaching tools holds Build and My library": where a teacher makes things and finds them.
-    'Where things are: Teaching tools (the teacher\'s top bar: Classroom, Teaching tools) has three tabs. Make: "Build your own activity or lesson" (the Builder) and a card for each tool (Figures worksheets and tests, Manipulatives boards, Crossword, Mistake Hunt passages, Typing Zoo lessons, Flashcards, and Live activity questions: My question sets for live activities, howTo live-questions). In a class\'s Hub, a Manipulatives tool also starts right on the board with the whole class (Start with my class) and a Figures worksheet shows on the class screen (Show on my screen): howTo hub-tool-start. My library: everything the teacher made (activities, sets, boards, worksheets, lesson plans, books, quiz sets), with search, type filters and collections. Find Oomba activities: Oomba\'s ready-made activities to assign. Teachers have no Build page, Build tab, Lesson Folder or My games page: never name those, say Teaching tools, Make, My library or Find Oomba activities, and to take the teacher there use proposeNavigation with pageType teaching-tools.',
+    'Where things are: Teaching tools (the teacher\'s top bar: Classroom, Teaching tools) has three tabs. Make: "Build your own activity or lesson" (the Builder) and a card for each tool (Figures worksheets and tests, Manipulatives boards, Crossword, Mistake Hunt passages, Typing Zoo lessons, Flashcards, Slides, and Live activity questions: My question sets for live activities, howTo live-questions). In a class\'s Hub, a Manipulatives tool also starts right on the board with the whole class (Start with my class) and a Figures worksheet shows on the class screen (Show on my screen): howTo hub-tool-start. My library: everything the teacher made (activities, sets, boards, worksheets, lesson plans, books, quiz sets, slides), with search, type filters and collections. Find Oomba activities: Oomba\'s ready-made activities to assign. Teachers have no Build page, Build tab, Lesson Folder or My games page: never name those, say Teaching tools, Make, My library or Find Oomba activities, and to take the teacher there use proposeNavigation with pageType teaching-tools.',
     `Pages and limits: the teacher is on a "${page.type}" page${page.type === 'build' && page.view ? ` (Teaching tools, its ${page.view === 'make' ? 'Make' : page.view === 'library' ? 'My library' : 'Find Oomba activities'} tab)` : ''}. You may use at most ${settings.steps} tool steps for one answer.`,
     ...(page.now ? [`The page now: ${page.now}`] : []),
     // The recheck on staging f4e39a2: on Room 4R's page the chat offered a K-2 set "for your 5 and 6 year olds" (Room
@@ -2306,7 +2330,8 @@ export function shownNote(n) {
   if (!n) return '';
   const q1 = v => `"${clip(String(v || '').replace(/["\n]/g, ' '), 80)}"`;
   const list = (n.cards || []).slice(0, 6).map(c => (c.kind === 'game' ? `game ${q1(c.title)} (id ${c.id}${c.live ? ', played live: hosted, not assigned' : ', assign with assign kind game'})` : c.kind === 'book' ? `book ${q1(c.title)} (id ${c.id}, assign with assign kind book)` : `${c.kind === 'lesson' ? 'ready-made lesson' : 'worksheet generator'} ${q1(c.title)} (id ${c.id}, not assigned from the chat)`));
-  if (n.made && !n.made.failed && n.made.kind === 'diagram') list.push(`diagram ${q1(n.made.title)} that you drew (a picture to download; it is never assigned)`);
+  if (n.made && !n.made.failed && n.made.kind === 'deck') list.push(`slides ${q1(n.made.title)} that you made (${n.made.n || 0} slides, saved to the teacher's My library; slides are never assigned)`);
+  else if (n.made && !n.made.failed && n.made.kind === 'diagram') list.push(`diagram ${q1(n.made.title)} that you drew (a picture to download; it is never assigned)`);
   else if (n.made && !n.made.failed && n.made.kind === 'passage') list.push(`Reading fluency passage ${q1(n.made.title)} that you wrote (saved to the teacher's own passages; it is never assigned)`);
   else if (n.made && !n.made.failed) list.push(`${n.made.kind === 'board' ? 'Manipulatives board' : n.made.kind === 'sheet' ? 'Figures worksheet' : 'lesson plan'} ${q1(n.made.title)} that you made (assign with ${MADE_ASSIGN[n.made.kind] || 'doAction'})`);
   if (n.makeAsk) list.push(`Manipulatives board ${q1(n.makeAsk.title)} ${n.makeAsk.state === 'made' ? 'that the teacher made (assign with doAction assignBoard)' : 'that was offered but not made (the teacher did not tap Make it): it cannot be assigned'}`);
@@ -2620,7 +2645,7 @@ export function quickAnswer(user, text, meta, history = []) {
     // Something to assign is the newest answer's card (a lesson or book it found, or something it made), else ask.
     const lastOomba = [...(history || [])].reverse().find(x => x.role === 'oomba' && !x.failed);
     const n = lastOomba && lastOomba.note;
-    const has = n && ((n.cards || []).some(c => c && (c.kind === 'game' || c.kind === 'book')) || (n.made && !n.made.failed && n.made.kind !== 'passage' && n.made.kind !== 'diagram') || (n.jobs || []).some(j => j.made) || n.assign);
+    const has = n && ((n.cards || []).some(c => c && (c.kind === 'game' || c.kind === 'book')) || (n.made && !n.made.failed && n.made.kind !== 'passage' && n.made.kind !== 'diagram' && n.made.kind !== 'deck') || (n.jobs || []).some(j => j.made) || n.assign);
     if (!has) return done(t('js.companion.ask.assignWhat'));
   }
   return null;
@@ -2740,7 +2765,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       const runOne = async tu => {
         try {
           if (hooks.tool) await hooks.tool(tu.name, tu.input);
-          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || tu.name === FL.TOOL.name || tu.name === MD.TOOL.name || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
+          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || tu.name === FL.TOOL.name || tu.name === MD.TOOL.name || tu.name === DK.TOOL.name || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
         } catch (e) { log('warn', 'companion tool failed', { tool: tu.name, error: e.message }); return { result: { error: 'That did not work.' }, step: { k: 'toolNo' } }; }
       };
       // Read-only calls next to each other run side by side; a tool that writes or makes a card runs alone, in order.
@@ -2944,6 +2969,8 @@ async function saveMade(user, m, lang) {
   if (m.kind === 'sheet') { const r = await CM.saveSheet(user, m.plan); if (r.ok) made = { kind: 'sheet', id: r.sheet.id, title: r.sheet.title, n: r.sheet.count, href: CM.sheetHref(r.sheet.id) }; }
   if (m.kind === 'passage') made = await FL.savePlan(user, m.plan, tFor(lang));
   // A diagram is saved with the answer only (the card holds the drawing and what its downloads need).
+  // Slides: saved as the teacher's own deck; the card holds its first slides drawn in the brand that applies now.
+  if (m.kind === 'deck') made = await DK.saveDeck(user, m.deck, tFor(lang));
   if (m.kind === 'diagram') made = { kind: 'diagram', id: uid(10), title: m.diagram.label, type: m.diagram.type, svg: m.svg, alt: m.alt, w: m.w, h: m.h, theme: m.theme };
   if (m.kind === 'lesson') { const r = await LD.save(user, m.schoolId, m.d, { ...m.args, lang }); if (r.ok) made = { kind: 'lesson', id: r.lesson.id, title: r.lesson.title, n: r.saved, href: `/teach/lessons/${encodeURIComponent(r.lesson.id)}?drafted=${m.d.ai ? 'ai' : 'template'}${r.chk ? `&chk=${r.chk}` : ''}` }; }
   if (made) await audit(user.id, 'companion.made', made.id, { kind: made.kind });
