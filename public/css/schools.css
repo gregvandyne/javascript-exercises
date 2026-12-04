@@ -1007,7 +1007,9 @@ details.coursepanel>summary>.small{flex:1 1 auto}
 .gc-also{display:flex;align-items:center}
 .gc-check{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 .gc-check input{width:20px;height:20px;margin:0;flex:none}
-.gc-hint{margin:0 var(--s1)}
+/* (a row with its button; at the Google panel's foot, set off from the invites above by a line) */
+.gc-hint{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:0;font-weight:700}
+.panel>.gc-hint:not(:first-child){margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
 
 /* The class card's one-tap "Quick game" (server/routes/quick-live.js): the button, then what it opens and "Change". */
 .cc-quick{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--line)}

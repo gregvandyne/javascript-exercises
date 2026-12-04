@@ -1026,6 +1026,10 @@ function teacherClass(req, res, c) {
       <span class="err form-err" role="alert"></span>
       <div><button class="btn btn-primary" type="submit">${ico('➕', { size: 18 })} ${t('school.class.addToClass')}</button></div>
     </form></details>` : '';
+  // The Google ways in, one card under New school accounts (the way most classes start): invites by school Google
+  // account, and Google Classroom's import at its foot. The import alone (Google sign-in off) is a card of its own.
+  const gcHint = gcRosterHint(req, c);
+  const googlePanel = classInvitesPanel(req, c, s, gcHint) || (gcHint ? html`<section class="panel" id="gc-import">${gcHint}</section>` : '');
   // Login cards this teacher made for this class in the last day, still here to print (only for them).
   const myCards = [...CARDS.entries()].filter(([, v]) => v.by === req.user.id && v.classId === c.id && v.exp > Date.now()).sort((a, z) => z[1].exp - a[1].exp);
   const studentsTab = html`
@@ -1040,8 +1044,6 @@ function teacherClass(req, res, c) {
       ${students.map(p => studentRow(req, c, s, p, others, ginfo))}
     </tbody></table></div></section>`
     : emptyState({ emoji: '👩‍🎓', title: t('school.class.noStudents'), text: `${pickFirst ? t('school.class.noStudentsPick', { school: s.name }) : t('school.class.noStudentsText')}${st.allowOwnAccounts ? ` ${t('school.class.noStudentsCode')}` : ''}` })}
-  ${classInvitesPanel(req, c, s)}
-  ${gcRosterHint(req, c)}
   ${pickFirst ? pickPanel : ''}
   <section class="panel" id="add-students"><h2>${ico('🪪', { size: 28 })} ${t('school.class.newAccounts')}</h2>
     <form class="formgrid" data-api="/api/classes/${c.id}/students" novalidate>
@@ -1049,6 +1051,7 @@ function teacherClass(req, res, c) {
       <div class="field"><label for="as-g">${optional(t, t('school.people.grade'))}</label><input class="input" id="as-g" name="grade" maxlength="12" value="${c.grade}"></div>
       <div class="formacts"><button class="btn btn-primary" type="submit">${ico('🪪', { size: 18 })} ${t('school.class.createCards')}</button></div>
     </form></section>
+  ${googlePanel}
   ${schoolStudents.length && !pickFirst ? pickPanel : ''}
   <section class="panel joincode" id="class-code"><div><h2>${ico('🔑', { size: 28 })} ${t('school.class.joinCode')}</h2><p class="small muted">${st.allowOwnAccounts ? t('school.class.joinCodeTextOn', { school: s.name }) : t('school.class.joinCodeTextOff', { school: s.name })}</p></div>
     <div class="jc-code" dir="ltr">${c.join_code}</div>

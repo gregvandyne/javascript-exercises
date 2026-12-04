@@ -46,7 +46,12 @@ test('each address is the same page: the shared bar and the view area, that view
     assert.match(r.text, new RegExp(`<div class="cv" id="cv" data-class="${cls.id}" data-view="${view}"`));
     assert.match(r.text, /<header class="cv-bar" id="cv-bar">/);
     // the switcher has her two classes; the pill's three items are links to the three addresses
-    assert.match(r.text, /<select class="input cv-class" id="hr-class" data-cv-switch[^>]*>.*4B Math.*5C Science.*<\/select>/s);
+    // (our own menu, not the browser's select: each class a link to the same view of it, this one current, All classes last)
+    assert.doesNotMatch(r.text, /<select[^>]*id="hr-class"/);
+    const sw = r.text.match(/<details class="cv-class" id="hr-class" data-cv-switch data-classpick>(.*?)<\/details>/s);
+    assert.ok(sw, view);
+    assert.match(sw[1], /4B Math.*5C Science.*\/teach\?all=1/s);
+    assert.match(sw[1], new RegExp(`<a href="${view === 'homeroom' ? `/class/${cls.id}/hub` : view === 'dashboard' ? `/class/${cls.id}/dashboard` : `/class/${cls.id}`}" data-cv-class="${cls.id}" aria-current="true">`));
     for (const [k, href] of [['homeroom', `/class/${cls.id}/hub`], ['classroom', `/class/${cls.id}`], ['dashboard', `/class/${cls.id}/dashboard`]]) {
       assert.match(r.text, new RegExp(`<a href="${href}" data-cv-go="${k}"${k === view ? ' aria-current="page"' : ''}>`), `${view}: ${k}`);
     }
@@ -72,7 +77,7 @@ test('each address is the same page: the shared bar and the view area, that view
   assert.doesNotMatch(room.text, new RegExp(`href="/live\\?class=${cls.id}"`), 'no Host a live activity on the Classroom view');
   assert.doesNotMatch(room.text, /id="class-dash-link"/, 'Dashboard is in the pill');
   assert.doesNotMatch(room.text, /class="backlink"/, 'no My classes link: the switcher has All classes');
-  assert.match(room.text, /<option value="" data-cv-href="\/teach\?all=1">All classes<\/option><\/select>/);
+  assert.match(room.text, /<a href="\/teach\?all=1" data-cv-all><span class="cv-check" aria-hidden="true"><\/span><span>All classes<\/span><\/a><\/li><\/ul>\s*<\/div>\s*<\/details>/);
   const dash = await get(lane, `/class/${cls.id}/dashboard`);
   assert.match(dash.text, /data-cv-acts="dashboard"><div class="dash-acts" id="dash-top">.*id="dash-projector".*id="dash-edit"/s);
   assert.doesNotMatch(dash.text, /class="dash-logo"/);
