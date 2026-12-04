@@ -56,17 +56,21 @@ export const liveCount = async ownerId => (await q.get(`SELECT COUNT(*) n FROM o
 // ---------------------------------------------------------------- the card in the turn's note
 /** The job's card in its chat (the Oomba turn whose note.jobs holds it), merged with fields. Inside a transaction. */
 async function setCard(r, fields) {
-  const chat = await q.get('SELECT id, turns FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
-  const turns = parse(chat.turns, []);
-  for (const t of turns) {
-    const list = t.note && Array.isArray(t.note.jobs) ? t.note.jobs : null;
-    const k = list ? list.findIndex(j => j.id === r.id) : -1;
-    if (k < 0) continue;
-    list[k] = { ...list[k], ...fields };
-    await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), chat.id);
-    return true;
-  }
-  return false;
+  // The turns read locked and written in one transaction: the chat's answer added meanwhile is never lost (race audit,
+  // docs/plans/db-async-rmw.md).
+  return await tx(async () => {
+    const chat = await q.getForUpdate('SELECT id, turns FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
+    const turns = parse(chat.turns, []);
+    for (const t of turns) {
+      const list = t.note && Array.isArray(t.note.jobs) ? t.note.jobs : null;
+      const k = list ? list.findIndex(j => j.id === r.id) : -1;
+      if (k < 0) continue;
+      list[k] = { ...list[k], ...fields };
+      await q.run('UPDATE oomba_chats SET turns=? WHERE id=?', JSON.stringify(turns), chat.id);
+      return true;
+    }
+    return false;
+  });
 }
 /** A card for a new job (what the turn's note.jobs gets). */
 export const cardOf = (id, kind, title) => ({ id, kind, title: String(title || '').slice(0, 120), state: 'queued' });
@@ -167,7 +171,7 @@ export async function retry(ownerId, jobId) {
 export async function recover() {
   const out = { requeued: 0, stopped: 0 };
   await tx(async () => {
-    for (const r of await q.all("SELECT * FROM oomba_jobs WHERE state='running'")) {
+    for (const r of await q.allForUpdate("SELECT * FROM oomba_jobs WHERE state='running'")) {
       if (running.has(r.id)) continue;
       if (r.attempt < LIMITS.MAX_ATTEMPTS && kinds.has(r.kind)) { await q.run("UPDATE oomba_jobs SET state='queued' WHERE id=?", r.id); await setCard(r, { state: 'queued' }); out.requeued++; }
       else { await q.run("UPDATE oomba_jobs SET state='failed', error='restart', ended_at=? WHERE id=?", now(), r.id); await setCard(r, failCard('restart')); out.stopped++; }

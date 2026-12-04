@@ -271,7 +271,7 @@ export async function handleEvent(event) {
   if (event.type === 'charge.refunded') charge = await S.getCharge(o.id);
   return await tx(async () => {
     if (!(await B.recordEvent(event, null))) return { result: 'duplicate' };
-    for (const pack of await q.all('SELECT * FROM spark_packs WHERE stripe_payment_intent=?', pi)) {
+    for (const pack of await q.allForUpdate('SELECT * FROM spark_packs WHERE stripe_payment_intent=?', pi)) {
       if (event.type === 'charge.refunded') await refundPack(pack, charge, event.id);
       else {
         await endPack(pack, 'disputed', event.type === 'charge.dispute.created' ? 'dispute' : 'efw', { eventId: event.id });
@@ -401,7 +401,7 @@ export async function dismissAsk(grownup, fid, askId) {
 export async function daily(t = now()) {
   let ended = 0;
   await tx(async () => {
-    for (const p of await q.all("SELECT * FROM spark_packs WHERE status='active' AND expires_at<=?", t)) {
+    for (const p of await q.allForUpdate("SELECT * FROM spark_packs WHERE status='active' AND expires_at<=?", t)) {
       if (p.remaining > 0) { await q.run('UPDATE spark_packs SET remaining=0 WHERE id=?', p.id); await ledger(p, -p.remaining, 'expire'); }
       await q.run("UPDATE spark_packs SET status='ended', ended_at=? WHERE id=?", t, p.id);
       ended++;

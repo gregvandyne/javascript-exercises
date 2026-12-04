@@ -22021,3 +22021,41 @@ diagram and offered steps. Now it makes the deck.
   bullet; guidance-sync group chat-slides (the deck format, layouts, storage and routes).
 - Not yet: the chat changing a deck it made (it makes a new one), slides in the Hub's day plan, the benchmark (1.5).
 - Tests: tests/unit/make-deck.test.js; the card in a real browser in tests/unit/make-diagram-browser.test.js.
+
+## Zero-downtime deploys: the race audit (4 Dec 2026)
+PR 2e of docs/plans/zero-downtime-deploys.md: every read-modify-write the 2c and 2d codemod runs listed (495 rows in
+95 files), every `tx` block, the `Promise.all` maps that write and the cases the plan named, checked one by one.
+docs/plans/db-async-rmw.md has the table (366 safe, 54 atomic SQL, 75 a transaction with a locked read; 82 changed).
+- **Three answers, in this order of preference.** Safe as it is, with the reason written down; else one atomic SQL
+  statement (`n = n + 1`, an upsert with `RETURNING`, a conditional update whose `.changes` says who won, `WHERE rev=?`);
+  else `tx` with the row read locked. On SQLite one `tx` at a time is already enough; the locks are for Postgres with
+  several instances, where two requests really run at once.
+- **The lock API is small.** `q.getForUpdate`/`q.allForUpdate` (`SELECT ... FOR UPDATE` on Postgres) work only
+  inside `tx` and refuse aggregates, because Postgres can't lock those rows. Where there is no row to lock yet (count,
+  then insert: Builder turns, seats, stories, layouts, assigning a lesson) `q.lock(key)` takes a named lock
+  (`pg_advisory_xact_lock`) to the transaction's end. On SQLite both are plain reads and a no-op: `BEGIN IMMEDIATE`
+  already serialises writers.
+- **Never a transaction across the AI or the network.** An AI answer is asked outside and written by a conditional
+  update on the pending id, or, where two people can ask for the same answer (proof insights), claimed through
+  `server/db/claim.js` `once(key, fn)`: one shared promise in the process, one `claims` row across instances (migration
+  `0166_claims`). Never `Promise.all` of writes in a transaction: one Postgres client runs one statement at a time.
+- **What was really wrong** (each with a test of many calls at once that fails on main and passes now): the Builder's
+  daily turns, chat limits, picture-password tries, Move's first time, the story limit, Teacher plan seats, the Hub's
+  staged tools, flashcard misses, insights asked of the AI once, a Builder job started twice (RUN-18), scores and likes,
+  a host's live defaults, a lesson assigned twice, a join request twice, a class joining a Manipulatives room (two
+  students in one square), and a student's step row: every writer there merged into a stale read (plays + 1, the best
+  score, marks), so a teacher's feedback and a student's play at the same moment could undo each other and two first
+  writes failed on the primary key. Each student's step row now has its own lock.
+- **Small fixes found on the way:** a double tap that hit a primary key is an insert-or-ignore (folders, standards,
+  flash shares); a student's unshare keeps a teacher's hide; a school's settings and the Oomba chat's part of them are
+  merged in the row read locked; a guest's pending wins delete only the ones applied; Oomba's book change and a
+  picture's removal write only over the book as read (`WHERE rev=?`), merging again if a save landed.
+- **Order kept where it mattered.** The Builder chat's `appendChat` relied on the order `tx` calls start: each game
+  now has an in-process queue, and the write reads the chat locked. The Builder runner starts a game's job under a
+  per-game gate.
+- **Left for PR 4** (correct on one instance, in-process today): the Builder start gate and chat queue, Stripe calls
+  chained per process, the in-memory rate limits (the sign-in holds too), and the start-up `recover()`s, which on
+  several instances would take over each other's running jobs (they need an owner and a lease).
+- Behaviour for users is the same apart from the races: the same answers, now also when two requests meet. No Builder
+  or Oomba chat guidance change (how the database is called, not what anything does); guidance-sync re-recorded where
+  a watched file moved.

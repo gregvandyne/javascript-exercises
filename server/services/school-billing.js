@@ -21,7 +21,7 @@
 //         builder_turns (charged_to 'school:<id>'), so a refunded build gives its messages back.
 //   Lapse: when the plan ends (or an invoice is SCHOOL_INVOICE_GRACE_DAYS past due) everyone is back on the free
 //         allowance. Nothing is removed or locked.
-import { now, audit, uid, today, q } from '../db.js';
+import { now, audit, uid, today, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
 import * as S from './stripe.js';
@@ -318,11 +318,17 @@ export async function requestInvoice(user, school, input = {}) {
   const address = { line1: clip(input.line1, 100), line2: clip(input.line2, 100), city: clip(input.city, 60), state: clip(input.state, 60), postal_code: clip(input.postalCode, 20), country };
   for (const [k, field] of [['line1', 'line1'], ['city', 'city'], ['postal_code', 'postalCode']]) if (!address[k]) return fail('address', field);
   if (!/^[A-Z]{2}$/.test(country)) return fail('country', 'country');
-  if (await openRequestOf(school.id)) return fail('requestOpen');
   const id = uid(12);
   const tax = input.taxExempt === true || input.taxExempt === '1' || input.taxExempt === 'on' ? 1 : 0;
-  await q.run(`INSERT INTO billing_requests(id, school_id, requested_by, seats, po, contact_name, contact_email, address_json, tax_exempt_claimed, note, livemode, created_at, unit)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'teacher')`, id, school.id, user.id, seats, clip(input.po, 60), contactName, contactEmail, JSON.stringify(address), tax, clip(input.note, 500), S.currentLivemode(), now());
+  // One open request per school: checked and added under one lock (race audit).
+  const open = await tx(async () => {
+    await q.lock(`billing-request:${school.id}`);
+    if (await openRequestOf(school.id)) return true;
+    await q.run(`INSERT INTO billing_requests(id, school_id, requested_by, seats, po, contact_name, contact_email, address_json, tax_exempt_claimed, note, livemode, created_at, unit)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'teacher')`, id, school.id, user.id, seats, clip(input.po, 60), contactName, contactEmail, JSON.stringify(address), tax, clip(input.note, 500), S.currentLivemode(), now());
+    return false;
+  });
+  if (open) return fail('requestOpen');
   // Ids and numbers only: never the contact's name, email or the address.
   await audit(user.id, 'billing.school.request', `school:${school.id}`, { request: id, seats, taxExemptClaimed: !!tax });
   await adminAlert('billing', { ref: id, summary: `A school asked to pay by invoice (${seats} seat${seats === 1 ? '' : 's'})` });

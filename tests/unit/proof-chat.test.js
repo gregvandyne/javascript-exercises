@@ -311,3 +311,12 @@ test('insights: the code\'s read names the kinds missed most, no ranking; plan n
   assert.equal((await call(w.ins, { user: mia })).status, 404);
   assert.equal((await call(w.ins, { method: 'POST', user: mia })).status, 404);
 });
+
+test('insights: 100 asks at once call the AI once and all get its read (race audit, docs/plans/db-async-rmw.md)', async () => {
+  const w = await assigned();
+  await call(w.api, { method: 'POST', body: { edits: [fixes(X1, M1), []], handIn: true }, user: mia });
+  fake(async () => { await new Promise(r => setTimeout(r, 20)); return answer({ read: 'The class missed the commas.', tips: ['Try commas.'] }); });
+  const out = await Promise.all(Array.from({ length: 100 }, () => PI.ask(teacher, w.cl.id, w.step.id, { lang: 'en' })));
+  assert.equal(calls.length, 1, 'the AI is asked once');
+  assert.ok(out.every(r => r.ok && r.ai && r.insight && /commas/.test(r.insight.read)), JSON.stringify(out.find(r => !(r.ok && r.ai))));
+});

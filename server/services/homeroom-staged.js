@@ -11,7 +11,7 @@
 // teacher can no longer hand out, simply isn't shown. The desk, See the room, the projector and every state endpoint
 // never read this column. Gone with the class and the school (the room row); a teacher's own items go with their
 // account (services/account-delete.js, step 11c2).
-import { now, audit, q } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
@@ -38,16 +38,22 @@ export const TOOLS = {
 const toolOk = async (u, k) => !!TOOLS[k] && (await freeToolAccess(u, TOOLS[k].on())) === 'yes';
 
 /** What is stored for the class (every teacher's items, unresolved). */
+const cleanList = r => (r ? json(r.staged, []) : []).filter(x => x && typeof x === 'object' && KINDS.includes(x.kind) && x.id && x.ref);
 export async function storedOf(classId) {
-  const r = await q.get('SELECT staged FROM homeroom_rooms WHERE class_id=?', classId);
-  return (r ? json(r.staged, []) : []).filter(x => x && typeof x === 'object' && KINDS.includes(x.kind) && x.id && x.ref);
+  return cleanList(await q.get('SELECT staged FROM homeroom_rooms WHERE class_id=?', classId));
 }
-async function write(classId, list) {
-  const t = now();
-  // A room row may not exist yet (a class nobody arranged): made with the defaults, as services/homeroom.js does. The
-  // room's updated_at is left alone (desks and the projector use it as the teacher's area's version).
-  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  await q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(list.slice(0, STAGED_MAX)), classId);
+/** Change the stored list: fn(list) -> the new list, or a result to return unchanged ({ done }). The list is read
+ *  locked and written in one transaction, so two tabs adding at once never lose one (docs/plans/db-async-rmw.md). */
+async function change(classId, fn) {
+  return await tx(async () => {
+    const t = now();
+    // A room row may not exist yet (a class nobody arranged): made with the defaults, as services/homeroom.js does. The
+    // room's updated_at is left alone (desks and the projector use it as the teacher's area's version).
+    await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+    const r = fn(cleanList(await q.getForUpdate('SELECT staged FROM homeroom_rooms WHERE class_id=?', classId)));
+    if (r.list) await q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', JSON.stringify(r.list.slice(0, STAGED_MAX)), classId);
+    return r.done;
+  });
 }
 /** One stored item as this teacher's desk shows it, or null when they can't use it (gone, another teacher's lesson). */
 async function viewOf(u, x, locale, t) {
@@ -110,20 +116,23 @@ export async function stage(u, c, { kind, ref, pick } = {}) {
   const view = await viewOf(u, item, 'en', null);
   if (!view) return fail(want.kind === 'lesson' ? 'noLesson' : want.kind === 'tool' || want.kind === 'sheet' ? 'badStage' : 'pickGame');
   item.ref = view.ref;
-  const list = await storedOf(c.id);
-  const have = list.find(x => x.kind === item.kind && x.ref === item.ref && (!['lesson', 'sheet'].includes(item.kind) || x.by === u.id));
-  if (have) return ok({ item: have, already: true });
-  if (list.length >= STAGED_MAX) return fail('deskFull');
-  await write(c.id, [...list, item]);
-  await audit(u.id, 'homeroom.stage', c.id, { kind: item.kind, ref: item.ref });
-  return ok({ item });
+  const done = await change(c.id, list => {
+    const have = list.find(x => x.kind === item.kind && x.ref === item.ref && (!['lesson', 'sheet'].includes(item.kind) || x.by === u.id));
+    if (have) return { done: ok({ item: have, already: true }) };
+    if (list.length >= STAGED_MAX) return { done: fail('deskFull') };
+    return { list: [...list, item], done: ok({ item }) };
+  });
+  if (done.ok && !done.already) await audit(u.id, 'homeroom.stage', c.id, { kind: item.kind, ref: item.ref });
+  return done;
 }
 /** Take an item off the teacher's desk. The class's teachers only. -> { ok } */
 export async function unstage(u, c, id) {
   if (!(await H.canUseClass(u, c))) return fail('notFound');
-  const list = await storedOf(c.id), it = list.find(x => x.id === String(id || ''));
+  const it = (await storedOf(c.id)).find(x => x.id === String(id || ''));
   if (!it || !(await viewOf(u, it, 'en', null))) return fail('notStaged');
-  await write(c.id, list.filter(x => x !== it));
+  // Taken off the list as it is now (another tab may have added or taken off one meanwhile).
+  const gone = await change(c.id, list => (list.some(x => x.id === it.id) ? { list: list.filter(x => x.id !== it.id), done: true } : { done: false }));
+  if (!gone) return fail('notStaged');
   await audit(u.id, 'homeroom.unstage', c.id, { kind: it.kind, ref: it.ref });
   return ok();
 }

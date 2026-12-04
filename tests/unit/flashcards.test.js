@@ -238,6 +238,18 @@ test('card progress: the assigned student writes their own cards; misses never g
   assert.match(page.text, /Cards missed most/); assert.match(page.text, /prey/); assert.match(page.text, /Missed 6 times, 2 students/); assert.match(page.text, /Mia Pupil/);
   assert.equal((await call(`/class/${cls.id}/progress/${clId}`, { user: mia })).status === 200 && /Cards missed most/.test((await call(`/class/${cls.id}/progress/${clId}`, { user: mia })).text), false, 'never to a student');
 });
+
+test('card progress, race audit: saves at once never lose a miss (docs/plans/db-async-rmw.md)', async () => {
+  reset();
+  const set = await G.save(GAME.id, teacher.id, ITEMS, null, 'flashcards');
+  const a = await F.assignGame(teacher, cls.id, GAME.id, { options: `chapter=${set.id}&lock=1` });
+  const clId = a.classLesson.id, step = await q.get('SELECT s.* FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=?', clId);
+  await FP.record(mia, clId, step.id, [[0, 0], [0, 0], [0, 0], [0, 0]]);
+  // 100 saves at once, each with one miss on one card (two tabs, a slow network delivering late): every miss stays.
+  const out = await Promise.all(Array.from({ length: 100 }, (_, i) => FP.record(mia, clId, step.id, [0, 1, 2, 3].map(c => [1, c === i % 4 ? 1 + (i % 7) : 0]))));
+  assert.ok(out.every(r => r.ok));
+  assert.equal((await q.get('SELECT marks FROM step_progress WHERE user_id=? AND step_id=?', mia.id, step.id)).marks, '1111:7777', 'each card keeps the largest miss count sent');
+});
 const P = async (u, step) => await q.get('SELECT * FROM step_progress WHERE user_id=? AND step_id=?', u.id, step.id);
 
 // ---------------------------------------------------------------- printing

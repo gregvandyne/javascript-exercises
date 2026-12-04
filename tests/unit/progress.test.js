@@ -420,3 +420,20 @@ test('school time zone: lessons open and fall due at the school\'s midnight (DST
   assert.equal((await L.getClassLesson(kcl.id)).tz, null);
   assert.equal(L.dueState(await L.getClassLesson(kcl.id), end), 'today');
 });
+
+test('race audit: a student\'s step row stays whole when many writes land at once (docs/plans/db-async-rmw.md)', async () => {
+  const rae = (await S.createSchoolAccount(ana, oak.id, { rosterName: 'Rae Racer' })).user; await S.addToClass(ana, cls.id, rae.id);
+  // 100 starts at once: one row, every play counted
+  const started = await Promise.all(Array.from({ length: 100 }, () => P.gameStarted(rae, cl.id, play.id)));
+  assert.ok(started.every(r => r.ok));
+  assert.equal((await P.get(cl.id, play.id, rae.id)).plays, 100);
+  // scores and the teacher's feedback at once: the best score and the feedback both stay
+  await Promise.all([...Array.from({ length: 50 }, (_, i) => P.gameScore(rae, cl.id, play.id, i === 17 ? 90 : i)), P.review(ana, cl.id, ask.id, rae.id, 'Nice')]);
+  assert.ok((await P.answer(rae, cl.id, ask.id, 'Because halves')).ok);
+  const answered = await Promise.all([P.answer(rae, cl.id, ask.id, 'Because two quarters make a half'), P.review(ana, cl.id, ask.id, rae.id, 'Well said')]);
+  assert.ok(answered.every(r => r.ok));
+  const row = await P.get(cl.id, ask.id, rae.id);
+  assert.equal(row.answer, 'Because two quarters make a half'); assert.equal(row.feedback, 'Well said', 'the answer and the feedback both stay');
+  assert.equal((await P.get(cl.id, play.id, rae.id)).score, 90);
+  assert.equal((await P.get(cl.id, play.id, rae.id)).plays, 100, 'the scores kept the plays');
+});

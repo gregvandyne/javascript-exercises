@@ -23,7 +23,7 @@
 // members' names, and a handout dropped on it goes to every member (services/homeroom-handouts.js studentsFor). Members
 // keep their own seats (hidden while they are in a team, so a split puts them back) and share one doodle pad
 // (homeroom_doodles, user_id 'team:<id>'): any member draws on it.
-import { now, audit, q } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import { config } from '../config.js';
 import { isGrownup, getUser } from '../auth.js';
 import * as S from './schools.js';
@@ -111,8 +111,9 @@ export const teamOf = async (classId, userId) => (await roomOf(classId)).teams.f
 /** The key of a team's shared pad in homeroom_doodles. */
 export const teamPadKey = teamId => `team:${teamId}`;
 async function save(u, classId, fields) {
-  const t = now(), r = await rowOf(classId);
-  if (!r) await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?)', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+  const t = now();
+  // One statement for a room nobody made yet (race audit): two first saves at once never both insert.
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
   const cols = Object.keys(fields);
   await q.run(`UPDATE homeroom_rooms SET ${cols.map(c => `${c}=?`).join(', ')}, updated_by=?, updated_at=? WHERE class_id=?`, ...cols.map(c => fields[c]), u.id, t, classId);
 }
@@ -123,14 +124,21 @@ export async function saveSeats(u, c, { preset, seats } = {}) {
   if (!(await canUseClass(u, c))) return fail('notFound');
   if (preset !== undefined && !PRESETS.includes(preset)) return fail('badPreset');
   if (!seats || typeof seats !== 'object' || Array.isArray(seats)) return fail('badSeats');
-  const ids = new Set((await studentsOf(c.id)).map(s => s.id)), cur = await roomOf(c.id), next = { ...cur.seats };
+  const ids = new Set((await studentsOf(c.id)).map(s => s.id)), moved = {};
   for (const [id, p] of Object.entries(seats).slice(0, 500)) {
     if (!ids.has(id)) continue;
     const at = clampSeat(p); if (!at) return fail('badSeats');
-    next[id] = at;
+    moved[id] = at;
   }
-  const pre = preset || cur.preset;
-  await save(u, c.id, { seats: JSON.stringify(next), preset: pre });
+  // The seats are merged into the room as it is now, read locked (race audit): two teachers moving desks at once keep both.
+  let next, pre;
+  await tx(async () => {
+    await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, JSON.stringify(DEFAULT_GROUPS), now(), now());
+    await q.getForUpdate('SELECT class_id FROM homeroom_rooms WHERE class_id=?', c.id);
+    const cur = await roomOf(c.id);
+    next = { ...cur.seats, ...moved }; pre = preset || cur.preset;
+    await save(u, c.id, { seats: JSON.stringify(next), preset: pre });
+  });
   await audit(u.id, 'homeroom.seats', c.id, { preset: pre });
   return ok({ seats: next, preset: pre });
 }
@@ -378,13 +386,18 @@ export async function saveDoodle(u, c, strokes, { base = null } = {}) {
   const key = await padKeyFor(c.id, u.id), team = key !== u.id;
   const cl = cleanStrokes(strokes); if (!cl.ok) return cl;
   const out = cl.strokes, text = JSON.stringify(out);
-  const cur = await padRow(c.id, key);
-  if (team && base !== null && cur && String(base) !== String(cur.updated_at)) return { ok: false, code: 'padChanged', strokes: json(cur.strokes, []), pv: cur.updated_at };
-  // A version that always moves on (two saves in one millisecond still differ).
-  const t = Math.max(now(), cur ? cur.updated_at + 1 : 0);
-  await q.run(`INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)
-    ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at`, c.id, key, text, t);
-  return ok({ strokes: out, pv: t });
+  // The version is checked and the strokes written in one transaction under the pad's lock (race audit): two teammates
+  // saving on the same version at once can't both win; the second is told the pad changed.
+  return await tx(async () => {
+    await q.lock(`doodle:${c.id}:${key}`);
+    const cur = await padRow(c.id, key);
+    if (team && base !== null && cur && String(base) !== String(cur.updated_at)) return { ok: false, code: 'padChanged', strokes: json(cur.strokes, []), pv: cur.updated_at };
+    // A version that always moves on (two saves in one millisecond still differ).
+    const t = Math.max(now(), cur ? cur.updated_at + 1 : 0);
+    await q.run(`INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)
+      ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at`, c.id, key, text, t);
+    return ok({ strokes: out, pv: t });
+  });
 }
 
 // A student leaves a class (or the class goes): their desk, group and pad go with them.

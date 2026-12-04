@@ -21,7 +21,7 @@
 // Word files with the self-hosted docx-preview in a sandboxed frame (no scripts run). The owner keeps a file in My library
 // (kept); the files not kept are the newest UNKEPT_MAX, older ones go.
 import * as blob from './blobstore.js';
-import { now, uid, audit, q } from '../db.js';
+import { now, uid, audit, q, tx } from '../db.js';
 import * as D from './dash.js';
 import * as H from './homeroom.js';
 import { presentOf } from './homeroom-present.js';
@@ -164,9 +164,11 @@ export async function remove(u, id) {
   if (!u || !p || p.owner_id !== u.id) return fail('notFound');
   await D.dropPicture(p.id);
   // (off every board it was placed on)
-  for (const r of await q.all("SELECT class_id, board_files FROM homeroom_rooms WHERE board_files LIKE ?", `%${p.id}%`)) {
-    const list = json(r.board_files, []); const left = list.filter(o => o.fid !== p.id);
-    if (left.length !== list.length) await q.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(left), r.class_id);
+  for (const r of await q.all("SELECT class_id FROM homeroom_rooms WHERE board_files LIKE ?", `%${p.id}%`)) {
+    await tx(async () => {   // each board's list read locked (race audit): a file placed meanwhile stays
+      const list = json(((await q.getForUpdate('SELECT board_files FROM homeroom_rooms WHERE class_id=?', r.class_id)) || {}).board_files, []); const left = list.filter(o => o.fid !== p.id);
+      if (left.length !== list.length) await q.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(left), r.class_id);
+    });
   }
   // (off every class screen that shows it: homeroom-present.js, kind 'file')
   for (const r of await q.all("SELECT class_id, present FROM homeroom_rooms WHERE present LIKE ?", `%${p.id}%`)) {
@@ -209,7 +211,13 @@ export async function boardOf(u, c) {
  */
 export async function setBoard(u, c, x = {}) {
   if (!(await staffHere(u, c))) return fail('notFound');
-  const r = await boardRow(c); let list = r ? json(r.board_files, []) : []; if (!Array.isArray(list)) list = [];
+  // The board's list read locked and written in one transaction (race audit): two teachers placing files at once keep both.
+  return await tx(async () => await setBoardLocked(u, c, x));
+}
+async function setBoardLocked(u, c, x) {
+  const t0 = now();
+  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, '[]', t0, t0);
+  const r = await q.getForUpdate('SELECT board_files FROM homeroom_rooms WHERE class_id=?', c.id); let list = r ? json(r.board_files, []) : []; if (!Array.isArray(list)) list = [];
   if (x.action === 'add') {
     const f = await fileOf(String(x.fileId || ''));
     if (!f || f.owner_id !== u.id) return fail('notFound');

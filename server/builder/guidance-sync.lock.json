@@ -1035,7 +1035,7 @@
    "server/services/lesson-ai.js": "02ee045ec702bf2b",
    "server/services/lesson-draft.js": "4ba28a215ac992c9",
    "server/services/lesson-templates.js": "6c17280c9eedd794",
-   "server/services/lessons.js": "f4aad53cfa469866"
+   "server/services/lessons.js": "7447cd1a40d2e9ab"
   },
   "chat-actions": {
    "server/services/companion-actions/assignments.js": "205ada0b77ee563b",
@@ -1049,15 +1049,15 @@
    "server/services/companion-actions/shared.js": "20a96cb24bcce543",
    "server/services/companion-assign.js": "5e8e6e5b6b0ecda4",
    "server/services/companion-book.js": "c3dfd1d016f74db1",
-   "server/services/companion-build.js": "d1e745015ab5e851",
+   "server/services/companion-build.js": "3a618a24cf8a9328",
    "server/services/companion-deck.js": "91a042fcb3a96b50",
    "server/services/companion-fluency.js": "31908f58b7aa3ead",
    "server/services/companion-games.js": "4da55dc8c7098f1d",
    "server/services/companion-help.js": "e01279e02a2a6582",
    "server/services/companion-make.js": "d16f09cced991da6",
-   "server/services/companion-settings.js": "fac600e25eac7dd5",
+   "server/services/companion-settings.js": "b85a22305575c190",
    "server/services/companion-tools.js": "24ed8aa4353f2b07",
-   "server/services/companion.js": "9e979e996863a7a4"
+   "server/services/companion.js": "f29770e029009abb"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "f87958135d822b8a",
@@ -1066,7 +1066,7 @@
    "server/services/canvas-print.js": "7945dead8bac42a2",
    "server/services/classlive-sets.js": "2adcfd785850a6a1",
    "server/services/figures.js": "a0ed332e1c0fdf2a",
-   "server/services/game-folders.js": "5f245bd09b53acee",
+   "server/services/game-folders.js": "492bf1334685c5eb",
    "server/services/game-sets.js": "520285cac1a708f2",
    "server/services/homeroom-library.js": "8c79148609140e91",
    "server/services/library-suggest.js": "84057112aeb68908",
@@ -1113,7 +1113,7 @@
    "server/services/manip-live.js": "284deee5474093e6",
    "server/services/manip-socket.js": "c6400804ee9e4c9b",
    "server/services/manip-tasks.js": "c65da68abc217ece",
-   "server/services/manipulatives.js": "0f258483aa42a157"
+   "server/services/manipulatives.js": "ab92990667bf1b00"
   },
   "reading-fluency": {
    "public/js/reading-fluency-core.js": "9fdf11b9c03fc257",

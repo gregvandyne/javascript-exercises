@@ -66,7 +66,7 @@ export async function addTag(u, lessonId, { framework, code, stepId = '' } = {})
   if (sid) { const s = await L.getStep(sid); if (!s || s.lesson_id !== l.id) return fail('badStep'); }
   if (await q.get('SELECT 1 FROM lesson_standards WHERE lesson_id=? AND step_id=? AND framework=? AND code=?', l.id, sid, framework, c.code)) return ok({ code: c.code, added: false });
   if ((await q.get('SELECT COUNT(*) n FROM lesson_standards WHERE lesson_id=?', l.id)).n >= MAX_TAGS) return fail('tooMany');
-  await q.run('INSERT INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?)', l.id, sid, framework, c.code, u.id, now());
+  await q.run('INSERT INTO lesson_standards(lesson_id, step_id, framework, code, added_by, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(lesson_id, step_id, framework, code) DO NOTHING', l.id, sid, framework, c.code, u.id, now());
   await audit(u.id, 'lesson.standard_add', l.id, { framework, code: c.code, step: sid || undefined });
   return ok({ code: c.code, added: true });
 }

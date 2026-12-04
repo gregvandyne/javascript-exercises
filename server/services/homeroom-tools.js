@@ -19,7 +19,7 @@
 // keeps a card that opens an ended room. End class takes every tool off the desks and ends its room (docs/decisions.md
 // "Homeroom: QA fixes for Manipulatives in Homeroom"). Only the class's own teachers (who may host Manipulatives) hand
 // out or take off a tool; a student sees only the cards on their own desk.
-import { now, audit, q } from '../db.js';
+import { now, audit, q, tx } from '../db.js';
 import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
 import * as M from './manipulatives.js';
@@ -50,13 +50,22 @@ export async function storedOf(classId) {
     all,
     async x => { const s = await M.getSession(x.session); return s && (s.status === 'active' || endedByItself(s)); }
   );
-  if (keep.length !== all.length) await q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(keep), classId);
+  if (keep.length !== all.length) { const gone = new Set(all.filter(x => !keep.includes(x)).map(x => x.id)); await change(classId, cur => cur.filter(x => !gone.has(x.id))); }
   return keep;
 }
-async function write(classId, list) {
-  const t = now();
-  await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
-  await q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(list.slice(0, TOOLS_MAX)), classId);
+/** Change the stored list: fn(the list as stored now) -> the new list, or null to leave it. Read locked and written in
+ *  one transaction, so two handouts (or a handout and the tidying in storedOf) at once never lose one (race audit,
+ *  docs/plans/db-async-rmw.md). -> true when it wrote */
+async function change(classId, fn) {
+  return await tx(async () => {
+    const t = now();
+    await q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
+    const r = await q.getForUpdate('SELECT tools FROM homeroom_rooms WHERE class_id=?', classId);
+    const next = fn(json(r && r.tools, []).filter(x => x && typeof x === 'object'));
+    if (!next) return false;
+    await q.run('UPDATE homeroom_rooms SET tools=? WHERE class_id=?', JSON.stringify(next.slice(0, TOOLS_MAX)), classId);
+    return true;
+  });
 }
 /** May this teacher hand out Manipulatives in this class? The class's teacher who may host a live room for it. */
 export const canGive = async (u, c) => (await H.canUseClass(u, c)) && (await M.canHostClass(u, c));
@@ -99,7 +108,7 @@ export async function handOutTool(
   const whole = board && !who.students.length ? same.find(x => !x.students.length) : null;
   if (whole) {
     if (saved) { const ld = await M.loadBoard(u, whole.session, saved.id); if (!ld.ok) return ld; }
-    if (!whole.board) await write(c.id, list.map(x => (x === whole ? { ...x, board: true } : x)));
+    if (!whole.board) await change(c.id, cur => cur.map(x => (x.id === whole.id ? { ...x, board: true } : x)));
     return ok({ item: { ...whole, board: true }, session: { id: whole.session }, ...(saved ? { loaded: saved.id } : {}) });
   }
   if (same.some(x => !x.students.length || !who.students.length || who.all.some(id => x.students.includes(id)))) return fail('alreadyOnDesk', { count: 1 });
@@ -122,7 +131,12 @@ export async function handOutTool(
   // board: started with the whole class from the Hub's drawer (Start with my class): the Hub's board shows its room
   // (public/js/homeroom-classroom.js; docs/decisions.md "Hub: Start with my class")
   const item = { id: `mt${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`, tool: tl.slug, session: session.id, target: who.target, students: who.students, instructions: text, by: u.id, at: now(), ...(board && !who.students.length ? { board: true } : {}) };
-  await write(c.id, [...list, item]);
+  // Added to the list as it is now: another handout of this tool to these desks that landed meanwhile wins.
+  const clash = x => x.tool === tl.slug && (!x.students.length || !who.students.length || who.all.some(id => x.students.includes(id)));
+  if (!(await change(c.id, cur => (cur.some(clash) ? null : [...cur, item])))) {
+    if (fresh) await M.end(u, session.id);   // the room this call made for it is not needed
+    return fail('alreadyOnDesk', { count: 1 });
+  }
   await audit(u.id, 'homeroom.tool', c.id, { tool: tl.slug, session: session.id, target: who.target, students: who.all.length, ...(saved ? { board: saved.id } : {}) });
   return ok({ item, session: { id: session.id }, ...(saved ? { loaded: saved.id } : {}) });
 }
@@ -139,7 +153,9 @@ export async function removeTool(u, c, id, studentId = null) {
     const left = on.filter(x => x !== sid && all.includes(x));
     if (left.length) { rest = list.map(x => (x === it ? { ...x, students: left, target: 'desk' } : x)); removed = 'desk'; }
   }
-  await write(c.id, rest);
+  const done = await change(c.id, cur => (!cur.some(x => x.id === it.id) ? null
+    : removed === 'all' ? cur.filter(x => x.id !== it.id) : cur.map(x => (x.id === it.id ? rest.find(y => y.id === it.id) : x))));
+  if (!done) return fail('notFound');
   if (removed === 'all' && !rest.some(x => x.session === it.session)) { const s = await sessionOf(it); if (s && s.status === 'active' && (await M.isSessionHost(u, s))) await M.end(u, s.id); }
   await audit(u.id, 'homeroom.toolRemove', c.id, { tool: it.tool, ...(studentId ? { student: String(studentId) } : {}) });
   return ok({ removed });
@@ -159,7 +175,7 @@ export async function keepOpen(u, c) {
  *  kept, as for any ended room). -> how many tool handouts came off */
 export async function takeAllOff(by, c) {
   const list = await storedOf(c.id); if (!list.length) return 0;
-  await write(c.id, []);
+  await change(c.id, () => []);
   const t = now();
   for (const id of new Set(list.map(x => x.session))) {
     const s = await M.getSession(id);

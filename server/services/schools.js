@@ -147,28 +147,35 @@ export async function updateSchool(by, schoolId, { name, settings } = {}) {
   const s = await getSchool(schoolId); if (!s) return fail('notFound');
   if (name !== undefined) { const n = clip(name, 80); if (n.length < 2) return fail('schoolName'); await q.run('UPDATE schools SET name=? WHERE id=?', n, s.id); }
   if (settings) {
-    const cur = settingsOf(s), next = { ...cur };
-    for (const k of ['teachersCreateClasses', 'allowOwnAccounts']) if (settings[k] !== undefined) next[k] = !!settings[k];
-    // Until a save carries a chat choice none is stored, so the school keeps following the default: a stored value
-    // always means somebody chose it (the old code wrote the default into every row, which hid who had chosen).
-    // The notice stays until chat is switched on or an admin dismisses it ("Keep chat off"): the Settings form sends the
-    // Chat box with every save, so a save of the time zone alone must not clear it.
-    const choseChat = ['classmates', 'off'].includes(settings.chat);
-    if (choseChat) { if (settings.chat !== 'off') next.chatNotice = false; next.chat = settings.chat; }
-    else if (!('chat' in storedSettings(s))) delete next.chat;
-    if (settings.chatNotice === false) next.chatNotice = false;
-    if (!next.chatNotice) delete next.chatNotice;
-    if (['school', 'public'].includes(settings.publishing)) next.publishing = settings.publishing;
-    if (Array.isArray(settings.googleDomains)) next.googleDomains = settings.googleDomains.slice(0, MAX_DOMAINS);
-    if (settings.timeZone !== undefined) { if (settings.timeZone !== '' && !isZone(settings.timeZone)) return fail('badZone'); next.timeZone = settings.timeZone; }
-    if (settings.builderDailyCap !== undefined && settings.builderDailyCap !== null && settings.builderDailyCap !== '') {
-      const n = Number(settings.builderDailyCap);
-      if (!Number.isInteger(n) || n < minDailyCap() || n > MAX_DAILY_CAP) return fail('badCap');
-      next.builderDailyCap = n;
-    }
-    // The school's brand for slides (services/brands.js saveSchoolBrand checks its logo): null removes it.
-    if (settings.brand !== undefined) { const b = cleanBrand(settings.brand); if (b) next.brand = b; else delete next.brand; }
-    await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(next), s.id);
+    // The settings are merged into the row read locked, in one transaction (race audit): two admins saving different
+    // settings at once keep both.
+    const no = await tx(async () => {
+      const s2 = await q.getForUpdate('SELECT * FROM schools WHERE id=?', s.id);
+      const cur = settingsOf(s2), next = { ...cur };
+      for (const k of ['teachersCreateClasses', 'allowOwnAccounts']) if (settings[k] !== undefined) next[k] = !!settings[k];
+      // Until a save carries a chat choice none is stored, so the school keeps following the default: a stored value
+      // always means somebody chose it (the old code wrote the default into every row, which hid who had chosen).
+      // The notice stays until chat is switched on or an admin dismisses it ("Keep chat off"): the Settings form sends the
+      // Chat box with every save, so a save of the time zone alone must not clear it.
+      const choseChat = ['classmates', 'off'].includes(settings.chat);
+      if (choseChat) { if (settings.chat !== 'off') next.chatNotice = false; next.chat = settings.chat; }
+      else if (!('chat' in storedSettings(s2))) delete next.chat;
+      if (settings.chatNotice === false) next.chatNotice = false;
+      if (!next.chatNotice) delete next.chatNotice;
+      if (['school', 'public'].includes(settings.publishing)) next.publishing = settings.publishing;
+      if (Array.isArray(settings.googleDomains)) next.googleDomains = settings.googleDomains.slice(0, MAX_DOMAINS);
+      if (settings.timeZone !== undefined) { if (settings.timeZone !== '' && !isZone(settings.timeZone)) return fail('badZone'); next.timeZone = settings.timeZone; }
+      if (settings.builderDailyCap !== undefined && settings.builderDailyCap !== null && settings.builderDailyCap !== '') {
+        const n = Number(settings.builderDailyCap);
+        if (!Number.isInteger(n) || n < minDailyCap() || n > MAX_DAILY_CAP) return fail('badCap');
+        next.builderDailyCap = n;
+      }
+      // The school's brand for slides (services/brands.js saveSchoolBrand checks its logo): null removes it.
+      if (settings.brand !== undefined) { const b = cleanBrand(settings.brand); if (b) next.brand = b; else delete next.brand; }
+      await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(next), s2.id);
+      return null;
+    });
+    if (no) return no;
   }
   await audit(by.id, 'school.update', s.id, { name, settings });
   return ok({ school: await getSchool(s.id) });
@@ -574,8 +581,14 @@ export async function requestJoin(user, code) {
   if (m) return fail('staffUseTeach');
   if (isPlatformAdmin(user)) return fail('adminNotStudent');
   if (!settingsOf(s).allowOwnAccounts) return fail('ownAccountsOff');
-  if (await q.get("SELECT 1 FROM join_requests WHERE class_id=? AND user_id=? AND status='pending'", c.id, user.id)) return ok({ state: 'pending', class: c });
-  await q.run("INSERT INTO join_requests(id, class_id, user_id, status, created_at) VALUES (?,?,?,'pending',?)", uid(10), c.id, user.id, now());
+  // Checked and added under one lock (race audit): two taps at once make one request.
+  const added = await tx(async () => {
+    await q.lock(`join-request:${c.id}:${user.id}`);
+    if (await q.get("SELECT 1 FROM join_requests WHERE class_id=? AND user_id=? AND status='pending'", c.id, user.id)) return false;
+    await q.run("INSERT INTO join_requests(id, class_id, user_id, status, created_at) VALUES (?,?,?,'pending',?)", uid(10), c.id, user.id, now());
+    return true;
+  });
+  if (!added) return ok({ state: 'pending', class: c });
   await audit(user.id, 'class.join_request', c.id);
   return ok({ state: 'pending', class: c });
 }

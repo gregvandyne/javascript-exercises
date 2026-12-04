@@ -1123,3 +1123,15 @@ test('answer boxes, text boxes and grids are stored within their limits; a resiz
   assert.equal(seen.objects[0].st.w, 400, 'the box keeps its size');
   await M.end(boss, s.id);
 });
+
+test('race audit: a class joining a room at once gets one square each (docs/plans/db-async-rmw.md)', async () => {
+  const w = await world();
+  const kids = [];
+  for (let i = 0; i < 20; i++) { const u = (await S.createSchoolAccount(boss, w.oak.id, { rosterName: `Racer ${i}` })).user; await S.addToClass(boss, w.A.id, u.id); kids.push(await getUser(u.id)); }
+  const s = (await M.createSession(boss, { classId: w.A.id, tool: 'clock', title: 'Rush' })).session;
+  const got = await Promise.all([...kids, ...kids].map(k => M.join(k, { code: s.code })));
+  assert.ok(got.every(r => r.ok), 'every join (and a second tap) is fine');
+  const rows = await q.all('SELECT user_id, slot FROM manip_work WHERE session_id=?', s.id);
+  assert.equal(rows.length, kids.length, 'one square per student');
+  assert.equal(new Set(rows.map(r => r.slot)).size, kids.length, 'no two students share a square');
+});

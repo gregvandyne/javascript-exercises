@@ -168,7 +168,7 @@ export async function addGame(u, folderId, gameId) {
   const n = (await q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id)).n;
   if (n >= MAX_IN_FOLDER) return fail('folderFull');
   const p = ((await q.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id)).m) + 1;
-  await q.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?)", f.id, g.id, Math.max(n, p), now());
+  await q.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?) ON CONFLICT(folder_id, kind, game_id) DO NOTHING", f.id, g.id, Math.max(n, p), now());
   await q.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
   return ok({ folder: f, game: g });
 }
@@ -228,7 +228,7 @@ export async function addItem(u, folderId, kind, id) {
   if (await q.get('SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, sid)) return ok({ already: true, folder: f });
   if ((await q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id)).n >= MAX_IN_FOLDER) return fail('folderFull');
   const p = ((await q.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id)).m) + 1;
-  await q.run('INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,?,?,?,?)', f.id, kind, sid, p, now());
+  await q.run('INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,?,?,?,?) ON CONFLICT(folder_id, kind, game_id) DO NOTHING', f.id, kind, sid, p, now());
   await q.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
   return ok({ folder: f });
 }

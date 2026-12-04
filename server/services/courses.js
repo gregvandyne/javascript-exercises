@@ -918,7 +918,8 @@ export async function applyPendingWins(user) {
     }
     applied.push({ course: course.slug, step: step.key, via });
   }
-  await q.run('DELETE FROM course_pending_wins WHERE user_id=?', user.id);
+  // Only the facts read here go (race audit): one earned meanwhile waits for the next sign-in instead of being lost.
+  for (const f of facts) await q.run('DELETE FROM course_pending_wins WHERE user_id=? AND course=? AND step=? AND kind=?', user.id, f.course, f.step, f.kind);
   return applied;
 }
 /** Hand a guest's pending facts to the account they signed in as (login replaces the guest session

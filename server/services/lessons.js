@@ -760,15 +760,22 @@ export async function assign(
   if (unitId) { const un = await getUnit(unitId); if (!un || un.class_id !== c.id) return fail('notFound'); }
   const o = dateOrNull(opensAt), d = dateOrNull(dueAt);
   if (o === undefined || d === undefined) return fail('badDate');
-  if (await q.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', c.id, l.id)) return { ok: false, code: 'alreadyAssigned', className: c.name };
-  const picked = Array.isArray(students) ? [...new Set(students.map(String))] : [];
-  const bad = await checkStudents(c.id, picked); if (bad) return fail(bad);
-  const pos = await nextPos('class_lessons', 'class_id=? AND unit_id IS ? AND removed_at IS NULL', c.id, unitId || null);
-  const id = old ? old.id : uid(10);
-  if (old) await q.run('UPDATE class_lessons SET removed_at=NULL, unit_id=?, position=?, opens_at=?, due_at=?, assigned_by=?, assigned_at=? WHERE id=?', unitId || null, pos, o, d, u.id, now(), id);
-  else await q.run('INSERT INTO class_lessons(id, class_id, lesson_id, unit_id, position, opens_at, due_at, assigned_by, assigned_at) VALUES (?,?,?,?,?,?,?,?,?)', id, c.id, l.id, unitId || null, pos, o, d, u.id, now());
-  // A lesson brought back is for whoever this assign says (an earlier list is replaced).
-  if (old || picked.length) await writeStudents(id, picked);
+  // Checked and added under the class and lesson's lock, in one transaction (race audit): two taps at once assign once.
+  const done = await tx(async () => {
+    await q.lock(`assign:${c.id}:${l.id}`);
+    if (await q.get('SELECT 1 FROM class_lessons WHERE class_id=? AND lesson_id=? AND removed_at IS NULL', c.id, l.id)) return { ok: false, code: 'alreadyAssigned', className: c.name };
+    const picked = Array.isArray(students) ? [...new Set(students.map(String))] : [];
+    const bad = await checkStudents(c.id, picked); if (bad) return fail(bad);
+    const pos = await nextPos('class_lessons', 'class_id=? AND unit_id IS ? AND removed_at IS NULL', c.id, unitId || null);
+    const id = old ? old.id : uid(10);
+    if (old) await q.run('UPDATE class_lessons SET removed_at=NULL, unit_id=?, position=?, opens_at=?, due_at=?, assigned_by=?, assigned_at=? WHERE id=?', unitId || null, pos, o, d, u.id, now(), id);
+    else await q.run('INSERT INTO class_lessons(id, class_id, lesson_id, unit_id, position, opens_at, due_at, assigned_by, assigned_at) VALUES (?,?,?,?,?,?,?,?,?)', id, c.id, l.id, unitId || null, pos, o, d, u.id, now());
+    // A lesson brought back is for whoever this assign says (an earlier list is replaced).
+    if (old || picked.length) await writeStudents(id, picked);
+    return { id, picked };
+  });
+  if (!done.id) return done;
+  const { id, picked } = done;
   await audit(u.id, 'lesson.assign', c.id, { lesson: l.id, restored: !!old, ...(picked.length ? { students: picked.length } : {}) });
   // restored: the row came back; workBack: and students had work in it.
   const workBack = !!old && !!(await q.get('SELECT 1 FROM step_progress WHERE class_lesson_id=? LIMIT 1', id));

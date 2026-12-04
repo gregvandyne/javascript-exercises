@@ -4,7 +4,7 @@
 // conversations are kept and how much Oomba may do, always within BOUNDS (a value outside them is refused, never
 // clamped silently). Teachers in no school (the platform admin, testers) get DEFAULTS. A teacher in several schools gets
 // the strictest of them: off anywhere is off, and each number is the smallest.
-import { audit, now, q } from '../db.js';
+import { audit, now, q, tx } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import { toolAccess } from './teacher-tools.js';
@@ -73,9 +73,12 @@ export async function save(by, schoolId, input = {}) {
   }
   // "Turns sent" can never be more than "turns kept".
   if (next.send > next.keep) return { ok: false, code: 'sendKeep', field: 'send', min: BOUNDS.send[0], max: next.keep };
-  const all = parse(s.settings);
-  all.companion = next;
-  await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
+  // Only the companion part changes, in the settings read locked (race audit): a school settings save meanwhile stays.
+  await tx(async () => {
+    const all = parse((await q.getForUpdate('SELECT settings FROM schools WHERE id=?', s.id)).settings);
+    all.companion = next;
+    await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
+  });
   await audit(by.id, 'companion.settings', s.id, next);
   return { ok: true, settings: next };
 }

@@ -50,7 +50,7 @@ import { deskLink, aidePanel } from './homeroom.js';
 import { markView, cardViews } from './homeroom-views.js';
 import { canUseClass as hubOpenFor } from '../services/homeroom.js';
 
-import { filterAsync, someAsync } from '../db/each.js';
+import { filterAsync, someAsync, mapAsync } from '../db/each.js';
 
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
@@ -660,9 +660,8 @@ router.post('/api/schools/:id/students', requireUser, rateLimit('school-add', 12
   if (classId && (!c || c.school_id !== s.id || c.archived_at)) return await no(req, res);
   const same = await sameNames(s.id, names);
   if (same.length) return fieldErr(res, 'names', sameNamesError(req, s, same));
-  const made = (await Promise.all(
-    names.map(async n => await S.createSchoolAccount(req.user, s.id, { rosterName: n, grade }))
-  )).filter(r => r.ok);
+  // One account at a time (race audit): each picks a free username and login card against the ones made before it.
+  const made = (await mapAsync(names, async n => await S.createSchoolAccount(req.user, s.id, { rosterName: n, grade }))).filter(r => r.ok);
   if (c) for (const r of made) await S.addToClass(req.user, c.id, r.user.id, 'student');
   res.json({ ok: true, redirect: `/cards/${keepCards(req.user, made.map(r => card(r)), { schoolId: s.id, classId: c ? c.id : null, back: 'people' })}` });
 });
