@@ -1127,7 +1127,7 @@
   "chat-diagrams": {
    "server/services/diagrams-pro.js": "82b765b7f1ea2566",
    "server/services/diagrams.js": "49804d08f9f9a14a",
-   "server/services/make-diagram.js": "9fee6309acd875e7"
+   "server/services/make-diagram.js": "65fedc889edc1f04"
   }
  }
 }
