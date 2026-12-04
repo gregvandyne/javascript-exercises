@@ -47,9 +47,10 @@ Oomba really does, so the two move in sync.
     on (services/hub-windows.js hubWindowsFor; companion-help.js `when: 'hubwin'` and `win` steps, companion.js
     HUB_WINDOWS_LINE), a board file's Open big, Teacher Area cards, the quiet games and the live activity open in
     movable windows on the Hub's board (move, resize, side by side, minimize to the dock, full screen). The Teacher Area
-    (docs/decisions.md "Hub: the Teacher Area (4 Dec 2026)"; public/js/hub-area.js) is a teacher-only panel across the
-    top of the Hub, never on the class screen: a card for everything students have from the class, Ready cards for
-    what was My desk; it replaces My desk and the Assigned drawer, and windows open under it. A teacher's play
+    (docs/decisions.md "Hub: the Teacher Area (4 Dec 2026)", "Hub: the Teacher Area's cards on the board (4 Dec 2026)";
+    public/js/hub-area.js) is the yellow area on the teacher's board, its cards inside it (zooming with the board): a
+    card for everything students have from the class, Ready cards for what was My desk; it replaces My desk and the
+    Assigned drawer, and windows open over the board like anything else. A teacher's play
     in a window is a preview that never saves; See it as a student shows the student's path. A lesson plan, worksheet or
     Manipulatives set opens as the teacher's view (`?in=hr` pages: services/hr-embed.js, docs/decisions.md "Hub: lessons,
     worksheets and Manipulatives in windows (4 Dec 2026)"), whose links to other pages open a new tab. Full screen on a window

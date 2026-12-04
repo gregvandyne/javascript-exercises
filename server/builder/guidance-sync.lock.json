@@ -1052,11 +1052,11 @@
    "server/services/companion-build.js": "5f35b3376d097512",
    "server/services/companion-fluency.js": "fbc8eae7c7097e9e",
    "server/services/companion-games.js": "4da55dc8c7098f1d",
-   "server/services/companion-help.js": "a36a49766d61e562",
+   "server/services/companion-help.js": "bfcdfa6f1a8a9306",
    "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "86e73622e3456dae"
+   "server/services/companion.js": "3d56517eb6613257"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "58756dbdb752f3b0",
