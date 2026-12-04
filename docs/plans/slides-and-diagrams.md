@@ -17,8 +17,9 @@ teacher sees it.
 
 1. **Themes.** A theme object (colours, heading and body fonts with a fallback, background, decoration, logo) read by
    every layout in deck-pptx.js and the HTML renderer. Presets: Oomba, Futuristic, Chalkboard, Playful, Minimal. A
-   brand kit (logo, 2-3 colours, a font from a safe list) per teacher or school. Text that would fail contrast switches
-   to ink or white; a logo is converted to PNG and capped in size. Diagrams take the theme's colours.
+   brand kit (a preset to start from, logo, 2-3 colours, a font from a safe list) can be set by a teacher for
+   themselves and by a school admin for the school. Text that would fail contrast switches to ink or white; a logo is
+   converted to PNG and capped in size. Diagrams take the theme's colours. Which brand applies: see 1.6.
 2. **Download as PowerPoint** on a course step for teachers, built in the browser (it turns WebP and SVG into PNG
    itself, so the server needs no Chromium).
 3. **Teacher decks**: a deck format (slides of fixed layouts: title, big idea, two columns, diagram + caption, worked
@@ -28,6 +29,28 @@ teacher sees it.
    rules the course decks use, rendered and checked (overflow, overlap, empty slides) before the card shows.
 5. **Benchmark**: about 30 real teacher prompts, scored against a rubric and reference decks, run on every change to
    the prompt, the layouts or the model.
+6. **Which brand applies (Greg, 4 Dec 2026).** A brand is set at the teacher level, the school level, or both:
+   - the teacher's own brand, if they set one;
+   - else their school's brand, if the school set one;
+   - else the Oomba preset.
+
+   Details:
+   - **Where they live.** The school's brand is in its settings (`schools.settings`, edited by its school admins
+     through `updateSchool`, like its other settings); the teacher's is their own (a user setting). Logos go through
+     the blobstore like other uploaded files.
+   - **A teacher in more than one school.** The school is the one the deck is for: the class's school when the deck is
+     for a class (the Hub, a handout, the day plan), else the teacher's first active school (`schoolsOf`, by join
+     date). A teacher's own brand wins in every school.
+   - **A teacher with no school** has their own brand or the Oomba preset.
+   - **The whole brand, not field by field.** A teacher's brand replaces the school's as one piece, so a teacher's
+     colours never meet a school's logo by accident. "Start from my school's brand" copies the school's into the
+     teacher's to change from there, and "Use my school's brand" clears the teacher's own.
+   - **Resolved when the deck is made or downloaded, never stored in the deck.** A deck shows today's brand: a school
+     that changes its logo changes it in every deck that uses the school's brand. The settings page shows "Using your
+     school's brand" or "Using your own brand" so a teacher knows which applies.
+   - **One function decides it** (`brandFor(user, { classId })`, with a unit test for each case above), used by the
+     renderer, the download and the chat. The chat can set a teacher's own brand only, never the school's (that is a
+     school admin's choice, on the school's settings page).
 
 ## 2. Graphics and diagrams
 
@@ -97,5 +120,7 @@ shows every teacher (a deck in the teacher's area, Download as PowerPoint) never
 ## 5. Decisions for Greg
 
 - Free for every teacher, or Teacher plan only (the chat parts are Teacher plan either way).
-- The presets, and whether a brand kit belongs to a teacher or a school.
+- The presets.
+- Whether a school can lock its brand (every teacher uses the school's, with no own brand). Not in the first version:
+  the teacher's own brand always wins (1.6).
 - Whether AI-generated pictures (2d) are wanted at all.
