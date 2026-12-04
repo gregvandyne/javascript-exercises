@@ -1052,16 +1052,16 @@
    "server/services/companion-build.js": "de2547ba5e5d0b19",
    "server/services/companion-fluency.js": "31908f58b7aa3ead",
    "server/services/companion-games.js": "4da55dc8c7098f1d",
-   "server/services/companion-help.js": "ca6dc8ceb6ff661c",
+   "server/services/companion-help.js": "d81743849f21eedf",
    "server/services/companion-make.js": "ff40284d2add606f",
    "server/services/companion-settings.js": "ec5ec55462dcff93",
    "server/services/companion-tools.js": "feb1dd3f600c3b29",
-   "server/services/companion.js": "e368dd3b004f6a48"
+   "server/services/companion.js": "3bec3324ab847af4"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "f87958135d822b8a",
    "server/routes/library-suggest.js": "dbd0926b211c2c09",
-   "server/routes/library.js": "b8c724b8b07f9256",
+   "server/routes/library.js": "6ab3800db2795376",
    "server/services/canvas-print.js": "7945dead8bac42a2",
    "server/services/classlive-sets.js": "13c3975958c67bac",
    "server/services/figures.js": "c4d45afc8c0189d3",

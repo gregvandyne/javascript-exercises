@@ -126,8 +126,8 @@ test('Next tapped before the reader\'s script has loaded: the page stays the des
   if (skip) return t.skip(skip);
   // (the full browser run on a busy machine tapped Next while public/js/library.js was still loading: the plain link
   // loaded ?p=2 in the frame without in=hr, and the frame then held the desk's step back, so the reader stayed open)
-  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ivy' }).user.id); S.addToClass(boss, cls.id, kid.id);
-  const { ctx, page, errors } = await open(getUser(kid.id), `/class/${cls.id}/desk`, VIEWS[0][1], true);
+  const kid = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ivy' })).user.id); await S.addToClass(boss, cls.id, kid.id);
+  const { ctx, page, errors } = await open(await getUser(kid.id), `/class/${cls.id}/desk`, VIEWS[0][1], true);
   await page.waitForSelector('.hd-desk');
   await page.click('.hd-dockbtn[data-hd="library"]');
   await page.locator('.hd-rd .rdp-book', { hasText: bookB.title }).first().waitFor();
