@@ -432,6 +432,24 @@ const wrongOf = s => (s.input === 'tiles' ? s.choices.find(v => v !== s.answer) 
 /** What the stepper shows for a plan. */
 const planText = (s, v) => SS.nt(v) + (s.unit === '%' ? '%' : ' ' + s.unit);
 const CONTROLS = { tiles: ['ss-n0', 'ss-n1', 'ss-n2'], step: ['ss-dn', 'ss-val', 'ss-up', 'ss-go'] };
+/** Every shake from now on, as it starts: the button's id and its outline style at that moment. A shake lasts 0.9 s
+ *  (wobble in the game), so a single read after a few slow awaits under load can miss it; this records each one when
+ *  the class goes on. shakes() returns those recorded since the last call. */
+const watchShakes = frame => frame.evaluate(() => {
+  window.__shakes = [];
+  if (window.__shakeWatch) return;
+  // A shake is a class change from without 'no' to with it. Records of one button follow each other (each one's old value
+  // is the value after the one before; after the last, the value now), so a no-op remove before the add counts once.
+  const has = v => (v || '').split(/\s+/).includes('no');
+  window.__shakeWatch = new MutationObserver(ms => {
+    ms.forEach((m, i) => {
+      const b = m.target, next = ms.slice(i + 1).find(n => n.target === b), after = next ? next.oldValue : b.className;
+      if (b.classList.contains('ss-btn') && !has(m.oldValue) && has(after)) window.__shakes.push({ id: b.id, outline: getComputedStyle(b).outlineStyle, now: document.querySelectorAll('.ss-btn.no').length });
+    });
+  });
+  window.__shakeWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+});
+const shakes = frame => frame.evaluate(() => window.__shakes.splice(0));
 /** Try a plan with the real controls: the handle sets the plan, the click runs it; or a click on a tile. */
 async function tryPlan(g, s, v, tap) {
   const go = sel => (tap ? g.frame.tap(sel) : g.frame.click(sel));
@@ -477,13 +495,15 @@ for (const chapter of CHAPTERS) {
       // a wrong plan: its hint, a shake, the board showing what the plan gives, the same round, nothing reported
       const wrong = wrongOf(s), verdict = SS.judge(s, wrong);
       assert.equal(verdict.ok, false);
+      await watchShakes(frame);
       await tryPlan(g, s, wrong);
       const after = await state();
       assert.deepEqual([after.round, after.phase, after.screen, after.mode], [round, 'play', 'play', 'hint'], `round ${round}: a wrong plan does not advance, and the board shows what it gives`);
       assert.deepEqual(after.tried, verdict.draw, `round ${round}: the picture of the plan that was run`);
       assert.equal(await text(frame, '#hint'), box(verdict.lines), `round ${round}: the hint that says why`);
       for (const [k, v] of verdict.lines) assert.ok((await g.spoken()).includes(say(k, v)), `round ${round}: "${say(k, v)}" is said`);
-      assert.equal(await frame.evaluate(() => document.querySelectorAll('.ss-btn.no').length), 1, `round ${round}: and a shake on what was pressed`);
+      // the shake is recorded as it starts (it lasts 0.9 s, so a read here, after the awaits above, can come too late)
+      assert.deepEqual((await shakes(frame)).map(x => [x.id, x.now]), [[s.input === 'tiles' ? 'ss-n' + wrong : 'ss-go', 1]], `round ${round}: and a shake on what was pressed`);
       assert.equal(after.onStage.flags, round - 1, `round ${round}: no flag for a wrong plan`);
       assert.equal((await g.msgs('brb:gameover')).length, 0, `round ${round}: no completion before the sixth round is right`);
       await g.shot(`${chapter}-${round}-tried`);
@@ -646,14 +666,18 @@ test('keyboard, phones and reduced motion: every control is a button a key can p
         assert.ok(fit.tiny >= 13, `${where}: the smallest words on the controls and in the words box are ${fit.tiny} px (at least 13)`);
         // every wrong plan a tile can make, or two the stepper can, drawn on the board and held to the same
         const tries = st.input === 'tiles' ? st.choices.filter(v => v !== st.answer) : [wrongOf(st), st.step.max === st.answer ? st.step.min : st.step.max];
+        await watchShakes(m.frame);
+        const shook = [];
         for (const v of tries) {
           await tryPlan(m, st, v, touch);
+          shook.push(...await shakes(m.frame));
           fit = await measure();
           assert.equal((await m.state()).mode, 'hint', where); assert.ok(fit.read >= small, `${where}: the smallest mark of a wrong plan's picture is ${fit.read} px (at least ${small})`);
           assert.deepEqual([fit.flat, fit.view, fit.clear, fit.hidden, fit.inside, fit.spill], [true, true, true, false, true, 0], `${where}: the board with a wrong plan on it`);
         }
         if (round === 1 && reducedMotion === 'reduce') {
-          assert.equal(await m.frame.evaluate(() => getComputedStyle(document.querySelector('.ss-btn.no')).outlineStyle), 'dashed', `${where}: with reduced motion a wrong plan shows as a dashed outline`);
+          // read as each shake starts (it lasts 0.9 s, so a read after the measuring above can find it gone)
+          assert.deepEqual(shook.map(x => [x.id, x.outline]), tries.map(v => [st.input === 'tiles' ? 'ss-n' + v : 'ss-go', 'dashed']), `${where}: with reduced motion a wrong plan shows as a dashed outline`);
           assert.equal((await m.state()).round, 1);
           await m.shot(`${chapter}-360`);
         }
