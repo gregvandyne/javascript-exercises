@@ -23,6 +23,31 @@ test('molecules: every molecule in the list is told apart from every other, isom
   }
   const isomers = M.LIBRARY.filter(m => m.formula === 'C2H6O').map(m => m.key).sort();
   assert.deepEqual(isomers, ['ethanol', 'ether']);
+  assert.ok(M.LIBRARY.length >= 100, `${M.LIBRARY.length} molecules`);
+  const hexanes = M.LIBRARY.filter(m => m.formula === 'C6H14');
+  assert.equal(hexanes.length, 5, 'all five hexanes');
+  assert.equal(new Set(hexanes.map(m => m.sig)).size, 5, 'each hexane its own');
+});
+
+test('molecules: a build matches whatever order its atoms were added in', () => {
+  // 3-methylpentane put together by hand, the branch first
+  const b = M.newBuild();
+  const c = ['C', 'C', 'C', 'C', 'C', 'C'].map(e => M.addAtom(b, e).id);
+  for (const [i, j] of [[0, 1], [1, 2], [1, 3], [3, 4], [2, 5]]) M.bond(b, c[i], c[j]);
+  for (const id of c) while (M.freeBonds(b, id) > 0) M.bond(b, id, M.addAtom(b, 'H').id);
+  assert.equal(M.identify(b, b.atoms.map(a => a.id)).key, 'methylpentane3');
+  const ring = M.buildOf('cyclohexane');
+  assert.equal(M.finished(ring)[0].mol.key, 'cyclohexane');
+});
+
+test('molecules: the line notation reads rings, branches and double bonds, and refuses slips', () => {
+  assert.equal(M.formulaOf(M.parseLine('C1=CC=CC=C1')), 'C6H6');
+  assert.equal(M.formulaOf(M.parseLine('CC(=O)O')), 'C2H4O2');
+  assert.equal(M.formulaOf(M.parseLine('[H][H]')), 'H2');
+  assert.throws(() => M.parseLine('C(=O)=O=C'), /too many bonds/);
+  assert.throws(() => M.parseLine('C1CC'), /ring left open/);
+  assert.throws(() => M.parseLine('Xe'), /what is/);
+  assert.deepEqual(M.formulaParts('CO(NH2)2'), [['C', 1], ['O', 1], ['N', 2], ['H', 4]]);
 });
 
 test('molecules: formulas in Hill order, and the shown formula has the same atoms', () => {
@@ -72,6 +97,10 @@ test('molecules: 3D shapes have the measured bond angles', () => {
   assert.equal(at('ethene', 'C'), 120);
   assert.equal(at('ethyne', 'C'), 180);
   assert.equal(at('ether', 'O'), 104.5);
+  // a benzene ring lies flat: its six angles add to 720 degrees
+  const ring = (key, r) => { const x = M.buildOf(key), Q = M.shape3d(x); return r.reduce((s, c, i) => s + M.angleAt(Q, c, r[(i + r.length - 1) % r.length], r[(i + 1) % r.length]), 0); };
+  assert.ok(Math.abs(ring('benzene', [1, 2, 3, 4, 5, 6]) - 720) < 6, 'benzene is flat');
+  assert.ok(ring('cyclohexane', [1, 2, 3, 4, 5, 6]) < 712, 'cyclohexane puckers');
   const b = M.buildOf('propane'), P = M.shape3d(b);
   for (const x of b.bonds) {
     const d = Math.hypot(...[0, 1, 2].map(k => P[x.a][k] - P[x.b][k]));
