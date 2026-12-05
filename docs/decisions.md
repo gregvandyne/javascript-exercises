@@ -22452,4 +22452,8 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   `sqliteOnly` (tests/unit/_backend.js); an upsert names its conflict columns, as Postgres requires; the chat's cards
   are measured through locators (the chat may draw its turns again after the card first shows); and the gradebook's
   three pages over HTTP have a 450 ms limit on Postgres, each read a network round trip (SQLite keeps 300).
+- A test file that names neither a database nor a data folder gets an in-memory one (server/config.js, inside
+  `node --test`), never the shared data/brb.db: two such files migrating it at once failed with SQLITE_BUSY.
+- Oomba jobs: Try again starts the queue once its transaction has committed, as a new job already did; on Postgres the
+  queue was read before the retried job was queued and it waited for the next start.
 - Builder and chat guidance: no change.
