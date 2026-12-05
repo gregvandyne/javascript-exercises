@@ -17,7 +17,7 @@ import { characterPanel } from '../views/character.js';
 import { isSchoolStaff, isPlatformAdmin, schoolToSetUp, soloSchoolAdmin, invitesFor, staffName, noFriendsAccount, classesOf, setOwnStaffName, teacherToBe, adminSchools } from '../services/schools.js';
 import { cleanRealName, REAL_NAME_MAX, cleanName } from '../services/textfilter.js';
 import { navBadges, unreadHref } from '../services/badges.js';
-import { rateLimit, allow, count, hold, ipOf, loginLockKey, GUESTS_PER_IP_HOUR, SIGNUP } from '../services/ratelimit.js';
+import { rateLimit, ipOf, loginLockKey, GUESTS_PER_IP_HOUR, SIGNUP, sharedAllow, sharedCount, sharedTry } from '../services/ratelimit.js';
 import { availableLocales, normalizeCode, tHtml, setLangCookie, saveUserLang } from '../i18n/index.js';
 import { THEMES, THEME_ICONS, normalizeTheme, setThemeCookie, saveUserTheme } from '../theme.js';
 import { buildStatus } from '../builder/turns.js';
@@ -131,7 +131,7 @@ router.get('/signup/for/:who', async (req, res) => {
 
 router.post('/api/auth/guest', async (req, res) => {
   if (req.user) return res.json({ ok: true, user: auth.publicUser(req.user) });
-  if (!allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return res.status(429).json({ error: req.t('auth.api.tooManyGuests') });
+  if (!(await sharedAllow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3))) return res.status(429).json({ error: req.t('auth.api.tooManyGuests') });
   const u = await auth.createGuest(); await auth.startSession(res, u.id, req.headers['user-agent']);
   if (req.localeSource === 'cookie') await saveUserLang(u, req.locale);
   if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);
@@ -142,8 +142,8 @@ export { SIGNUP };
 router.post('/api/auth/signup', async (req, res) => {
   const t = req.t;
   const ip = ipOf(req);
-  if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!(await sharedAllow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3))) return res.status(429).json({ error: t('errors.api.slowDown') });
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
   if (!signupAllowed(req, res, 'kid')) return;
   const { username, password } = req.body || {};
   const n = auth.cleanName(username, t); if (!n.ok) return res.status(400).json({ error: n.error, field: 'username' });
@@ -163,7 +163,7 @@ router.post('/api/auth/signup', async (req, res) => {
     await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay }); await audit(u.id, 'user.signup', u.id);
   }
   auth.clearTeacherWay(req, res);
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   await funnel.bump('kid.signup');   // the guardrail: a daily total of new kid accounts (a guest keeping their progress too)
   if (req.localeSource === 'cookie') await saveUserLang(u, req.locale); // a language picked before signing up comes along
   if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);   // and so does a theme
@@ -182,15 +182,18 @@ router.post('/api/auth/login', async (req, res) => {
   const ip = ipOf(req); const lockKey = username ? loginLockKey(username) : '';
   const failKey = `login-ip-fail:${ip}`;
   const tooMany = () => res.status(429).json({ error: req.t('auth.api.tooManyTries') });
-  if (count(failKey) >= LOGIN.ipFails || (lockKey && count(lockKey) >= LOGIN.userFails)) return tooMany();
-  if (!allow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window)) return tooMany();
-  // The try is held (counted by count()) from the check until it is counted as a failure or turns out right: reading
-  // the account awaits, and tries at once must not all pass the same count (docs/plans/db-async-rmw.md).
-  const releases = [hold(failKey), hold(lockKey)];
-  try { return await login(req, res, { password, username, u: username ? await auth.getUserByName(username) : null, failKey, lockKey, releases }); }
-  finally { for (const r of releases) r(); }
+  // The try is counted first (on every instance: services/ratelimit.js sharedTry) and given back if it turns out right,
+  // so tries at once never all pass the same count while the account is read and the password checked
+  // (docs/plans/db-async-rmw.md).
+  const held = await sharedTry([[failKey, LOGIN.ipFails, LOGIN.window], [lockKey, LOGIN.userFails, LOGIN.window]]);
+  try {
+    if (held.over) return tooMany();
+    // Given back before any answer goes out (a quick next try sees the count without it); finally is the backstop.
+    if (!(await sharedAllow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window))) { await held.release(); return tooMany(); }
+    return await login(req, res, { password, username, u: username ? await auth.getUserByName(username) : null, held });
+  } finally { await held.release(); }
 });
-async function login(req, res, { password, username, u, failKey, lockKey, releases }) {
+async function login(req, res, { password, username, u, held }) {
   // Always run the password check (against a dummy hash for an unknown name), so the response time doesn't reveal
   // which names exist. It is synchronous; the try was held from the check, so tries at once can't race past the count.
   // A login card's password typed with spaces for its little lines ("compass crab willow 16"): a school account's card
@@ -199,11 +202,11 @@ async function login(req, res, { password, username, u, failKey, lockKey, releas
   const card = typeof password === 'string' && /\s/.test(password.trim()) ? password.trim().replace(/\s+/g, '-') : null;
   const asTyped = auth.verifyPassword(u, password);
   const right = asTyped || (card && auth.verifyPassword(u && u.managed_school ? u : null, card) && u && u.managed_school);
-  for (const r of releases) r();
   if (!right) {
-    allow(failKey, LOGIN.ipFails, LOGIN.window); if (lockKey) allow(lockKey, LOGIN.userFails, LOGIN.window);
+    await held.fail();   // the try stays counted: a failure for the address and the name
     return res.status(400).json({ error: req.t('auth.api.wrongLogin'), field: 'password' });
   }
+  await held.release();
   if (u.banned) return res.status(403).json({ error: req.t('auth.api.paused') });
   // A guest who signs in to an existing account hands their pending course wins over (Greg's guest
   // addendum): the win they earned is not stranded on the guest row they are leaving.
@@ -240,20 +243,22 @@ router.post('/api/me/password', auth.requireAnyAccount, rateLimit('me-password',
   const { current, password, confirm } = req.body || {};
   const bad = (field, error, status = 400) => res.status(status).json({ error, field });
   const failKey = `pw-change-fail:${u.id}`, lockKey = loginLockKey(u.username);
-  if (count(failKey) >= PASSWORD_CHANGE.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('auth.api.tooManyTries') });
-  if (!current) return bad('current', t('me.password.needCurrent'));
   // Held from the check to the count, as at sign-in: changes sent at once can't all pass the same count.
-  const releases = [hold(failKey), hold(lockKey)];
-  let long;
-  try { long = await auth.longPasswordKind(u); } finally { for (const r of releases) r(); }
-  const n = String(password || '').length;
-  const rule = auth.checkPassword(password, u.username, t) || (long && n < auth.STAFF_PASSWORD_MIN ? t('me.password.staffShort', { n, min: auth.STAFF_PASSWORD_MIN }) : null);
-  if (rule) return bad('password', rule);
-  if (String(confirm || '') !== String(password)) return bad('confirm', t('me.password.mismatch'));
-  if (!auth.verifyPassword(u, current)) {
-    allow(failKey, PASSWORD_CHANGE.fails, PASSWORD_CHANGE.window); allow(lockKey, LOGIN.userFails, LOGIN.window);
-    return bad('current', t('me.password.wrongCurrent'));
-  }
+  const held = await sharedTry([[failKey, PASSWORD_CHANGE.fails, PASSWORD_CHANGE.window], [lockKey, LOGIN.userFails, LOGIN.window]]);
+  try {
+    if (held.over) return res.status(429).json({ error: t('auth.api.tooManyTries') });
+    // Given back before any answer goes out (a quick next try sees the count without it); finally is the backstop.
+    if (!current) { await held.release(); return bad('current', t('me.password.needCurrent')); }
+    const long = await auth.longPasswordKind(u);
+    const n = String(password || '').length;
+    const rule = auth.checkPassword(password, u.username, t) || (long && n < auth.STAFF_PASSWORD_MIN ? t('me.password.staffShort', { n, min: auth.STAFF_PASSWORD_MIN }) : null);
+    if (rule) { await held.release(); return bad('password', rule); }
+    if (String(confirm || '') !== String(password)) { await held.release(); return bad('confirm', t('me.password.mismatch')); }
+    if (!auth.verifyPassword(u, current)) {
+      await held.fail();
+      return bad('current', t('me.password.wrongCurrent'));
+    }
+  } finally { await held.release(); }
   if (String(current) === String(password)) return bad('password', t('me.password.same'));
   await auth.setPassword(u.id, String(password));
   const ended = await auth.endSessions(u.id);

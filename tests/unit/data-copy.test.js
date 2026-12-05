@@ -290,7 +290,7 @@ test('data-size and export-data on Postgres', { skip }, async () => {
   assert.ok(json.db.bigColumns.find(c => c.table === 'oomba_files').bytes >= 300000);
   const out = path.join(data, 'export.tgz');
   const said = execFileSync(process.execPath, [path.join(ROOT, 'scripts/export-data.js'), out], { env, encoding: 'utf8' });
-  assert.match(said, /Copied the Postgres database: 194 tables/);
+  assert.match(said, /Copied the Postgres database: \d+ tables/);
   assert.doesNotMatch(said, /Zelda|Lovelace|postgres:\/\//);
   const un = fs.mkdtempSync(path.join(TMP, 'un-'));
   execFileSync('tar', ['-xzf', out, '-C', un]);

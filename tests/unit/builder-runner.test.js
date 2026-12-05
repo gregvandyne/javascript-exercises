@@ -366,6 +366,21 @@ test('RUN-12 resume once: a second interruption stops it (turn back, stopped not
   assert.equal(again.status, 409); assert.equal(again.code, 'cantContinue'); assert.equal(again.body.error, tEn('studio.api.cantContinue'));
 });
 
+test('RUN-25 another instance\'s build (a live row, no job here): a send is refused builderWorking; on Postgres recovery leaves it until its lease ends', async () => {
+  const u = await newUser(); const g = await newGame(u);
+  const x = await turns.create({ gameId: g.id, userId: u.id, status: 'running', request: { text: FOX }, attempt: 1, chargedDay: today(), provider: 'blocks' });
+  await q.run("UPDATE builder_turns SET owner_instance='other-instance:1:abc', lease_until=? WHERE id=?", Date.now() + 30e3, x.id);
+  const r = await build(u, g, 'make it harder');
+  assert.equal(r.status, 409); assert.equal(r.code, 'builderWorking');
+  assert.equal((await q.get('SELECT COUNT(*) n FROM builder_turns WHERE game_id=?', g.id)).n, 1, 'nothing stored');
+  if (q.dialect !== 'pg') { await q.run("UPDATE builder_turns SET status='stopped' WHERE id=?", x.id); return; }   // SQLite: one process, recover takes all
+  assert.equal((await runner.recover()).resumed, 0, 'its lease runs: left to the other instance');
+  await q.run('UPDATE builder_turns SET lease_until=? WHERE id=?', Date.now() - 1, x.id);
+  assert.equal((await runner.recover()).resumed, 1, 'its lease ended: carried on here');
+  await runner.idle(runner.jobFor(g.id));
+  assert.equal((await row(x.id)).status, 'done');
+});
+
 test('RUN-13 crash: a running row with no job is carried on at boot (no interrupted entry) and finishes', async () => {
   const u = await newUser(); const g = await newGame(u);
   const x = await turns.create({ gameId: g.id, userId: u.id, status: 'running', request: { text: FOX }, attempt: 1, chargedDay: today(), provider: 'blocks' });

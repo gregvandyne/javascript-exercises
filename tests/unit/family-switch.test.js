@@ -34,13 +34,13 @@ test('the child\'s password is needed; wrong tries count toward the child\'s sig
   r = await sw(c, token, { childPassword: 'wrong-one', password: PW });
   assert.equal(r.status, 400); assert.equal(r.json.field, 'childPassword');
   assert.match(r.json.error, new RegExp(`isn't ${child.username}'s password`));
-  assert.equal(RL.count(RL.loginLockKey(child.username)), 1, 'counts toward the child\'s own sign-in lock');
+  assert.equal((await RL.sharedCount(RL.loginLockKey(child.username))), 1, 'counts toward the child\'s own sign-in lock');
   for (let i = 1; i < SWITCH_TRIES.fails; i++) await sw(c, token, { childPassword: 'wrong-again' });
   r = await sw(c, token, { childPassword: KID_PW });
   assert.equal(r.status, 429, 'locked: no more guesses than the sign-in page');
   // The child's own lock alone also stops it (and the sign-in page agrees).
-  RL._reset();
-  for (let i = 0; i < LOGIN.userFails; i++) RL.allow(RL.loginLockKey(child.username), LOGIN.userFails, LOGIN.window);
+  await RL._reset();
+  for (let i = 0; i < LOGIN.userFails; i++) await RL.sharedAllow(RL.loginLockKey(child.username), LOGIN.userFails, LOGIN.window);
   assert.equal((await sw(await cookieFor(g.id), token, { childPassword: KID_PW, password: PW })).status, 429);
   assert.equal((await audits('family.switch', child.id)).length, 0);
 });

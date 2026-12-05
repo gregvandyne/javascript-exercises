@@ -6,7 +6,7 @@
 import { Router } from 'express';
 import { page, notFound } from '../views/layout.js';
 import { createGuest, startSession, isGrownup, endedUser } from '../auth.js';
-import { rateLimit, allow, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
+import { rateLimit, ipOf, GUESTS_PER_IP_HOUR, sharedAllow } from '../services/ratelimit.js';
 import { log } from '../services/log.js';
 import * as seo from '../seo.js';
 import * as GL from '../services/grammar-lab.js';
@@ -36,7 +36,7 @@ router.use(async (req, res, next) => {
 async function ensureUser(req, res) {
   if (req.user) return req.user;
   if (endedUser(req) !== null) return null;
-  if (seo.isBot(req.headers['user-agent']) || !allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return null;
+  if (seo.isBot(req.headers['user-agent']) || !(await sharedAllow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3))) return null;
   const guest = await createGuest(); await startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   return guest;
 }

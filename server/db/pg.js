@@ -198,6 +198,8 @@ export function pgAdapter(pool) {
     rollbackTo: async (conn, name) => { await plain(conn, `ROLLBACK TO SAVEPOINT ${name}`); await plain(conn, `RELEASE SAVEPOINT ${name}`); },
     forUpdate: sql => `${sql.replace(/[\s;]+$/, '')} FOR UPDATE`,
     lockKey: (key, conn) => conn.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]),
+    /** A connection of its own, outside the pool (a session lock held for a long time: server/db/leader.js). */
+    client: async () => { const c = new pg.Client({ ...pool.options }); c.on('error', () => {}); await c.connect(); return c; },
     end: () => pool.end(),
   };
 }

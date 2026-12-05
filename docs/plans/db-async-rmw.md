@@ -89,6 +89,13 @@ turn, the order across instances is by commit), Stripe calls chained by `B.seria
 start-up `recover()`s (each instance would take over the others' running jobs: they need an owner and a lease), and the
 hourly jobs (`autoRoster`, digests and alerts are claimed already).
 
+Done in PR 4b (docs/decisions.md "Zero-downtime deploys: several instances (5 Dec 2026)"): the start gate under
+`q.lock('builder-start:<game>')` with the index as backstop; the chat's order by `q.lock('builder-chat:<game>')`
+(builder/chat.js; `inOrder` is gone); `B.serialize` (owner-entitled included) under `claim.js exclusive` on Postgres;
+the security limits and the sign-in holds in `rate_buckets` (`sharedTry`), Google's connect password with them (its
+start limit only slows a flood and stays in memory); recovery leases (server/db/lease.js); one job leader
+(server/db/leader.js).
+
 ## The triage
 Every function the plan's two lists name (the 2c list: 5; the 2d run: 490 in 95 files, an anonymous callback as one row for its file), in the plan's order. "(fixed here)" marks one
 this PR changed. 495 rows: 366 safe, 54 atomic SQL, 75 locked tx; 82 changed here.

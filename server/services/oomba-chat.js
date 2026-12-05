@@ -30,6 +30,7 @@
 import { uid, now, q, tx } from '../db.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
+import * as lease from '../db/lease.js';
 import { AI_CALL } from './ai-call.js';
 
 export const ENGINE = Object.freeze({
@@ -198,7 +199,7 @@ export async function send(u, sid, key, body = {}) {
       const turns = parse(fresh.turns, []).filter(x => !retry || (x.id !== retry && x.for !== retry));
       turns.push(me);
       await q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(await lim(s, u), turns)), now(), row.id);
-      await q.run("INSERT INTO oomba_turns(id, chat_id, owner_id, surface, live_key, me_id, status, created_at) VALUES (?,?,?,?,?,?,'queued',?)", jobId, row.id, u.id, sid, liveKey, me.id, now());
+      await q.run("INSERT INTO oomba_turns(id, chat_id, owner_id, surface, live_key, me_id, status, created_at, owner_instance, lease_until) VALUES (?,?,?,?,?,?,'queued',?,?,?)", jobId, row.id, u.id, sid, liveKey, me.id, now(), ...lease.mine());
       // A new message takes over from any earlier ending they haven't seen here.
       await q.run("UPDATE oomba_turns SET seen_at=? WHERE chat_id=? AND status IN ('done','failed') AND seen_at IS NULL", now(), row.id);
     });
@@ -327,7 +328,7 @@ export function run(id) {
     if (!r0 || !['queued', 'interrupted', 'running'].includes(r0.status)) return;
     const s = surfaceOf(r0.surface);
     const attempt = r0.attempt + 1, t0 = now();
-    const begun = (await q.run(`UPDATE oomba_turns SET status='running', attempt=?, step=0, steps='[0]', started_at=? WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id)).changes;
+    const begun = (await q.run(`UPDATE oomba_turns SET status='running', attempt=?, step=0, steps='[0]', started_at=?, owner_instance=?, lease_until=? WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, ...lease.mine(t0), id)).changes;
     if (!begun) return;
     if (!s) { await finish(id, attempt, { ...DEFAULTS, id: r0.surface }, { failed: 'error' }); return; }
     const chat = await q.get('SELECT * FROM oomba_chats WHERE id=?', r0.chat_id);
@@ -369,14 +370,18 @@ export function run(id) {
 /** Shutdown: turns still running here are marked interrupted, for recover() at the next boot. -> how many. */
 export async function handOff() {
   let n = 0;
-  for (const id of jobsMap.keys()) n += (await q.run("UPDATE oomba_turns SET status='interrupted' WHERE id=? AND status='running'", id)).changes;
+  // lease_until 0: handed off, free for the next instance at once (server/db/lease.js).
+  for (const id of jobsMap.keys()) n += (await q.run("UPDATE oomba_turns SET status='interrupted', lease_until=0 WHERE id=? AND status='running'", id)).changes;
   return n;
 }
-/** Boot, before any request: a recent unfinished turn runs again (from the start: a turn is short); any other ends as
- *  failed ('restart'), and the chat offers Try again. */
+/** Boot, before any request (and on Postgres every 15 s): of the unfinished turns this instance may take
+ *  (server/db/lease.js: on SQLite all, the stopped process's; on Postgres those with no live lease of another instance)
+ *  a recent one runs again (from the start: a turn is short); any other ends as failed ('restart'), and the chat offers
+ *  Try again. */
 export async function recover(t = now()) {
   const out = { resumed: 0, stopped: 0 };
   for (const r of await q.all(`SELECT * FROM oomba_turns WHERE status IN ${LIVE_SQL} ORDER BY created_at`)) {
+    if (jobsMap.has(r.id) || !(await lease.take('oomba_turns', r.id, { where: `status IN ${LIVE_SQL}` }, t))) continue;
     if (r.created_at > t - ENGINE.RESUME_WITHIN_MS && r.attempt < ENGINE.MAX_ATTEMPTS && surfaceOf(r.surface)) {
       await q.run("UPDATE oomba_turns SET status='interrupted' WHERE id=?", r.id); run(r.id); out.resumed++;
     } else {
@@ -398,5 +403,6 @@ export async function prune(t = now()) {
 export async function forgetKey(sid, key) { await q.run('DELETE FROM oomba_chats WHERE surface=? AND ctx_key=?', sid, String(key)); }
 /** An account is deleted (services/account-delete.js through each surface's own forgetUser, and the foreign keys). */
 export async function forgetUser(userId) { await q.run('DELETE FROM oomba_turns WHERE owner_id=?', userId); await q.run('DELETE FROM oomba_chats WHERE owner_id=?', userId); }
+lease.keep('oomba_turns', () => jobsMap.keys());
 /** Tests: forget the in-memory jobs. */
 export function _reset() { jobsMap.clear(); }

@@ -14,7 +14,7 @@ import * as games from '../services/games.js';
 import * as presence from '../services/presence.js';
 import { frameDocument, sendFrame, sendFrameText, frameOrigins, requestOrigin, SANDBOX } from '../services/frame.js';
 import { signToken, readToken, requireUser, getUser, createGuest, startSession, isGrownup } from '../auth.js';
-import { rateLimit, allow, count as countLimit, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
+import { rateLimit, allow, count as countLimit, ipOf, GUESTS_PER_IP_HOUR, sharedAllow } from '../services/ratelimit.js';
 import { uid, now, audit, q } from '../db.js';
 import { alert as adminAlert } from '../services/admin-alerts.js';
 import { config } from '../config.js';
@@ -285,7 +285,7 @@ router.get('/play/:slug', async (req, res) => {
     if (!viaCourse) return await unavailable(req, res);
   }
   // One tap to play: a visitor without a session becomes a guest so progress saves (rate-limited per IP).
-  if (!req.user && req.headers['sec-fetch-mode'] === 'navigate' && !seo.isBot(req.headers['user-agent']) && allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) {
+  if (!req.user && req.headers['sec-fetch-mode'] === 'navigate' && !seo.isBot(req.headers['user-agent']) && (await sharedAllow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3))) {
     const guest = await createGuest(); req.sessionId = await startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   }
   const u = req.user;

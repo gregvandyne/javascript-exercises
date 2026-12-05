@@ -2,6 +2,7 @@
 // DB only: no events, no timers. status: queued | running | interrupted | done | failed | cancelled (db.js).
 import { uid, now, q, tx } from '../db.js';
 import { refundTurn } from './usage.js';
+import { mine } from '../db/lease.js';
 import { giveBack as giveBackSparks } from '../services/sparks.js';
 
 const LIVE = "('queued','running','interrupted')";
@@ -24,8 +25,9 @@ export async function create(
   { id = uid(16), gameId, userId, status = 'queued', request = {}, locale = 'en', pro = false, chain = 0, attempt = 0, chargedDay = null, provider = '', baseVersion = null, startedAt = null, chargedTo = 'free', weight = 1 }
 ) {
   // A row created already charged (a follow-up build, runner.carryOver) is measured from the start, like markRunning.
-  await q.run('INSERT INTO builder_turns(id, game_id, user_id, status, request, locale, pro, chain, attempt, charged_day, provider, base_version, created_at, started_at, charged_to, weight, usd_known) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, gameId, userId, status, JSON.stringify(request || {}), locale, pro ? 1 : 0, chain, attempt, chargedDay, provider, baseVersion, now(), startedAt, chargedTo, weight, chargedDay ? 1 : 0);
+  // This instance runs it (server/db/lease.js): its lease is renewed while the build is in the runner.
+  await q.run('INSERT INTO builder_turns(id, game_id, user_id, status, request, locale, pro, chain, attempt, charged_day, provider, base_version, created_at, started_at, charged_to, weight, usd_known, owner_instance, lease_until) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, gameId, userId, status, JSON.stringify(request || {}), locale, pro ? 1 : 0, chain, attempt, chargedDay, provider, baseVersion, now(), startedAt, chargedTo, weight, chargedDay ? 1 : 0, ...mine());
   return await get(id);
 }
 /** Screened and charged: the provider starts (the same transaction as the charge and the user entry, agent.js).

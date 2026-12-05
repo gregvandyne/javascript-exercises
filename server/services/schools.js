@@ -21,7 +21,7 @@ import { config } from '../config.js';
 import { createUser, setPassword, getUser, isGrownup } from '../auth.js';
 import { unlinkAll, familiesOn } from './family.js';
 import * as funnel from './funnel.js';
-import { clear, loginLockKey } from './ratelimit.js';
+import { loginLockKey, sharedClear } from './ratelimit.js';
 import { cleanBrand } from './deck-theme.js';
 
 import { filterAsync } from '../db/each.js';
@@ -429,7 +429,7 @@ export async function resetSchoolPassword(by, schoolId, userId) {
   if (m.role !== 'student' && !(await canManageSchool(by, schoolId))) return fail('notSchoolAccount');
   const password = newPassword();
   await setPassword(u.id, password, { signOutEverywhere: true });
-  clear(loginLockKey(u.username)); // a child locked out by wrong guesses can sign in with the new password straight away
+  await sharedClear(loginLockKey(u.username)); // a child locked out by wrong guesses can sign in with the new password straight away
   await audit(by.id, 'school.password_reset', schoolId, { user: u.id });
   return ok({ user: u, username: u.username, password });
 }
