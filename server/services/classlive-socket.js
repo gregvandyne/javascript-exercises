@@ -102,7 +102,8 @@ function connection(ws, req) {
     const tok = readToken(m.tok);
     // A frame token (it has f: the page it loads) is not a seat or host credential: it only loads the game frame.
     if (tok && tok.f !== undefined) return close(4401, 'frame token');
-    const sess = tok && LS.get(tok.s);
+    // In memory, or parked by a deploy and taken now (classlive-sessions.js resume: the first device back brings it).
+    const sess = tok && (LS.get(tok.s) || (await LS.resume(tok.s)));
     if (!sess || sess.phase === 'ended') { LS.sendTo(ws, { t: 'bye', why: 'ended' }); return close(4404, 'no session'); }
     const { u } = await userFromRequest(req);
     if (tok.r === 'h' || tok.r === 'c') {

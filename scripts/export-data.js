@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { db } from '../server/db.js';
 import { config } from '../server/config.js';
 import * as blob from '../server/services/blobstore.js';
+import { scrubSqliteCopy } from '../server/services/live-snapshot.js';
 
 // What this script creates (the folder, the copy, the archive) is private from the first byte, not chmodded later.
 // (Set after the imports, so the live database's own files are opened as usual.)
@@ -39,6 +40,7 @@ try {
     if (!r.ok) throw new Error('copying the Postgres database failed: the counts or checksums differ');
     console.log(`Copied the Postgres database: ${r.tables.length} tables, ${r.rows} rows, checked`);
   }
+  await scrubSqliteCopy(path.join(stage, 'brb.db'));   // live rooms parked by a deploy are never exported (either database)
   if (!onDisk) {
     for (const d of FOLDERS) for (const o of await blob.list(d)) {
       const bytes = await blob.get(o.key);

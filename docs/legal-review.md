@@ -497,6 +497,16 @@ Owner decisions for parent-made accounts (no lawyer needed):
       per day (counts and characters only; 90 days). Logs carry a short hash, sizes and timings, never the text or who
       asked. The cost goes into the AI spending caps. Nothing is sold; there are no ads.
 
+### Live rooms carried across a deploy (2026-12-05; owner decision 4 of docs/plans/zero-downtime-deploys.md; LAWYER REVIEW PENDING)
+- What: at a deploy an open Oomba Live room is written to the database for at most 10 minutes (`live_handoff`) and
+  deleted when the next server instance takes it back, instead of ending (docs/decisions.md "Zero-downtime deploys:
+  live handoff (5 Dec 2026)"). Before this, a room was only ever in memory, and only its end summary was stored.
+- Data: exactly what the room holds in memory: seat numbers, account ids, nicknames and avatars, display names in
+  rooms that show account names, scores and answers, teams, settings, the questions, the adults' activity line. No
+  more than memory, never logged, never backed up or exported (UNLOGGED on Postgres; scrubbed from SQLite copies).
+- To review: whether the privacy policy's description of live games ("kept in memory; only the summary is saved")
+  needs a sentence about this short-lived copy during a deploy.
+
 ### AI voices for games made in the Builder (2026-11-13; the owner decided; NEEDS THE LAWYER'S SIGN-OFF)
 
 44a. **AI voices now read the fixed lines of Builder games, including games children make.** docs/decisions.md "AI

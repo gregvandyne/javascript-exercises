@@ -317,7 +317,7 @@ Database: `oomba-prod-db`. Production has the R2 keys but still keeps files on t
 | 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route). Built; its synchronous callers and stories moved to the async API in PR 2a |
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit. Split into 2a to 2e below | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
 | 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY. Built (4 Dec 2026): "PR 3: what is built" below |
-| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases. Building in three steps (4a fixes and scripts, 4b several instances: built): "PR 4: what is built" below |
+| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases. Built in three steps (4a fixes and scripts, 4b several instances, 4c live handoff): "PR 4: what is built" below |
 | 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation. Built (5 Dec 2026), with `CUTOVER_TASK` to run them inside the web service: "PR 5: what is built" below |
 | 6 | Staging cutover, 2 rehearsals, load test | 2 to 3 | Staging smaller than prod |
 | 7 | Production cutover | 1 | Window overrun |
@@ -625,6 +625,16 @@ production to Postgres and render.yaml is unchanged (its database, disk and preD
   (`UNLOGGED_TABLES` in scripts/pg-baseline.js).
 - Tests: tests/unit/multi-instance.test.js (two leaders on Postgres, lease expiry and takeover, 100 parallel bucket
   calls, `exclusive`), builder-runner RUN-25 (another instance's build).
+
+**4c: live handoff** (docs/decisions.md "Zero-downtime deploys: live handoff (5 Dec 2026)"; owner decision 4):
+- At drain each open Oomba Live room (services/classlive-sessions.js) is paused if in play and parked in a
+  `live_handoff` row (migration 0169, UNLOGGED on Postgres), its sockets closed with 4503; the next instance takes it
+  on the first reconnect (hello, join by code, a live page, the host's next room) or by the minute's job, with one
+  `DELETE ... RETURNING`; a row past 10 minutes is ended with its results saved. Never in SQLite backup or export
+  copies (`scrubSqliteCopy`); PR 8's `pg_dump` must use `--exclude-table-data=live_handoff`.
+- Not done: the manipulatives live room (services/manip-socket.js) still ends at a deploy; its devices reconnect to
+  an empty room, as before.
+- Tests: tests/unit/live-handoff.test.js (snapshot, park, restore after a restart on SQLite, takers, draining, expiry).
 
 ## 8. Owner decisions (recommendation first)
 1. Cost: about +$26/mo production and +$6/mo staging. Alternative: Basic-256mb production ($6) if Phase 0 shows under 200 MB.

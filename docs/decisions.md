@@ -22279,6 +22279,32 @@ production (one process) behaves as before.
 - Migrations stay expand-only (two added columns and a table); `npm run pg:baseline` regenerated.
 - No user-visible change and no Builder or Oomba chat guidance change (manip-drafts.js only gained its lease).
 
+## Zero-downtime deploys: live handoff (5 Dec 2026)
+PR 4c of docs/plans/zero-downtime-deploys.md, owner decision 4 ("a 10-minute, delete-on-resume `live_handoff` row,
+never backed up"). Until now a deploy ended every live room (saved, `bye restart`). Now:
+- **At SIGTERM** (services/classlive-sessions.js `drainLiveSessions`) each open room is paused if it was in play, then
+  written to one `live_handoff` row (migration 0169: sid, code, host, the room, created and expiry times) and
+  forgotten by that instance. Its sockets close with 4503 and no `bye`, so the pages reconnect as after a Wi-Fi blip
+  (live-common.js already does). A room that can't be written is ended and saved as before (`bye restart`).
+- **The room is what memory holds**, nothing more: phase, round, seats (number, account, nickname, avatar, team,
+  scores, answers), settings, teams, questions, the quiz's state, the activity line. services/live-snapshot.js writes
+  Maps and Sets as tagged objects and leaves out sockets, timers and functions; a game's own state that looks like
+  the tag stays plain data.
+- **The next instance takes it on the first reconnect**: the socket's hello (by session id), a join by code, a live page
+  by session id, `/api/live/mine` or the host starting another room (never two open rooms). One `DELETE ... RETURNING`
+  takes the row, so only one instance gets it, and takers at once in one process share one take. A minute's job
+  (`live-handoff`) takes any left. Restored, every seat is held 60 s and the host's grace starts again; a room that was
+  loading or counting down loads again; one in play waits paused for the host's Resume (the clocks move on by the time
+  away). A draining instance never takes one.
+- **At most 10 minutes**: a row past `expires_at` is taken and ended at once, its results saved as a deploy used to,
+  and the row deleted.
+- **Never kept elsewhere**: UNLOGGED on Postgres (not in the WAL, a replica or point-in-time recovery; the `pg_dump` of
+  PR 8 must exclude its data), deleted from SQLite backup and export copies (`scrubSqliteCopy`: the rows deleted and
+  the copy vacuumed). Logs name the session id and a player count only.
+- On SQLite (one process) the same rows carry a room across a restart; tests/unit/live-handoff.test.js covers the
+  park, the restart, the restore, the takers, draining and expiry. docs/legal-review.md has the item.
+- No user-visible strings; no Builder or Oomba chat guidance change (the chat's hostLive opens rooms as before).
+
 
 ### Postgres schema changes are new migration files, never only the baseline (5 Dec 2026)
 PR 4b added its columns (`owner_instance`, `lease_until`) and `rate_buckets` by regenerating

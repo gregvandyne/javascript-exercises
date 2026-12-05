@@ -63,6 +63,9 @@ import { filterAsync, someAsync } from '../db/each.js';
 export { bankChoice, ownStarter, sessionOpts } from '../services/live-setup.js';
 
 export const router = Router();
+// A room parked by a deploy (services/classlive-sessions.js park/resume) comes back on its first live page, before the
+// route looks it up.
+router.param('sid', async (req, res, next, sid) => { try { if (LS.liveOn()) await LS.resume(sid); next(); } catch (e) { next(e); } });
 const LOBBY_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../live/lobby.html');
 const on = (req, res, next) => (LS.liveOn() ? next() : next('router'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -118,7 +121,7 @@ router.post('/api/live/join', on, async (req, res) => {
   if (why) return err(429, 'slowDown');
   const code = digits(req.body && req.body.code);
   if (!CODE_RE.test(code)) return err(400, 'badCode');
-  const s = LS.byJoinCode(code);
+  const s = await LS.resumeCode(code);   // in memory, or parked by a deploy
   if (!s) { LS.joinMiss(key); return err(404, 'notFound'); }
   // "Play as a guest" in a class (or family) room: those rooms seat signed-in players as themselves, so say so rather
   // than seating them as themselves anyway.
@@ -810,7 +813,8 @@ router.post('/api/lessons/:clId/steps/:stepId/quiz', on, homeworkOn, requireAnyA
 });
 
 // ---------------------------------------------------------------- the host's open session (entry points ask first)
-router.get('/api/live/mine', on, requireAnyAccount, hostOnly, (req, res) => {
+router.get('/api/live/mine', on, requireAnyAccount, hostOnly, async (req, res) => {
+  await LS.resumeHost(req.user.id);   // a room of theirs parked by a deploy
   const s = LS.hostSession(req.user.id);
   // part 4: also the games this account co-hosts and its invites (only while co-hosts are on)
   const cohosting = CH.cohostingFor(req.user).map(x => ({ sid: x.id, title: x.title, dash: `/live/host/${x.id}/dash` }));
