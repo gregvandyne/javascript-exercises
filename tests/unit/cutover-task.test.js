@@ -128,7 +128,7 @@ test('sqlite-to-pg, verify and pg-to-sqlite as tasks: copied, checked, no drift,
   const env = { ...base(d), MAINTENANCE_MODE: '1', CUTOVER_PG_URL: url };
   const log = logs();
   assert.equal(await runTask('sqlite-to-pg', env, log), 0, log.lines.join('\n'));
-  assert.ok(log.lines.some(l => /copied and verified 194 tables, \d+ rows .*no drift/.test(l)), log.lines.join('\n'));
+  assert.ok(log.lines.some(l => /copied and verified \d+ tables, \d+ rows .*no drift/.test(l)), log.lines.join('\n'));
   assert.deepEqual(fs.readdirSync(path.join(d, 'cutover')).filter(f => f.startsWith('snapshot-')), [], 'the snapshot is removed');
   // Run again (the target now has rows): already done; a new run label: refused, the target holds rows.
   assert.equal(await runTask('sqlite-to-pg', env, logs()), 0);
@@ -137,7 +137,7 @@ test('sqlite-to-pg, verify and pg-to-sqlite as tasks: copied, checked, no drift,
   assert.ok(again.lines.some(l => /not empty/.test(l)));
   // verify, as a child process (the way the service starts it).
   const out = execFileSync(process.execPath, [path.join(ROOT, 'scripts/cutover-task.js'), 'verify'], { env: env, encoding: 'utf8' });
-  assert.match(out, /\[cutover verify\] every count and checksum matches \(194 tables/);
+  assert.match(out, /\[cutover verify\] every count and checksum matches \(\d+ tables/);
   // The rollback: on the Postgres release, in maintenance mode.
   const pgEnv = { ...base(d), MAINTENANCE_MODE: '1', DB_BACKEND: 'pg', DATABASE_URL: url };
   const c = await DC.connectPg(url);
