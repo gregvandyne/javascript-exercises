@@ -1,0 +1,114 @@
+{
+  "slug": "dissolve-diner",
+  "title": "Dissolve Diner",
+  "icon": "🥤",
+  "cover": "sunset",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,solutions,solute,solvent,dissolving,concentration,molarity,moles,saturation,solubility,crystals,dilution,serial dilution,evaporation,solubility curve,supersaturated,percent by mass,ppm,mixtures,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS1-2,HS-PS1-3,HS-PS1-7,7.RP.A.2,HSN-Q.A.1",
+  "description": "Mix drinks and lab solutions at a diner counter. Pour water in, drain it, let it evaporate, shake in a solid or drip in a strong stock, and measure the result with a meter in mol/L, g/L, percent or ppm; crystals settle once no more will dissolve. Set moles and liters on a recipe card, dilute a stock into three flasks, and warm or cool a beaker on its solubility curve until crystals bloom from a seed. Fourteen challenges: mix to a strength, predict up, down or same, find a limit, name a mystery solute, recipes and grams, dilutions, and reading the curve.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md; parity plan docs/plans/lab-parity/dissolve-diner.md), built by labkit/build.mjs from labkit/activities/dissolve-diner with the Lab kit (labkit/core) and the model labkit/models/solutions.js (solubilities, molar masses and curves from the CRC Handbook, cited there). Screens: Counter (a 1 L beaker, a water tap, a drain tap and an evaporating lamp with flow sliders; eight lab and four kitchen solutes as a solid from a shaker or a stock from a dropper; up to 7 mol; crystals and a saturated sign; a meter with a probe for the beaker, the tap, the drain and the dropper, in mol/L, g/L, percent or ppm; either volume rule with the difference; volume and dissolved solute; a balance; a particle window; a recorded line; predict first; an optional tone; safety notes), Recipe (moles 0-1 and liters 0.2-1 sliders, a 0-5 mol/L bar with each solute's limit, numbers or words, the working, grams from moles), Dilute (stock bottles, a pipette, three volumetric flasks of 50, 100 or 250 mL, C1V1 = C2V2 as you go, serial dilution, a meter) and Heat (hot plate and ice bath 0-100 °C, thermometer, solubility curves of sugar, salt, potassium nitrate and copper sulfate with the beaker's point, supersaturation and a seed crystal). Fourteen challenges, six drawn fresh each time. Keys on the counter: W, D, E (Shift for 100 mL), S, P, X, M.",
+  "about": {
+    "topics": [
+      "Solutes and solvents",
+      "Concentration",
+      "Molarity",
+      "Saturation and solubility",
+      "Dilution",
+      "Color and concentration",
+      "Solubility and temperature"
+    ],
+    "goals": [
+      "Mix a solution of a given strength and check it with a meter.",
+      "Say how adding water, adding solute, draining or letting water evaporate changes the concentration, and why.",
+      "Tell when a solution is saturated and what extra solute does.",
+      "Work out molarity from moles and liters, and the moles or grams needed for a target.",
+      "Plan a dilution from a stock solution, and a dilution of a dilution.",
+      "Compare how much of different solutes dissolves, and read a solubility curve to see how warming changes it."
+    ],
+    "grades": "7-12",
+    "minutes": 35
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "counter",
+        "name": "Counter"
+      },
+      {
+        "id": "recipe",
+        "name": "Recipe"
+      },
+      {
+        "id": "dilute",
+        "name": "Dilute"
+      },
+      {
+        "id": "heat",
+        "name": "Heat"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "onemolar",
+        "name": "Make it 1.00 mol/L"
+      },
+      {
+        "id": "halfwater",
+        "name": "Same color, half the drink"
+      },
+      {
+        "id": "predict",
+        "name": "Up, down or same?"
+      },
+      {
+        "id": "limit",
+        "name": "Find the limit"
+      },
+      {
+        "id": "rescue",
+        "name": "Rescue the crystals"
+      },
+      {
+        "id": "dropper",
+        "name": "Drop by drop"
+      },
+      {
+        "id": "mystery",
+        "name": "The mystery solute"
+      },
+      {
+        "id": "recipe",
+        "name": "Recipe card"
+      },
+      {
+        "id": "weigh",
+        "name": "Weigh it out"
+      },
+      {
+        "id": "dilute",
+        "name": "Dilute to order"
+      },
+      {
+        "id": "serial",
+        "name": "Three in a row"
+      },
+      {
+        "id": "warm",
+        "name": "Warm it up"
+      },
+      {
+        "id": "grow",
+        "name": "Grow crystals"
+      },
+      {
+        "id": "readcurve",
+        "name": "Read the curve"
+      }
+    ]
+  }
+}

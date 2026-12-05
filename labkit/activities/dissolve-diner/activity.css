@@ -1,0 +1,10 @@
+/* Dissolve Diner: the answer boxes and the side panel's lines */
+.dd-out { margin: 0; font-weight: 700; }
+.dd-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; }
+.dd-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.dd-safety { border-inline-start: 4px solid #C99A00; padding-inline-start: 8px; }
+.readout-sm { font-weight: 700; }
+/* long solute names on the shelf wrap inside their button */
+.side .seg[data-k="shelf"] button { hyphens: auto; overflow-wrap: anywhere; font-size: .86rem; }
+.dd-sw { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 5px; vertical-align: -1px; border: 1.5px solid var(--line); }
+.side .seg[data-k="shelf"] button { display: inline-flex; align-items: center; justify-content: center; }

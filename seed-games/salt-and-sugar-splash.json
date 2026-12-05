@@ -1,0 +1,114 @@
+{
+  "slug": "salt-and-sugar-splash",
+  "title": "Salt and Sugar Splash",
+  "icon": "🧂",
+  "cover": "beach",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,dissolving,solutions,solute,solvent,salt,sugar,ions,molecules,ionic compounds,covalent compounds,conductivity,electrolytes,concentration,molarity,saturation,evaporation,partial charge,water,mystery powders,periodic table,matter,grade 6,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS1-1,MS-PS1-2,HS-PS1-1,HS-PS1-3",
+  "description": "Shake salt and scoop sugar into a beaker of water, then zoom down to the particles and the water molecules to see what dissolving really is. Light a bulb with salt water but not sugar water, read the conductivity and concentration meters, run the taps, evaporate or dry it out and weigh what comes back. Watch ionic compounds come apart into ions in their formula's ratio and sugar stay as whole molecules, see water's partial charges pull a crystal apart, and name four mystery white powders from your own tests. Fourteen challenges: light the bulb, sweet and dark, count the pieces, ionic or covalent, halve it, double it, get the salt back, match a glow, turn the water, faster not more, read the bars, strong or weak electrolytes, shared chloride and the mystery powders.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md; parity plan docs/plans/lab-parity/salt-and-sugar-splash.md), built by labkit/build.mjs from labkit/activities/salt-and-sugar-splash with the Lab kit (labkit/core) and the model labkit/models/dissolving.js (eleven compounds plus chalk: ionic ones split into ions in their formula's ratio, molecular ones stay whole, acetic acid splits a little from its Ka; solubilities per liter of water at 25 °C, salt and sugar changing with temperature; conductivity from the ions' molar conductivities at infinite dilution with one crowding factor; drying out keeps every gram; the mystery powders' test results and whether a notebook proves each). Screens: Beaker (shaker, scoop, tap and drain with handles, warm lamp, Dry it out, the balance, crystals past the limit, the bulb tester and conductivity meter, the concentration bar chart and meter, Show values (mol/L, moles, liters of water or solution), ocean water, sports drink and sweet tea), Particles (eleven compounds, charges and charge colors, tap a particle for its formula-unit partners, a bar per particle in mol/L and counts, the periodic table with metals marked, water in, drain, evaporate, the tester), Water (moving water molecules with partial charges, a 3D water molecule and a 3D table sugar (ball and stick or space fill), sugar highlight, salt and sugar crystals pulled apart and hydrated, temperature, stirring, pause and step) and Mystery (four unlabeled powders, five tests, a notebook, names with evidence; dissolve, melt or react). Keys on each stage are listed in its side panel.",
+  "about": {
+    "topics": [
+      "Dissolving",
+      "Ions and molecules",
+      "Ionic and covalent compounds",
+      "Conductivity and electrolytes",
+      "Concentration",
+      "Water as a solvent",
+      "Saturation and evaporation"
+    ],
+    "goals": [
+      "Tell salt water from sugar water with a conductivity test, and explain why one lights the bulb and the other does not.",
+      "Draw what happens to salt and to sugar when they dissolve: charged particles for salt, whole molecules for sugar.",
+      "Say which compounds come apart into ions and how many particles each formula unit gives (CaCl₂ gives three).",
+      "Explain how water's partial charges pull a crystal apart, and which end of a water molecule faces each ion.",
+      "Change a solution's concentration three ways (add solute, add water, evaporate) and predict the result in mol/L.",
+      "Get a dissolved solid back by evaporating the water, and show its mass did not change."
+    ],
+    "grades": "6-12",
+    "minutes": 40
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "beaker",
+        "name": "Beaker"
+      },
+      {
+        "id": "zoom",
+        "name": "Particles"
+      },
+      {
+        "id": "water",
+        "name": "Water"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "glow",
+        "name": "Light the bulb"
+      },
+      {
+        "id": "dark",
+        "name": "Sweet and dark"
+      },
+      {
+        "id": "count",
+        "name": "Count the pieces"
+      },
+      {
+        "id": "sort",
+        "name": "Ionic or covalent?"
+      },
+      {
+        "id": "halve",
+        "name": "Halve it"
+      },
+      {
+        "id": "double",
+        "name": "Twice as strong"
+      },
+      {
+        "id": "recover",
+        "name": "Get it back"
+      },
+      {
+        "id": "match",
+        "name": "Same glow"
+      },
+      {
+        "id": "turn",
+        "name": "Which way does water turn?"
+      },
+      {
+        "id": "faster",
+        "name": "Faster, not more"
+      },
+      {
+        "id": "bars",
+        "name": "Read the bars"
+      },
+      {
+        "id": "electrolytes",
+        "name": "Strong, weak or none"
+      },
+      {
+        "id": "shared",
+        "name": "Shared chloride"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery powders"
+      }
+    ]
+  }
+}
