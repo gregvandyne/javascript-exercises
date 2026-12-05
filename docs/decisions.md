@@ -22197,3 +22197,12 @@ PR 5 of docs/plans/zero-downtime-deploys.md. Nothing here changes what productio
   `--i-mean-production`; it has been run only against a local server, never a Render service.
 - No user-visible change and no Builder or Oomba chat guidance change (how data moves between databases, not what
   anything does).
+
+### Tables only production's SQLite has (5 Dec 2026)
+The first production `sqlite-to-pg` refused with `The two schemas differ`: production's `brb.db` still holds
+`ad_impressions`, `earnings` and `payouts`, tables no code reads or writes and no migration creates. The copy keeps
+refusing any difference by default. `CUTOVER_LEAVE_TABLES` (a comma list of plain names) is the one, explicit way
+past it: a named table that Postgres lacks stays in the SQLite file and its backups, its row count is logged (never
+its rows), and `verify` skips it the same way. A name Postgres also has is never left out, so the option cannot hide
+a real difference in a table the app uses. Why not copy them: Postgres would need a schema for tables nothing uses;
+why not drop them first: the SQLite file and its disk snapshots stay the rollback, and should keep everything.

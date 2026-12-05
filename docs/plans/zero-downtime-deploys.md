@@ -232,6 +232,7 @@ Each task is described at the top of `scripts/cutover-task.js`; its outcome is a
 | `CUTOVER_TASK` | `files-to-r2`, `sqlite-to-pg`, `verify` or `pg-to-sqlite`; starts 10 s after boot, once |
 | `CUTOVER_TASK_RUN` | any new label runs a task again that already finished OK |
 | `CUTOVER_FORCE_EMPTY_TARGET=1` | `sqlite-to-pg` empties a target that holds rows first: staging rehearsals only, never production |
+| `CUTOVER_LEAVE_TABLES` | a comma list of tables only SQLite has, none of them in the code (production: `ad_impressions,earnings,payouts`): `sqlite-to-pg` and `verify` leave them in the SQLite file and its backups and log each one's row count; every other table must still match. A name Postgres also has is never left out |
 | `DB_BACKEND=pg` + `DATABASE_URL` | the switch: the app runs on that Postgres (the same URL as `CUTOVER_PG_URL`) |
 | `BLOB_BACKEND=r2` | files from R2 (the `BLOB_*` keys are already set on both services) |
 
@@ -250,7 +251,7 @@ Staging already keeps its files in R2 (`BLOB_BACKEND=r2`), so it has no files st
    `verified 194 tables ...: every count and checksum matches` and `copied and verified N tables, R rows in T ms; no
    drift`, then `CUTOVER_TASK=sqlite-to-pg finished OK`. Note the time from the save to that line.
    - A refusal names what to fix and writes nothing: `The two schemas differ` (staging's SQLite is not at this
-     release: deploy it first), per-column counts of values Postgres would refuse (fix the rows, or for NUL only
+     release: deploy it first; a table only SQLite has that no code uses: name it in `CUTOVER_LEAVE_TABLES`), per-column counts of values Postgres would refuse (fix the rows, or for NUL only
      `CUTOVER_REPLACE_NUL=1`), `A foreign key does not hold` (orphan rows: fix them in SQLite). Then set
      `CUTOVER_TASK_RUN=2` and save to run it again.
    - `drift: <table>`: something wrote to SQLite during the copy. Look at which table; run again (step 6's way).
