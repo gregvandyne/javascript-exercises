@@ -5,6 +5,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isUniqueViolation } from '../../server/db/errors.js';
 
 const { startFakeStripe } = await import('../support/fake-stripe.js');
 const fake = await startFakeStripe({ webhookSecret: 'whsec_fake_fam', apiKey: 'rk_test_fake' });
@@ -313,7 +314,7 @@ test('the child says Yes, No or Report; the child sees only "your grown-up"; one
   // One family per child: a linked child can't make a code, and the database allows one live row per child.
   assert.equal((await as(a)('/api/me/family/code', { method: 'POST', body: {} })).status, 409);
   const other = await grownup();
-  await assert.rejects(async () => await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at) VALUES (?,?,'pending',?)", (await F.familyOfOwner(other.id)).id, a.id, Date.now()), /UNIQUE/);
+  await assert.rejects(async () => await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at) VALUES (?,?,'pending',?)", (await F.familyOfOwner(other.id)).id, a.id, Date.now()), e => isUniqueViolation(e));
   // Report on a request: no link, a report for the admin.
   const b = await kid(); code = await codeFor(b);
   await as(other)('/api/family/link', { method: 'POST', body: { code } });

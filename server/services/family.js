@@ -25,6 +25,7 @@ import { looksLikeLinkCode, LINK_CODE_ALPHABET } from './textfilter.js';
 import { SIGNUP, sharedAllow, sharedCount } from './ratelimit.js';
 import { tEn } from '../i18n/index.js';
 import { alert as adminAlert } from './admin-alerts.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 const DAY = 86400e3;
 export const CODE_TTL = 24 * 3600e3;
@@ -293,7 +294,7 @@ export const NOTICE_METHOD = 'notice-ack';
  *  /privacy#made says the same. Plus the family's extra Builder messages (childUsage) on /family itself. One list, so
  *  what the child is told always matches what the grown-up sees. */
 export const GROWNUP_SEES = ['extras', 'games', 'chats', 'uploads', 'saves', 'scores', 'friends', 'messages', 'photo', 'signins'];
-const isUnique = e => /UNIQUE/.test(String(e && e.message));
+const isUnique = e => isUniqueViolation(e);
 /** Does a name use the grown-up's own name: all of it, or any run of 4 or more of its letters (case and digits ignored)? */
 export function nameLikeGrownup(name, grownupName) {
   const a = String(name || '').toLowerCase().replace(/[^a-z]/g, ''), g = String(grownupName || '').toLowerCase().replace(/[^a-z]/g, '');

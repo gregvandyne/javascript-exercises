@@ -31,6 +31,7 @@ import * as courses from '../services/courses.js';
 import { countable } from '../services/traffic.js';
 import { contactEmail } from './teachers.js';
 import { sendingOn as resetByEmailOn } from '../services/email.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 export const safeNext = n => (typeof n === 'string' && /^\/(?!\/)[\w\-/?=&%.#]*$/.test(n) ? n : '/');
@@ -159,7 +160,7 @@ router.post('/api/auth/signup', async (req, res) => {
   }
   else {
     try { u = await auth.createUser({ username: n.value, password }); }
-    catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
+    catch (e) { if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
     await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay }); await audit(u.id, 'user.signup', u.id);
   }
   auth.clearTeacherWay(req, res);

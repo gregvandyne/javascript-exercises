@@ -22314,3 +22314,17 @@ release stops at staging's smoke). `0002_multi_instance.sql` adds them with `IF 
 database built from today's baseline. From now on a Postgres schema change is a new numbered file in
 server/migrations-pg/ (the baseline header already said so); the test suite builds a fresh database, so only an
 upgrade from an older database shows the gap.
+
+## A unique clash is checked the same way on both databases (5 Dec 2026)
+
+Routes that turn a unique clash into "that name is taken" (sign-up, onboarding, quick live, a teacher's or a family's
+new account, the Teacher plan, a school plan ask, a second Google callback, a second Builder turn) matched SQLite's
+words, "UNIQUE constraint failed". Postgres says "duplicate key value violates unique constraint" (code 23505), so on
+production, which runs on Postgres since the cutover, a taken name would have been a 500 instead of the message. They
+all ask `isUniqueViolation(e, table?)` (server/db/errors.js) now, which knows both. The production logs had no such
+clash since the cutover.
+
+The same check found the student Read shelf (storybook.js sharedBooks) used `SELECT DISTINCT ... ORDER BY` a column
+it didn't select, which Postgres refuses: the student's /read page would fail once a book was shared with their class.
+It groups by book and orders by the latest share now. Tests that matched SQLite's wording (family, plan-asks, and the
+family clash test's trigger) work on both.

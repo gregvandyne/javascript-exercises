@@ -10,6 +10,7 @@ import { allow } from './ratelimit.js';
 import { register } from './jobs.js';
 
 import { filterAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 const DAY = 86400e3;
 export const INVITE_DAYS = 30;
@@ -389,7 +390,7 @@ export async function resolveSignIn({ claims, flow = {}, currentUser = null, ip 
   try { return await tx(async () => await decide({ claims, flow, currentUser, ip, signupAs })); }
   catch (e) {
     // Two callbacks at once for the same new Google account (a double click): the second finds it known now.
-    if (/UNIQUE constraint failed: google_identities/.test(e.message)) return await tx(async () => await decide({ claims, flow, currentUser, ip, signupAs }));
+    if (isUniqueViolation(e, 'google_identities')) return await tx(async () => await decide({ claims, flow, currentUser, ip, signupAs }));
     throw e;
   }
 }

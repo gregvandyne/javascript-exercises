@@ -5,6 +5,7 @@
 import { config, auth, F, RL, LEGAL_UPDATED, uid, PW, KID_PW, call, as, cookieFor, kid, grownup, famOf, make, linkByCode, audits, next, fresh, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PG } from './_backend.js';
 const S = await import('../../server/services/schools.js');
 const B = await import('../../server/services/billing.js');
 const { grownupMay } = await import('../../server/routes/family.js');
@@ -162,11 +163,17 @@ test('one transaction: an ordinary kid account, linked, the notice record, three
 test('a clash inside the transaction rolls everything back: no orphan account, link or record', async () => {
   const g = await grownup();
   const name = `Clash${fresh()}`;
-  await q.run("CREATE TEMP TRIGGER made_clash BEFORE INSERT ON family_notice_acks BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: test'); END;");
+  // A trigger that fails the last insert with each database's own unique clash (Postgres: code 23505).
+  if (PG) {
+    await q.run(`CREATE FUNCTION made_clash() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''duplicate key value violates unique constraint "made_clash"'' USING ERRCODE = ''unique_violation''; END'`);
+    await q.run('CREATE TRIGGER made_clash BEFORE INSERT ON family_notice_acks FOR EACH ROW EXECUTE FUNCTION made_clash()');
+  } else await q.run("CREATE TEMP TRIGGER made_clash BEFORE INSERT ON family_notice_acks BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: test'); END;");
   try {
     const r = await post(g, '/api/family/children/new', body({ username: name }));
     assert.equal(r.status, 400); assert.equal(r.json.field, 'username');
-  } finally { await q.run('DROP TRIGGER made_clash'); }
+  } finally {
+    if (PG) { await q.run('DROP TRIGGER made_clash ON family_notice_acks'); await q.run('DROP FUNCTION made_clash()'); } else await q.run('DROP TRIGGER made_clash');
+  }
   assert.equal(await auth.getUserByName(name), null);
   assert.equal((await F.childrenOf((await famOf(g)).id)).length, 0);
   assert.equal((await q.get('SELECT COUNT(*) n FROM users WHERE made_by_family=?', (await famOf(g)).id)).n, 0);

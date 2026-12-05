@@ -62,6 +62,7 @@ import { enabled as classroomOn } from '../services/gclassroom.js';
 import { botReason, formToken } from '../services/signup-guard.js';
 
 import { filterAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 export const contactEmail = () => config.contactEmail || 'greg@oomba.ai';
@@ -270,7 +271,7 @@ async function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   let made;
   try { made = await createTeacherWithSchool({ name, school: v.value.school, username: n.value, password: pw, tz: typeof body.tz === 'string' ? body.tz.trim().slice(0, 64) : '' }); }
   catch (e) {
-    if (/UNIQUE/.test(e.message)) return plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
+    if (isUniqueViolation(e)) return plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
     if (e.code === 'school') return fail(400, t('teachers.setup.errors.school'), 'school');
     throw e;
   }
