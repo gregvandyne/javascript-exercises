@@ -15,11 +15,12 @@ import { ico } from '../views/icon.js';
 import { iconLine } from '../../public/js/icons.js';
 import { folded } from './info.js';
 import { page, notFound, parentsLabel, signedOut, VERSION, landingFor } from '../views/layout.js';
-import { focusSections, topicOf, buildBanner, classStrip, homeDoors } from './discover.js';
+import { focusSections, topicOf, buildBanner, classStrip, homeDoors, TOPICS } from './discover.js';
 import { courseOwned } from '../services/course-catalog.js';
 /** A Play topic's Learn subject (the filters' subjects), for the games with no Learn subject of their own. */
 const TOPIC_SUBJECT = { math: 'math', reading: 'words', geography: 'maps', strategy: 'thinking' };
-import { coverArt, gameCard, rail } from '../views/components.js';
+import { coverArt, gameCard, rail, collectionCard } from '../views/components.js';
+import { aboutHtml } from '../views/activity-about.js';
 import { courseRow, coursesSection } from '../views/courses.js';
 import { learnCard as glLearnCard } from '../views/grammar-lab.js';
 import * as GLL from '../services/grammar-lab-listing.js';
@@ -48,7 +49,7 @@ import { lpPage, lpHeader, lpFooter, ctaButton, teacherCta, ARROW } from '../vie
 import * as OT from '../standards/official-tags.js';
 import { normId as stdNorm } from '../standards/ccss.js';
 import { codeChips, attribution as stdNotice } from '../views/standards.js';
-import { HUBS, hubBySlug, LEARNING, TEACHER_GAMES, HUB_FAQ, TEACHER_FAQ, HOME_TIPS, AGES, gradeBand, SUBJECTS, SHELF_INFO, shelfGrades, TWO_PLAYER, TOOL_PAGES } from '../learn.js';
+import { HUBS, hubBySlug, LEARNING, TEACHER_GAMES, HUB_FAQ, TEACHER_FAQ, HOME_TIPS, AGES, gradeBand, SUBJECTS, SHELF_INFO, shelfGrades, TWO_PLAYER, TOOL_PAGES, COLLECTIONS } from '../learn.js';
 import { teacherLoop } from '../views/teacher-loop.js';
 import { shotScheme, themedPicture } from '../views/shot.js';
 import { books } from '../services/library.js';
@@ -933,7 +934,20 @@ export async function learnPage(req, res, { landing = false } = {}) {
   const gradeFits = g => !f.grade || !SHELF_INFO[g.slug] || fits({ ...SHELF_INFO[g.slug], subject: '' }, { grade: f.grade });
   // A game already shown as a course card above (Typing Zoo) is not listed again in a topic row.
   const inCourses = new Set(learnCourses.some(c => c.id === 'typing') ? [TYPING_SLUG] : []);
-  const topicSecs = gridView ? [] : (await focusSections(u)).sections.map(sec => ({ ...sec, games: sec.games.filter(g => gradeFits(g) && !inCourses.has(g.slug)) })).filter(sec => sec.games.length);
+  // Science and Math Lab (learn.js COLLECTIONS; docs/plans/science-and-math-lab.md 1a): a card at the front of its own
+  // topic's section (Science under Science), opening its subject page, once that page has an activity to show
+  // (game-focus.js openHubs). A section left empty by the grade chosen still shows for its card, in its own place.
+  const open = focus.openHubs(HUBS);
+  const collections = COLLECTIONS.map(c => ({ ...c, hub: hubBySlug(c.hub) })).filter(c => c.hub && open.includes(c.hub));
+  const leadOf = id => collections.filter(c => c.topic === id).map(c => collectionCard({ href: lp(req, `/learn/${c.hub.slug}`), title: t(`learn.hubs.${c.hub.key}.name`), emoji: c.emoji, cover: c.cover, meta: t(`learn.hubs.${c.hub.key}.short`) }));
+  let topicSecs = gridView ? [] : (await focusSections(u)).sections.map(sec => ({ ...sec, games: sec.games.filter(g => gradeFits(g) && !inCourses.has(g.slug)) }));
+  const order = id => TOPICS.findIndex(x => x.id === id);
+  for (const id of gridView ? [] : [...new Set(collections.map(c => c.topic))]) {
+    if (topicSecs.some(sec => sec.id === id)) continue;
+    const after = topicSecs.findIndex(sec => order(sec.id) > order(id));
+    topicSecs.splice(after < 0 ? topicSecs.length : after, 0, { ...TOPICS.find(x => x.id === id), games: [] });
+  }
+  topicSecs = topicSecs.filter(sec => sec.games.length || leadOf(sec.id).length);
   if (liveFirst) topicSecs.sort((a, b) => (b.id === 'live') - (a.id === 'live'));
   // My favorites: the games this player tapped Favorite on (students too), that they may still open. No section until there is one.
   const favs = gridView || out ? [] : (await games.favorites(u, u.id, 16)).filter(g => !courseOwned(g));
@@ -987,7 +1001,7 @@ export async function learnPage(req, res, { landing = false } = {}) {
   const topicMarkup = html`${learnCoursesMarkup}${favs.length ? await rail({ title: t('home.rails.favorites'), emoji: '❤️', games: favs, user: u, id: 'favorites', more: '/favorites' }) : ''}
     ${courseMarkup}
     ${await Promise.all(
-    topicSecs.map(async sec => await rail({ title: t(sec.key), emoji: sec.emoji, games: sec.games, user: u, id: `sec-${sec.id}` }))
+    topicSecs.map(async sec => await rail({ title: t(sec.key), emoji: sec.emoji, games: sec.games, user: u, id: `sec-${sec.id}`, lead: leadOf(sec.id) }))
   )}
     ${!topicSecs.length ? html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}">${t('learn.tab.clear')}</a></p>` : ''}
     ${buildBanner(req)}
@@ -1056,6 +1070,7 @@ router.get('/learn/:hub', async (req, res) => {
       <div class="lp-hubgame-text">
         <h2 id="g-${g.slug}"><a href="${lp(req, `/g/${g.slug}`)}">${g.title}</a></h2>
         ${t.own(`learn.games.${LEARNING[g.slug].key}`) ? html`<p class="lp-practise"><b>${t('learn.practise')}</b> ${t(`learn.games.${LEARNING[g.slug].key}`)}</p>` : html`<p class="ugc">${g.description}</p>`}
+        ${aboutHtml(t, g.slug, { id: `about-${g.slug}`, compact: true })}
         <div class="row"><a class="btn btn-primary" href="${keepLang(req, `/play/${g.slug}`)}" rel="nofollow">▶ ${t('learn.play')}</a><a class="btn" href="${lp(req, `/g/${g.slug}`)}">${t('learn.about')}</a></div>
       </div></article>`;
   // The make-a-game page's "How much does it cost?" names the optional plans (never a price) only while they are public.

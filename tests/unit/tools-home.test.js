@@ -116,6 +116,7 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
     ['typing', 'Typing Zoo', '/play/typing-zoo', 'Make a typing lesson'],
     ['flashcards', 'Flashcards', '/play/flashcards', 'Make flashcards'],
     ['fractionLab', 'Fraction Lab', '/play/fraction-lab', 'Make a fraction activity'],
+    ['science', 'Science', '/learn/science', 'See the science activities'],  // learn.js COLLECTIONS (docs/plans/science-and-math-lab.md 1a)
     ['liveQuestions', 'Live activity questions', '/live/sets', 'My question sets'],
   ]);
   // Live activity questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")

@@ -43,9 +43,10 @@ const cardSlugs = s => [...s.matchAll(/class="gcard[^"]*" href="\/g\/([a-z0-9-]+
 const section = (s, id) => { const i = s.indexOf(`id="${id}-h"`); if (i < 0) return ''; const j = s.indexOf('<section', i); return s.slice(i, j < 0 ? undefined : j); };
 
 const TOPICS = {
-  'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master'],      // Time Master since #720; Sudoku is Strategy since #741
+  'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master', 'fraction-lab'],      // Time Master since #720; Sudoku is Strategy since #741
   'sec-reading': ['crossword', 'mistake-hunt', 'word-hunt', 'word-peek', 'flashcards'],  // Flashcards since #652
   'sec-geography': ['atlas-quest'],
+  'sec-science': ['molecule-workshop'],  // the Science collection's activities (docs/plans/science-and-math-lab.md)
   'sec-live': ['brain-board', 'question-battle', 'tug-of-math', 'doodle-hoot', 'would-you-rather-live', 'atlas-quest-live'],
   'sec-strategy': ['castle-clash', 'sudoku'],
   'sec-tools': ['popcorn-hush', 'quiet-bounce', 'remis-quiet-meadow'],
@@ -85,7 +86,7 @@ const oldSchool = await liveGame(maker, 'school', 'Mias Old School Game');
 test('topics come from the subject data, with the small explicit map', async () => {
   for (const [sec, slugs] of Object.entries(TOPICS)) for (const s of slugs) assert.equal(`sec-${topicOf(await G.getGameBySlug(s))}`, sec, s);
   const { sections } = await focusSections(null);
-  assert.deepEqual(sections.map(x => x.id), ['math', 'reading', 'geography', 'live', 'strategy', 'tools', 'more']);
+  assert.deepEqual(sections.map(x => x.id), ['math', 'reading', 'geography', 'science', 'live', 'strategy', 'tools', 'more']);
   // Typing Zoo (subject Typing, no topic of its own) is the only one left over; Learn lists it in its Courses section
   // instead (docs/decisions.md "A Courses section on Learn"), so /learn has no "more" section (the next test).
   assert.deepEqual(sections.find(x => x.id === 'more').games.map(g => g.slug), ['typing-zoo']);
@@ -106,7 +107,10 @@ test('Learn is by topic: sections, each kept game once, no Popular / Top rated /
       assert.ok(r.text.includes(`id="${sec}-h"`), `section ${sec}`);
       assert.deepEqual(cardSlugs(section(r.text, sec)).sort(), [...slugs].sort(), sec);
     }
-    for (const name of ['Math', 'Reading and words', 'Geography', 'Live class activities', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
+    for (const name of ['Math', 'Reading and words', 'Geography', 'Science', 'Live class activities', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
+    // the Science section starts with the Science collection's card (learn.js COLLECTIONS), opening its subject page
+    assert.match(section(r.text, 'sec-science'), /class="gcard gcard-collection" href="\/learn\/science"/, 'the Science card');
+    assert.doesNotMatch(section(r.text, 'sec-tools'), /gcard-collection/, 'not under Classroom tools');
     assert.ok(!r.text.includes('id="sec-more-h"'), 'no leftover section: Typing Zoo is under Courses');
     assert.ok(r.text.includes('id="learn-course-typing"'));
   }

@@ -83,6 +83,7 @@ export const TOPICS = [
   { id: 'math', key: 'home.topics.math', emoji: '➗' },
   { id: 'reading', key: 'home.topics.reading', emoji: '📖' },
   { id: 'geography', key: 'home.topics.geography', emoji: '🌍' },
+  { id: 'science', key: 'home.topics.science', emoji: '🔬' },
   { id: 'live', key: 'learn.tab.live', emoji: '📡' },
   { id: 'strategy', key: 'home.topics.strategy', emoji: '♟️' },
   { id: 'tools', key: 'home.focus.tools', emoji: '🤫' },
@@ -91,7 +92,7 @@ export const TOPICS = [
 /** Kept for older links to the sections by kind (#sec-puzzles...): the topics above. */
 export const FOCUS_SECTIONS = TOPICS;
 /** The Learn shelf's subjects (learn.js SHELF_INFO) and the seed categories, as Play topics. */
-const SUBJECT_TOPIC = { math: 'math', words: 'reading', maps: 'geography', thinking: 'strategy' };
+const SUBJECT_TOPIC = { math: 'math', words: 'reading', maps: 'geography', thinking: 'strategy', science: 'science' };
 const CATEGORY_TOPIC = { words: 'reading', board: 'strategy' };
 /** Where the subject data says something else (or nothing): the Play-shelf math games have no Learn subject. Sudoku
  *  follows its Learn subject (thinking: Strategy), the owner's choice (29 Nov). */

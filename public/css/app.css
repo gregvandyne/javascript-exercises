@@ -1091,6 +1091,12 @@ ol.steps li{margin-bottom:var(--s2)}
 .lp-hubgame{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--s5);align-items:start}
 .lp-sec>.lp-hubgame+.lp-hubgame{margin-top:var(--s4)}
 .lp-hubgame-art .coverart{aspect-ratio:3/4;border-radius:var(--r);--art:3.4rem}
+.act-about .act-h{font-size:1rem;margin:var(--s3) 0 var(--s2)}
+.act-about .act-topics{margin:0;padding:0;list-style:none}
+.act-goals{margin:0;padding-inline-start:20px;display:grid;gap:4px}
+.act-more{margin-top:var(--s3)}
+.act-more summary{cursor:pointer;font-weight:700}
+.act-meta{margin:var(--s3) 0 0}
 .lp-hubgame h2{margin-bottom:var(--s2)}
 .lp-hubgame h2 a{color:var(--text)}
 .lp-hubgame p{margin:0 0 var(--s3)}
