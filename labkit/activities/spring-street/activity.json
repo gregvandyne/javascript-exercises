@@ -1,0 +1,16 @@
+{
+  "title": "Spring Street",
+  "models": ["spring"],
+  "about": {
+    "topics": ["Springs and Hooke's law", "Forces and balance", "Weight and gravity", "Elastic energy", "Energy conservation", "Period of a bounce"],
+    "goals": [
+      "Explain why a hanging mass comes to rest where the spring's pull equals its weight.",
+      "Use the stretch of a spring to compare masses and find an unknown mass.",
+      "Predict how a stiffer spring, a bigger mass or weaker gravity changes the stretch.",
+      "Describe how energy moves between motion, the spring and height as a mass bounces, and how friction turns it into heat.",
+      "Measure the period of a bounce and say how mass and stiffness change it."
+    ],
+    "grades": "6-8",
+    "minutes": 30
+  }
+}
