@@ -509,6 +509,13 @@ body.playmode.gl-roommode,.gl-roommode .stage,.gl-roommode .stage iframe{backgro
 .gl-roommode .playbar :focus-visible{outline-color:var(--focus)}
 /* a game handed out from Homeroom with the teacher's instructions (routes/games.js): one yellow line over the game,
    tap it for all of it (the stage moves down by its height; full screen still covers everything) */
+/* inside the Hub (?in=hr, body.in-hr: public/js/play.js) on a short frame: one slim bar and a slim note, so the game keeps
+   its height (the Hub's own bar above has Back and the title) */
+@media (max-height:720px){
+  body.in-hr .playbar{height:40px}body.in-hr .playbar .iconbtn{min-height:36px}body.in-hr .playbar .lbl{display:none}
+  body.in-hr .playnote{top:40px}body.in-hr .playnote summary{height:38px}
+  body.in-hr .stage{top:40px}body.in-hr.has-playnote .stage{top:80px}
+}
 .playnote{position:fixed;top:52px;inset-inline:0;z-index:9;background:#FFF4C7;color:#141414;border-bottom:2px solid #E8D88A}
 .playnote summary{list-style:none;display:flex;align-items:center;gap:10px;height:50px;padding:0 max(16px,env(safe-area-inset-left));cursor:pointer;font-weight:700;min-width:0}
 .playnote summary::-webkit-details-marker{display:none}

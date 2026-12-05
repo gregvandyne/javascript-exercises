@@ -30,5 +30,59 @@
     ],
     "grades": "6-8",
     "minutes": 30
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "intro",
+        "name": "Intro"
+      },
+      {
+        "id": "forces",
+        "name": "Forces"
+      },
+      {
+        "id": "energy",
+        "name": "Energy"
+      },
+      {
+        "id": "lab",
+        "name": "Lab"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "hang",
+        "name": "At rest"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery crate"
+      },
+      {
+        "id": "planet",
+        "name": "Another planet"
+      },
+      {
+        "id": "balance",
+        "name": "Balanced"
+      },
+      {
+        "id": "stiff",
+        "name": "Just stiff enough"
+      },
+      {
+        "id": "heat",
+        "name": "Where did it go?"
+      },
+      {
+        "id": "period",
+        "name": "One-second bounce"
+      },
+      {
+        "id": "measure",
+        "name": "Measure the stiffness"
+      }
+    ]
   }
 }

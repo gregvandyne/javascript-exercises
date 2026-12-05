@@ -22,10 +22,30 @@ function syncStepKind(sel) {
   const form = sel.closest('.stepgrid'); if (!form) return;
   form.dataset.kind = sel.value;
   form.querySelectorAll('[data-for-kind]').forEach(el => { el.hidden = el.dataset.forKind !== sel.value; });
+  if (form.querySelector('select[data-labstart]')) syncStepStart(form);
   form.querySelectorAll('[data-for-kinds]').forEach(el => { el.hidden = !el.dataset.forKinds.split(' ').includes(sel.value); });
 }
-document.addEventListener('change', e => { if (e.target.matches('.stepgrid select[name="kind"]')) syncStepKind(e.target); });
+// A Science or Math Lab activity's Start at (server: routes/lessons.js startField): only while the step plays one, and
+// only then sent (a disabled select is not), so another game's own options stay as they are.
+function syncStepStart(form) {
+  const sel = form && form.querySelector('select[data-labstart]'); if (!sel) return;
+  let by = {}; try { by = JSON.parse(sel.dataset.labstart); } catch { /* none */ }
+  const kind = form.querySelector('select[name="kind"]'), game = form.querySelector('select[name="gameId"]');
+  const list = (!kind || kind.value === 'game') && game ? by[game.value] : null, field = sel.closest('.f-start');
+  if (!list) { sel.disabled = true; if (field) field.hidden = true; return; }
+  if (sel.dataset.for !== game.value) {
+    const keep = sel.dataset.for === undefined ? sel.value : '';
+    sel.replaceChildren(...list.map(x => { const o = document.createElement('option'); o.value = x.value; o.textContent = x.label; return o; }));
+    sel.value = list.some(x => x.value === keep) ? keep : ''; sel.dataset.for = game.value;
+  }
+  sel.disabled = false; if (field) field.hidden = false;
+}
+document.addEventListener('change', e => {
+  if (e.target.matches('.stepgrid select[name="kind"]')) syncStepKind(e.target);
+  if (e.target.matches('.stepgrid select[name="kind"], .stepgrid select[name="gameId"]')) syncStepStart(e.target.closest('.stepgrid'));
+});
 document.querySelectorAll('.stepgrid select[name="kind"]').forEach(syncStepKind);
+document.querySelectorAll('.stepgrid').forEach(syncStepStart);
 // A link to a field inside a closed <details> (e.g. "Make a new game for students to play"): open it and focus the field.
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#"]'); const id = a && a.getAttribute('href').slice(1); if (!id) return;

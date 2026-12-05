@@ -30,5 +30,59 @@
     ],
     "grades": "5-8",
     "minutes": 30
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "one",
+        "name": "One molecule"
+      },
+      {
+        "id": "many",
+        "name": "Many molecules"
+      },
+      {
+        "id": "free",
+        "name": "Free build"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "water",
+        "name": "Water"
+      },
+      {
+        "id": "ammonia",
+        "name": "Ammonia"
+      },
+      {
+        "id": "co2",
+        "name": "Double bonds"
+      },
+      {
+        "id": "twoWater",
+        "name": "Two of them"
+      },
+      {
+        "id": "threeH2",
+        "name": "Coefficients"
+      },
+      {
+        "id": "ethyne",
+        "name": "Triple bond"
+      },
+      {
+        "id": "isomers",
+        "name": "Same atoms, new molecule"
+      },
+      {
+        "id": "burn",
+        "name": "Use every atom"
+      },
+      {
+        "id": "ring",
+        "name": "A ring"
+      }
+    ]
   }
 }

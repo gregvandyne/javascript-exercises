@@ -249,7 +249,7 @@ test('the catalog: every Find Oomba lesson, each Manipulatives tool, Figures, ow
   has(mine.id, 'own game'); has(colleague.id, 'a shared folder\'s game');
   for (const tl of M.TOOLS) has(`T:manip:${tl.slug}`, tl.slug);
   for (const k of ['data-cgroup="s-math"', 'data-cgroup="s-words"', 'data-cgroup="s-maps"', 'data-cgroup="mine"', 'data-cgroup="fav"', 'data-cgroup="f-0"', 'data-cgroup="sh-0"', 'data-cgroup="m-0"', 'data-cq', '&quot;math&quot;:&quot;math Math&quot;', '&quot;tool&quot;:&quot;teaching tools']) assert.ok(pg.text.includes(k), k);
-  assert.match(pg.text, /data-q="sum racer math"/);
+  assert.match(pg.text, /data-q="sum racer math [^"]*\baddition\b[^"]*"/, "its tags and topics are searched too (the lab pilot, 5 Dec 2026)");
   assert.match(pg.text, /data-gf="1" data-gt="5"/, 'Sum Racer is for grades 1 to 5');
   // a newly listed item hands out: a Manipulatives tool to Whole class
   const r = await as(rivera)(`${C(cls.id)}/handouts`, { body: { tool: 'fraction-tiles', to: { kind: 'all' } } });

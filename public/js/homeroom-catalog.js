@@ -51,7 +51,8 @@ export function parseQuery(text, { gradeTpl = '', gradeK = '' } = {}) {
 export function wordFits(text, { w, g }, gf = null, gt = null) {
   if (g !== null && g !== undefined && gf !== null && gf <= g && g <= gt) return true;
   if (/^[a-z0-9]{1,2}$/.test(w)) return new RegExp(`(?:^|[^\\p{L}\\p{N}])${w}`, 'u').test(text);
-  return text.includes(w);
+  // a plural finds the singular too ("molecules" finds Molecule Workshop, "springs" Spring Street)
+  return text.includes(w) || (/^\p{L}{4,}s$/u.test(w) && (text.includes(w.slice(0, -1)) || (w.endsWith('es') && text.includes(w.slice(0, -2)))));
 }
 
 /** Wire one catalog (the panel's, or the sheet's copy). -> { apply() } */

@@ -225,3 +225,32 @@ test('a lesson that locks a screen, and a phone: no Home, no tabs, no sideways s
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });
+
+// The pilot playthrough (5 Dec 2026): a perfect first challenge read as 3 of 8 (38%, "Needs support") and finished the
+// whole step. Now progress counts challenges passed (stars never), and the activity ends only when every challenge is
+// passed; a step locked to one challenge counts it 1 of 1 and ends there, with no Next.
+test('progress: one challenge passed is 1 of 8 and does not end the activity; a step locked to it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
+  const pass1 = async g => {
+    await g.frame.selectOption('select[aria-label="Mass on spring 1"]', 'm250');
+    await button(g, 'Rest it');
+    await g.frame.click('.side .btn-go');
+    await g.until(() => !!document.querySelector('.done'));
+  };
+  const ends = async g => (await g.msgs('brb:gameover')).length;
+  const free = await open(SLUG, { params: { chapter: 'challenge', level: 1 } });
+  await pass1(free);
+  assert.equal((await free.state()).stars.hang, 3);
+  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 8, 1]], 'one of eight, the score one (never the stars)');
+  assert.equal(await ends(free), 0, 'not the end of the activity');
+  assert.equal(await free.frame.evaluate(() => [...document.querySelectorAll('.done button')].some(b => /Next/.test(b.textContent))), true);
+  assert.deepEqual(free.errors, []);
+  await free.ctx.close();
+
+  const one = await open(SLUG, { params: { chapter: 'challenge', level: 1, lock: 1 } });
+  await pass1(one);
+  assert.deepEqual((await one.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 1, 1]]);
+  assert.equal(await ends(one), 1, 'the step is done');
+  assert.equal(await one.frame.evaluate(() => [...document.querySelectorAll('.done button')].some(b => /Next|All levels/.test(b.textContent))), false, 'nowhere else to go');
+  assert.deepEqual(one.errors, []);
+  await one.ctx.close();
+});

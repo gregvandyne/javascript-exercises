@@ -151,6 +151,7 @@ import * as SH from '../services/homeroom-share.js';
 import * as F from '../services/game-folders.js';
 import { SUBJECTS, SHELF_INFO, shelfGrades, CLASS_TOOLS } from '../learn.js';
 import { GAMES_META } from '../services/companion-games.js';
+import * as LS from '../services/lab-starts.js';
 import { MIC_GAMES, MIC_POLICY, micGame } from '../services/mic-games.js';
 import { quietGames, quietButton } from '../views/quiet-games.js';
 import { openSubjects, slugHidden } from '../services/game-focus.js';
@@ -261,6 +262,11 @@ async function deskLists(req) {
   const u = req.user, t = req.t, seen = new Set();
   const title = g => games.localizeGame(g, req.locale).title;
   const gameItem = g => ({ id: g.id, icon: g.icon || '🎮', title: title(g) });
+  // An Oomba activity's search words: its tags and the chat's topics too (the pilot playthrough, 5 Dec 2026: "chemistry",
+  // "forces" and "algebra" found nothing), so the drawer's one search box finds it by topic as well as by name.
+  // a Science or Math Lab activity's parts, for the hand-out sheet's Start at (services/lab-starts.js)
+  const startsOf = g => { const c = LS.startChoices(t, g); return c.length ? c.map(({ value, label }) => ({ value, label })) : null; };
+  const topicWords = g => { const m = GAMES_META.find(x => x.slug === g.slug); return [String(g.tags || '').replace(/,/g, ' '), m ? m.topics.join(' ') : ''].filter(Boolean).join(' '); };
   const gamesFrom = async list => (await filterAsync(list, async g => await HO.listable(u, g))).map(gameItem);
   const mine = await gamesFrom((await games.myGames(u.id, 200)).filter(g => g.status !== 'deleted'));
   const folders = (await Promise.all((await F.foldersOf(u.id)).map(async f => ({
@@ -286,7 +292,7 @@ async function deskLists(req) {
     const info = SHELF_INFO[g.slug] || { subject: 'more' }; if (seen.has(g.id)) continue;
     seen.add(g.id);
     const gr = shelfGrades(g.slug), grades = gr ? { from: gradeNum(gr.from), to: gradeNum(gr.to) } : null;
-    if (await HO.listable(u, g)) oomba.push({ ...gameItem(g), subject: info.subject, grades });
+    if (await HO.listable(u, g)) oomba.push({ ...gameItem(g), subject: info.subject, grades, words: topicWords(g), starts: startsOf(g) });
     // a live-only game (Brain Board, Would You Rather Live, Atlas Quest Live, Quest Race...): hosted inside Homeroom
     // (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"), the class already chosen
     else { const lg = liveGameOf(g); if (lg && !lg.play && host && !slugHidden(g.slug)) { const door = doors[g.slug]; live.push({ ...gameItem(g), subject: info.subject, grades, ...(door ? { title: title(door), door: door.slug } : { live: `/live?mode=${lg.mode}&class=${cls}` }) }); } }
@@ -300,7 +306,7 @@ async function deskLists(req) {
     const g = await games.getGameBySlug(m.slug);
     if (!g || seen.has(g.id) || g.status !== 'published' || g.source !== 'seed' || !(await HO.listable(u, g))) continue;
     seen.add(g.id);
-    oomba.push({ ...gameItem(g), subject: SHELF_INFO[m.slug] ? SHELF_INFO[m.slug].subject : m.subject, grades: { from: m.grades[0], to: m.grades[1] } });
+    oomba.push({ ...gameItem(g), subject: SHELF_INFO[m.slug] ? SHELF_INFO[m.slug].subject : m.subject, grades: { from: m.grades[0], to: m.grades[1] }, words: topicWords(g), starts: startsOf(g) });
   }
   if (host) {
     // the teacher's own live question sets (and the school's shared ones): the landing opens with the set picked
@@ -391,7 +397,7 @@ const row = (t, x, k, kindLine = '') => {
   // (data-board, data-tool) for a later "Start on my board" beside Open.
   // (a deck: data-hrdeck, its slideshow in a Hub window when the Hub has them: public/js/homeroom.js)
   if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : x.kind === 'deck' ? raw(` data-hrdeck="${esc(x.ref)}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
-  return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}"${x.tool && x.kind === 'board' ? raw(` data-tool="${esc(x.tool)}"`) : ''}${x.full ? raw(` data-full="${esc(x.full)}"`) : ''} aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
+  return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}"${x.tool && x.kind === 'board' ? raw(` data-tool="${esc(x.tool)}"`) : ''}${x.full ? raw(` data-full="${esc(x.full)}"`) : ''}${x.starts ? raw(` data-starts="${esc(JSON.stringify(x.starts))}" data-startl="${esc(t('labStart.label'))}"`) : ''} aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
 };
 /** A row of the panel's own short lists (Reading, Class flow): an item that hands out, or one that is used right away. */
 const plainRow = x => (!x.id ? html`<li class="hr-item hr-later"><span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 18 })}</span><span class="hr-itemt" dir="auto">${x.title}</span></li>`
@@ -409,8 +415,8 @@ function catalogHtml(req, lists) {
   const seeAll = seeAllHtml(t);
   const subjName = key => (key === 'more' ? t('homeroom.catalog.moreGames') : t(`learn.tab.subjects.${key}`));
   const gameKind = x => subjName(x.subject);
-  const bySubject = [...L.subjects.map(x => group(`s-${x.key}`, html`${x.emoji} ${t(`learn.tab.subjects.${x.key}`)}`, L.oomba.filter(g => g.subject === x.key).map(g => ({ ...g, sub: t(`learn.tab.subjects.${g.subject}`) })), 'game', gameKind)),
-    L.more ? group('s-more', html`✨ ${t('homeroom.catalog.moreGames')}`, L.oomba.filter(g => g.subject === 'more'), 'game', gameKind) : ''];
+  const bySubject = [...L.subjects.map(x => group(`s-${x.key}`, html`${x.emoji} ${t(`learn.tab.subjects.${x.key}`)}`, L.oomba.filter(g => g.subject === x.key).map(g => ({ ...g, sub: [t(`learn.tab.subjects.${g.subject}`), g.words].filter(Boolean).join(' ') })), 'game', gameKind)),
+    L.more ? group('s-more', html`✨ ${t('homeroom.catalog.moreGames')}`, L.oomba.filter(g => g.subject === 'more').map(g => ({ ...g, sub: g.words || '' })), 'game', gameKind) : ''];
   const liveKind = x => t(x.kindKey === 'liveSet' ? 'homeroom.catalog.kind.liveSet' : x.kindKey === 'liveAny' ? 'homeroom.catalog.kind.liveAny' : 'homeroom.catalog.kind.live');
   const byCat = MANIP_CATS.map((name, i) => group(`m-${i}`, name, L.tools.filter(x => x.cat === i).map(x => ({ ...x, sub: `manipulatives ${name}` })), 'tool', t('homeroom.catalog.kind.tool'), { head: true }));
   // each tool's practice under it: find the tool, then its tasks (they hand out as graded lessons)
@@ -805,7 +811,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
     return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...(await HO.boardView(c, req.locale)) });
   }
   // (setId: one of the teacher's own activities, the game opening at that set: the catalog's My library)
-  const r = await HO.handOut(req.user, c, { gameId: String(x.gameId || ''), setId: x.setId ? String(x.setId) : '', t: req.t, to, instructions: typeof x.instructions === 'string' ? x.instructions : '', order: String(x.order || 'in'), grade: String(x.grade || 'completion'), dueAt: x.dueAt ? String(x.dueAt) : null, dueTime: x.dueTime ? String(x.dueTime) : null, tz: typeof x.tz === 'string' ? x.tz.slice(0, 64) : '' });
+  const r = await HO.handOut(req.user, c, { gameId: String(x.gameId || ''), setId: x.setId ? String(x.setId) : '', t: req.t, to, instructions: typeof x.instructions === 'string' ? x.instructions : '', order: String(x.order || 'in'), grade: String(x.grade || 'completion'), dueAt: x.dueAt ? String(x.dueAt) : null, dueTime: x.dueTime ? String(x.dueTime) : null, tz: typeof x.tz === 'string' ? x.tz.slice(0, 64) : '', start: typeof x.start === 'string' ? x.start.slice(0, 60) : '' });
   if (!r.ok) return hoFail(req, res, r);
   const also = await alsoPost(req, [r.classLesson]);
   const title = r.title || games.localizeGame(r.game, req.locale).title;

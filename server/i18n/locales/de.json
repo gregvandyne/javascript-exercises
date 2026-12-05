@@ -16724,6 +16724,7 @@
       "tooMany": "Du hast die höchste Zahl an Ordnern. Lösche zuerst einen.",
       "full": "Dieser Ordner ist voll.",
       "publishFirst": "Veröffentliche diese Aktivität zuerst für deine Klasse oder deine Schule, damit die Kinder es spielen können.",
+      "alreadyAssigned": "Alle, die du in {class} gewählt hast, haben diese Aktivität schon. Ändere ihre Termine im ⋯-Menü in der Übersicht der Klasse.",
       "publishFirstForTeachers": "Veröffentlichen Sie diese Aktivität zuerst für Ihre Klasse oder Schule, damit die Kinder sie spielen können."
     },
     "sharedTitle": "Von Kolleginnen und Kollegen geteilt",
@@ -18962,5 +18963,12 @@
       "notesLong": "Notizen haben höchstens {n} Zeichen.",
       "diagram": "Das Diagramm konnte nicht gezeichnet werden. Prüfe seine Zahlen."
     }
+  },
+  "labStart": {
+    "label": "Starten bei",
+    "whole": "Die ganze Aktivität",
+    "screen": "Bildschirm {name}",
+    "challenges": "Alle Herausforderungen",
+    "challenge": "Herausforderung {n}: {name}"
   }
 }

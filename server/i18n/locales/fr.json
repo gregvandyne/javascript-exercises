@@ -16723,6 +16723,7 @@
       "tooMany": "Tu as le nombre maximum de dossiers. Supprimes-en un d'abord.",
       "full": "Ce dossier est plein.",
       "publishFirst": "Publie d'abord cette activité pour ta classe ou ton école, pour que les élèves puissent y jouer.",
+      "alreadyAssigned": "Tous ceux que tu as choisis dans {class} ont déjà cette activité. Change ses dates depuis le menu ⋯ dans l'Aperçu de la classe.",
       "publishFirstForTeachers": "Publiez d’abord cette activité, pour votre classe ou votre école, pour que les élèves puissent y jouer."
     },
     "sharedTitle": "Partagés par des collègues",
@@ -18961,5 +18962,12 @@
       "notesLong": "Les notes du présentateur font {n} caractères au maximum.",
       "diagram": "Le schéma n’a pas pu être dessiné. Vérifiez ses nombres."
     }
+  },
+  "labStart": {
+    "label": "Commencer à",
+    "whole": "Toute l'activité",
+    "screen": "Écran {name}",
+    "challenges": "Tous les défis",
+    "challenge": "Défi {n} : {name}"
   }
 }
