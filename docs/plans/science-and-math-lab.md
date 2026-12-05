@@ -326,7 +326,7 @@ area of the free library it replaces, for this checklist only.
 | Polarity Pull | electronegativity, polar bonds and molecules (Molecule Polarity) | 9-12 |
 | Reaction Kitchen | balancing equations, conservation of mass (Balancing Chemical Equations) | 7-12 |
 | Leftover Lab | limiting reactants, products and leftovers (Reactants, Products and Leftovers) | 8-12 |
-| Phase Station | solid, liquid, gas; heating and cooling; phase changes (States of Matter, both) | 4-10 |
+| Phase Station | solid, liquid, gas; heating and cooling; phase changes (States of Matter, both) | 2-12 |
 | Gas Garage | pressure, volume, temperature, particles; diffusion (Gas Properties, Gases Intro, Diffusion) | 6-12 |
 | Density Dock | mass, volume, density, floating and sinking (Density) | 5-8 |
 | Buoyancy Bay | buoyant force, displacement (Buoyancy, both) | 6-12 |

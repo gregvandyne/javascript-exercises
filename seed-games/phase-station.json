@@ -5,7 +5,7 @@
   "cover": "sky",
   "category": "learning",
   "shelf": "learn",
-  "tags": "science,chemistry,states of matter,solid,liquid,gas,particles,melting,freezing,boiling,condensing,heating curve,melting point,boiling point,temperature,thermal energy,pressure,phase diagram,intermolecular forces,conservation of mass,matter,grade 5,grade 6,grade 7,grade 8,grade 9,grade 10,5-PS1-1,5-PS1-2,MS-PS1-4,HS-PS1-3",
+  "tags": "science,chemistry,states of matter,solid,liquid,gas,particles,melting,freezing,boiling,condensing,heating curve,melting point,boiling point,temperature,thermal energy,pressure,phase diagram,intermolecular forces,conservation of mass,matter,absolute zero,density,molecules,grade 2,grade 3,grade 4,grade 5,grade 6,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,2-PS1-4,5-PS1-1,5-PS1-2,MS-PS1-4,MS-PS3-4,HS-PS1-3,HS-PS3-2",
   "description": "Heat and cool water, neon, argon, oxygen and iron and watch their particles: packed and shaking in a solid, sliding in a liquid, flying apart in a gas. Melt, boil, condense and freeze, read the heating curve, push a lid down and pump atoms in to change the pressure and see it on a phase diagram, and pull two atoms apart to feel the forces between them. Ten challenges.",
   "orientation": "any",
   "players_max": 1,
@@ -18,19 +18,22 @@
       "How particles move in each state",
       "Melting, boiling, condensing and freezing",
       "Heating curves",
+      "Absolute zero",
+      "Why ice floats",
       "Pressure and the phase diagram",
       "Forces between atoms",
       "Mass stays the same"
     ],
     "goals": [
       "Describe how the particles are arranged and move in a solid, a liquid and a gas.",
-      "Heat and cool a substance to melt, boil, condense and freeze it, and explain why the temperature stays the same while it melts or boils.",
+      "Heat and cool a substance to melt, boil, condense and freeze it, show that melting and freezing undo each other, and explain why the temperature stays the same while it melts or boils.",
       "Read melting and boiling points from a heating curve.",
-      "Explain how heating, squeezing and adding particles change the pressure of a gas, and find the state on a phase diagram.",
-      "Explain how atoms attract a little apart and repel when too close, and why they rest where the energy is lowest.",
+      "Explain why ice takes more room than the same water as a liquid, and why the particles stop at absolute zero.",
+      "Explain how heating, squeezing and adding particles change the pressure and temperature of a gas, and find the state on a phase diagram.",
+      "Explain how atoms attract a little apart and repel when too close, why they rest where the energy is lowest, and how a deeper well means a higher boiling point.",
       "Show that the mass stays the same when matter changes state."
     ],
-    "grades": "5-10",
+    "grades": "2-12",
     "minutes": 30
   },
   "lab": {
@@ -92,6 +95,34 @@
       {
         "id": "which",
         "name": "Which state?"
+      },
+      {
+        "id": "refreeze",
+        "name": "Melt it, freeze it back"
+      },
+      {
+        "id": "zero",
+        "name": "Stop the atoms"
+      },
+      {
+        "id": "ice",
+        "name": "Ice floats"
+      },
+      {
+        "id": "weakest",
+        "name": "Weakest pull"
+      },
+      {
+        "id": "hotter",
+        "name": "Heat raises pressure"
+      },
+      {
+        "id": "toLiquid",
+        "name": "Squeeze it to a liquid"
+      },
+      {
+        "id": "deeper",
+        "name": "A deeper well"
       }
     ]
   }

@@ -1,8 +1,10 @@
 // Phase Station (labkit/activities/phase-station; docs/plans/science-and-math-lab.md, wave 2) in real Chromium inside
-// the production game frame: the home and About, both screens and the items in its depth.json (water, oxygen and iron,
-// the particles in each state, melting and boiling, the heater and cooler, the thermometer, the scale's mass, jump to a
-// state, the heating curve growing), the keys, the challenges (Check, the answer boxes, stars, hidden readouts), honest
-// progress, a locked lesson and a Chromebook-sized desk and a phone (the pilot's lessons, plan 5a).
+// the production game frame: the home and About, all four screens and the items in its depth.json (States: the
+// particles in each state, molecules, ice's room, absolute zero, pause and step; Heating curve; Pressure: real
+// attracting particles, the lid, the pump, the gauge and its warning, the lid blowing off and going back on, held or
+// insulated, the phase diagram's point from the particles, the energy graph, open and close; Forces: pairs and mixed
+// pairs, fixed axes, the handles, the dot, zoom, reduced motion), the keys, every challenge (Check, answer boxes and
+// buttons, stars, hidden readouts), honest progress, a locked lesson and a Chromebook-sized desk and a phone (plan 5a).
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { open, closeBrowser, skip } from './_lab-frame.js';
@@ -15,11 +17,17 @@ const heat = (g, v) => g.frame.evaluate(v => { const s = document.querySelector(
 const set = (g, o) => g.frame.evaluate(o => window.__brbTest.labInst().set(o), o);
 const sample = g => g.frame.evaluate(() => window.__brbTest.labInst().sample());
 const kinds = d => d.parts.reduce((m, p) => { m[p.kind] = (m[p.kind] || 0) + 1; return m; }, {});
+const smp = g => g.frame.evaluate(() => window.__brbTest.labInst().sample());
+const check = async g => { await g.frame.click('.side .btn-go'); return g.frame.innerText('.feedback'); };
+const won = g => g.until(() => !!document.querySelector('.done'));
+const LEVEL = id => ['melt', 'boil', 'meltTemp', 'mass', 'oxygen', 'boilPoint', 'condense', 'squeeze', 'well', 'which', 'refreeze', 'zero', 'ice', 'weakest', 'hotter', 'toLiquid', 'deeper'].indexOf(id) + 1;
+const slide = (g, k, v) => g.frame.evaluate(([k, v]) => { const s = document.querySelector(`.side [data-k="${k}"]`); s.value = String(v); s.dispatchEvent(new Event('input', { bubbles: true })); }, [k, v]);
+const tick = (g, k, v) => g.frame.evaluate(([k, v]) => { const s = document.querySelector(`.side [data-k="${k}"]`); if (s.checked !== v) s.click(); }, [k, v]);
 
 test('home: four screens, Challenges and About (Topics, Sample learning goals)', { skip, timeout: 120_000 }, async () => {
   const g = await open(SLUG);
   const text = await g.frame.evaluate(() => document.body.innerText);
-  for (const s of ['States', 'Heating curve', 'Pressure', 'Forces', 'Challenges', 'Topics', 'Sample learning goals', 'Solids, liquids and gases', 'Grades 5-10']) assert.ok(text.includes(s), s);
+  for (const s of ['States', 'Heating curve', 'Pressure', 'Forces', 'Challenges', 'Topics', 'Sample learning goals', 'Solids, liquids and gases', 'Grades 2-12']) assert.ok(text.includes(s), s);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });
@@ -69,12 +77,29 @@ test('States: jump to each state and see its particles; heat ice and it melts at
   await g.frame.click('.side .seg button:text("Iron")');
   await press(g, 'jump-liquid');
   assert.match(await side(g), /Temperature: 2200 °C/);
+  // ice takes more room than the same water as a liquid (why ice floats); a gas fills the box
+  await g.frame.click('.side .seg button:text("Water")');
+  await set(g, { sub: 'water', state: 'solid', T: -10 });
+  assert.match(await side(g), /Room it takes: 109 mL/);
+  await press(g, 'jump-liquid');
+  assert.match(await side(g), /Room it takes: 100 mL/);
+  await press(g, 'jump-gas');
+  assert.match(await side(g), /fills the whole box/);
+  // pause stops it; step moves it on a little
+  await set(g, { sub: 'water', state: 'solid', T: -10 });
+  await heat(g, 3);
+  await press(g, 'play');
+  const q0 = (await sample(g)).q; await g.frame.waitForTimeout(500);
+  assert.equal((await sample(g)).q, q0, 'paused');
+  assert.match(await side(g), /Play/);
+  await press(g, 'step');
+  assert.ok((await sample(g)).q > q0, 'a step');
   assert.deepEqual(g.errors, []);
   assert.equal(await g.noSideScroll(), true);
   await g.ctx.close();
 });
 
-test('the keyboard: Up heats more, Down cools more, 0 turns it off; cooling stops at the coldest', { skip, timeout: 120_000 }, async () => {
+test('the keyboard: Up heats more, Down cools more, 0 turns it off; cooling goes all the way to absolute zero', { skip, timeout: 120_000 }, async () => {
   const g = await open(SLUG, { params: { chapter: 'states' } });
   await g.frame.focus('.stage canvas');
   await g.p.keyboard.press('ArrowUp'); await g.p.keyboard.press('ArrowRight');
@@ -84,9 +109,10 @@ test('the keyboard: Up heats more, Down cools more, 0 turns it off; cooling stop
   assert.equal((await sample(g)).heat, 0);
   for (let i = 0; i < 4; i++) await g.p.keyboard.press('ArrowDown');
   assert.equal((await sample(g)).heat, -3, 'three steps each way');
-  await g.until(() => window.__brbTest.labInst().sample().q === 0, 20000);
+  await g.until(() => window.__brbTest.labInst().sample().heat === 0, 30000);
   const s = await sample(g);
-  assert.equal(s.T, -40); assert.equal(s.heat, 0, 'the cooler turns itself off at the coldest');
+  assert.ok(Math.abs(s.T + 273.15) < 1e-6, 'absolute zero'); assert.equal(s.heat, 0, 'the cooler turns itself off at absolute zero');
+  assert.match(await side(g), /particles have stopped/);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });
@@ -175,10 +201,10 @@ test('challenges: liquid oxygen, condense to 20-40 °C, and which state with the
   assert.match(await side(w), /State: \?/);
   assert.ok(!/Liquid|liquid|2000|sliding/.test(await w.frame.$$eval('.ps-out, .side .meta', x => x.map(e => e.textContent).join(' '))), 'no readout gives it away');
   assert.equal(await w.frame.evaluate(() => document.querySelector('.side [data-k="jump-gas"]').disabled), true);
-  await w.frame.fill('.ps-ans', 'solid');
-  await w.frame.click('.side .btn-go');
-  assert.match(await w.frame.innerText('.feedback'), /stay in rows/);
-  await w.frame.fill('.ps-ans', 'Liquid');
+  assert.match(await check(w), /Pick solid, liquid or gas/);
+  await w.frame.click('.ps-choose button:text("Solid")');
+  assert.match(await check(w), /stay in rows/);
+  await w.frame.click('.ps-choose button:text("Liquid")');
   await w.frame.click('.side .btn-go');
   await w.until(() => !!document.querySelector('.done'));
   assert.deepEqual(w.errors, []);
@@ -187,11 +213,11 @@ test('challenges: liquid oxygen, condense to 20-40 °C, and which state with the
 
 // The pilot's lessons (plan 5a): progress counts challenges passed, never stars; a step locked to one challenge is 1 of
 // 1 and ends there; a locked screen has no Home and no tabs; it fits a Chromebook in the desk player and a phone.
-test('progress: one challenge is 1 of 10 and does not end it; locked to one it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
+test('progress: one challenge is 1 of 17 and does not end it; locked to one it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
   const pass1 = async g => { await press(g, 'jump-liquid'); await g.frame.click('.side .btn-go'); await g.until(() => !!document.querySelector('.done')); };
   const free = await open(SLUG, { params: { chapter: 'challenge', level: 1 } });
   await pass1(free);
-  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 10, 1]]);
+  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 17, 1]]);
   assert.equal((await free.msgs('brb:gameover')).length, 0);
   await free.ctx.close();
   const one = await open(SLUG, { params: { chapter: 'challenge', level: 1, lock: 1 } });
@@ -220,4 +246,279 @@ test('a Chromebook (1366 x 671, the desk player) and a phone with a locked scree
   assert.ok(pd.geo.graph.y + pd.geo.graph.h <= ps.h && pd.geo.thermo.x < ps.w, 'and it all fits');
   assert.deepEqual(ph.errors, []);
   await ph.ctx.close();
+});
+
+// ------------------------------------------------------------------------------------------------ Pressure
+test('Pressure: a frozen solid reads 0 atm; each jump lands the state (from the particles) and the diagram agrees', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'pressure' } });
+  await set(g, { sub: 'argon', t: 0.15, h: 17.5 });
+  await g.until(() => window.__brbTest.labInst().sample().readings >= 8);
+  let s = await smp(g);
+  assert.ok(s.mean < 0.1, `a solid's weight is not pressure (${s.mean})`);
+  assert.equal(s.state, 'solid'); assert.equal(s.region, 'solid');
+  assert.match(await side(g), /On the phase diagram: Solid/);
+  for (const st of ['liquid', 'gas']) {
+    await press(g, 'jump-' + st);
+    await g.until(st => { const s = window.__brbTest.labInst().sample(); return s.states.length >= 6 && s.states.every(x => x.replace('+', '') === st); }, st, 40_000);
+    s = await smp(g);
+    if (s.with) assert.match(await side(g), /on the boiling line/); else assert.equal(s.region, st);
+  }
+  // past the critical point: hot, and pumped and squeezed dense
+  await set(g, { sub: 'argon', t: 1.4, h: 17.5 });
+  for (let k = 0; k < 16; k++) await press(g, 'pump');
+  await slide(g, 'lid', 75);
+  await g.until(() => { const s = window.__brbTest.labInst().sample(); return s.state === 'fluid'; }, null, 40_000);
+  assert.match(await side(g), /supercritical/);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('Pressure: the substances differ; the lid squeezes, the pump fills, the lid blows and goes back on keeping its atoms', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'pressure' } });
+  // the same 40 K: argon stays solid, neon does not
+  await set(g, { sub: 'argon', k: 40 });
+  const eA = (await smp(g)).eps;
+  await g.frame.click('.side .seg button:text("Neon")');
+  await g.until(() => Math.abs(window.__brbTest.labInst().sample().K - 40) < 4, null, 20_000);
+  const n = await smp(g);
+  assert.equal(n.sub, 'neon', 'the box keeps its temperature');
+  assert.ok(n.eps < eA / 3, 'neon pulls far more weakly');
+  await g.until(() => { const s = window.__brbTest.labInst().sample(); return s.states.length >= 6 && s.states.every(x => x === 'gas' || x === 'fluid'); }, null, 40_000);
+  // a made-up substance: its pull from the slider
+  await g.frame.click('.side .seg button:text("Custom")');
+  await slide(g, 'attract', 240);
+  assert.ok(Math.abs((await smp(g)).eps - 2) < 1e-9);
+  // the pump: four at a time, and the room left
+  await set(g, { sub: 'argon', t: 1.0, h: 17.5 });
+  assert.match(await side(g), /Room for 72 more/);
+  await press(g, 'pump');
+  assert.equal((await smp(g)).n, 52);
+  assert.match(await side(g), /Room for 68 more/);
+  // pushing the lid down raises the pressure (the lid slides there)
+  await g.until(() => window.__brbTest.labInst().sample().readings >= 8);
+  const p0 = (await smp(g)).mean;
+  await slide(g, 'lid', 90);
+  await g.until(() => Math.abs(window.__brbTest.labInst().sample().h - 9) < 0.01);
+  await g.frame.waitForTimeout(2500);
+  const p1 = (await smp(g)).mean;
+  assert.ok(p1 > p0 * 1.5, `${p0} -> ${p1}`);
+  // too far: the gauge warns, then the lid blows off and atoms escape; put back, those left stay
+  await set(g, { sub: 'argon', t: 2.2, h: 17.5 });
+  await slide(g, 'lid', 30);
+  await g.until(() => window.__brbTest.labInst().sample().atm > 12, null, 30_000);
+  await g.until(() => window.__brbTest.labInst().sample().lidOff, null, 30_000);
+  await g.until(() => window.__brbTest.labInst().sample().n < 48, null, 30_000);
+  assert.match(await side(g), /lid blew off/);
+  const left = (await smp(g)).n;
+  await press(g, 'lid-back');
+  const back = await smp(g);
+  assert.equal(back.lidOff, false); assert.ok(back.n <= left && back.n > 0, 'the atoms left stay in the box');
+  assert.ok(back.T > 1, 'still hot: not a fresh solid');
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('Pressure: insulated, squeezing warms the gas; held, it does not; pause, step, and the diagrams open and close', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'pressure' } });
+  await set(g, { sub: 'argon', t: 1.0, h: 17.5 });
+  await g.frame.waitForTimeout(1500);
+  await tick(g, 'held', false);
+  assert.match(await side(g), /Insulated/);
+  const t0 = (await smp(g)).T;
+  await slide(g, 'lid', 80);
+  await g.until(() => window.__brbTest.labInst().sample().h < 8.05, null, 30_000);
+  await g.frame.waitForTimeout(500);
+  assert.ok((await smp(g)).T > t0 * 1.5, 'the lid did work on the gas');
+  await set(g, { sub: 'argon', t: 1.0, h: 17.5, held: true });
+  await slide(g, 'lid', 80);
+  await g.until(() => window.__brbTest.labInst().sample().h < 8.05, null, 30_000);
+  await g.frame.waitForTimeout(800);
+  assert.ok(Math.abs((await smp(g)).T - 1) < 0.25, 'held at its temperature');
+  await press(g, 'play');
+  const h0 = (await g.inst()).T;
+  await g.frame.waitForTimeout(400);
+  assert.equal((await g.inst()).T, h0, 'paused');
+  await press(g, 'step');
+  assert.notEqual((await g.inst()).T, h0, 'a step');
+  let d = await g.inst();
+  assert.ok(d.geo.diagram && d.geo.energy);
+  await tick(g, 'show-diagram', false); await g.frame.waitForTimeout(100);
+  d = await g.inst();
+  assert.equal(d.geo.diagram, null); assert.ok(d.geo.energy);
+  await tick(g, 'show-energy', false); await g.frame.waitForTimeout(100);
+  d = await g.inst();
+  assert.equal(d.geo.energy, null);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+// ------------------------------------------------------------------------------------------------ Forces
+const gAt = g => g.frame.evaluate(() => window.__brbTest.labInst().graphAt());
+test('Forces: fixed axes, so a stronger pull is a deeper well; mixed pairs; drag the dot and the handles; zoom', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'forces' } });
+  await set(g, { a: 'neon', b: 'neon' });
+  const ne = await gAt(g);
+  await set(g, { a: 'argon', b: 'argon' });
+  const ar = await gAt(g);
+  assert.ok(ar.eps.y > ne.eps.y + 40, 'argon\'s well is visibly deeper on the same axes');
+  assert.ok(ar.sigma.x > ne.sigma.x + 10, 'and wider');
+  // a mixed pair: the average size, between the two depths
+  await g.frame.click('.side .seg:nth-of-type(1) button:text("Ne")');
+  let s = await smp(g);
+  assert.equal(s.a, 'neon'); assert.equal(s.b, 'argon'); assert.equal(s.sigma, (275 + 340) / 2);
+  assert.ok(s.eps > 35.6 && s.eps < 120);
+  assert.match(await side(g), /Well depth: 65/);
+  // custom: the strength slider deepens the well where you can see it
+  await set(g, { a: 'custom', b: 'custom', custom: { sigma: 340, eps: 120 } });
+  const before = await gAt(g);
+  await slide(g, 'strength', 200);
+  const after = await gAt(g);
+  assert.ok(after.eps.y > before.eps.y + 30, 'deeper');
+  // drag the well's handle on the graph
+  await g.drag(after.eps.x, after.eps.y, after.eps.x, after.eps.y - 40);
+  assert.ok((await smp(g)).eps < 200, 'dragged shallower');
+  // drag the dot on the graph
+  const dot = (await gAt(g)).dot;
+  await g.drag(dot.x, dot.y, dot.x + 60, dot.y);
+  assert.ok((await smp(g)).r > 482, 'the dot moved the atom');
+  // zoom in and out
+  await press(g, 'zoom-in');
+  assert.equal((await smp(g)).zoom, 1);
+  await press(g, 'zoom-out');
+  assert.equal((await smp(g)).zoom, 0);
+  // forces: the parts
+  await g.frame.click('.side .seg button:text("Pull and push")');
+  assert.equal((await smp(g)).show, 'parts');
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('Forces with reduced motion: let go, and the atom goes to rest (the pull still shows)', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG, { reduce: true, params: { chapter: 'forces' } });
+  await set(g, { a: 'argon', b: 'argon' });
+  const a = await g.frame.evaluate(() => window.__brbTest.labInst().atomAt());
+  await g.drag(a.x, a.y, a.x + 40, a.y);
+  const s = await smp(g);
+  assert.ok(Math.abs(s.r - s.rest) < 1, 'at rest');
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+// ------------------------------------------------------------------------------------------------ the new challenges
+test('challenges: squeeze by dragging the lid down slowly (steady, never a single reading), and the lid stays on', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('squeeze') } });
+  assert.match(await check(g), /Wait a moment|pressure is/);
+  await g.until(() => window.__brbTest.labInst().sample().readings >= 8);
+  assert.match(await check(g), /pressure is \d/);
+  // drag the handle down in small moves, with pauses
+  for (let k = 0; k < 9; k++) {
+    const l = await g.frame.evaluate(() => window.__brbTest.labInst().lidAt());
+    const sc = (await g.inst()).geo.box.s;
+    await g.drag(l.x, l.y, l.x, l.y + sc);
+    await g.until(() => { const s = window.__brbTest.labInst().sample(); return Math.abs(s.h - s.lidTo) < 0.01; });
+    await g.frame.waitForTimeout(300);
+  }
+  const s = await smp(g);
+  assert.ok(s.h < 9.6 && s.h > 7, `the lid at ${s.h}`);
+  assert.equal(s.lidOff, false);
+  await g.frame.waitForTimeout(2500);
+  await g.frame.click('.side .btn-go');
+  await won(g);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('challenges: atoms at rest (let it settle, a tolerance, never one frame) and a deeper well', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('well') } });
+  assert.match(await check(g), /still pulling together/);
+  await tick(g, 'settle', true);
+  await g.until(() => { const s = window.__brbTest.labInst().sample(); return Math.abs(s.r - s.rest) < s.rest * 0.02 && Math.abs(s.v) < 0.01; }, null, 40_000);
+  await g.frame.waitForTimeout(800);
+  await g.frame.click('.side .btn-go');
+  await won(g);
+  await g.ctx.close();
+
+  const d = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('deeper') } });
+  assert.match(await check(d), /120 deep/);
+  await slide(d, 'strength', 235);
+  await d.frame.click('.side .btn-go');
+  await won(d);
+  assert.deepEqual(d.errors, []);
+  await d.ctx.close();
+});
+
+test('challenges: melt and refreeze, stop the atoms, ice floats', { skip, timeout: 150_000 }, async () => {
+  const r = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('refreeze') } });
+  await set(r, { state: 'solid', T: -5 });
+  assert.match(await check(r), /Melt it first/);
+  await press(r, 'jump-liquid');
+  assert.match(await check(r), /Now cool it/);
+  await press(r, 'jump-solid');
+  await r.frame.click('.side .btn-go');
+  await won(r);
+  await r.ctx.close();
+
+  const z = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('zero') } });
+  assert.match(await check(z), /Still \d+ K/);
+  await heat(z, -3);
+  await z.until(() => window.__brbTest.labInst().sample().heat === 0, null, 30_000);
+  await z.frame.click('.side .btn-go');
+  await won(z);
+  await z.ctx.close();
+
+  const i = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('ice') } });
+  assert.match(await check(i), /Pick an answer/);
+  await i.frame.click('.ps-choose button:text("The same")');
+  assert.match(await check(i), /Room it takes/);
+  await i.frame.click('.ps-choose button:text("Ice")');
+  await i.frame.click('.side .btn-go');
+  await won(i);
+  assert.deepEqual(i.errors, []);
+  await i.ctx.close();
+});
+
+test('challenges: weakest pull, heat raises pressure (lid locked), squeeze it to a liquid', { skip, timeout: 180_000 }, async () => {
+  const w = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('weakest') } });
+  await w.until(() => Math.abs(window.__brbTest.labInst().sample().K - 40) < 4, null, 20_000);
+  await w.frame.click('.ps-choose button:text("Argon")');
+  assert.match(await check(w), /could not stay solid/);
+  await w.frame.click('.ps-choose button:text("Neon")');
+  await w.frame.click('.side .btn-go');
+  await won(w);
+  await w.ctx.close();
+
+  const h = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('hotter') } });
+  assert.equal(await h.frame.evaluate(() => document.querySelector('.side [data-k="lid"]').disabled), true, 'the lid is locked');
+  await h.until(() => window.__brbTest.labInst().sample().readings >= 8);
+  assert.match(await check(h), /Heat it some more/);
+  await heat(h, 3);
+  await h.until(() => window.__brbTest.labInst().sample().mean >= 5.3, null, 60_000);
+  await h.frame.click('.side .btn-go');
+  await won(h);
+  await h.ctx.close();
+
+  const l = await open(SLUG, { params: { chapter: 'challenge', level: LEVEL('toLiquid') } });
+  await l.until(() => window.__brbTest.labInst().sample().states.length >= 6, null, 30_000);
+  assert.match(await check(l), /gas above the liquid|not liquid/);
+  await slide(l, 'lid', 34);
+  await l.until(() => { const s = window.__brbTest.labInst().sample(); return s.states.length >= 6 && s.states.filter(x => x === 'liquid').length >= 5; }, null, 60_000);
+  await l.frame.click('.side .btn-go');
+  await won(l);
+  assert.deepEqual(l.errors, []);
+  await l.ctx.close();
+});
+
+test('Pressure and Forces fit a Chromebook and a phone', { skip, timeout: 120_000 }, async () => {
+  for (const [width, height] of [[1366, 671], [390, 844]]) for (const sc of ['pressure', 'forces']) {
+    const g = await open(SLUG, { width, height, params: { chapter: sc } });
+    await g.frame.waitForTimeout(300);
+    const d = await g.inst();
+    const stage = await g.frame.evaluate(() => { const r = document.querySelector('.stage canvas').getBoundingClientRect(); return { w: r.width, h: r.height }; });
+    const boxes = sc === 'pressure' ? [d.geo.box, d.geo.diagram, d.geo.energy] : [d.geo.top, d.geo.graph];
+    for (const b of boxes) assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= stage.w + 1 && b.y + b.h <= stage.h + 1, `${sc} at ${width}: ${JSON.stringify(b)} in ${JSON.stringify(stage)}`);
+    if (sc === 'pressure') assert.ok(d.geo.gauge.x + d.geo.gauge.r <= stage.w && d.geo.box.x - 46 >= 0, 'the gauge and the pump are on the stage');
+    assert.equal(await g.noSideScroll(), true);
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
 });

@@ -15,7 +15,11 @@
         "a scale showing the mass the whole time",
         "jump to solid, liquid or gas",
         "what the particles are doing, in words",
-        "temperature in °C or kelvin"
+        "temperature in °C or kelvin",
+        "water and oxygen drawn as molecules (H₂O bent, O₂ two atoms), the others as atoms",
+        "ice with room between its molecules, and the room each state takes (ice 109 mL, liquid water 100 mL)",
+        "cooling all the way to absolute zero, where the particles stop",
+        "pause and step"
       ]
     },
     {
@@ -26,7 +30,9 @@
         "the melting and boiling parts named",
         "the curve drawn as the sample heats or cools",
         "where the sample is now on the curve",
-        "the energy added"
+        "the energy added",
+        "freezing and condensing named while it cools",
+        "pause and step"
       ]
     },
     {
@@ -44,7 +50,19 @@
         "a thermometer, in °C or kelvin",
         "the phase diagram, with the box's point on it",
         "the triple point and the critical point",
-        "jump to solid, liquid or gas"
+        "jump to solid, liquid or gas",
+        "real attracting particles: each substance its own size and pull, so they melt and boil at their own temperatures",
+        "a made-up substance with an attraction slider",
+        "oxygen and water drawn as molecules that tumble; ice's open spacing",
+        "the gauge reads only the push on the walls and lid (a solid's weight is not pressure), and turns red before the lid blows",
+        "the lid goes back on keeping the particles that are left",
+        "hold the temperature, or insulate the box so squeezing warms it",
+        "the pump's spout where particles come in, and how many more fit",
+        "the box's point on the phase diagram from what the particles are doing; on the line when two states share the box",
+        "the supercritical region, the everyday-pressure line and the melting and boiling points on it",
+        "the energy between two of these particles",
+        "open and close the diagrams",
+        "pause and step"
       ]
     },
     {
@@ -54,19 +72,53 @@
         "drag the free atom and let go",
         "the potential energy graph against distance",
         "where the atoms rest: the bottom of the energy well",
-        "neon, argon and oxygen",
         "adjustable atoms: size and how strongly they attract",
         "the total force arrow",
         "attraction and repulsion arrows",
         "pulling together, pushing apart, or at rest, in words",
-        "put the atom back"
+        "put the atom back",
+        "two different atoms: any pair of neon, argon, oxygen and a custom atom",
+        "fixed axes in picometres and kelvin, so size and strength visibly change the well",
+        "the size (where the energy is zero) and the well's depth marked on the curve",
+        "drag the dot on the graph, and the size and depth handles",
+        "zoom the graph",
+        "the force is the slope: a tangent at the dot",
+        "the total energy line: where the atom turns back",
+        "let it settle (a little friction)",
+        "with reduced motion, let go and it goes to rest",
+        "a deeper well means a higher boiling point",
+        "pause and step"
       ]
     }
   ],
   "leftOut": [
     {
-      "item": "a real phase diagram's numbers for each substance",
-      "why": "the diagram is drawn to show the regions and lines, as a schematic; the heating curve gives each substance's real melting and boiling points"
+      "item": "a real phase diagram's numbers for each substance (water's backward-leaning melting line, dry ice)",
+      "why": "the diagram is drawn as a schematic to show the regions and lines; the box's point follows what the particles are doing, not a rescaled number. The heating curve gives each substance's real melting and boiling points"
+    },
+    {
+      "item": "a true particle simulation on the States screen",
+      "why": "States keeps its drawn particles for the youngest grades (they follow the heating curve exactly); the Pressure screen is the real simulation, with the same substances"
+    },
+    {
+      "item": "hydrogen bonds as their own force",
+      "why": "water's pull is one deep, round well; ice's open spacing is modelled by the molecules holding a little farther apart as it freezes"
+    },
+    {
+      "item": "choosing the sample's mass and the heater's power on the Heating curve",
+      "why": "the sample is always 100 g on a fixed heater, so every curve is comparable; the energy readout gives the amounts"
+    },
+    {
+      "item": "a copyable data table of the heating run",
+      "why": "not in this version: the readouts and the curve show every value"
+    },
+    {
+      "item": "a projector or high-contrast palette",
+      "why": "the activity follows the page's light and dark themes; a high-contrast mode would belong in the shell for every activity"
+    },
+    {
+      "item": "words in other languages",
+      "why": "English only for now; the strings are in one file, ready for translation"
     }
   ]
 }

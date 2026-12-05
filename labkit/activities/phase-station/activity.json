@@ -5,13 +5,15 @@
     "particles"
   ],
   "emoji": "🧊",
-  "short": "solid, liquid and gas, melting, boiling and condensing, heating curves, pressure and phase diagrams, forces between atoms",
+  "short": "solid, liquid and gas, melting, boiling and condensing, heating curves, absolute zero, why ice floats, pressure and phase diagrams, forces between atoms",
   "teaches": [
     "States of matter",
     "Particles in solids, liquids and gases",
     "Melting, freezing, boiling and condensing",
     "Heating curves",
-    "Pressure, volume and the phase diagram",
+    "Absolute zero",
+    "Why ice floats",
+    "Pressure, volume, temperature and the phase diagram",
     "Forces between atoms",
     "Mass is conserved when matter changes state"
   ],
@@ -41,13 +43,24 @@
     "kelvin",
     "intermolecular forces",
     "attraction",
-    "potential energy"
+    "potential energy",
+    "absolute zero",
+    "ice floats",
+    "density",
+    "supercritical fluid",
+    "critical point",
+    "molecules",
+    "reversible change",
+    "interatomic potential"
   ],
   "standards": [
+    "2-PS1-4",
     "5-PS1-1",
     "5-PS1-2",
     "MS-PS1-4",
-    "HS-PS1-3"
+    "MS-PS3-4",
+    "HS-PS1-3",
+    "HS-PS3-2"
   ],
   "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
   "about": {
@@ -56,19 +69,22 @@
       "How particles move in each state",
       "Melting, boiling, condensing and freezing",
       "Heating curves",
+      "Absolute zero",
+      "Why ice floats",
       "Pressure and the phase diagram",
       "Forces between atoms",
       "Mass stays the same"
     ],
     "goals": [
       "Describe how the particles are arranged and move in a solid, a liquid and a gas.",
-      "Heat and cool a substance to melt, boil, condense and freeze it, and explain why the temperature stays the same while it melts or boils.",
+      "Heat and cool a substance to melt, boil, condense and freeze it, show that melting and freezing undo each other, and explain why the temperature stays the same while it melts or boils.",
       "Read melting and boiling points from a heating curve.",
-      "Explain how heating, squeezing and adding particles change the pressure of a gas, and find the state on a phase diagram.",
-      "Explain how atoms attract a little apart and repel when too close, and why they rest where the energy is lowest.",
+      "Explain why ice takes more room than the same water as a liquid, and why the particles stop at absolute zero.",
+      "Explain how heating, squeezing and adding particles change the pressure and temperature of a gas, and find the state on a phase diagram.",
+      "Explain how atoms attract a little apart and repel when too close, why they rest where the energy is lowest, and how a deeper well means a higher boiling point.",
       "Show that the mass stays the same when matter changes state."
     ],
-    "grades": "5-10",
+    "grades": "2-12",
     "minutes": 30
   }
 }

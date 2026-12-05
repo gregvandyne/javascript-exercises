@@ -49,6 +49,9 @@ button, input, select { font: inherit; color: inherit; }
   .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
 }
 .lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
@@ -180,6 +183,7 @@ button, input, select { font: inherit; color: inherit; }
 .ps-jump .btn { flex: 1 1 0; }
 .ps-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
 .ps-ans { width: 10em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ps-q { margin: 0; font-weight: 700; }
 
 </style>
 </head>
@@ -188,7 +192,7 @@ button, input, select { font: inherit; color: inherit; }
 // ==== I18N START ====
 // Phase Station's words (en is the fallback for a missing key): labkit/activities/phase-station/strings.js and activity.json.
 var I18N = {
-  "en": {"title":"Phase Station","lead":"Heat and cool water, neon, argon, oxygen and iron, watch their particles melt, boil and condense, squeeze a gas, and see the forces between atoms.","screen.states":"States","screen.states.d":"Heat or cool a sample and watch its particles: packed and shaking in a solid, sliding in a liquid, flying apart in a gas. The scale shows its mass the whole time.","screen.curve":"Heating curve","screen.curve.d":"Heat the sample and watch its heating curve grow: the temperature climbs, then stays flat while it melts and while it boils.","bench.states":"A closed box of particles on a scale, over a heater and cooler, with a thermometer. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.","bench.curve":"A closed box of particles with a thermometer, and the heating curve: temperature against energy added. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.","sub.water":"Water","sub.oxygen":"Oxygen","sub.iron":"Iron","sub.neon":"Neon","sub.argon":"Argon","sub.custom":"Custom","phase.solid":"Solid","phase.liquid":"Liquid","phase.gas":"Gas","phase.melting":"Melting","phase.boiling":"Boiling","heat.off":"Off","heat.on":"Heating ×{n}","heat.cool":"Cooling ×{n}","scale.mass":"{m} g","axis.energy":"Energy added (kJ)","axis.temp":"Temperature (°C)","axis.tempK":"Temperature (K)","curve.melt":"melting","curve.boil":"boiling","hidden":"?","screen.pressure":"Pressure","screen.pressure.d":"Atoms that pull on each other and bump into the walls. Heat or cool them, push the lid down, pump more in, and watch the pressure and the phase diagram. Too much pressure blows the lid off.","screen.forces":"Forces","screen.forces.d":"Two atoms and the energy between them. Pull one closer or farther and let go: they attract a little apart, repel too close, and rest where the energy is lowest.","bench.pressure":"A box of atoms with a lid, a pressure gauge, a thermometer and the phase diagram. Drag the lid up or down. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off, [ and ] move the lid, P pumps atoms in.","bench.forces":"Two atoms: the left one pinned, the right one free, with the graph of the energy between them. Drag the right atom, or use Left and Right, then let go.","gauge.atm":"atm","lid.off":"The lid blew off!","lid.blew":"The pressure was too high and the lid blew off. Atoms are escaping.","lid.drag":"Drag the lid up or down","lid.height":"{n}% open","pump.full":"The box is full.","diagram.temp":"Temperature","diagram.pressure":"Pressure","diagram.triple":"triple point","diagram.critical":"critical point","force.total":"total force","force.repel":"repelling","force.attract":"attracting","graph.distance":"Distance between the atoms (pm)","graph.energy":"Potential energy","graph.well":"lowest energy","panel.lid":"Lid and pump","panel.atoms":"Atoms","panel.forces":"Show forces","panel.pair":"The two atoms","ctl.lid":"Lid height (volume)","ctl.pump":"Pump in atoms","ctl.lidBack":"Put the lid back","ctl.size":"Atom size","ctl.strength":"How strongly they attract","ctl.return":"Put the atom back","size.pm":"{n} pm","strength.k":"{n}","forces.none":"None","forces.total":"Total","forces.parts":"Pull and push","out.pressure":"Pressure: {p} atm","out.atoms":"Atoms: {n}","out.region":"On the phase diagram: {s}","out.distance":"Distance: {d} pm","pull.together":"Pulling together","pull.apart":"Pushing apart","pull.rest":"Neither pulling nor pushing","note.together":"A little apart, atoms attract: the pull brings them back together.","note.apart":"Too close, atoms repel strongly: their electrons push each other away.","note.rest":"Here the pull and the push balance: the lowest energy, where atoms in a solid sit.","side.keysPressure":"Keys on the box: Up or Right heats more, Down or Left cools more, 0 turns it off, [ and ] move the lid, P pumps atoms in.","side.keysForces":"Keys on the atoms: Left and Right move the free atom.","panel.substance":"Substance","panel.heat":"Heater and cooler","panel.now":"The sample","panel.jump":"Jump to","panel.units":"Temperature in","units.C":"°C (Celsius)","units.K":"K (kelvin)","ctl.heat":"Heat or cool","ctl.off":"Turn it off","out.temp":"Temperature: {T}","out.state":"State: {s}","out.melting":"Melting: {n}% liquid","out.boiling":"Boiling: {n}% gas","out.mass":"Mass: {m} g","out.energy":"Energy added: {e} kJ","out.hidden":"hidden in this challenge","about.solid":"Particles packed close together, shaking in place.","about.liquid":"Particles close together, sliding past each other.","about.gas":"Particles far apart, flying fast in every direction.","about.melting":"The temperature stays at {T}: the energy goes into breaking the solid apart.","about.boiling":"The temperature stays at {T}: the energy goes into pulling the particles apart into a gas.","side.keys":"Keys on the box: Up or Right heats more, Down or Left cools more, 0 turns it off.","limit.hot":"That is as hot as this sample goes here.","limit.cold":"That is as cold as this sample goes here.","say.phase":"{s}","level.melt":"Melt the ice","goal.melt":"Heat the ice until all of it has melted into liquid water.","hint.melt":"Turn the heat up and watch the particles. While it melts, the thermometer stays at 0 °C; keep heating until no solid is left.","ok.melt":"All liquid. The particles broke out of their places and now slide past each other.","level.boil":"Boil the water","goal.boil":"Heat the water until all of it is water vapor, a gas.","hint.boil":"Turn the heat up. Boiling takes a long time: it needs far more energy than melting.","ok.boil":"All gas. The particles are far apart and moving fast.","level.meltTemp":"Melting point","goal.meltTemp":"Heat the ice and watch the thermometer while it melts. What temperature does it stay at while it melts? Type it in °C.","hint.meltTemp":"Look for the first flat part of the heating curve. The temperature stops rising until all the ice has melted.","ok.meltTemp":"Ice melts at 0 °C, and stays at 0 °C until it has all melted.","level.mass":"Mass stays the same","goal.mass":"This ice has a mass of 100 g. Heat it until it is all gas, then type the mass of the gas in grams.","hint.mass":"Watch the scale under the box while it melts and boils. The box is closed, so no particles get in or out.","ok.mass":"Still 100 g. Changing state never changes the mass: the same particles, only moving differently.","level.oxygen":"Liquid oxygen","goal.oxygen":"Cool the oxygen gas until all of it is liquid oxygen.","hint.oxygen":"Turn the cooler on. Oxygen turns liquid at −183 °C; keep cooling until no gas is left, but not so far that it freezes.","ok.oxygen":"Liquid oxygen, at under −183 °C. Cooling takes energy away and the particles come back together.","level.boilPoint":"Read the curve","goal.boilPoint":"Use the heating curve: at what temperature does oxygen boil? Type it in °C.","hint.boilPoint":"The boiling point is the second flat part of the curve. Heat the oxygen until it boils and read the thermometer.","ok.boilPoint":"Oxygen boils at −183 °C, far colder than water.","level.condense":"Condense the vapor","goal.condense":"Cool the water vapor until it is liquid water between 20 °C and 40 °C.","hint.condense":"Cool it: it condenses at 100 °C and stays there until it is all liquid. Then keep cooling, and stop between 20 and 40 °C.","ok.condense":"Liquid water, between 20 °C and 40 °C. Condensing is boiling backwards.","level.which":"Which state?","goal.which":"The state and temperature are hidden. Watch the particles: is this iron a solid, a liquid or a gas? Type your answer.","hint.which":"In a solid the particles stay in rows and shake. In a liquid they touch but slide around. In a gas they fly apart.","ok.which":"Liquid: molten iron, hotter than 1538 °C. The particles touch but slide past each other.","level.squeeze":"Squeeze the gas","goal.squeeze":"Push the lid down until the pressure is at least 5 atm, without blowing the lid off.","hint.squeeze":"Drag the lid down slowly and watch the gauge. Less room means the atoms hit the walls more often.","ok.squeeze":"More pressure in less room: the same atoms hit the walls more often.","level.well":"Atoms at rest","goal.well":"Move the free atom to where it stays still: where the two atoms neither pull nor push. Let go there.","hint.well":"Watch the graph: the atoms rest at the bottom of the dip, the lowest energy. Use Left and Right for small steps.","ok.well":"At the bottom of the energy well the pull and the push balance, so the atom stays put.","check.substance":"Choose {name} first.","check.solid":"There is still solid. Heat it some more.","check.melting":"Still melting: some solid is left. Keep heating.","check.boiling":"Still boiling: some liquid is left. Keep heating.","check.tooHot":"Too far: it has started to boil. Cool it back down a little.","check.tooCold":"Too cold: it has started to freeze. Warm it up a little.","check.notLiquid":"Not all liquid yet.","check.notGas":"Not all gas yet. Keep heating.","check.range":"Liquid, but at {T} °C. Stop between 20 °C and 40 °C.","check.answer":"Type a number.","check.meltTemp":"Not quite. Watch the thermometer while the ice melts: it stays at one temperature.","check.mass":"Not quite. Look at the scale: the box is closed, so no particles were added or lost.","check.boilPoint":"Not quite. Find the second flat part of the curve, where it boils.","check.squeezeLow":"The pressure is {p} atm. Push the lid down some more.","check.squeezeOff":"The lid blew off. Put it back and push more gently.","check.wellFar":"Not yet: they are still {k}. Find where they neither pull nor push.","check.wellMoving":"Let go of the atom and let it settle: it is still moving.","check.whichEmpty":"Type solid, liquid or gas.","check.which":"Not that one. Do the particles stay in rows, slide past each other, or fly apart?","ask.title":"Your answer","ask.temp":"Temperature (°C)","ask.mass":"Mass (g)","ask.state":"Solid, liquid or gas","about.topic.1":"Solids, liquids and gases","about.topic.2":"How particles move in each state","about.topic.3":"Melting, boiling, condensing and freezing","about.topic.4":"Heating curves","about.topic.5":"Pressure and the phase diagram","about.topic.6":"Forces between atoms","about.topic.7":"Mass stays the same","about.goal.1":"Describe how the particles are arranged and move in a solid, a liquid and a gas.","about.goal.2":"Heat and cool a substance to melt, boil, condense and freeze it, and explain why the temperature stays the same while it melts or boils.","about.goal.3":"Read melting and boiling points from a heating curve.","about.goal.4":"Explain how heating, squeezing and adding particles change the pressure of a gas, and find the state on a phase diagram.","about.goal.5":"Explain how atoms attract a little apart and repel when too close, and why they rest where the energy is lowest.","about.goal.6":"Show that the mass stays the same when matter changes state."}
+  "en": {"title":"Phase Station","lead":"Heat and cool water, neon, argon, oxygen and iron, watch their particles melt, boil and condense, cool them to absolute zero, squeeze a gas, and see the forces between atoms.","screen.states":"States","screen.states.d":"Heat or cool a sample and watch its particles: packed and shaking in a solid, sliding in a liquid, flying apart in a gas. Cool it all the way to absolute zero, where they stop. The scale shows its mass the whole time.","screen.curve":"Heating curve","screen.curve.d":"Heat the sample and watch its heating curve grow: the temperature climbs, then stays flat while it melts and while it boils.","bench.states":"A closed box of particles on a scale, over a heater and cooler, with a thermometer. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.","bench.curve":"A closed box of particles with a thermometer, and the heating curve: temperature against energy added. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.","sub.water":"Water","sub.oxygen":"Oxygen","sub.iron":"Iron","sub.neon":"Neon","sub.argon":"Argon","sub.custom":"Custom","phase.solid":"Solid","phase.liquid":"Liquid","phase.gas":"Gas","phase.melting":"Melting","phase.boiling":"Boiling","heat.off":"Off","heat.on":"Heating ×{n}","heat.cool":"Cooling ×{n}","scale.mass":"{m} g","axis.energy":"Energy added (kJ)","axis.temp":"Temperature (°C)","axis.tempK":"Temperature (K)","curve.melt":"melting","curve.boil":"boiling","curve.freeze":"freezing","curve.condense":"condensing","hidden":"?","screen.pressure":"Pressure","screen.pressure.d":"Atoms and molecules that pull on each other and bump into the walls. Heat or cool them, push the lid down, pump more in, and watch the pressure, the phase diagram and the energy between them. Too much pressure blows the lid off.","screen.forces":"Forces","screen.forces.d":"Two atoms and the energy between them. Pull one closer or farther and let go: they attract a little apart, repel too close, and rest where the energy is lowest. Try two different atoms, or make your own.","bench.pressure":"A box of particles with a lid, a pump, a pressure gauge, a thermometer, the phase diagram and the energy graph. Drag the lid up or down. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off, [ and ] move the lid, P pumps particles in.","bench.forces":"Two atoms: the left one pinned, the right one free, with the graph of the energy between them. Drag the right atom or the dot on the graph, or use Left and Right, then let go.","gauge.atm":"atm","gauge.high":"Too high!","gauge.warn":"The pressure is getting too high: the lid could blow off.","lid.off":"The lid blew off!","lid.blew":"The pressure was too high and the lid blew off. Particles are escaping.","lid.back":"The lid is back on. {n} particles are left in the box.","lid.drag":"Drag the lid up or down","lid.height":"{n}% open","pump.full":"The box is full.","pump.noRoom":"No room by the pump right now. Make more room in the box, or try again.","diagram.temp":"Temperature","diagram.pressure":"Pressure","diagram.triple":"triple point","diagram.critical":"critical point","diagram.everyday":"everyday pressure","diagram.melts":"melts","diagram.boils":"boils","diagram.fluid":"supercritical","region.liquidGas":"Liquid and gas together: on the boiling line of the phase diagram","region.solidGas":"Solid and gas together: on the sublimation line of the phase diagram","region.fluid":"Past the critical point: liquid and gas are no longer different (a supercritical fluid)","force.total":"total force","force.repel":"repelling","force.attract":"attracting","graph.distance":"Distance between the atoms (pm)","graph.energy":"Potential energy","graph.energyK":"Potential energy (K)","graph.well":"well depth {e}","graph.wellDepth":"well depth {e}","graph.short":"Distance","graph.sigma":"size {n} pm","graph.total":"total energy (motion + position)","panel.lid":"Lid and pump","panel.atoms":"Atoms","panel.forces":"Show forces","panel.pair":"The two atoms","ctl.lid":"Lid height (volume)","ctl.pump":"Pump in atoms","ctl.lidBack":"Put the lid back","ctl.size":"Atom size","ctl.strength":"How strongly they attract","ctl.return":"Put the atom back","ctl.pinned":"Pinned atom","ctl.free":"Free atom","sym.neon":"Ne","sym.argon":"Ar","sym.oxygen":"O₂","sym.custom":"Custom","ctl.settle":"Let it settle (a little friction)","ctl.zoomIn":"Zoom in","ctl.zoomOut":"Zoom out","ctl.held":"Hold the temperature","ctl.diagram":"The phase diagram","ctl.energy":"The energy graph","ctl.pause":"Pause","ctl.play":"Play","ctl.step":"Step","panel.time":"Time","panel.show":"Show","panel.graph":"The graph","say.paused":"Paused","say.playing":"Playing","say.toRest":"Let go: the atom went to where the pull and the push balance.","note.held":"The temperature is held where you set it: squeezing only raises the pressure.","note.insulated":"Insulated: nothing holds the temperature, so pushing the lid down warms the particles and pulling it up cools them.","note.handles":"Or drag the orange dots on the graph: one sets the size, one the depth of the well.","note.boil":"A deeper well means a higher boiling point: neon (well depth 36) boils at 27 K; argon and oxygen (wells over three times deeper) boil near 90 K.","out.depth":"Well depth: {e}. They rest {s} pm apart.","out.room":"Room for {n} more","size.pm":"{n} pm","strength.k":"{n}","forces.none":"None","forces.total":"Total","forces.parts":"Pull and push","out.pressure":"Pressure: {p} atm","out.atoms":"Atoms: {n}","out.region":"On the phase diagram: {s}","out.distance":"Distance: {d} pm","pull.together":"Pulling together","pull.apart":"Pushing apart","pull.rest":"Neither pulling nor pushing","note.together":"A little apart, atoms attract: the pull brings them back together.","note.apart":"Too close, atoms repel strongly: their electrons push each other away.","note.rest":"Here the pull and the push balance: the lowest energy, where atoms in a solid sit.","side.keysPressure":"Keys on the box: Up or Right heats more, Down or Left cools more, 0 turns it off, [ and ] move the lid, P pumps atoms in.","side.keysForces":"Keys on the atoms: Left and Right move the free atom (smaller steps when zoomed in).","panel.substance":"Substance","panel.heat":"Heater and cooler","panel.now":"The sample","panel.jump":"Jump to","panel.units":"Temperature in","units.C":"°C (Celsius)","units.K":"K (kelvin)","ctl.heat":"Heat or cool","ctl.off":"Turn it off","out.temp":"Temperature: {T}","out.state":"State: {s}","out.melting":"Melting: {n}% liquid","out.boiling":"Boiling: {n}% gas","out.mass":"Mass: {m} g","out.volume":"Room it takes: {v} mL","out.volumeGas":"As a gas it fills the whole box","out.energy":"Energy added: {e} kJ","out.hidden":"hidden in this challenge","about.solid":"Particles packed close together, shaking in place.","about.liquid":"Particles close together, sliding past each other.","about.gas":"Particles far apart, flying fast in every direction.","about.zero":"Absolute zero: the particles have stopped. Nothing can be colder.","about.melting":"The temperature stays at {T}: the energy goes into breaking the solid apart.","about.boiling":"The temperature stays at {T}: the energy goes into pulling the particles apart into a gas.","side.keys":"Keys on the box: Up or Right heats more, Down or Left cools more, 0 turns it off.","limit.hot":"That is as hot as this sample goes here.","limit.cold":"That is as cold as this sample goes here.","limit.zero":"Absolute zero (−273 °C, 0 K): nothing can get colder. The particles have stopped.","say.phase":"{s}","level.melt":"Melt the ice","goal.melt":"Heat the ice until all of it has melted into liquid water.","hint.melt":"Turn the heat up and watch the particles. While it melts, the thermometer stays at 0 °C; keep heating until no solid is left.","ok.melt":"All liquid. The particles broke out of their places and now slide past each other.","level.boil":"Boil the water","goal.boil":"Heat the water until all of it is water vapor, a gas.","hint.boil":"Turn the heat up. Boiling takes a long time: it needs far more energy than melting.","ok.boil":"All gas. The particles are far apart and moving fast.","level.meltTemp":"Melting point","goal.meltTemp":"Heat the ice and watch the thermometer while it melts. What temperature does it stay at while it melts? Type it in °C.","hint.meltTemp":"Look for the first flat part of the heating curve. The temperature stops rising until all the ice has melted.","ok.meltTemp":"Ice melts at 0 °C, and stays at 0 °C until it has all melted.","level.mass":"Mass stays the same","goal.mass":"This ice has a mass of 100 g. Heat it until it is all gas, then type the mass of the gas in grams.","hint.mass":"Watch the scale under the box while it melts and boils. The box is closed, so no particles get in or out.","ok.mass":"Still 100 g. Changing state never changes the mass: the same particles, only moving differently.","level.oxygen":"Liquid oxygen","goal.oxygen":"Cool the oxygen gas until all of it is liquid oxygen.","hint.oxygen":"Turn the cooler on. Oxygen turns liquid at −183 °C; keep cooling until no gas is left, but not so far that it freezes.","ok.oxygen":"Liquid oxygen, at under −183 °C. Cooling takes energy away and the particles come back together.","level.boilPoint":"Read the curve","goal.boilPoint":"Use the heating curve: at what temperature does oxygen boil? Type it in °C.","hint.boilPoint":"The boiling point is the second flat part of the curve. Heat the oxygen until it boils and read the thermometer.","ok.boilPoint":"Oxygen boils at −183 °C, far colder than water.","level.condense":"Condense the vapor","goal.condense":"Cool the water vapor until it is liquid water between 20 °C and 40 °C.","hint.condense":"Cool it: it condenses at 100 °C and stays there until it is all liquid. Then keep cooling, and stop between 20 and 40 °C.","ok.condense":"Liquid water, between 20 °C and 40 °C. Condensing is boiling backwards.","level.which":"Which state?","goal.which":"The state and temperature are hidden. Watch the particles: is this iron a solid, a liquid or a gas? Pick your answer.","hint.which":"In a solid the particles stay in rows and shake. In a liquid they touch but slide around. In a gas they fly apart.","ok.which":"Liquid: molten iron, hotter than 1538 °C. The particles touch but slide past each other.","level.squeeze":"Squeeze the gas","goal.squeeze":"Push the lid down until the pressure is at least 5 atm, without blowing the lid off.","hint.squeeze":"Drag the lid down slowly and watch the gauge. Less room means the atoms hit the walls more often. If the gauge turns red, raise the lid a little.","ok.squeeze":"More pressure in less room: the same atoms hit the walls more often.","level.well":"Atoms at rest","goal.well":"Move the free atom to where it stays still: where the two atoms neither pull nor push. Let go there.","hint.well":"Watch the graph: the atoms rest at the bottom of the dip, the lowest energy. Use Left and Right for small steps, or turn on Let it settle and let go.","ok.well":"At the bottom of the energy well the pull and the push balance, so the atom stays put.","level.refreeze":"Melt it, freeze it back","goal.refreeze":"Melt the ice into liquid water, then cool it until it is ice again.","hint.refreeze":"Heat it until the state says Liquid. Then turn the cooler on until it says Solid.","ok.refreeze":"Ice again. Melting and freezing undo each other: the same particles, the same 100 g.","level.zero":"Stop the atoms","goal.zero":"Cool the argon until its particles stop moving.","hint.zero":"Turn the cooler all the way down and keep cooling. The particles slow down as it gets colder; they stop at absolute zero.","ok.zero":"Absolute zero, 0 K (−273 °C): the particles stop. Nothing can be colder.","level.ice":"Ice floats","goal.ice":"Melt this 100 g of ice and watch how much room it takes. Which takes more room: 100 g of ice or 100 g of liquid water?","hint.ice":"Read \"Room it takes\" before and after it melts. Look at the particles too: in ice they hold each other a little apart.","ok.ice":"Ice: about 109 mL, against 100 mL of liquid. Ice holds its molecules a little apart, so it is less dense than water, and floats.","level.weakest":"Weakest pull","goal.weakest":"The box is at 40 K. Try neon, argon and oxygen at 40 K. Which has the weakest pull between its particles?","hint.weakest":"Switch the substance and watch: the ones that pull strongly stay solid at 40 K. One of them has already turned to gas.","ok.weakest":"Neon: at 40 K its particles fly apart, while argon and oxygen stay solid. The weaker the pull, the lower the temperature it melts and boils at.","level.hotter":"Heat raises pressure","goal.hotter":"The lid is locked. Raise the pressure to at least 5 atm by heating only.","hint.hotter":"Turn the heater up and wait. Faster particles hit the walls harder and more often.","ok.hotter":"Hotter particles hit the walls harder and more often, so the pressure rises, in the same room.","level.toLiquid":"Squeeze it to a liquid","goal.toLiquid":"This argon is a liquid with gas above it. Push the lid down until there is no gas left: the point on the phase diagram moves into the liquid region.","hint.toLiquid":"Drag the lid down slowly toward the liquid. Stop when no particles fly around above it, before the gauge turns red.","ok.toLiquid":"All liquid: squeezing pushed the gas back into the liquid. More pressure moves the point up into the liquid region.","level.deeper":"A deeper well","goal.deeper":"Make the custom pair's well twice as deep as argon's (argon's is 120). Use the strength slider or drag the dot at the bottom of the well.","hint.deeper":"Twice 120 is 240. Watch the well depth under The two atoms.","ok.deeper":"A well twice as deep: these atoms pull twice as hard, so they would melt and boil at higher temperatures.","check.substance":"Choose {name} first.","check.solid":"There is still solid. Heat it some more.","check.melting":"Still melting: some solid is left. Keep heating.","check.boiling":"Still boiling: some liquid is left. Keep heating.","check.tooHot":"Too far: it has started to boil. Cool it back down a little.","check.tooCold":"Too cold: it has started to freeze. Warm it up a little.","check.notLiquid":"Not all liquid yet.","check.notGas":"Not all gas yet. Keep heating.","check.range":"Liquid, but at {T} °C. Stop between 20 °C and 40 °C.","check.answer":"Type a number.","check.meltTemp":"Not quite. Watch the thermometer while the ice melts: it stays at one temperature.","check.mass":"Not quite. Look at the scale: the box is closed, so no particles were added or lost.","check.boilPoint":"Not quite. Find the second flat part of the curve, where it boils.","check.squeezeLow":"The pressure is {p} atm. Push the lid down some more.","check.squeezeOff":"The lid blew off. Put it back and push more gently.","check.wellFar":"Not yet: they are still {k}. Find where they neither pull nor push.","check.wellMoving":"Let go of the atom and let it settle: it is still moving.","check.whichEmpty":"Pick solid, liquid or gas.","check.pick":"Pick an answer first.","check.wait":"Wait a moment so the gauge can settle, then check again.","check.notMelted":"Melt it first: heat it until it is all liquid.","check.notFrozen":"It melted. Now cool it until it is all ice again.","check.zero":"Still {k} K: the particles are still moving. Keep cooling.","check.ice":"Not that one. Compare \"Room it takes\" for the ice and for the liquid.","check.weakest":"Not that one. At 40 K, which one could not stay solid?","check.hotterLow":"The pressure is {p} atm. Heat it some more.","check.toLiquidGas":"It is not liquid: it is a gas. Make sure the heater has not boiled it.","check.toLiquidSolid":"It has frozen. Warm it a little, then try again.","check.toLiquidWith":"There is still gas above the liquid. Push the lid down a little more.","check.deeperPair":"Choose Custom for both atoms.","check.deeper":"The well is {e} deep. Make it 240.","check.which":"Not that one. Do the particles stay in rows, slide past each other, or fly apart?","ask.title":"Your answer","ask.temp":"Temperature (°C)","ask.mass":"Mass (g)","ask.state":"Solid, liquid or gas?","ask.ice":"Which takes more room?","ans.ice":"Ice","ans.liquidWater":"Liquid water","ans.same":"The same","ask.weakest":"Which has the weakest pull?","about.topic.1":"Solids, liquids and gases","about.topic.2":"How particles move in each state","about.topic.3":"Melting, boiling, condensing and freezing","about.topic.4":"Heating curves","about.topic.5":"Absolute zero","about.topic.6":"Why ice floats","about.topic.7":"Pressure and the phase diagram","about.topic.8":"Forces between atoms","about.topic.9":"Mass stays the same","about.goal.1":"Describe how the particles are arranged and move in a solid, a liquid and a gas.","about.goal.2":"Heat and cool a substance to melt, boil, condense and freeze it, show that melting and freezing undo each other, and explain why the temperature stays the same while it melts or boils.","about.goal.3":"Read melting and boiling points from a heating curve.","about.goal.4":"Explain why ice takes more room than the same water as a liquid, and why the particles stop at absolute zero.","about.goal.5":"Explain how heating, squeezing and adding particles change the pressure and temperature of a gas, and find the state on a phase diagram.","about.goal.6":"Explain how atoms attract a little apart and repel when too close, why they rest where the energy is lowest, and how a deeper well means a higher boiling point.","about.goal.7":"Show that the mass stays the same when matter changes state."}
 };
 // ==== I18N END ====
 </script>
@@ -204,14 +208,20 @@ var Phases = (function () {
 // part of a heating curve. The mass never changes (the container is closed): matter is conserved through every change
 // of state. Values are rounded, at one atmosphere.
 
-/** The substances: temperatures in °C; specific heats (cs solid, cl liquid, cg gas) in J/(g·°C); latent heats in J/g. */
+/** The substances: temperatures in °C; specific heats (cs solid, cl liquid, cg gas) in J/(g·°C); latent heats in J/g;
+ *  densities of the solid and the liquid (near the melting point) in g/mL. Water's solid is the less dense: ice floats. */
 const SUBSTANCES = {
-  water: { low: -40, melt: 0, boil: 100, high: 140, cs: 2.1, cl: 4.2, cg: 2.0, Lf: 334, Lv: 2260 },
-  neon: { low: -256, melt: -248.6, boil: -246.0, high: -236, cs: 1.0, cl: 1.9, cg: 1.03, Lf: 16.8, Lv: 86 },
-  argon: { low: -200, melt: -189.3, boil: -185.8, high: -170, cs: 0.75, cl: 1.08, cg: 0.52, Lf: 29.5, Lv: 161 },
-  oxygen: { low: -240, melt: -218, boil: -183, high: -140, cs: 1.4, cl: 1.7, cg: 0.92, Lf: 14, Lv: 213 },
-  iron: { low: 1300, melt: 1538, boil: 2862, high: 3000, cs: 0.7, cl: 0.82, cg: 0.45, Lf: 247, Lv: 6090 },
+  water: { low: -40, melt: 0, boil: 100, high: 140, cs: 2.1, cl: 4.2, cg: 2.0, Lf: 334, Lv: 2260, rhoS: 0.917, rhoL: 1.0 },
+  neon: { low: -256, melt: -248.6, boil: -246.0, high: -236, cs: 1.0, cl: 1.9, cg: 1.03, Lf: 16.8, Lv: 86, rhoS: 1.44, rhoL: 1.21 },
+  argon: { low: -200, melt: -189.3, boil: -185.8, high: -170, cs: 0.75, cl: 1.08, cg: 0.52, Lf: 29.5, Lv: 161, rhoS: 1.62, rhoL: 1.4 },
+  oxygen: { low: -240, melt: -218, boil: -183, high: -140, cs: 1.4, cl: 1.7, cg: 0.92, Lf: 14, Lv: 213, rhoS: 1.35, rhoL: 1.14 },
+  iron: { low: 1300, melt: 1538, boil: 2862, high: 3000, cs: 0.7, cl: 0.82, cg: 0.45, Lf: 247, Lv: 6090, rhoS: 7.87, rhoL: 6.98 },
 };
+/** Absolute zero in °C: nothing is colder; the particles stop. */
+const ZERO = -273.15;
+/** The energy (J/g, below the curve's start, so negative) at absolute zero: the States screen cools all the way there.
+ *  (A real solid's specific heat shrinks toward 0 K; here it stays the same, a simplification.) */
+const zeroQ = id => (ZERO - SUBSTANCES[id].low) * SUBSTANCES[id].cs;
 const SUBSTANCE_IDS = Object.keys(SUBSTANCES);
 /** The sample's mass in grams: it never changes. */
 const MASS = 100;
@@ -231,7 +241,7 @@ const maxHeat = id => marks(id)[4];
  */
 function stateAt(id, q) {
   const s = SUBSTANCES[id], [a, b, c, d, e] = marks(id);
-  q = Math.max(0, Math.min(e, q));
+  q = Math.max(zeroQ(id), Math.min(e, q));
   if (q <= a) return { T: s.low + q / s.cs, phase: 'solid', liquid: 0, gas: 0 };
   if (q < b) return { T: s.melt, phase: 'melting', liquid: (q - a) / s.Lf, gas: 0 };
   if (q <= c) return { T: s.melt + (q - b) / s.cl, phase: 'liquid', liquid: 1, gas: 0 };
@@ -248,7 +258,7 @@ const STATES = ['solid', 'liquid', 'gas'];
 function heatFor(id, state, T, f) {
   const s = SUBSTANCES[id], [a, b, c, d] = marks(id);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  if (state === 'solid') return (clamp(T, s.low, s.melt) - s.low) * s.cs;
+  if (state === 'solid') return (clamp(T, ZERO, s.melt) - s.low) * s.cs;
   if (state === 'melting') return a + clamp(f == null ? 0.5 : f, 0, 1) * s.Lf;
   if (state === 'liquid') return b + (clamp(T, s.melt, s.boil) - s.melt) * s.cl;
   if (state === 'boiling') return c + clamp(f == null ? 0.5 : f, 0, 1) * s.Lv;
@@ -264,194 +274,383 @@ function curve(id) {
   const s = SUBSTANCES[id], [a, b, c, d, e] = marks(id);
   return [[0, s.low], [a, s.melt], [b, s.melt], [c, s.boil], [d, s.boil], [e, s.high]];
 }
-/** How fast the particles move, 0 to 1: grows with the absolute temperature, scaled to the substance's range. */
+/** How fast the particles move, 0 to 1: grows with the absolute temperature, scaled to the substance's range; 0 (they
+ *  stop) at absolute zero. */
 function speed(id, T) {
-  const s = SUBSTANCES[id], k = T + 273.15, lo = s.low + 273.15, hi = s.high + 273.15;
-  return Math.max(0.05, Math.min(1, Math.sqrt(k / hi) * (0.4 + 0.6 * (k - lo) / (hi - lo))));
+  const s = SUBSTANCES[id], k = Math.max(0, T - ZERO), lo = s.low - ZERO, hi = s.high - ZERO;
+  return Math.max(0, Math.min(1, Math.sqrt(k / hi) * (0.4 + 0.6 * Math.max(0, (k - lo) / (hi - lo)))));
+}
+/** The room (mL) the 100 g sample takes as a solid or a liquid (part of each while it melts); null for a gas, which
+ *  fills its whole container. */
+function volume(id, st) {
+  const s = SUBSTANCES[id];
+  if (st.gas > 0) return null;
+  return MASS * ((1 - st.liquid) / s.rhoS + st.liquid / s.rhoL);
 }
 
-return { SUBSTANCES, SUBSTANCE_IDS, MASS, marks, maxHeat, stateAt, STATES, heatFor, middle, curve, speed };
+return { SUBSTANCES, ZERO, zeroQ, SUBSTANCE_IDS, MASS, marks, maxHeat, stateAt, STATES, heatFor, middle, curve, speed, volume };
 })();
 
 var Particles = (function () {
 'use strict';
-// Phase Station's particle model (labkit/activities/phase-station, the Pressure and Forces screens): atoms that attract
-// and repel each other, moving in a box. Pure: no page, no drawing. tests/unit/labkit-models.test.js checks it.
+// Phase Station's particle model (labkit/activities/phase-station, the Pressure and Forces screens): atoms (or small
+// molecules) that attract and repel each other, moving in a box with a lid. Pure: no page, no drawing.
+// tests/unit/labkit-model-particles.test.js checks it.
 //
-// Two atoms pull on each other when they are a little apart and push hard when they get too close: the Lennard-Jones
-// potential U(r) = 4ε((σ/r)^12 − (σ/r)^6), where σ is the atom's size and ε how strongly they attract. In "reduced
-// units" (σ = 1, ε = 1, mass 1) the same numbers fit every substance; a substance only changes how a reduced temperature
-// reads in kelvin. With nothing to slow them the atoms keep their total energy; heating and cooling scale their speeds.
-// A cold box settles into a solid (atoms in rows), warmer into a liquid (atoms touching, sliding), hot into a gas. The
-// pressure is the push of the atoms on the walls and the lid, averaged over time.
+// Two particles pull on each other when they are a little apart and push hard when they get too close: the
+// Lennard-Jones potential U(r) = 4ε((σ/r)^12 − (σ/r)^6), where σ is the particle's size and ε how strongly they
+// attract. Units are "reduced" to argon (σ = 1, ε = 1, mass 1), so one temperature scale (KU kelvin per unit) serves
+// every substance: neon's weak pull (small ε) means it melts and boils at a far lower temperature than argon, water's
+// strong pull (its hydrogen bonds, here a deep ε) far higher. Water's ice holds its molecules a little farther apart
+// than its liquid does (`open`), so ice takes more room than the same water as a liquid: why ice floats.
+//
+// A cold box settles into a solid (in rows), warmer into a liquid (touching, sliding), hot into a gas. The pressure is
+// the push of the particles on the side walls and the lid, averaged over time: the floor is left out, because the
+// weight of a solid resting on it is not pressure. With the thermostat on, the box is held at its set temperature;
+// with it off (insulated), a lid moving down does work on the particles it hits and warms them, one moving up cools
+// them. Too much pressure blows the lid off and particles escape.
 
-/** Each substance: its triple point in kelvin (where solid, liquid and gas meet) and the reduced temperature it sits at
- *  in this model, so a reduced temperature reads in kelvin; and its pressure scale (atm per reduced unit). */
-const ATOMS = {
-  neon: { tripleK: 24.6, sigma: 1, eps: 1 },
-  argon: { tripleK: 83.8, sigma: 1, eps: 1 },
-  oxygen: { tripleK: 54.4, sigma: 1, eps: 1 },
-  water: { tripleK: 273.2, sigma: 1, eps: 1 },
-};
-/** The reduced temperature of the triple point of a 2D Lennard-Jones system (about 0.41). */
+/** Kelvin per reduced unit of temperature (argon's triple point, 0.41 reduced, reads 83.8 K). */
+const KU = 83.8 / 0.41;
+/** The reduced temperatures (× ε) of the triple point and the critical point of these particles (2D Lennard-Jones). */
 const TRIPLE = 0.41;
+const CRITICAL = 0.53;
+/**
+ * The substances: size σ and attraction ε (argon = 1), mass, the drawing's shape ('atom', 'pair' two atoms, 'bent' an
+ * H₂O), the hottest the heater goes (kelvin) and, for water, how much wider ice's spacing is than the liquid's.
+ * ε is set so each one's triple point reads its real temperature: ε = triple (K) / 83.8 K.
+ */
+const ATOMS = {
+  neon: { tripleK: 24.6, sigma: 0.81, mass: 0.5, shape: 'atom', hotK: 150 },
+  argon: { tripleK: 83.8, sigma: 1, mass: 1, shape: 'atom', hotK: 450 },
+  oxygen: { tripleK: 54.4, sigma: 1, mass: 0.8, shape: 'pair', hotK: 350 },
+  water: { tripleK: 273.2, sigma: 0.82, mass: 0.45, shape: 'bent', hotK: 900, open: 0.25 },
+};
+for (const k in ATOMS) ATOMS[k].eps = ATOMS[k].tripleK / (TRIPLE * KU);
 /** Reduced pressure to atmospheres (so a gas in the box at its everyday temperature reads a few atm). */
 const ATM = 15;
-/** The pressure (atm) the lid holds; past it, the lid blows off. */
+/** The pressure (atm, smoothed) the lid holds; past it, the lid blows off. WARN: the gauge turns red. */
 const BURST = 15;
-/** The fastest an atom moves (keeps a squeezed box from flying apart in one step). */
-const VMAX = 8;
+const WARN = 0.8 * BURST;
+/** The fastest a particle moves (keeps a squeezed box from flying apart in one step). */
+const VMAX = 12;
 const CUT = 2.5;
-/** How quickly the thermostat brings the atoms to the set temperature (reduced time). */
+/** How quickly the thermostat brings the particles to the set temperature (reduced time). */
 const TAU = 0.4;
+/** How fast the lid slides (reduced lengths per reduced time): slower than most particles, so a slow squeeze is close to
+ *  the textbook one (a fast one heats an insulated box more: the lid hits the particles harder). */
+const LIDV = 0.8;
+/** The pump holds this many more particles (the box's most). */
+const MAXN = 120;
 
-/** The potential energy of two atoms r apart (reduced units, or with sigma and eps). */
+/** The potential energy of two particles r apart (reduced units, or with sigma and eps). */
 function potential(r, sigma = 1, eps = 1) { const s6 = Math.pow(sigma / r, 6); return 4 * eps * (s6 * s6 - s6); }
 /** The force along the line between them: positive pushes apart, negative pulls together. */
 function force(r, sigma = 1, eps = 1) { const s6 = Math.pow(sigma / r, 6); return (24 * eps / r) * (2 * s6 * s6 - s6); }
 /** The repelling and attracting parts of the force (their sum is force()). */
 function parts(r, sigma = 1, eps = 1) { const s6 = Math.pow(sigma / r, 6); return { repel: 48 * eps * s6 * s6 / r, attract: -24 * eps * s6 / r }; }
-/** Where the two atoms sit at rest: the bottom of the well, 2^(1/6) σ apart. */
+/** Where two particles sit at rest: the bottom of the well, 2^(1/6) σ apart. */
 const rest = (sigma = 1) => Math.pow(2, 1 / 6) * sigma;
-/** A reduced temperature in kelvin for a substance, and back. */
-const kelvin = (id, t) => (t / TRIPLE) * ATOMS[id].tripleK;
-const reduced = (id, k) => (k / ATOMS[id].tripleK) * TRIPLE;
+/** Two different particles together (Lorentz-Berthelot): the average size, and the geometric mean of the attraction. */
+const mix = (a, b) => ({ sigma: (a.sigma + b.sigma) / 2, eps: Math.sqrt(a.eps * b.eps) });
+
+/** A substance's numbers ({ sigma, eps, mass, shape, hotK, open }); 'custom' takes sigma and eps from o. */
+function substance(id, o = {}) {
+  if (ATOMS[id]) return { id, ...ATOMS[id] };
+  const eps = o.eps || 1;
+  return { id: 'custom', sigma: o.sigma || 1, eps, mass: 1, shape: 'atom', tripleK: TRIPLE * eps * KU, hotK: 2.4 * eps * KU };
+}
+/** A reduced temperature in kelvin, and back (one scale for every substance). */
+const kelvin = (id, t) => t * KU;
+const reduced = (id, k) => k / KU;
+/** The triple and critical temperatures of a box's substance (reduced). */
+const tripleOf = b => TRIPLE * b.eps;
+const criticalOf = b => CRITICAL * b.eps;
+/** The hottest the heater takes this box (reduced). */
+const hottest = b => b.hotK / KU;
+/** The temperatures "Jump to" sets: a solid well below the triple point, a liquid just above it, a gas well above. */
+const jumpTo = (b, state) => tripleOf(b) * (state === 'solid' ? 0.4 : state === 'liquid' ? 1.12 : 2.6);
 
 /** A deterministic random number generator (so a box starts the same each time; tests rely on it). */
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
 /**
- * A box of atoms: { w, h (the lid's height), n, x, y, vx, vy, ax, ay, g (gravity), impulse (on the walls since the
- * pressure was last read), time, target (the thermostat's temperature, or null for none) }. Starts as a solid block at the bottom, at reduced temperature t.
+ * A box of particles of one substance: { sub, sigma, eps, m, w, h (the lid's height), lidTo (where the lid is going),
+ * n, x, y, vx, vy, ax, ay, th (each molecule's turn, for drawing), spin, g (gravity), target (the thermostat's
+ * temperature, or null: insulated), open (the lid is off), time }. o: { sub, sigma, eps (custom), w, h, n, t, seed,
+ * thermostat, g }. Starts as a solid block on the floor, at reduced temperature t. Gravity is slight, and in proportion
+ * to each substance's pull (ε / mσ), so a box behaves alike at the same share of its own triple point.
  */
 function box(o = {}) {
-  const w = o.w || 14, h = o.h || 14, n = o.n || 48, t = o.t == null ? 0.2 : o.t, rand = rng(o.seed || 7);
-  const b = { w, h, n: 0, x: [], y: [], vx: [], vy: [], ax: [], ay: [], g: o.g == null ? 0.02 : o.g, impulse: 0, since: 0, time: 0, rand, maxN: o.maxN || 120, target: o.thermostat ? t : null };
-  const cols = Math.ceil(Math.sqrt(n) * 1.4), gap = rest() * 1.0;
+  const S = substance(o.sub || 'argon', o);
+  const w = o.w || 14, h = o.h || 14, n = o.n == null ? 48 : o.n, t = o.t == null ? 0.2 : o.t, rand = rng(o.seed || 7);
+  const b = { sub: S.id, sigma: S.sigma, eps: S.eps, m: S.mass, shape: S.shape, hotK: S.hotK, openBy: S.open || 0, opened: 0,
+    w, h, lidTo: h, lidV: 0, n: 0, x: [], y: [], vx: [], vy: [], ax: [], ay: [], th: [], spin: [],
+    g: o.g == null ? (0.02 * S.eps) / (S.mass * S.sigma) : o.g, impSide: 0, impLid: 0, impFloor: 0, since: 0, time: 0, rand, maxN: o.maxN || MAXN,
+    target: o.thermostat ? t : null, open: false, snap: null, msd: null };
+  b.opened = b.openBy ? openFor(b, t) : 0;
+  const gap = rest(size(b)), cols = Math.max(2, Math.min(Math.floor((w - 1) / gap), Math.ceil(Math.sqrt(n) * 1.4))), y0 = Math.max(0.56, gap * 0.6);
   for (let i = 0; i < n; i++) {
     const c = i % cols, r = Math.floor(i / cols);
-    add(b, (w - cols * gap) / 2 + gap / 2 + c * gap + (r % 2 ? gap / 2 : 0), gap * 0.6 + r * gap * 0.87, 0, 0);
+    add(b, (w - cols * gap) / 2 + gap / 2 + c * gap + (r % 2 ? gap / 2 : 0), y0 + r * gap * 0.87, 0, 0);
   }
   setTemp(b, t);
   forces(b);
   return b;
 }
-/** Adds an atom at (x, y) moving at (vx, vy). */
+/** The particles' size now: water's grows a little as it freezes (ice's open spacing). */
+const size = b => b.sigma * (1 + b.opened);
+/** How open water's spacing is at temperature t: none in the liquid, all of `open` well below freezing. */
+function openFor(b, t) { const T3 = tripleOf(b), f = Math.max(0, Math.min(1, (T3 * 1.02 - t) / (T3 * 0.17))); return b.openBy * f * f * (3 - 2 * f); }
+
+/** Adds a particle at (x, y) moving at (vx, vy). */
 function add(b, x, y, vx, vy) {
   if (b.n >= b.maxN) return false;
-  b.x.push(x); b.y.push(y); b.vx.push(vx); b.vy.push(vy); b.ax.push(0); b.ay.push(0); b.n++;
+  b.x.push(x); b.y.push(y); b.vx.push(vx); b.vy.push(vy); b.ax.push(0); b.ay.push(0);
+  b.th.push(b.rand() * Math.PI * 2); b.spin.push((b.rand() < 0.5 ? -1 : 1) * (0.6 + b.rand() * 0.8)); b.n++;
+  b.snap = null;
   return true;
 }
-/** Pumps one atom in through the side near the top, moving in at the speed of temperature t. */
+/** Where the pump's spout is on the left wall (its height). */
+const inlet = b => Math.max(0.6 * b.sigma + 0.1, Math.min(b.h - 0.9 * b.sigma, 5.5));
+/**
+ * Pumps one particle in through the spout on the left wall, moving in at the speed of temperature t. It goes in at
+ * the first free place by the spout (never on top of another particle, never in the floor); false if the box is full
+ * or there is no room there.
+ */
 function pump(b, t) {
-  const s = Math.sqrt(2 * Math.max(0.05, t));
-  return add(b, 0.6, b.h - 1.2 - b.rand() * 2, s * (0.6 + b.rand() * 0.4), -s * b.rand() * 0.3);
+  if (b.n >= b.maxN) return false;
+  const s = Math.sqrt(2 * Math.max(0.05, t) / b.m), need = size(b) * 0.95, top = b.h - 0.6 * b.sigma, y0 = inlet(b);
+  for (let dy = 0; y0 + dy <= top || dy === 0; dy += 0.5) for (const sgn of dy ? [-1, 1] : [1]) {
+    const y = y0 + sgn * dy;
+    if (y < 0.6 * b.sigma || y > top) continue;
+    for (let x = 0.6 * b.sigma; x < 3; x += 0.35) {
+      let free = true;
+      for (let i = 0; i < b.n && free; i++) if (Math.hypot(b.x[i] - x, b.y[i] - y) < need) free = false;
+      if (free) return add(b, x, y, s * (0.7 + b.rand() * 0.3), s * (b.rand() - 0.5) * 0.4);
+    }
+  }
+  return false;
 }
-/** The reduced temperature: the atoms' average kinetic energy (2D, k = 1). */
+/** The reduced temperature: the particles' average kinetic energy (2D, k = 1). */
 function temperature(b) {
   if (!b.n) return 0;
   let k = 0; for (let i = 0; i < b.n; i++) k += b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i];
-  return k / (2 * b.n);
+  return (b.m * k) / (2 * b.n);
 }
-/** Sets the temperature by scaling every speed (or giving still atoms random ones). */
+/** Sets the temperature by scaling every speed (or giving still particles random ones). */
 function setTemp(b, t) {
   const now = temperature(b);
-  if (now < 1e-6) { for (let i = 0; i < b.n; i++) { const a = b.rand() * Math.PI * 2, s = Math.sqrt(2 * t); b.vx[i] = Math.cos(a) * s; b.vy[i] = Math.sin(a) * s; } return; }
+  if (now < 1e-9) {
+    for (let i = 0; i < b.n; i++) { const a = b.rand() * Math.PI * 2, s = Math.sqrt(2 * t / b.m); b.vx[i] = Math.cos(a) * s; b.vy[i] = Math.sin(a) * s; }
+    // no drift of the whole box (a solid starts still on the floor)
+    if (b.n > 1) { let mx = 0, my = 0; for (let i = 0; i < b.n; i++) { mx += b.vx[i]; my += b.vy[i]; } mx /= b.n; my /= b.n; for (let i = 0; i < b.n; i++) { b.vx[i] -= mx; b.vy[i] -= my; } }
+    if (temperature(b) > 1e-9) setTemp(b, t);
+    return;
+  }
   const f = Math.sqrt(Math.max(0, t) / now);
   for (let i = 0; i < b.n; i++) { b.vx[i] *= f; b.vy[i] *= f; }
 }
-/** Each atom's acceleration from every other atom within the cut-off, and gravity. */
+/** Each particle's acceleration from every other one within the cut-off, and gravity. Returns the potential energy. */
 function forces(b) {
-  const { n, x, y, ax, ay } = b, c2 = CUT * CUT;
+  const { n, x, y, ax, ay } = b, sg = size(b), c2 = CUT * CUT * sg * sg, s2 = sg * sg, lo = 0.64 * s2, e = b.eps / b.m;
+  let u = 0;
   for (let i = 0; i < n; i++) { ax[i] = 0; ay[i] = -b.g; }
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     const dx = x[i] - x[j], dy = y[i] - y[j], r2 = dx * dx + dy * dy;
     if (r2 > c2) continue;
-    const rr = Math.max(r2, 0.64), i2 = 1 / rr, s6 = i2 * i2 * i2, f = 24 * i2 * s6 * (2 * s6 - 1);
+    const rr = Math.max(r2, lo), i2 = s2 / rr, s6 = i2 * i2 * i2, f = (24 * e * s6 * (2 * s6 - 1)) / rr;
     ax[i] += f * dx; ay[i] += f * dy; ax[j] -= f * dx; ay[j] -= f * dy;
+    u += 4 * b.eps * (s6 * s6 - s6);
   }
+  return u;
 }
 /**
  * Moves the box on by dt (reduced time) in small steps. heat > 0 warms it, heat < 0 cools it (a fraction of the
- * temperature per unit time). Atoms bounce off the walls, the floor and the lid; their push is the pressure. Returns
- * the reduced temperature.
+ * temperature per unit time). Particles bounce off the walls, the floor and the lid (which slides toward b.lidTo, and
+ * when it moves gives the particles it hits its own speed: work); their push is the pressure. Returns the temperature.
  */
 function step(b, dt, heat = 0, h = 0.004) {
   const steps = Math.max(1, Math.round(dt / h));
   for (let s = 0; s < steps; s++) {
-    const { n, x, y, vx, vy, ax, ay } = b;
+    const { n, x, y, vx, vy, ax, ay } = b, rw = 0.5 * size(b), m = b.m;
+    // the lid slides toward where it was put
+    let u = 0;
+    if (!b.open && Math.abs(b.lidTo - b.h) > 1e-9) { const d = Math.max(-LIDV * h, Math.min(LIDV * h, b.lidTo - b.h)); b.h += d; u = d / h; }
+    b.lidV = u;
     for (let i = 0; i < n; i++) { vx[i] += 0.5 * h * ax[i]; vy[i] += 0.5 * h * ay[i]; x[i] += h * vx[i]; y[i] += h * vy[i]; }
-    // the walls (radius 0.5): reflect, and count the push
+    // the walls: reflect, and count the push (the floor's push is kept apart: weight, not pressure)
+    const top = b.h - rw;
     for (let i = 0; i < n; i++) {
-      if (x[i] < 0.5) { x[i] = 1 - x[i]; if (vx[i] < 0) { b.impulse += -2 * vx[i]; vx[i] = -vx[i]; } }
-      if (x[i] > b.w - 0.5) { x[i] = 2 * (b.w - 0.5) - x[i]; if (vx[i] > 0) { b.impulse += 2 * vx[i]; vx[i] = -vx[i]; } }
-      if (y[i] < 0.5) { y[i] = 1 - y[i]; if (vy[i] < 0) { b.impulse += -2 * vy[i]; vy[i] = -vy[i]; } }
-      if (!b.open && y[i] > b.h - 0.5) { y[i] = 2 * (b.h - 0.5) - y[i]; if (vy[i] > 0) { b.impulse += 2 * vy[i]; vy[i] = -vy[i]; } }
+      if (x[i] < rw) { x[i] = 2 * rw - x[i]; if (vx[i] < 0) { b.impSide += -2 * m * vx[i]; vx[i] = -vx[i]; } }
+      if (x[i] > b.w - rw) { x[i] = 2 * (b.w - rw) - x[i]; if (vx[i] > 0) { b.impSide += 2 * m * vx[i]; vx[i] = -vx[i]; } }
+      if (y[i] < rw) { y[i] = 2 * rw - y[i]; if (vy[i] < 0) { b.impFloor += -2 * m * vy[i]; vy[i] = -vy[i]; } }
+      if (!b.open && y[i] > top) {
+        y[i] = Math.max(top - 0.3 * rw, 2 * top - y[i]);
+        if (vy[i] > u) { b.impLid += 2 * m * (vy[i] - u); vy[i] = 2 * u - vy[i]; }
+      }
     }
     forces(b);
     for (let i = 0; i < n; i++) {
       vx[i] += 0.5 * h * ax[i]; vy[i] += 0.5 * h * ay[i];
       const v = Math.hypot(vx[i], vy[i]); if (v > VMAX) { vx[i] *= VMAX / v; vy[i] *= VMAX / v; }
     }
+    const T = temperature(b);
     if (heat) {
-      const t = temperature(b), want = Math.max(0.005, t * (1 + heat * h));
-      if (heat > 0 && t < 0.01) setTemp(b, 0.02); else setTemp(b, want);
+      const want = Math.max(0.002, T * (1 + heat * h));
+      if (heat > 0 && T < 0.01) setTemp(b, 0.02); else setTemp(b, want);
     }
     // the thermostat: speeds eased toward the set temperature (Berendsen, time constant TAU)
     if (b.target != null) {
       const t = temperature(b);
-      if (t < 1e-6) setTemp(b, b.target);
-      else { const f = Math.sqrt(Math.max(0.81, Math.min(1.21, 1 + (h / TAU) * (b.target / t - 1)))); for (let i = 0; i < n; i++) { vx[i] *= f; vy[i] *= f; } }
+      if (t < 1e-9) setTemp(b, b.target);
+      else {
+        // (the motion of the whole lot together is let die away: a held box's solid rests on the floor, never bounces)
+        const f = Math.sqrt(Math.max(0.81, Math.min(1.21, 1 + (h / TAU) * (b.target / t - 1))));
+        let mx = 0, my = 0; for (let i = 0; i < n; i++) { mx += vx[i]; my += vy[i]; } mx /= n; my /= n;
+        const keep = 1 - h / TAU;
+        for (let i = 0; i < n; i++) { vx[i] = (vx[i] - mx) * f + mx * keep; vy[i] = (vy[i] - my) * f + my * keep; }
+      }
     }
+    // water: ice's spacing opens as it freezes and closes as it melts (eased, so nothing jumps)
+    if (b.openBy) b.opened += (openFor(b, T) - b.opened) * Math.min(1, h * 0.5);
+    // molecules tumble (drawing only): as fast as the box is warm, hardly at all when packed in a solid
+    const turn = Math.sqrt(Math.max(0, T / b.eps)) * 3 * h;
+    for (let i = 0; i < n; i++) b.th[i] += b.spin[i] * turn;
     b.since += h; b.time += h;
   }
   return temperature(b);
 }
-/** The pressure since it was last read (push per unit time per unit length of wall), in reduced units; resets it. */
+/** The pressure since it was last read (push per unit time per unit length of side walls and lid), reduced; resets it. */
 function pressure(b) {
-  const p = b.since > 0 ? b.impulse / (b.since * (2 * b.w + 2 * b.h)) : 0;
-  b.impulse = 0; b.since = 0;
+  const len = 2 * b.h + (b.open ? 0 : b.w);
+  const p = b.since > 0 ? (b.impSide + (b.open ? 0 : b.impLid)) / (b.since * len) : 0;
+  b.impSide = 0; b.impLid = 0; b.impFloor = 0; b.since = 0;
   return p;
 }
-/** The lowest the lid goes for this many atoms (packed as tight as a solid, and a row to spare). */
-const minLid = b => Math.max(3, (b.n * 0.95) / (b.w - 1) + 1.5);
-/** Moves the lid (within its range); atoms above it are pushed down under it. */
-function moveLid(b, h) {
-  b.h = Math.max(minLid(b), Math.min(b.w * 1.25, h));
-  for (let i = 0; i < b.n; i++) if (b.y[i] > b.h - 0.5) b.y[i] = b.h - 0.5 - (b.rand() * 0.2);
-  return b.h;
-}
-/** Takes away the atoms that have left through the open top (above `top`); returns how many left. */
+/** The lowest the lid goes for this many particles (packed as tight as a solid, and a row to spare). */
+const minLid = b => Math.max(3, (b.n * 0.95 * size(b) * size(b)) / (b.w - 1) + 1.5 * size(b));
+/** The highest the lid goes. */
+const maxLid = b => b.w * 1.25;
+/** Sends the lid toward height h (within its range); it slides there in step(). */
+function moveLid(b, h) { b.lidTo = Math.max(minLid(b), Math.min(maxLid(b), h)); return b.lidTo; }
+/** Takes away the particles that have left through the open top (above `top`); returns how many left. */
 function escape(b, top) {
   let gone = 0;
-  for (let i = b.n - 1; i >= 0; i--) if (b.y[i] > top) { ['x', 'y', 'vx', 'vy', 'ax', 'ay'].forEach(k => b[k].splice(i, 1)); b.n--; gone++; }
+  for (let i = b.n - 1; i >= 0; i--) if (b.y[i] > top) { ['x', 'y', 'vx', 'vy', 'ax', 'ay', 'th', 'spin'].forEach(k => b[k].splice(i, 1)); b.n--; gone++; }
+  if (gone) b.snap = null;
   return gone;
+}
+/** Puts the lid back on at the top, keeping the particles that are left (any above it come back under it). */
+function closeLid(b) {
+  b.open = false; b.h = b.lidTo = maxLid(b);
+  const top = b.h - 0.5 * size(b);
+  for (let i = 0; i < b.n; i++) if (b.y[i] > top) { b.y[i] = top - b.rand() * 0.5; if (b.vy[i] > 0) b.vy[i] = -b.vy[i]; }
+  b.impSide = b.impLid = b.impFloor = 0; b.since = 0;
+}
+/** Blows the lid off. */
+function blow(b) { b.open = true; b.lidV = 0; }
+
+/**
+ * What the particles are doing, from where they are, not from the settings: each one's neighbours (within 1.45 σ),
+ * the share packed together (3 or more neighbours), the share on their own (1 or fewer: a gas), the box's density,
+ * and how far the packed ones wandered since the last look (a liquid's slide; a solid's stay in place).
+ * -> { nb (per particle), cond, free, density, msd }
+ */
+function census(b) {
+  const { n, x, y } = b, sg = size(b), r2 = (1.45 * sg) * (1.45 * sg), nb = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const dx = x[i] - x[j], dy = y[i] - y[j]; if (dx * dx + dy * dy < r2) { nb[i]++; nb[j]++; } }
+  let cond = 0, free = 0;
+  for (let i = 0; i < n; i++) { if (nb[i] >= 3) cond++; if (nb[i] <= 1) free++; }
+  // how far the packed ones moved, over at least a unit of time (a fresh look if particles came or went)
+  if (!b.snap || b.snap.n !== n) b.snap = { n, x: x.slice(), y: y.slice(), time: b.time };
+  else if (b.time - b.snap.time >= 1) {
+    // (less the packed ones' shared move: a block sliding or settling is not a liquid)
+    let s = 0, k = 0, mx = 0, my = 0;
+    for (let i = 0; i < n; i++) if (nb[i] >= 3) { mx += x[i] - b.snap.x[i]; my += y[i] - b.snap.y[i]; k++; }
+    if (k) { mx /= k; my /= k; }
+    for (let i = 0; i < n; i++) if (nb[i] >= 3) s += (x[i] - b.snap.x[i] - mx) ** 2 + (y[i] - b.snap.y[i] - my) ** 2;
+    // (in σ² per unit of the substance's own time, σ√(m/ε): light, strongly held water and heavy argon compare alike)
+    b.msd = k ? (s / k / (sg * sg) / (b.time - b.snap.time)) * sg * Math.sqrt(b.m / b.eps) : null;
+    b.snap = { n, x: x.slice(), y: y.slice(), time: b.time };
+  }
+  // the height of the packed part (the top tenth of its particles), to compare how much room a solid and a liquid take
+  const ys = []; for (let i = 0; i < n; i++) if (nb[i] >= 3) ys.push(y[i]);
+  ys.sort((a, c) => a - c);
+  return { nb, cond: n ? cond / n : 0, free: n ? free / n : 1, density: (n * sg * sg) / (b.w * b.h), msd: b.msd, height: ys.length ? ys[Math.floor(ys.length * 0.9)] : 0 };
+}
+/**
+ * The box's state from its particles: { state: 'solid' | 'liquid' | 'gas' | 'fluid' (past the critical point), with
+ * (true when a gas shares the box with the solid or liquid: they are in balance, on a line of the phase diagram) }.
+ * A packed box is a solid when it is cold or its particles stay in place, a liquid when they slide. T: the box's
+ * temperature (by default its particles' right now; a held box's set temperature is steadier for a few dozen).
+ */
+function stateOf(b, c = census(b), T = temperature(b)) {
+  const T3 = tripleOf(b), Tc = criticalOf(b);
+  if (T >= Tc) return { state: c.density > 0.4 ? 'fluid' : 'gas', with: false, cond: c.cond, free: c.free };
+  if (c.cond < 0.25) return { state: 'gas', with: false, cond: c.cond, free: c.free };
+  const still = c.msd != null ? c.msd < 0.05 : T < T3;
+  const solid = T < T3 * 0.92 || (T < T3 * 1.05 && still);
+  return { state: solid ? 'solid' : 'liquid', with: c.free > 0.12, cond: c.cond, free: c.free };
 }
 
 /** The phase diagram (schematic, the shape is the point): where the lines are, in 0-1 of temperature and pressure. */
-const DIAGRAM = { triple: [0.3, 0.18], critical: [0.82, 0.78] };
+const DIAGRAM = { triple: [0.3, 0.18], critical: [0.82, 0.78], atm: 0.4 };
+const [T3D, P3D] = DIAGRAM.triple, [TCD, PCD] = DIAGRAM.critical;
+/** The lines: the boiling (vapour pressure) curve, the sublimation curve and the melting line. */
+const boilAt = tt => P3D + (PCD - P3D) * Math.pow(Math.max(0, (tt - T3D) / (TCD - T3D)), 1.6);
+const sublAt = tt => P3D * Math.pow(Math.max(0, tt) / T3D, 3);
+const meltAt = pp => T3D + (pp - P3D) * 0.08;
 /** Which region of the schematic phase diagram a point (tt, pp in 0-1) is in: 'solid', 'liquid', 'gas' or 'fluid'. */
 function region(tt, pp) {
-  const [t3, p3] = DIAGRAM.triple, [tc, pc] = DIAGRAM.critical;
-  const boil = tt2 => p3 + (pc - p3) * Math.pow((tt2 - t3) / (tc - t3), 1.6);
-  const subl = tt2 => p3 * Math.pow(Math.max(0, tt2) / t3, 3);
-  const melt = pp2 => t3 + (pp2 - p3) * 0.08;
-  if (tt >= tc && pp >= pc) return 'fluid';
-  if (tt < t3) return pp > subl(tt) ? 'solid' : 'gas';
-  if (pp >= p3 && tt < melt(pp)) return 'solid';
-  if (tt < tc && pp > boil(tt)) return 'liquid';
+  if (tt >= TCD && pp >= PCD) return 'fluid';
+  if (tt < T3D) return pp > sublAt(tt) ? 'solid' : 'gas';
+  if (pp >= P3D && tt < meltAt(pp)) return 'solid';
+  if (tt < TCD && pp > boilAt(tt)) return 'liquid';
   return 'gas';
+}
+/** Where a temperature sits along the diagram's temperature axis: the triple and critical points where they are drawn. */
+function diagramT(b, T) {
+  const T3 = tripleOf(b), Tc = criticalOf(b);
+  if (T <= T3) return T3D * (T / T3);
+  if (T <= Tc) return T3D + ((TCD - T3D) * (T - T3)) / (Tc - T3);
+  return Math.min(0.98, TCD + (1 - TCD) * Math.min(1, (T - Tc) / Tc));
+}
+/** Where a pressure (atm) sits along the pressure axis (a log scale up to the lid's limit). */
+const diagramP = atm => Math.min(0.98, (0.95 * Math.log10(1 + Math.max(0, atm) / 0.2)) / Math.log10(1 + BURST / 0.2));
+/**
+ * The box's point on the diagram: its temperature and pressure, moved if need be so it is always in the region of
+ * what the particles are doing, and on the line when two states share the box (a liquid with gas above it is on the
+ * boiling line; a solid with gas, on the sublimation line). st: from stateOf(). -> [tt, pp]
+ */
+function diagramPoint(b, st, atm) {
+  let tt = diagramT(b, temperature(b)), pp = diagramP(atm);
+  const S = st.state, line = tt2 => (tt2 < T3D ? sublAt(tt2) : boilAt(tt2));
+  if (S === 'fluid') return [Math.max(tt, TCD + 0.02), Math.max(pp, PCD + 0.02)];
+  if (S === 'gas') { tt = Math.min(tt, 0.98); return [tt, Math.max(0.005, Math.min(pp, (tt >= TCD ? PCD : line(tt)) - 0.03))]; }
+  if (S === 'solid') {
+    tt = Math.min(tt, T3D + 0.0); if (st.with) return [tt, sublAt(tt)];
+    pp = Math.max(pp, sublAt(tt) + 0.04, P3D * 0.6);
+    return [Math.min(tt, meltAt(pp) - 0.02), pp];
+  }
+  // liquid
+  tt = Math.max(T3D + 0.02, Math.min(tt, TCD - 0.02));
+  if (st.with) return [tt, boilAt(tt)];
+  pp = Math.max(pp, boilAt(tt) + 0.04);
+  return [Math.max(tt, meltAt(pp) + 0.02), pp];
 }
 /** The diagram's lines as [tt, pp] points: sublimation, melting and boiling (to the critical point). */
 function diagramLines() {
-  const [t3, p3] = DIAGRAM.triple, [tc, pc] = DIAGRAM.critical, out = { subl: [], melt: [], boil: [] };
-  for (let i = 0; i <= 20; i++) { const tt = (t3 * i) / 20; out.subl.push([tt, p3 * Math.pow(tt / t3, 3)]); }
-  out.melt.push([t3, p3], [t3 + (1 - p3) * 0.08, 1]);
-  for (let i = 0; i <= 20; i++) { const tt = t3 + ((tc - t3) * i) / 20; out.boil.push([tt, p3 + (pc - p3) * Math.pow((tt - t3) / (tc - t3), 1.6)]); }
+  const out = { subl: [], melt: [], boil: [] };
+  for (let i = 0; i <= 20; i++) { const tt = (T3D * i) / 20; out.subl.push([tt, sublAt(tt)]); }
+  out.melt.push([T3D, P3D], [meltAt(1), 1]);
+  for (let i = 0; i <= 20; i++) { const tt = T3D + ((TCD - T3D) * i) / 20; out.boil.push([tt, boilAt(tt)]); }
   return out;
 }
+/** Where the everyday-pressure line crosses the melting and boiling lines (the melting and boiling points). */
+function everyday() { const pp = DIAGRAM.atm; let lo = T3D, hi = TCD; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (boilAt(m) < pp) lo = m; else hi = m; } return { pp, melt: meltAt(pp), boil: (lo + hi) / 2 }; }
 
-return { ATOMS, TRIPLE, ATM, BURST, VMAX, CUT, TAU, potential, force, parts, rest, kelvin, reduced, rng, box, add, pump, temperature, setTemp, forces, step, pressure, minLid, moveLid, escape, DIAGRAM, region, diagramLines };
+return { KU, TRIPLE, CRITICAL, ATOMS, ATM, BURST, WARN, VMAX, CUT, TAU, LIDV, MAXN, potential, force, parts, rest, mix, substance, kelvin, reduced, tripleOf, criticalOf, hottest, jumpTo, rng, box, size, add, inlet, pump, temperature, setTemp, forces, step, pressure, minLid, maxLid, moveLid, escape, closeLid, blow, census, stateOf, DIAGRAM, boilAt, sublAt, meltAt, region, diagramT, diagramP, diagramPoint, diagramLines, everyday };
 })();
 
 // The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
@@ -459,7 +658,8 @@ return { ATOMS, TRIPLE, ATM, BURST, VMAX, CUT, TAU, potential, force, parts, res
 // shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
 // screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
 //
-// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there.
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
 // Saved per player (BRB.storage): stars per level, and the last screen.
 /* global BRB */
 var Lab = (function () {
@@ -623,6 +823,10 @@ var Lab = (function () {
       try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
     }
     var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
     // the frame
     var root = el('div', { class: 'lab' });
@@ -633,7 +837,11 @@ var Lab = (function () {
       readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
       if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     } }, [icon(readAloud ? 'sound' : 'mute')]);
-    var top = el('header', { class: 'lab-top' }, [back, title, tabs, speaker]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
     var body = el('main', { class: 'lab-body' });
     var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
     var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
@@ -696,7 +904,7 @@ var Lab = (function () {
 
     function clear() {
       if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
-      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true;
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
       if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     }
 
@@ -764,6 +972,7 @@ var Lab = (function () {
       body.appendChild(work);
       store.set('lab.last', s.id);
       current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
       say(t('screen.' + s.id + '.d'));
     }
 
@@ -775,6 +984,7 @@ var Lab = (function () {
         var n = stars[l.id] || 0;
         tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
           el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
         ]));
       });
       body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
@@ -794,7 +1004,10 @@ var Lab = (function () {
       body.appendChild(work);
       var screen = def.screens.find(function (x) { return x.id === l.screen; });
       var ctx = ctxFor(screen, l, work);
-      var misses = 0, hinted = false;
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
       var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
       var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
       var goal = el('div', { class: 'goal' }, [
@@ -804,15 +1017,39 @@ var Lab = (function () {
       work.querySelector('.stage').appendChild(goal);
       var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
       var row = el('div', { class: 'row' });
-      ctx.button(row, t('lab.check'), function () {
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
         var r = l.check(ctx, inst);
         fb.hidden = false;
         if (r && r.ok) {
-          fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
-          var got = misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
-          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
-          report();
-          finish(i, got, r.text);
+          pass(r); return;
         } else {
           misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
           say(fb.textContent);
@@ -822,11 +1059,21 @@ var Lab = (function () {
         hinted = true; fb.hidden = false; fb.className = 'feedback hint';
         fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
       });
+      checkBtn.hidden = help === 'guided';
       actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
       ctx.side.appendChild(actions);
       var inst = screen.mount(ctx) || {};
-      current = inst;
       if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
       say(goalText);
     }
     // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
@@ -841,11 +1088,12 @@ var Lab = (function () {
       try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
       if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
     }
-    function finish(i, got, text) {
+    function finish(i, got, text, took) {
       if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
       var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
       var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
         el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
         el('div', { class: 'row', style: 'justify-content:center' }, [
           next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
           lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
@@ -853,7 +1101,7 @@ var Lab = (function () {
       ])]);
       body.appendChild(card);
       var f = card.querySelector('button'); if (f) f.focus();
-      say(t('lab.wellDone') + ' ' + (text || ''));
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
     }
 
     // ---------------------------------------------------------------------------------------------- routing
@@ -1031,24 +1279,33 @@ var Lab = (function () {
     'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
     'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
-    'lab.reset': 'Reset',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
   };
   return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
 })();
 
-var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"5-10","minutes":30};
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7","about.topic.8","about.topic.9"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6","about.goal.7"],"grades":"2-12","minutes":30};
 
 // Phase Station (labkit/activities/phase-station): heat and cool a sample through solid, liquid and gas.
-// Screens: States (a closed box of particles on a scale, a heater and cooler, a thermometer) and Heating curve (the box
-// and the curve of temperature against energy added, growing as it heats); eight challenges. Everything the slider does,
-// the keys do too (Up or Right heats more, Down or Left cools more, 0 turns it off).
-// The physics is labkit/models/phases.js (Phases here); the shell is labkit/core/lab.js (Lab).
+// Screens: States (a closed box of particles on a scale, a heater and cooler, a thermometer, cooling all the way to
+// absolute zero), Heating curve (the box and the curve of temperature against energy added, growing as it heats),
+// Pressure (a box of real attracting particles with a lid, a pump, a gauge, the phase diagram and the energy between two
+// of them) and Forces (two particles and the energy between them); seventeen challenges. Everything the pointer does,
+// the side panel and the keys do too. Pause and Step on every screen.
+// The physics is labkit/models/phases.js (Phases here) and labkit/models/particles.js (Particles); the shell is
+// labkit/core/lab.js (Lab).
 /* global Lab, Phases, Particles, I18N, ABOUT, BRB */
 (function () {
   'use strict';
-  const PH = Phases;
+  const PH = Phases, PA = Particles;
   const N = 40, COLS = 8;
   const COLOR = { water: '#3C7FC9', oxygen: '#E0645A', iron: '#8A8F98', neon: '#E8A33D', argon: '#7B4FC9', custom: '#1F9D63' };
+  const HCOLOR = '#EEF1F5';
+  /** How each substance's particles are drawn: one atom, two joined atoms (O₂), or a bent H₂O. */
+  const SHAPE = { water: 'bent', oxygen: 'pair', iron: 'atom', neon: 'atom', argon: 'atom', custom: 'atom' };
   const MINUS = '−';
 
   let palAt = 0, pal = null;
@@ -1066,6 +1323,35 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
   const inUnits = T => (units === 'K' ? T + 273.15 : T);
   const temp = T => (units === 'K' ? deg(T + 273.15) + ' K' : deg(T) + ' °C');
   const simple = ph => (ph === 'melting' ? 'solid' : ph === 'boiling' ? 'liquid' : ph);
+
+  /** One particle: an atom, an O₂ (two atoms joined) or an H₂O (an O with two H, bent), turned by angle a. */
+  function particle(D, c, x, y, r, a, shape, color) {
+    if (shape === 'pair') {
+      const dx = Math.cos(a) * r * 0.42, dy = Math.sin(a) * r * 0.42;
+      D.sphere(c, x - dx, y - dy, r * 0.62, color, { shadow: false }); D.sphere(c, x + dx, y + dy, r * 0.62, color, { shadow: false });
+    } else if (shape === 'bent') {
+      for (const s of [-1, 1]) { const b = a + s * 0.91; D.sphere(c, x + Math.cos(b) * r * 0.72, y + Math.sin(b) * r * 0.72, r * 0.42, HCOLOR, { shadow: false }); }
+      D.sphere(c, x, y, r * 0.8, color, { shadow: false });
+    } else D.sphere(c, x, y, r, color, { shadow: false });
+  }
+  /** In a challenge, the room the goal card takes at the top of the stage (the bench is drawn below it, so nothing
+   *  to drag is ever under the card). */
+  function goalPad(ctx) {
+    if (!ctx.level || !ctx.stageEl) return 0;
+    const g = ctx.stageEl.canvas.parentElement.querySelector('.goal');
+    return g ? g.offsetTop + g.offsetHeight + 4 : 0;
+  }
+  /** Pause and Step for a screen: { paused(), panel } (Step pauses and moves on by one small step). */
+  function timeControls(ctx, onStep) {
+    const t = ctx.t, p = ctx.panel(t('panel.time')), row = ctx.el('div', { class: 'row' }); p.appendChild(row);
+    let paused = false;
+    const play = ctx.button(row, t('ctl.pause'), () => set(!paused));
+    play.setAttribute('data-k', 'play'); play.setAttribute('aria-pressed', 'false');
+    const st = ctx.button(row, t('ctl.step'), () => { if (!paused) set(true); onStep(); });
+    st.setAttribute('data-k', 'step');
+    function set(v) { paused = v; play.textContent = t(paused ? 'ctl.play' : 'ctl.pause'); play.setAttribute('aria-pressed', String(paused)); ctx.announce(t(paused ? 'say.paused' : 'say.playing')); }
+    return { paused: () => paused, set };
+  }
 
   // ------------------------------------------------------------------------------------------------ the hero
   function hero(c, w, h, time) {
@@ -1085,20 +1371,22 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     c.fillStyle = shade; c.fillRect(0, 0, w, h);
   }
 
-  // ------------------------------------------------------------------------------------------------ a screen
+  // ------------------------------------------------------------------------------------------------ States and Heating curve
   function mount(mode) {
     return function (ctx) {
       const t = ctx.t, el = ctx.el, D = ctx.draw;
       const curveScreen = mode === 'curve';
-      let sub = 'water', q = PH.heatFor('water', 'solid', -20), heat = 0, locked = false;
+      let sub = 'water', q = PH.heatFor('water', 'solid', -20), heat = 0, locked = false, melted = false;
       const hidden = { state: false, temp: false };
       let geo = null, time = 0, trail = [];
       let parts = [], lastPhase = null;
       const side = {};
+      /** The coldest this screen goes: absolute zero on States; the curve's start on Heating curve. */
+      const floorQ = () => (curveScreen ? 0 : PH.zeroQ(sub));
 
       function reseed() {
         parts = [];
-        for (let i = 0; i < N; i++) parts.push({ u: (i % COLS + 0.5) / COLS, v: 0.95 - Math.floor(i / COLS) * 0.1, vu: Math.random() - 0.5, vv: Math.random() - 0.5 });
+        for (let i = 0; i < N; i++) parts.push({ u: (i % COLS + 0.5) / COLS, v: 0.95 - Math.floor(i / COLS) * 0.1, vu: Math.random() - 0.5, vv: Math.random() - 0.5, a: Math.random() * 6.3, spin: Math.random() < 0.5 ? -1 : 1 });
       }
       reseed();
       const now = () => PH.stateAt(sub, q);
@@ -1110,7 +1398,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         if (side.slider) side.slider.set(heat);
       }
       function setQ(v, keepTrail) {
-        q = Math.max(0, Math.min(PH.maxHeat(sub), v));
+        q = Math.max(floorQ(), Math.min(PH.maxHeat(sub), v));
         if (!keepTrail) trail = [];
         refresh();
       }
@@ -1131,7 +1419,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         if (!heat || locked) return;
         const max = PH.maxHeat(sub), next = q + (heat / 3) * (max / 30) * dt;
         if (next >= max && heat > 0) { setQ(max, true); setHeat(0); ctx.toast(t('limit.hot')); return; }
-        if (next <= 0 && heat < 0) { setQ(0, true); setHeat(0); ctx.toast(t('limit.cold')); return; }
+        if (next <= floorQ() && heat < 0) { setQ(floorQ(), true); setHeat(0); ctx.toast(t(curveScreen ? 'limit.cold' : 'limit.zero')); ctx.announce(t(curveScreen ? 'limit.cold' : 'limit.zero')); return; }
         q = next;
         if (curveScreen) { trail.push(q); if (trail.length > 600) trail.shift(); }
         refresh();
@@ -1150,25 +1438,30 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         const thermo = { x: box.x + bw + 30, y: box.y + 24, h: bh - 30 };
         const plate = { x: box.x - 6, y: box.y + bh + 6, w: bw + 12, h: plateH - 10 };
         const graph = curveScreen ? (wide ? { x: w * 0.44 + 50, y: 20, w: w * 0.56 - 70, h: h - 64 } : { x: 54, y: h * 0.5 + 16, w: w - 74, h: h * 0.5 - 56 }) : null;
-        const r = Math.max(4, Math.min(18, bw / (COLS * 2.6)));
+        const r = Math.max(4, Math.min(16, bw / (COLS * 2.7)));
         return { w, h, box, thermo, plate, graph, r };
       }
 
       // ---------------------------------------------------------------------------------- the particles
-      /** Moves the particles one frame: the first ones solid (in rows from the bottom), then liquid, the last gas. */
+      /** Moves the particles one frame: the first ones solid (in rows from the bottom), then liquid, the last gas. Ice
+       *  (water's solid) keeps room between its molecules, so it stands taller than the same water as a liquid. */
       function moveParts(dt) {
         const s = now(), b = geo.box, r = geo.r;
         const nGas = Math.round(s.gas * N), nLiq = Math.round(s.liquid * N), nSol = N - nGas - nLiq;
         const sp = PH.speed(sub, s.T), still = ctx.reduce ? 0 : 1;
-        const gap = r * 2.15, latW = COLS * gap, x0 = b.x + (b.w - latW) / 2 + gap / 2;
+        const open = sub === 'water';
+        const gap = r * (open ? 2.7 : 2.15), lgap = r * 2.15, latW = COLS * gap, x0 = b.x + (b.w - latW) / 2 + gap / 2;
         const bottom = b.y + b.h - r - 3;
-        const liqTop = b.y + b.h - Math.ceil((nSol + nLiq) / COLS) * gap * 1.1 - r * 2;
+        const solidRows = Math.ceil(nSol / COLS), liqRows = Math.ceil(nLiq / COLS);
+        const liqTop = b.y + b.h - (solidRows * gap * (open ? 0.92 : 1) + liqRows * lgap * 1.1) - r * 2;
         parts.forEach((p, i) => {
           let x = b.x + p.u * b.w, y = b.y + p.v * b.h;
           if (i < nSol) {
-            const sx = x0 + (i % COLS) * gap, sy = bottom - Math.floor(i / COLS) * gap, a = sp * r * 0.35 * still;
-            x = sx + Math.sin(time * 40 + i * 1.3) * a; y = sy + Math.cos(time * 37 + i * 2.1) * a;
+            // (ice: a honeycomb-like open lattice, the rows offset; others: tight rows)
+            const row = Math.floor(i / COLS), sx = x0 + (i % COLS) * gap + (open && row % 2 ? gap * 0.25 : 0), sy = bottom - row * gap * (open ? 0.92 : 1), a = sp * r * 0.35 * still;
+            x = Math.min(b.x + b.w - r, sx + Math.sin(time * 40 + i * 1.3) * a); y = sy + Math.cos(time * 37 + i * 2.1) * a;
             p.kind = 'solid';
+            p.a = (open ? (row % 2 ? 0.6 : -0.6) - Math.PI / 2 : 0.4) + Math.sin(time * 9 + i) * 0.2 * sp * still;
           } else if (i < nSol + nLiq) {
             const v = sp * b.w * 0.25 * still;
             p.vu += (Math.random() - 0.5) * 0.6; p.vv += (Math.random() - 0.5) * 0.6;
@@ -1176,11 +1469,13 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
             x += p.vu * v * dt; y += p.vv * v * dt + (still ? 30 * dt : 0);
             if (y < liqTop) { y = liqTop; p.vv = Math.abs(p.vv); }
             p.kind = 'liquid';
+            p.a += p.spin * sp * 3 * dt * still;
           } else {
             const v = sp * b.w * 1.1 * still;
             x += p.vu * v * dt; y += p.vv * v * dt;
             if (p.kind !== 'gas') { const a = Math.random() * Math.PI * 2; p.vu = Math.cos(a); p.vv = Math.sin(a); }
             p.kind = 'gas';
+            p.a += p.spin * sp * 8 * dt * still;
           }
           if (x < b.x + r) { x = b.x + r; p.vu = Math.abs(p.vu); } if (x > b.x + b.w - r) { x = b.x + b.w - r; p.vu = -Math.abs(p.vu); }
           if (y < b.y + r) { y = b.y + r; p.vv = Math.abs(p.vv); } if (y > bottom) { y = bottom; p.vv = -Math.abs(p.vv); }
@@ -1201,22 +1496,23 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
 
       // ---------------------------------------------------------------------------------- drawing
       function draw(c, w, h, dt) {
-        time += dt;
-        step(dt);
+        const run = !tc.paused();
+        if (run) { time += dt; step(dt); }
         geo = layout(w, h);
         const P = colors(), s = now();
         c.fillStyle = P.card; c.fillRect(0, 0, w, h);
-        moveParts(dt);
+        if (run || !parts[0].kind) moveParts(run ? dt : 0);
         drawBox(c, P, s);
         drawPlate(c, P);
         drawThermo(c, P, s);
         if (geo.graph) drawGraph(c, P, s);
+        if (!run) D.pill(c, geo.box.x + geo.box.w / 2, geo.box.y + geo.box.h - 16, t('say.paused'), P.text, { size: 12 });
       }
       function drawBox(c, P, s) {
         const b = geo.box;
         D.rr(c, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 10);
         c.fillStyle = P.card2; c.fill(); c.lineWidth = 3; c.strokeStyle = P.text; c.stroke();
-        parts.forEach(p => D.sphere(c, p.x, p.y, geo.r, COLOR[sub], { shadow: false }));
+        parts.forEach(p => particle(D, c, p.x, p.y, geo.r, p.a, SHAPE[sub], COLOR[sub]));
         // the lid: the box is closed
         c.fillStyle = P.text; c.fillRect(b.x - 8, b.y - 8, b.w + 16, 6);
         if (!hidden.state) D.pill(c, b.x + b.w / 2, b.y + 18, t('phase.' + s.phase), s.phase === 'solid' || s.phase === 'melting' ? '#2D5FA8' : s.phase === 'gas' ? '#C0602A' : '#1F7F8C');
@@ -1232,12 +1528,12 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         D.text(c, t('scale.mass', { m: PH.MASS }), p.x + p.w - 12, p.y + p.h / 2, { color: P.text, size: 15, weight: 800, align: 'right' });
       }
       function drawThermo(c, P, s) {
-        const th = geo.thermo, S = PH.SUBSTANCES[sub], x = th.x;
+        const th = geo.thermo, S = PH.SUBSTANCES[sub], x = th.x, lo = curveScreen ? S.low : PH.ZERO;
         D.rr(c, x - 7, th.y, 14, th.h - 14, 7);
         c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
         c.beginPath(); c.arc(x, th.y + th.h - 8, 11, 0, Math.PI * 2); c.fillStyle = '#D9503F'; c.fill();
         if (!hidden.temp) {
-          const f = (s.T - S.low) / (S.high - S.low), top = th.y + th.h - 14 - f * (th.h - 22);
+          const f = Math.max(0, Math.min(1, (s.T - lo) / (S.high - lo))), top = th.y + th.h - 14 - f * (th.h - 22);
           c.fillStyle = '#D9503F'; c.fillRect(x - 3, top, 6, th.y + th.h - 14 - top);
         }
         D.text(c, hidden.temp ? '?' : temp(s.T), x, th.y - 2, { color: P.text, size: 13, weight: 800, align: 'center', base: 'bottom' });
@@ -1255,11 +1551,11 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           c.save(); c.strokeStyle = COLOR[sub]; c.lineWidth = 4; c.beginPath();
           trail.forEach((qq, i) => { const T = PH.stateAt(sub, qq).T; i ? c.lineTo(X(qq), Y(T)) : c.moveTo(X(qq), Y(T)); }); c.stroke(); c.restore();
         }
-        // the temperatures that matter, and the flat parts named
-        const [a, b, cc, d] = PH.marks(sub);
+        // the temperatures that matter, and the flat parts named (freezing and condensing while it cools)
+        const [a, b, cc, d] = PH.marks(sub), cooling = heat < 0;
         [S.low, S.melt, S.boil, S.high].forEach(T => D.text(c, deg(inUnits(T)), g.x - 6, Y(T), { color: P.muted, size: 11, align: 'right' }));
-        D.text(c, t('curve.melt'), X((a + b) / 2), Y(S.melt) - 10, { color: P.muted, size: 11, align: 'center' });
-        D.text(c, t('curve.boil'), X((cc + d) / 2), Y(S.boil) - 10, { color: P.muted, size: 11, align: 'center' });
+        D.text(c, t(cooling ? 'curve.freeze' : 'curve.melt'), X((a + b) / 2), Y(S.melt) - 10, { color: P.muted, size: 11, align: 'center' });
+        D.text(c, t(cooling ? 'curve.condense' : 'curve.boil'), X((cc + d) / 2), Y(S.boil) - 10, { color: P.muted, size: 11, align: 'center' });
         D.text(c, t('axis.energy'), g.x + g.w / 2, g.y + g.h + 18, { color: P.muted, size: 12, align: 'center' });
         D.text(c, '0', g.x, g.y + g.h + 10, { color: P.muted, size: 11, align: 'center' });
         D.text(c, String(Math.round(max * PH.MASS / 1000)), g.x + g.w, g.y + g.h + 10, { color: P.muted, size: 11, align: 'right' });
@@ -1277,6 +1573,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       }
 
       // ---------------------------------------------------------------------------------- the side panel
+      let tc = null;
       function build() {
         const ps = ctx.panel(t('panel.substance'));
         side.sub = ctx.seg(ps, { label: t('panel.substance'), value: sub, items: PH.SUBSTANCE_IDS.map(id => ({ id, text: t('sub.' + id) })), change: setSub });
@@ -1293,9 +1590,12 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         side.temp = el('p', { class: 'ps-out' });
         side.state = el('p', { class: 'ps-out' });
         side.mass = el('p', { class: 'ps-out' });
+        side.vol = el('p', { class: 'ps-out' });
         side.energy = el('p', { class: 'meta', style: 'margin:0' });
         side.about = el('p', { class: 'meta', style: 'margin:0' });
-        pn.append(side.temp, side.state, side.mass, side.energy, side.about);
+        pn.append(side.temp, side.state, side.mass, side.vol, side.energy, side.about);
+
+        tc = timeControls(ctx, () => { time += 0.1; step(0.1); moveParts(0.1); refresh(); });
 
         const pu = ctx.panel(t('panel.units'));
         side.units = ctx.seg(pu, { label: t('panel.units'), value: units, items: [{ id: 'C', text: t('units.C') }, { id: 'K', text: t('units.K') }], change: v => { units = v; refresh(); } });
@@ -1308,14 +1608,17 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       function refresh() {
         if (!side.temp) return;
         const s = now();
+        if (s.phase === 'liquid') melted = true;
         side.temp.textContent = t('out.temp', { T: hidden.temp ? t('hidden') : temp(s.T) });
         side.state.textContent = hidden.state ? t('out.state', { s: t('hidden') })
           : s.phase === 'melting' ? t('out.melting', { n: Math.round(s.liquid * 100) })
             : s.phase === 'boiling' ? t('out.boiling', { n: Math.round(s.gas * 100) })
               : t('out.state', { s: t('phase.' + s.phase) });
         side.mass.textContent = t('out.mass', { m: PH.MASS });
+        const v = PH.volume(sub, s);
+        side.vol.textContent = hidden.state ? '' : v == null ? t('out.volumeGas') : t('out.volume', { v: Math.round(v) });
         side.energy.textContent = hidden.temp ? '' : t('out.energy', { e: (q * PH.MASS / 1000).toFixed(1) });
-        side.about.textContent = hidden.state ? '' : (s.phase === 'melting' || s.phase === 'boiling') ? t('about.' + s.phase, { T: temp(s.T) }) : t('about.' + s.phase);
+        side.about.textContent = hidden.state ? '' : s.T - PH.ZERO < 0.5 ? t('about.zero') : (s.phase === 'melting' || s.phase === 'boiling') ? t('about.' + s.phase, { T: temp(s.T) }) : t('about.' + s.phase);
         side.slider.input.disabled = locked; side.off.disabled = locked;
         side.jump.forEach(b => { b.disabled = locked; });
         side.subButtons.forEach(b => { b.disabled = locked; });
@@ -1330,7 +1633,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
 
       return {
         stop() { ctx.stageEl.stop(); },
-        sample: () => ({ sub, q, heat, ...now() }),
+        sample: () => ({ sub, q, heat, melted, K: now().T - PH.ZERO, paused: tc.paused(), volume: PH.volume(sub, now()), ...now() }),
         /** Sets the sample up for a challenge: { sub, state, T, f (melting or boiling), heat, hide, lock }. */
         set(o) {
           if (o.sub) { sub = o.sub; if (side.sub) side.sub.set(sub); reseed(); }
@@ -1339,176 +1642,325 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           locked = false; heat = 0; side.slider.set(0);
           if (o.heat) setHeat(o.heat);
           locked = !!o.lock;
+          melted = false;
           refresh();
         },
-        ask(fields) {
-          const pnl = el('section', { class: 'panel' }, [el('h3', { text: t('ask.title') })]);
-          const ins = fields.map(f => { const id = 'a-' + Math.random().toString(36).slice(2, 7); const i = el('input', { id, type: 'text', autocomplete: 'off', class: 'ps-ans' }); pnl.appendChild(el('label', { for: id, class: 'ps-field' }, [el('span', { text: f }), i])); return i; });
-          ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
-          this.answers = () => ins.map(i => i.value.trim());
-        },
+        ask: askBox(ctx),
+        choose: chooseBox(ctx),
         answers: () => [],
-        debug: () => ({ mode, sub, q, heat, locked, hidden: { ...hidden }, s: now(), trail: trail.length,
+        debug: () => ({ mode, sub, q, heat, locked, paused: tc.paused(), hidden: { ...hidden }, s: now(), trail: trail.length,
           geo: geo && { box: geo.box, thermo: geo.thermo, plate: geo.plate, graph: geo.graph, r: geo.r },
           parts: parts.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y) })) }),
       };
     };
   }
+  /** An answer box (typed): i.ask([labels]) adds it to the side panel; i.answers() reads it. */
+  function askBox(ctx) {
+    return function (fields) {
+      const el = ctx.el, pnl = el('section', { class: 'panel' }, [el('h3', { text: ctx.t('ask.title') })]);
+      const ins = fields.map(f => { const id = 'a-' + Math.random().toString(36).slice(2, 7); const i = el('input', { id, type: 'text', autocomplete: 'off', class: 'ps-ans' }); pnl.appendChild(el('label', { for: id, class: 'ps-field' }, [el('span', { text: f }), i])); return i; });
+      ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+      this.answers = () => ins.map(i => i.value.trim());
+    };
+  }
+  /** An answer by buttons: i.choose(label, [{ id, text }]); i.answers() reads [the id picked]. */
+  function chooseBox(ctx) {
+    return function (label, items) {
+      const pnl = ctx.el('section', { class: 'panel ps-choose' }, [ctx.el('h3', { text: ctx.t('ask.title') }), ctx.el('p', { class: 'ps-q', text: label })]);
+      let picked = '';
+      ctx.seg(pnl, { label, value: '', items, change: id => { picked = id; } });
+      ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+      this.answers = () => [picked];
+    };
+  }
 
   // ------------------------------------------------------------------------------------------------ Pressure
-  // Atoms that attract and repel (labkit/models/particles.js, Particles here) in a box with a lid: heat or cool them,
-  // push the lid down, pump more atoms in, read the pressure gauge and see the point on the phase diagram. Too much
-  // pressure blows the lid off and atoms escape.
-  const PA = Particles;
-  const ATOM_IDS = ['neon', 'argon', 'oxygen', 'water'];
-  const JUMP = { solid: 0.15, liquid: 0.48, gas: 1.0 };
+  // Particles that attract and repel (labkit/models/particles.js) in a box with a lid: heat or cool them (held at a
+  // temperature, or insulated so squeezing warms them), push the lid down, pump more in, read the pressure gauge, see
+  // the box's point on the phase diagram (from what the particles are doing) and the energy between two of them. Too
+  // much pressure blows the lid off and particles escape.
+  const ATOM_IDS = ['neon', 'argon', 'oxygen', 'water', 'custom'];
   function mountPressure(ctx) {
     const t = ctx.t, el = ctx.el, D = ctx.draw;
-    let sub = 'neon', heat = 0, locked = false, lidOff = false, over = 0, pSmooth = 0, pAt = 0, readAt = 0;
-    let b = PA.box({ t: JUMP.solid, thermostat: true });
-    /** Where the lid is going: it slides there, so atoms are never squashed into each other. */
-    let lidTo = b.h;
+    let sub = 'neon', heat = 0, locked = false, lidLock = false, over = 0, pSmooth = 0, pAt = 0, readAt = 0, warned = false, held = true;
+    let customEps = 1;
+    const show = { diagram: true, energy: true };
+    let b = PA.box({ sub, t: 0.4 * PA.TRIPLE * PA.ATOMS.neon.eps, thermostat: true, h: 17.5 });
+    /** The last 2 seconds of readings (8, one every quarter second) and of the box's state, for a steady Check. */
+    let hist = [], states = [], shown = { state: 'solid', with: false }, tSm = 0;
     let geo = null, drag = null;
     const side = {};
-    const K = () => PA.kelvin(sub, PA.temperature(b));
+    const T = () => PA.temperature(b);
+    const K = () => PA.kelvin(sub, T());
     const tempK = k => (units === 'K' ? Math.round(k) + ' K' : deg(k - 273.15) + ' °C');
     const atm = () => pSmooth;
+    const mean = () => (hist.length >= 8 ? hist.slice(-8).reduce((s, x) => s + x, 0) / 8 : 0);
 
-    function restart(tt) { b = PA.box({ t: tt == null ? JUMP.solid : tt, h: b ? b.h : 14, thermostat: true }); lidTo = b.h; lidOff = false; over = 0; pSmooth = 0; pAt = 0; heat = 0; if (side.slider) side.slider.set(0); refresh(); }
+    function fresh() { hist = []; states = []; over = 0; warned = false; pSmooth = 0; pAt = 0; readAt = 0; PA.pressure(b); }
+    /** A new box of this substance at temperature tt (reduced): a solid block on the floor that heats or cools there. */
+    function restart(tt, h, n, from) {
+      const s = PA.substance(sub, { eps: customEps });
+      const lo = 0.02 * s.eps, hi = s.hotK / PA.KU;
+      tt = Math.max(lo, Math.min(hi, tt));
+      b = PA.box({ sub, eps: customEps, t: from || tt, h: h || 17.5, thermostat: true, n: n || 48 });
+      // (from: start as a hot gas, then cool toward tt, so it condenses in front of you)
+      if (from) { PA.step(b, 6); b.target = tt; }
+      if (!held) b.target = null;
+      tSm = tt;
+      fresh(); heat = 0; if (side.slider) side.slider.set(0); syncLid(); classify(); refresh();
+    }
+    function syncLid() { if (side.lid) side.lid.set(Math.round(b.lidTo * 10)); }
     function setHeat(v) { if (locked) return; heat = Math.max(-3, Math.min(3, Math.round(v))); if (side.slider) side.slider.set(heat); refresh(); }
-    function lid(h) { if (locked || lidOff) return; lidTo = Math.max(PA.minLid(b), Math.min(b.w * 1.25, h)); if (side.lid) side.lid.set(Math.round(lidTo * 10)); refresh(); }
-    function pumpIn() { if (locked || lidOff) return; let k = 0; for (let i = 0; i < 4; i++) if (PA.pump(b, Math.max(0.3, PA.temperature(b)))) k++; if (!k) ctx.toast(t('pump.full')); else ctx.sfx('click'); refresh(); }
-    function jump(st) { if (locked) return; heat = 0; side.slider.set(0); b.target = JUMP[st]; refresh(); }
-    function setSub(id) { if (locked) return; sub = id; side.sub.set(sub); refresh(); }
+    function lid(h) { if (locked || lidLock || b.open) return; PA.moveLid(b, h); syncLid(); refresh(); }
+    function pumpIn() {
+      if (locked || b.open) return;
+      if (b.n >= b.maxN) { ctx.toast(t('pump.full')); return; }
+      let k = 0; for (let i = 0; i < 4; i++) if (PA.pump(b, Math.max(PA.tripleOf(b) * 0.8, T()))) k++;
+      if (!k) ctx.toast(t('pump.noRoom')); else { ctx.sfx('click'); hist = []; }
+      refresh();
+    }
+    function jump(st) {
+      if (locked) return;
+      heat = 0; side.slider.set(0);
+      const tt = PA.jumpTo(b, st);
+      if (b.target != null) b.target = tt;
+      PA.setTemp(b, tt); hist = []; states = [];
+      refresh();
+    }
+    function setSub(id) { if (locked) return; sub = id; side.sub.set(sub); side.custom.hidden = id !== 'custom'; restart(b.target != null ? b.target : T()); }
+    function setHeld(v) {
+      if (locked) return;
+      held = v; b.target = v ? T() : null;
+      if (side.held) side.held.checked = v;
+      refresh();
+    }
 
     function layout(w, h) {
       const wide = w > 560;
       const area = wide ? { w: w * 0.55, h } : { w, h: h * 0.56 };
-      const gaugeR = 34, thermoW = 40;
-      const bw = Math.max(120, Math.min(420, area.w - thermoW - 60, (area.h - gaugeR * 2 - 40) / 1.25));
-      const scale = bw / b.w, bh = scale * b.w * 1.25;
-      const floor = Math.min(area.h - 12, 12 + gaugeR * 2 + 14 + bh);
-      const box = { x: (area.w - thermoW - bw) / 2, y: floor - bh, w: bw, h: bh, floor, s: scale };
-      const gauge = { x: box.x + bw - gaugeR, y: box.y - 4 - gaugeR, r: gaugeR };
-      const thermo = { x: box.x + bw + 26, y: floor - bh * 0.6, h: bh * 0.6 - 6 };
-      const diagram = wide ? { x: w * 0.55 + 46, y: 24, w: w * 0.45 - 70, h: Math.min(h - 70, (w * 0.45 - 70) * 0.9) } : { x: 50, y: h * 0.56 + 18, w: w - 70, h: h * 0.44 - 62 };
-      return { w, h, box, gauge, thermo, diagram };
+      const gaugeR = 28, thermoW = 64, pumpW = 46;
+      const bw = Math.max(110, Math.min(420, area.w - thermoW - pumpW - 40, (area.h - 52) / 1.25));
+      const scale = bw / b.w, bh = scale * PA.maxLid(b);
+      const floor = Math.min(area.h - 12, 40 + bh);
+      const box = { x: pumpW + 8 + (area.w - pumpW - 8 - thermoW - bw) / 2, y: floor - bh, w: bw, h: bh, floor, s: scale };
+      const gauge = { x: box.x + bw + 24, y: Math.max(gaugeR + 4, box.y + gaugeR - 10), r: gaugeR };
+      const thermo = { x: box.x + bw + 24, y: Math.max(gauge.y + gaugeR + 26, floor - bh * 0.6), h: 0 }; thermo.h = floor - 6 - thermo.y;
+      // the phase diagram and the energy graph: beside the box (one over the other), or under it on a phone
+      let diagram = null, energy = null;
+      const both = show.diagram && show.energy;
+      if (wide) {
+        const x = w * 0.55 + 46, gw = w * 0.45 - 70, top = 24, all = h - 64;
+        if (both) { diagram = { x, y: top, w: gw, h: all * 0.58 - 30 }; energy = { x, y: top + all * 0.58 + 10, w: gw, h: all * 0.42 - 10 }; }
+        else if (show.diagram) diagram = { x, y: top, w: gw, h: Math.min(all, gw * 0.9) };
+        else if (show.energy) energy = { x, y: top, w: gw, h: Math.min(all, gw * 0.7) };
+      } else {
+        const y = h * 0.56 + 18, gh = h * 0.44 - 62;
+        if (both) { diagram = { x: 40, y, w: w / 2 - 56, h: gh }; energy = { x: w / 2 + 34, y, w: w / 2 - 50, h: gh }; }
+        else if (show.diagram) diagram = { x: 50, y, w: w - 70, h: gh };
+        else if (show.energy) energy = { x: 50, y, w: w - 70, h: gh };
+      }
+      return { w, h, box, gauge, thermo, diagram, energy };
     }
     const lidY = () => geo.box.floor - b.h * geo.box.s;
 
-    function draw(c, w, h, dt) {
-      geo = layout(w, h);
-      const P = colors();
-      const rdt = Math.min(dt, 0.05) * 2.5;
-      // heating or cooling moves the thermostat's setting; the lid slides toward where it was put
-      if (heat && !locked) b.target = Math.max(0.02, Math.min(3.2, b.target * (1 + heat * 0.12 * rdt) + heat * 0.01 * rdt));
-      if (!lidOff && Math.abs(lidTo - b.h) > 0.01) PA.moveLid(b, b.h + Math.sign(lidTo - b.h) * Math.min(Math.abs(lidTo - b.h), 3 * rdt));
-      PA.step(b, rdt);
-      const T = PA.temperature(b);
-      if (b.target >= 3.2 && heat > 0) { setHeat(0); ctx.toast(t('limit.hot')); }
-      if (b.target <= 0.02 && heat < 0) { setHeat(0); ctx.toast(t('limit.cold')); }
-      if (lidOff) { const gone = PA.escape(b, b.w * 1.25 + 2); if (gone) refresh(); }
+    /** One step of the box (dt in seconds): the heater, the lid, the particles, the gauge, the lid's limit. */
+    function advance(dt) {
+      const rdt = Math.min(dt, 0.05) * 2.5, hot = PA.hottest(b), cold = 0.02 * b.eps;
+      if (heat && !locked) {
+        if (b.target != null) b.target = Math.max(cold, Math.min(hot, b.target * (1 + heat * 0.12 * rdt) + heat * 0.01 * b.eps * rdt));
+      }
+      PA.step(b, rdt, b.target == null && heat && !locked ? heat * 0.15 : 0);
+      const now = T();
+      if (b.target == null && now > hot) PA.setTemp(b, hot);
+      if (heat > 0 && (b.target != null ? b.target >= hot : now >= hot * 0.99)) { setHeat(0); ctx.toast(t('limit.hot')); }
+      if (heat < 0 && (b.target != null ? b.target <= cold : now <= cold)) { setHeat(0); ctx.toast(t('limit.cold')); }
+      if (b.open) { const gone = PA.escape(b, PA.maxLid(b) + 2); if (gone) { hist = []; refresh(); } }
       readAt += dt;
-      // the gauge: the push on the walls, averaged over about a second and a half (a few atoms hit the walls at a time)
-      if (readAt > 0.25) { const p = PA.pressure(b) * PA.ATM; pSmooth = pAt ? pSmooth * 0.85 + p * 0.15 : p; pAt = 1; readAt = 0; refresh(); }
-      if (!lidOff && pSmooth > PA.BURST) { over += dt; if (over > 0.4) blowOff(); } else over = 0;
+      // the gauge: the push on the side walls and the lid, a reading every quarter second, smoothed over about a second
+      if (readAt >= 0.25) {
+        const p = PA.pressure(b) * PA.ATM;
+        pSmooth = pAt ? pSmooth * 0.8 + p * 0.2 : p; pAt = 1; readAt = 0;
+        hist.push(p); if (hist.length > 16) hist.shift();
+        classify(); refresh();
+      }
+      // too much pressure: the gauge turns red first, then (held there) the lid blows off
+      if (!b.open && pSmooth > PA.WARN && !warned) { warned = true; ctx.announce(t('gauge.warn')); }
+      if (pSmooth < PA.WARN * 0.9) warned = false;
+      if (!b.open && pSmooth > PA.BURST) { over += dt; if (over > 0.6) blowOff(); } else over = 0;
+    }
+    /** What the particles are doing (the most common of the last few looks, so the readout doesn't flicker). */
+    function classify() {
+      // (the temperature: a held box's setting, else the particles' own, smoothed; a few dozen particles jitter)
+      tSm = tSm ? tSm * 0.7 + T() * 0.3 : T();
+      const s = PA.stateOf(b, PA.census(b), b.target != null ? b.target : tSm);
+      states.push(s); if (states.length > 6) states.shift();
+      const count = {}; states.forEach(x => { const k = x.state + (x.with ? '+' : ''); count[k] = (count[k] || 0) + 1; });
+      const top = Object.keys(count).sort((a, c) => count[c] - count[a])[0];
+      shown = { state: top.replace('+', ''), with: top.endsWith('+') };
+    }
+    function point() { return PA.diagramPoint(b, shown, atm()); }
+
+    let pad = 0;
+    function draw(c, w, h, dt) {
+      pad = goalPad(ctx);
+      geo = layout(w, h - pad);
+      const P = colors();
+      if (!tc.paused()) advance(dt);
       c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      c.save(); c.translate(0, pad);
+      drawBench(c, P);
+      c.restore();
+    }
+    function drawBench(c, P) {
       const bx = geo.box, s = bx.s;
       // the box: walls and floor (open at the top, the lid sits on it)
       c.save(); c.lineWidth = 4; c.strokeStyle = P.text; c.beginPath();
       c.moveTo(bx.x - 2, bx.y); c.lineTo(bx.x - 2, bx.floor + 2); c.lineTo(bx.x + bx.w + 2, bx.floor + 2); c.lineTo(bx.x + bx.w + 2, bx.y); c.stroke(); c.restore();
-      // the atoms
-      const r = Math.max(3, s * 0.48);
-      for (let i = 0; i < b.n; i++) D.sphere(c, bx.x + b.x[i] * s, bx.floor - b.y[i] * s, r, COLOR[sub] || COLOR.water, { shadow: false });
+      // the particles (drawn at their own size, so ice's open spacing shows as room between them)
+      const r = Math.max(2.5, s * b.sigma * 0.48), col = COLOR[sub] || COLOR.water, shape = SHAPE[sub] || 'atom';
+      c.save(); c.beginPath(); c.rect(bx.x - 30, 0, bx.w + 60, bx.floor); c.clip();
+      for (let i = 0; i < b.n; i++) particle(D, c, bx.x + b.x[i] * s, bx.floor - b.y[i] * s, r, ctx.reduce ? 0.4 : b.th[i], shape, col);
+      c.restore();
       // the lid and its handle
-      if (!lidOff) {
+      if (!b.open) {
         const y = lidY();
         c.fillStyle = P.text; c.fillRect(bx.x - 8, y - 6, bx.w + 16, 6);
-        D.rr(c, bx.x + bx.w / 2 - 34, y - 26, 68, 20, 8); c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.text; c.stroke();
-        D.text(c, '↕', bx.x + bx.w / 2, y - 16, { color: P.text, size: 14, weight: 800, align: 'center' });
+        D.rr(c, bx.x + bx.w / 2 - 34, y - 26, 68, 20, 8); c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = lidLock ? P.line : P.text; c.stroke();
+        D.text(c, lidLock ? '🔒' : '↕', bx.x + bx.w / 2, y - 16, { color: P.text, size: 14, weight: 800, align: 'center' });
       } else {
         D.text(c, t('lid.off'), bx.x + bx.w / 2, bx.y + 14, { color: '#C0392B', size: 14, weight: 800, align: 'center' });
       }
-      // the pump's spout on the left wall
-      c.fillStyle = P.muted; c.fillRect(bx.x - 22, bx.floor - (b.w * 1.25 - 1.6) * s - 8, 20, 10);
-      // the gauge
-      const g = geo.gauge, p = atm();
-      c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.fillStyle = P.card2; c.fill(); c.lineWidth = 3; c.strokeStyle = P.text; c.stroke();
-      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-      c.beginPath(); c.arc(g.x, g.y, g.r - 6, a0 + (a1 - a0) * 0.8, a1); c.strokeStyle = '#C0392B'; c.lineWidth = 4; c.stroke();
-      const ang = a0 + (a1 - a0) * Math.min(1, p / (PA.BURST * 1.25));
-      c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x + Math.cos(ang) * (g.r - 8), g.y + Math.sin(ang) * (g.r - 8)); c.strokeStyle = P.text; c.lineWidth = 3; c.stroke();
-      D.text(c, p.toFixed(1), g.x, g.y + g.r * 0.5, { color: P.text, size: 12, weight: 800, align: 'center' });
-      D.text(c, t('gauge.atm'), g.x, g.y + g.r * 0.5 + 12, { color: P.muted, size: 10, align: 'center' });
-      // the thermometer
-      const th = geo.thermo, k = K(), f = Math.min(1, PA.temperature(b) / 1.6);
+      drawPump(c, P);
+      drawGauge(c, P);
+      // the thermometer (its top is the heater's hottest)
+      const th = geo.thermo, f = Math.min(1, T() / PA.hottest(b));
       D.rr(c, th.x - 7, th.y, 14, th.h - 14, 7); c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
       c.beginPath(); c.arc(th.x, th.y + th.h - 8, 11, 0, Math.PI * 2); c.fillStyle = '#D9503F'; c.fill();
       const top = th.y + th.h - 14 - f * (th.h - 22); c.fillRect(th.x - 3, top, 6, th.y + th.h - 14 - top);
-      D.text(c, tempK(k), th.x, th.y - 6, { color: P.text, size: 12, weight: 800, align: 'center', base: 'bottom' });
-      drawDiagram(c, P);
-      if (drag) D.text(c, t('lid.drag'), bx.x + bx.w / 2, bx.floor + 18, { color: P.muted, size: 12, align: 'center' });
+      D.text(c, tempK(K()), th.x, th.y - 6, { color: P.text, size: 12, weight: 800, align: 'center', base: 'bottom' });
+      if (geo.diagram) drawDiagram(c, P);
+      if (geo.energy) drawEnergy(c, P);
+      if (drag) D.text(c, t('lid.drag'), bx.x + bx.w / 2, bx.floor + 14, { color: P.muted, size: 12, align: 'center' });
+      if (tc.paused()) D.pill(c, bx.x + bx.w / 2, bx.y + 34, t('say.paused'), P.text, { size: 12 });
     }
-    /** Where the box sits on the schematic phase diagram: 0-1 of temperature and pressure. */
-    function point() { return [Math.min(1, PA.temperature(b) / (PA.TRIPLE / PA.DIAGRAM.triple[0])), Math.min(1, atm() / (PA.BURST / 0.9))]; }
+    /** The pump on the left wall: its spout where particles come in, and bars for how many more fit. */
+    function drawPump(c, P) {
+      const bx = geo.box, s = bx.s, sy = bx.floor - PA.inlet(b) * s;
+      c.fillStyle = P.muted; c.fillRect(bx.x - 20, sy - 5, 18, 10);
+      const px = bx.x - 44, ph = Math.min(90, bx.floor - bx.y - 10), py = bx.floor - ph;
+      c.fillRect(px + 8, Math.min(sy, py), 6, Math.abs(py - sy) + 4); c.fillRect(px + 8, sy - 5, 18, 10);
+      D.rr(c, px - 4, py, 30, ph, 6); c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.text; c.stroke();
+      const room = (b.maxN - b.n) / b.maxN, bars = 6;
+      for (let i = 0; i < bars; i++) {
+        const y = py + ph - 8 - (i + 1) * ((ph - 12) / bars);
+        c.fillStyle = i < Math.ceil(room * bars - 1e-9) ? '#1F9D63' : P.line;
+        c.fillRect(px + 2, y + 2, 18, (ph - 12) / bars - 3);
+      }
+    }
+    function drawGauge(c, P) {
+      const g = geo.gauge, p = atm(), warn = !b.open && p > PA.WARN;
+      c.beginPath(); c.arc(g.x, g.y, g.r, 0, Math.PI * 2); c.fillStyle = warn ? '#F6C9C3' : P.card2; c.fill(); c.lineWidth = 3; c.strokeStyle = warn ? '#C0392B' : P.text; c.stroke();
+      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, full = PA.BURST * 1.25;
+      c.beginPath(); c.arc(g.x, g.y, g.r - 6, a0 + (a1 - a0) * (PA.WARN / full), a1); c.strokeStyle = '#C0392B'; c.lineWidth = 4; c.stroke();
+      const ang = a0 + (a1 - a0) * Math.min(1, p / full);
+      c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x + Math.cos(ang) * (g.r - 8), g.y + Math.sin(ang) * (g.r - 8)); c.strokeStyle = P.text; c.lineWidth = 3; c.stroke();
+      D.text(c, p.toFixed(1), g.x, g.y + g.r * 0.5, { color: '#141414', size: 12, weight: 800, align: 'center' });
+      D.text(c, t('gauge.atm'), g.x, g.y + g.r * 0.5 + 11, { color: P.muted, size: 10, align: 'center' });
+      if (warn) D.pill(c, g.x - g.r - 46, g.y, t('gauge.high'), '#C0392B', { size: 11, ink: '#C0392B' });
+    }
     function drawDiagram(c, P) {
-      const g = geo.diagram, X = v => g.x + v * g.w, Y = v => g.y + g.h - v * g.h, L = PA.diagramLines();
+      const g = geo.diagram, X = v => g.x + v * g.w, Y = v => g.y + g.h - v * g.h, L = PA.diagramLines(), small = g.w < 200;
       c.save(); c.strokeStyle = P.line; c.lineWidth = 2; c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + g.h); c.lineTo(g.x + g.w, g.y + g.h); c.stroke();
       c.strokeStyle = P.text; c.lineWidth = 3;
       ['subl', 'melt', 'boil'].forEach(k => { c.beginPath(); L[k].forEach(([a, bb], i) => (i ? c.lineTo(X(a), Y(bb)) : c.moveTo(X(a), Y(bb)))); c.stroke(); });
+      // everyday pressure: where it crosses the lines are the melting and boiling points
+      const ev = PA.everyday();
+      c.setLineDash([4, 5]); c.strokeStyle = P.muted; c.lineWidth = 1.5; c.beginPath(); c.moveTo(g.x, Y(ev.pp)); c.lineTo(g.x + g.w, Y(ev.pp)); c.stroke(); c.setLineDash([]);
       c.restore();
-      D.text(c, t('phase.solid'), X(0.15), Y(0.6), { color: P.muted, size: 13, weight: 800, align: 'center' });
-      D.text(c, t('phase.liquid'), X(0.55), Y(0.75), { color: P.muted, size: 13, weight: 800, align: 'center' });
-      D.text(c, t('phase.gas'), X(0.7), Y(0.2), { color: P.muted, size: 13, weight: 800, align: 'center' });
+      [[ev.melt, 'diagram.melts'], [ev.boil, 'diagram.boils']].forEach(([x, k]) => { c.beginPath(); c.arc(X(x), Y(ev.pp), 4, 0, Math.PI * 2); c.fillStyle = P.muted; c.fill(); if (!small) D.text(c, t(k), X(x) + 6, Y(ev.pp) + 10, { color: P.muted, size: 10 }); });
+      if (!small) D.text(c, t('diagram.everyday'), g.x + g.w - 2, Y(ev.pp) - 8, { color: P.muted, size: 10, align: 'right' });
+      const fs = small ? 11 : 13;
+      D.text(c, t('phase.solid'), X(0.13), Y(0.62), { color: P.muted, size: fs, weight: 800, align: 'center' });
+      D.text(c, t('phase.liquid'), X(0.52), Y(0.72), { color: P.muted, size: fs, weight: 800, align: 'center' });
+      D.text(c, t('phase.gas'), X(0.66), Y(0.18), { color: P.muted, size: fs, weight: 800, align: 'center' });
+      if (!small) D.text(c, t('diagram.fluid'), X(0.99), Y(0.93), { color: P.muted, size: 11, weight: 800, align: 'right' });
       D.text(c, t('diagram.triple'), X(PA.DIAGRAM.triple[0]) + 8, Y(PA.DIAGRAM.triple[1]) + 10, { color: P.muted, size: 10 });
       D.text(c, t('diagram.critical'), X(PA.DIAGRAM.critical[0]) - 4, Y(PA.DIAGRAM.critical[1]) - 10, { color: P.muted, size: 10, align: 'right' });
-      D.text(c, t('diagram.temp'), g.x + g.w / 2, g.y + g.h + 16, { color: P.muted, size: 12, align: 'center' });
-      c.save(); c.translate(g.x - 16, g.y + g.h / 2); c.rotate(-Math.PI / 2); D.text(c, t('diagram.pressure'), 0, 0, { color: P.muted, size: 12, align: 'center' }); c.restore();
+      D.text(c, t('diagram.temp'), g.x + g.w / 2, g.y + g.h + 14, { color: P.muted, size: 12, align: 'center' });
+      c.save(); c.translate(g.x - 14, g.y + g.h / 2); c.rotate(-Math.PI / 2); D.text(c, t('diagram.pressure'), 0, 0, { color: P.muted, size: 12, align: 'center' }); c.restore();
       const [tt, pp] = point();
       c.beginPath(); c.arc(X(tt), Y(pp), 7, 0, Math.PI * 2); c.fillStyle = '#D9503F'; c.fill(); c.lineWidth = 2; c.strokeStyle = P.text; c.stroke();
     }
+    /** The energy between two of these particles against how far apart they are (fixed axes: argon's size and pull). */
+    function drawEnergy(c, P) {
+      const g = geo.energy, r0 = 0.6, r1 = 3, u0 = -3.6, u1 = 2;
+      const X = r => g.x + ((r - r0) / (r1 - r0)) * g.w, Y = u => g.y + g.h - ((Math.max(u0, Math.min(u1 * 2, u)) - u0) / (u1 - u0)) * g.h;
+      c.save(); c.strokeStyle = P.line; c.lineWidth = 2; c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + g.h); c.lineTo(g.x + g.w, g.y + g.h); c.stroke();
+      c.setLineDash([4, 6]); c.beginPath(); c.moveTo(g.x, Y(0)); c.lineTo(g.x + g.w, Y(0)); c.stroke(); c.setLineDash([]);
+      c.beginPath(); c.rect(g.x, g.y, g.w, g.h); c.clip();
+      const sg = PA.size(b);
+      c.strokeStyle = COLOR[sub] || P.text; c.lineWidth = 3; c.beginPath();
+      for (let i = 0; i <= 80; i++) { const r = r0 + ((r1 - r0) * i) / 80; const u = PA.potential(r, sg, b.eps); i ? c.lineTo(X(r), Y(u)) : c.moveTo(X(r), Y(u)); }
+      c.stroke(); c.restore();
+      D.text(c, t('graph.wellDepth', { e: Math.round(b.eps * 120) }), Math.min(g.x + g.w - 4, X(PA.rest(sg)) + 8), Math.min(g.y + g.h - 8, Y(-b.eps) + 12), { color: P.muted, size: 10, align: g.w < 200 ? 'right' : 'left' });
+      D.text(c, t('graph.short'), g.x + g.w / 2, g.y + g.h + 14, { color: P.muted, size: 11, align: 'center' });
+      c.save(); c.translate(g.x - 12, g.y + g.h / 2); c.rotate(-Math.PI / 2); D.text(c, t('graph.energy'), 0, 0, { color: P.muted, size: 11, align: 'center' }); c.restore();
+    }
     function blowOff() {
-      lidOff = true; b.open = true; over = 0;
+      PA.blow(b); over = 0; heat = 0; side.slider.set(0); hist = [];
       ctx.sfx('hit'); ctx.toast(t('lid.blew')); ctx.announce(t('lid.blew'));
       refresh();
     }
-    function putLidBack() { if (locked) return; restart(JUMP.solid); b.h = b.w * 1.25; if (side.lid) side.lid.set(Math.round(b.h * 10)); }
+    /** The lid goes back on at the top; the particles still in the box stay, at their temperature. */
+    function putLidBack() { if (locked || !b.open) return; PA.closeLid(b); fresh(); syncLid(); refresh(); ctx.announce(t('lid.back', { n: b.n })); }
 
     // the pointer: drag the lid's handle up or down
     function down(x, y) {
-      if (!geo || locked || lidOff) return;
+      y -= pad;
+      if (!geo || locked || lidLock || b.open) return;
       const ly = lidY();
-      if (Math.abs(y - (ly - 14)) < 22 && x > geo.box.x - 10 && x < geo.box.x + geo.box.w + 10) drag = { y0: y, h0: b.h };
+      if (Math.abs(y - (ly - 14)) < 24 && x > geo.box.x - 10 && x < geo.box.x + geo.box.w + 10) drag = { y0: y, h0: b.lidTo };
     }
-    function move(x, y) { if (drag) lid(drag.h0 + (drag.y0 - y) / geo.box.s); }
+    function move(x, y) { if (drag) lid(drag.h0 + (drag.y0 - (y - pad)) / geo.box.s); }
     function up() { drag = null; }
     function key(ev) {
       if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') { ev.preventDefault(); setHeat(heat + 1); }
       else if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') { ev.preventDefault(); setHeat(heat - 1); }
       else if (ev.key === '0' || ev.key === ' ') { ev.preventDefault(); setHeat(0); }
-      else if (ev.key === '[') { ev.preventDefault(); lid(b.h - 0.5); }
-      else if (ev.key === ']') { ev.preventDefault(); lid(b.h + 0.5); }
+      else if (ev.key === '[') { ev.preventDefault(); lid(b.lidTo - 0.5); }
+      else if (ev.key === ']') { ev.preventDefault(); lid(b.lidTo + 0.5); }
       else if (ev.key.toLowerCase() === 'p') { ev.preventDefault(); pumpIn(); }
     }
 
+    let tc = null;
     function build() {
       const ps = ctx.panel(t('panel.substance'));
       side.sub = ctx.seg(ps, { label: t('panel.substance'), value: sub, items: ATOM_IDS.map(id => ({ id, text: t('sub.' + id) })), change: setSub });
       side.subButtons = [...ps.querySelectorAll('button')];
+      side.custom = el('div'); ps.appendChild(side.custom); side.custom.hidden = true;
+      side.attract = ctx.slider(side.custom, { label: t('ctl.strength'), min: 30, max: 400, step: 5, value: 120, format: x => t('strength.k', { n: x }), change: x => { customEps = x / 120; restart(b.target != null ? b.target : T()); } });
+      side.attract.input.setAttribute('data-k', 'attract');
       const ph = ctx.panel(t('panel.heat'));
       side.slider = ctx.slider(ph, { label: t('ctl.heat'), min: -3, max: 3, step: 1, value: 0,
         format: v => (v > 0 ? t('heat.on', { n: v }) : v < 0 ? t('heat.cool', { n: -v }) : t('heat.off')), change: v => setHeat(v) });
       side.slider.input.setAttribute('data-k', 'heat');
+      side.held = ctx.check(ph, t('ctl.held'), held, v => setHeld(v)); side.held.setAttribute('data-k', 'held');
+      side.heldNote = el('p', { class: 'meta', style: 'margin:0' }); ph.appendChild(side.heldNote);
       const pl = ctx.panel(t('panel.lid'));
-      side.lid = ctx.slider(pl, { label: t('ctl.lid'), min: 30, max: Math.round(b.w * 12.5), step: 1, value: Math.round(b.h * 10), format: v => t('lid.height', { n: Math.round((v / (b.w * 12.5)) * 100) }), change: v => lid(v / 10) });
+      side.lid = ctx.slider(pl, { label: t('ctl.lid'), min: 30, max: Math.round(PA.maxLid(b) * 10), step: 1, value: Math.round(b.h * 10), format: v => t('lid.height', { n: Math.round((v / (PA.maxLid(b) * 10)) * 100) }), change: v => lid(v / 10) });
       side.lid.input.setAttribute('data-k', 'lid');
       const lr = el('div', { class: 'row' }); pl.appendChild(lr);
       side.pump = ctx.button(lr, t('ctl.pump'), pumpIn); side.pump.setAttribute('data-k', 'pump');
       side.back = ctx.button(lr, t('ctl.lidBack'), putLidBack); side.back.setAttribute('data-k', 'lid-back');
+      side.room = el('p', { class: 'meta', style: 'margin:0' }); pl.appendChild(side.room);
       const pn = ctx.panel(t('panel.now'));
       side.temp = el('p', { class: 'ps-out' }); side.press = el('p', { class: 'ps-out' }); side.count = el('p', { class: 'ps-out' });
       side.where = el('p', { class: 'meta', style: 'margin:0' });
       pn.append(side.temp, side.press, side.count, side.where);
+      tc = timeControls(ctx, () => { advance(0.1); refresh(); });
+      const pd = ctx.panel(t('panel.show'));
+      ctx.check(pd, t('ctl.diagram'), show.diagram, v => { show.diagram = v; }).setAttribute('data-k', 'show-diagram');
+      ctx.check(pd, t('ctl.energy'), show.energy, v => { show.energy = v; }).setAttribute('data-k', 'show-energy');
       const pu = ctx.panel(t('panel.units'));
       ctx.seg(pu, { label: t('panel.units'), value: units, items: [{ id: 'C', text: t('units.C') }, { id: 'K', text: t('units.K') }], change: v => { units = v; refresh(); } });
       const pj = ctx.panel(t('panel.jump'));
@@ -1516,138 +1968,270 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       side.jump = PH.STATES.map(st => { const bt = ctx.button(jr, t('phase.' + st), () => jump(st)); bt.setAttribute('data-k', 'jump-' + st); return bt; });
       ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keysPressure') }));
     }
+    function whereText() {
+      if (b.open) return t('lid.blew');
+      const s = shown.state;
+      if (s === 'fluid') return t('region.fluid');
+      if (shown.with && s === 'liquid') return t('region.liquidGas');
+      if (shown.with && s === 'solid') return t('region.solidGas');
+      return t('out.region', { s: t('phase.' + s) });
+    }
     function refresh() {
       if (!side.temp) return;
       side.temp.textContent = t('out.temp', { T: tempK(K()) });
       side.press.textContent = t('out.pressure', { p: atm().toFixed(1) });
       side.count.textContent = t('out.atoms', { n: b.n });
-      side.where.textContent = lidOff ? t('lid.blew') : t('out.region', { s: t('phase.' + (PA.region(...point()) === 'fluid' ? 'gas' : PA.region(...point()))) });
-      side.slider.input.disabled = locked; side.lid.input.disabled = locked || lidOff; side.pump.disabled = locked || lidOff; side.back.hidden = !lidOff;
+      side.where.textContent = whereText();
+      side.room.textContent = t('out.room', { n: b.maxN - b.n });
+      side.heldNote.textContent = t(held ? 'note.held' : 'note.insulated');
+      side.slider.input.disabled = locked; side.lid.input.disabled = locked || lidLock || b.open; side.pump.disabled = locked || b.open; side.back.hidden = !b.open;
+      side.held.disabled = locked;
       side.jump.forEach(x => { x.disabled = locked; }); side.subButtons.forEach(x => { x.disabled = locked; });
-      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('bench.pressure') + ' ' + side.temp.textContent + '. ' + side.press.textContent + '. ' + side.count.textContent + '.');
+      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('bench.pressure') + ' ' + side.temp.textContent + '. ' + side.press.textContent + '. ' + side.count.textContent + '. ' + side.where.textContent);
     }
     build();
     ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.pressure') });
-    refresh();
+    classify(); refresh();
     return {
       stop() { ctx.stageEl.stop(); },
-      sample: () => ({ sub, heat, lidOff, n: b.n, h: b.h, lidTo, w: b.w, target: b.target, T: PA.temperature(b), K: K(), atm: atm(), region: PA.region(...point()) }),
+      sample: () => ({ sub, heat, held, lidOff: b.open, n: b.n, h: b.h, lidTo: b.lidTo, w: b.w, target: b.target, T: T(), K: K(), atm: atm(), mean: mean(), readings: hist.length,
+        state: shown.state, with: shown.with, states: states.map(s => s.state + (s.with ? '+' : '')), region: PA.region(...point()), point: point(), paused: tc.paused(), eps: b.eps }),
+      /** Sets the box up for a challenge: { sub, k (kelvin) or t (reduced), h (the lid), held, heat, lidLock, lock }. */
       set(o) {
-        if (o.sub) { sub = o.sub; side.sub.set(sub); }
-        if (o.t != null) restart(o.t);
-        if (o.h != null) { b.h = lidTo = o.h; side.lid.set(Math.round(b.h * 10)); }
-        if (o.heat != null) { locked = false; setHeat(o.heat); }
-        if (o.atm != null) pSmooth = o.atm;
+        locked = false;
+        if (o.sub) { sub = o.sub; side.sub.set(sub); side.custom.hidden = sub !== 'custom'; }
+        if (o.held != null) { held = o.held; side.held.checked = held; }
+        if (o.k != null || o.t != null || o.sub) restart(o.k != null ? PA.reduced(sub, o.k) : o.t != null ? o.t : b.target != null ? b.target : T(), o.h, o.n, o.from);
+        else if (o.h != null) { b.h = b.lidTo = o.h; syncLid(); }
+        if (o.heat != null) setHeat(o.heat);
+        lidLock = !!o.lidLock;
         locked = !!o.lock; refresh();
       },
-      lidAt: () => ({ x: geo.box.x + geo.box.w / 2, y: lidY() - 14 }),
-      debug: () => ({ mode: 'pressure', sub, heat, lidOff, n: b.n, h: b.h, T: PA.temperature(b), atm: atm(), locked, geo: geo && { box: geo.box, gauge: geo.gauge, thermo: geo.thermo, diagram: geo.diagram } }),
+      lidAt: () => ({ x: geo.box.x + geo.box.w / 2, y: lidY() - 14 + pad }),
+      ask: askBox(ctx), choose: chooseBox(ctx), answers: () => [],
+      debug: () => ({ mode: 'pressure', sub, heat, lidOff: b.open, n: b.n, h: b.h, T: T(), atm: atm(), locked, show: { ...show }, geo: geo && { box: geo.box, gauge: geo.gauge, thermo: geo.thermo, diagram: geo.diagram, energy: geo.energy } }),
     };
   }
 
   // ------------------------------------------------------------------------------------------------ Forces
-  // Two atoms and the energy between them: drag one closer or farther and let go; they attract when a little apart and
-  // repel when too close, and rest at the bottom of the energy well. Size and attraction strength, for real atoms or
-  // adjustable ones.
+  // Two particles and the energy between them: drag the free one closer or farther (or the dot on the graph) and let
+  // go; they attract when a little apart and repel when too close, and rest at the bottom of the energy well. Real
+  // atoms (neon, argon, oxygen) in any pair, or a custom one whose size and pull you set (sliders, or the handles on
+  // the curve). The graph's axes stay put (picometres and kelvin), so a bigger or stronger atom visibly changes the well.
   const PAIR = { neon: { sigma: 275, eps: 35.6 }, argon: { sigma: 340, eps: 120 }, oxygen: { sigma: 343, eps: 113 } };
+  const PAIR_IDS = ['neon', 'argon', 'oxygen', 'custom'];
+  /** The graph's axes at each zoom: distance (pm) and energy (in kelvin, × k). */
+  const ZOOM = [{ r0: 150, r1: 1300, u0: -320, u1: 220 }, { r0: 200, r1: 800, u0: -160, u1: 110 }, { r0: 250, r1: 560, u0: -80, u1: 55 }];
   function mountForces(ctx) {
     const t = ctx.t, el = ctx.el, D = ctx.draw;
-    let sub = 'neon', sigma = PAIR.neon.sigma, eps = PAIR.neon.eps, show = 'total', locked = false;
-    let r = sigma * 1.6, v = 0, held = false, geo = null;
+    let pa = 'neon', pb = 'neon', custom = { sigma: 340, eps: 120 }, show = 'total', locked = false, zoom = 0, settle = false;
+    let r = 0, v = 0, held = null, geo = null, recent = [];
     const side = {};
-    const F = rr => PA.force(rr / sigma) * eps / sigma;      // force in K/pm, along r (positive: apart)
-    const U = rr => PA.potential(rr / sigma) * eps;          // energy in K (×k)
-    const rMin = () => sigma * 0.85, rMax = () => sigma * 3.2;
+    const atomOf = id => (id === 'custom' ? custom : PAIR[id]);
+    const pair = () => PA.mix(atomOf(pa), atomOf(pb));
+    const F = rr => { const p = pair(); return PA.force(rr, p.sigma, p.eps); };      // K/pm along r (positive: apart)
+    const U = rr => { const p = pair(); return PA.potential(rr, p.sigma, p.eps); };  // K (× k)
+    const rMin = () => pair().sigma * 0.85, rMax = () => ZOOM[0].r1 - 20;
+    const restAt = () => PA.rest(pair().sigma);
+    const KE = () => 25 * v * v;      // (a mass of 50 in these units: v changes by F × 0.02 per unit time)
 
-    function setSub(id) {
+    function home() { r = restAt() * 1.42; v = 0; recent = []; }
+    function setAtom(which, id) {
       if (locked) return;
-      sub = id;
-      if (PAIR[id]) { sigma = PAIR[id].sigma; eps = PAIR[id].eps; side.size.set(sigma); side.strength.set(Math.round(eps)); }
-      side.size.input.disabled = side.strength.input.disabled = id !== 'custom';
-      side.sub.set(id); r = sigma * 1.6; v = 0; refresh();
+      if (which === 'a') pa = id; else pb = id;
+      syncCustom(); home(); refresh();
+    }
+    function syncCustom() {
+      const on = pa === 'custom' || pb === 'custom';
+      side.custom.hidden = !on;
+      side.size.set(Math.round(custom.sigma)); side.strength.set(Math.round(custom.eps));
     }
     function layout(w, h) {
-      const top = { x: 30, y: 20, w: w - 60, h: Math.min(170, h * 0.34) };
+      const top = { x: 30, y: 20, w: w - 60, h: Math.min(150, h * 0.3) };
       const graph = { x: 70, y: top.y + top.h + 30, w: w - 100, h: h - top.h - 90 };
-      const px = Math.min(top.w / (450 * 3.7), (top.h * 0.75) / 450);
+      const px = Math.min(top.w / (ZOOM[0].r1 + 120), (top.h * 0.7) / 450);
       return { w, h, top, graph, px, x0: top.x + 450 * 0.5 * px + 4, cy: top.y + top.h / 2 };
     }
-    function draw(c, w, h, dt) {
-      geo = layout(w, h);
-      const P = colors();
-      if (!held && !ctx.reduce) {
-        // the moving atom (mass of one, in these units): velocity Verlet with small steps
-        const steps = 20, hh = Math.min(dt, 0.05) * 400 / steps;
-        for (let i = 0; i < steps; i++) { v += 0.5 * hh * F(r) * 0.02; r += hh * v; v += 0.5 * hh * F(r) * 0.02;
-          if (r < rMin()) { r = rMin(); v = Math.abs(v); } if (r > rMax()) { r = rMax(); v = 0; } }
+    function axes() {
+      const g = geo.graph, z = ZOOM[zoom];
+      const X = rr => g.x + ((rr - z.r0) / (z.r1 - z.r0)) * g.w, Y = u => g.y + g.h - ((u - z.u0) / (z.u1 - z.u0)) * g.h;
+      const R = x => z.r0 + ((x - g.x) / g.w) * (z.r1 - z.r0), E = y => z.u0 + ((g.y + g.h - y) / g.h) * (z.u1 - z.u0);
+      return { X, Y, R, E, z };
+    }
+    /** Moves the free atom on by dt seconds (velocity Verlet, small steps); it bounces off the far edge. */
+    function advance(dt) {
+      if (held) return;
+      const steps = 20, hh = Math.min(dt, 0.05) * 400 / steps;
+      for (let i = 0; i < steps; i++) {
+        v += 0.5 * hh * F(r) * 0.02; r += hh * v; v += 0.5 * hh * F(r) * 0.02;
+        if (settle) v *= 1 - 0.004 * hh;
+        if (r < rMin()) { r = rMin(); v = Math.abs(v); } if (r > rMax()) { r = rMax(); v = -Math.abs(v); }
       }
+    }
+    let pad = 0;
+    function draw(c, w, h, dt) {
+      pad = goalPad(ctx);
+      geo = layout(w, h - pad);
+      const P = colors();
+      if (!tc.paused() && !ctx.reduce) advance(dt);
+      recent.push({ r, held: !!held }); if (recent.length > 60) recent.shift();
       c.fillStyle = P.card; c.fillRect(0, 0, w, h);
-      const ax = geo.x0, bx = geo.x0 + r * geo.px, rad = sigma * 0.5 * geo.px, col = COLOR[sub] || '#7B4FC9';
-      D.sphere(c, ax, geo.cy, rad, col); D.sphere(c, bx, geo.cy, rad, col, held ? { ring: P.text } : {});
-      // a pin on the fixed atom
-      D.text(c, '📌', ax, geo.cy - rad - 8, { size: 14, align: 'center' });
-      // the forces on the moving atom
-      const f = F(r), scale = geo.px * sigma * 0.08 / Math.max(0.0001, eps / sigma);
-      const arrow = (val, color, dy, label) => { const len = Math.max(-140, Math.min(140, val * scale)); if (Math.abs(len) < 3) return; Lab.draw.arrow(c, bx, geo.cy + dy, bx + len, geo.cy + dy, color, 5); D.text(c, label, bx + len / 2, geo.cy + dy - 12, { color, size: 11, weight: 800, align: 'center' }); };
-      if (show === 'total') arrow(f, '#1F7F8C', rad + 18, t('force.total'));
-      if (show === 'parts') { const pr = PA.parts(r / sigma); arrow(pr.repel * eps / sigma, '#C0602A', rad + 20, t('force.repel')); arrow(pr.attract * eps / sigma, '#2D5FA8', rad + 50, t('force.attract')); }
-      // the energy graph
-      const g = geo.graph, Umin = -eps * 1.25, Umax = eps * 1.0;
-      const X = rr => g.x + ((rr - rMin()) / (rMax() - rMin())) * g.w, Y = u => g.y + g.h - ((Math.max(Umin, Math.min(Umax * 3, u)) - Umin) / (Umax - Umin)) * g.h;
-      c.save(); c.strokeStyle = P.line; c.lineWidth = 2; c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + g.h); c.lineTo(g.x + g.w, g.y + g.h); c.stroke();
-      c.setLineDash([4, 6]); c.beginPath(); c.moveTo(g.x, Y(0)); c.lineTo(g.x + g.w, Y(0)); c.stroke(); c.setLineDash([]);
-      c.beginPath(); c.rect(g.x, g.y, g.w, g.h); c.clip();
-      c.strokeStyle = P.text; c.lineWidth = 3; c.beginPath();
-      for (let i = 0; i <= 120; i++) { const rr = rMin() + (rMax() - rMin()) * i / 120; i ? c.lineTo(X(rr), Y(U(rr))) : c.moveTo(X(rr), Y(U(rr))); }
-      c.stroke(); c.restore();
-      D.text(c, t('graph.well', { e: Math.round(eps) }), X(PA.rest(sigma)), Y(-eps) + 16, { color: P.muted, size: 11, align: 'center' });
-      D.text(c, t('graph.distance'), g.x + g.w / 2, g.y + g.h + 16, { color: P.muted, size: 12, align: 'center' });
-      c.save(); c.translate(g.x - 18, g.y + g.h / 2); c.rotate(-Math.PI / 2); D.text(c, t('graph.energy'), 0, 0, { color: P.muted, size: 12, align: 'center' }); c.restore();
-      c.beginPath(); c.arc(X(r), Y(U(r)), 7, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = P.text; c.stroke();
+      c.save(); c.translate(0, pad);
+      drawBench(c, P, w);
+      c.restore();
       if (Math.abs(v) > 0.001 || held) refresh();
     }
-    const near = (x, y) => geo && Math.hypot(x - (geo.x0 + r * geo.px), y - geo.cy) < sigma * 0.5 * geo.px + 14;
-    function down(x, y) { if (!locked && near(x, y)) { held = true; v = 0; } }
-    function move(x) { if (held) { r = Math.max(rMin(), Math.min(rMax(), (x - geo.x0) / geo.px)); } }
-    function up() { if (held) { held = false; v = 0; refresh(); } }
+    function drawBench(c, P, w) {
+      const A = atomOf(pa), B = atomOf(pb), ax = geo.x0, bx = geo.x0 + r * geo.px;
+      const ra = A.sigma * 0.5 * geo.px, rb = B.sigma * 0.5 * geo.px;
+      const shape = id => (id === 'oxygen' ? 'pair' : 'atom');
+      particle(D, c, ax, geo.cy, ra, 0, shape(pa), COLOR[pa]);
+      particle(D, c, bx, geo.cy, rb, 0, shape(pb), COLOR[pb]);
+      if (held === 'atom') { c.beginPath(); c.arc(bx, geo.cy, rb + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = P.text; c.stroke(); }
+      // a pin on the fixed atom
+      D.text(c, '📌', ax, geo.cy - ra - 8, { size: 14, align: 'center' });
+      // the forces on the moving atom, in real units (the same scale for every pair)
+      const f = F(r), scale = 160;
+      const arrow = (val, color, dy, label) => { const len = Math.max(-150, Math.min(150, val * scale)); if (Math.abs(len) < 3) return; Lab.draw.arrow(c, bx, geo.cy + dy, bx + len, geo.cy + dy, color, 5); D.text(c, label, bx + len / 2, geo.cy + dy - 12, { color, size: 11, weight: 800, align: 'center' }); };
+      if (show === 'total') arrow(f, '#1F7F8C', rb + 18, t('force.total'));
+      if (show === 'parts') { const p = pair(), pr = PA.parts(r, p.sigma, p.eps); arrow(pr.repel, '#C0602A', rb + 20, t('force.repel')); arrow(pr.attract, '#2D5FA8', rb + 50, t('force.attract')); }
+      drawGraph(c, P);
+      if (tc.paused()) D.pill(c, w / 2, geo.top.y + 8, t('say.paused'), P.text, { size: 12 });
+    }
+    function drawGraph(c, P) {
+      const g = geo.graph, { X, Y, z } = axes(), p = pair(), col = COLOR[pb] || '#7B4FC9';
+      c.save(); c.strokeStyle = P.line; c.lineWidth = 2; c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + g.h); c.lineTo(g.x + g.w, g.y + g.h); c.stroke();
+      c.setLineDash([4, 6]); c.beginPath(); c.moveTo(g.x, Y(0)); c.lineTo(g.x + g.w, Y(0)); c.stroke(); c.setLineDash([]);
+      // tick labels: the axes stay put, so a deeper or wider well is plain to see
+      c.restore();
+      for (let k = 0; k <= 4; k++) { const rr = z.r0 + ((z.r1 - z.r0) * k) / 4; D.text(c, String(Math.round(rr)), X(rr), g.y + g.h + 10, { color: P.muted, size: 10, align: 'center' }); }
+      for (const u of [z.u0, 0, z.u1]) D.text(c, u > 0 ? '+' + Math.round(u) : u < 0 ? MINUS + Math.round(-u) : '0', g.x - 6, Y(u), { color: P.muted, size: 10, align: 'right' });
+      c.save(); c.beginPath(); c.rect(g.x, g.y, g.w, g.h); c.clip();
+      c.strokeStyle = P.text; c.lineWidth = 3; c.beginPath();
+      let started = false;
+      for (let i = 0; i <= 160; i++) { const rr = z.r0 + ((z.r1 - z.r0) * i) / 160; if (rr < p.sigma * 0.8) continue; const y = Y(Math.min(z.u1 * 3, U(rr))); started ? c.lineTo(X(rr), y) : c.moveTo(X(rr), y); started = true; }
+      c.stroke();
+      // the total energy (motion + position): the atom turns back where it meets the curve
+      if (!held && Math.abs(v) > 0.001) { const e = U(r) + KE(); c.setLineDash([6, 5]); c.strokeStyle = '#C0602A'; c.lineWidth = 2; c.beginPath(); c.moveTo(g.x, Y(e)); c.lineTo(g.x + g.w, Y(e)); c.stroke(); c.setLineDash([]); D.text(c, t('graph.total'), g.x + g.w - 4, Y(e) - 8, { color: '#C0602A', size: 10, align: 'right' }); }
+      // force is the slope: the tangent at the dot
+      const slope = -F(r), dx = 26, dr = dx / (g.w / (z.r1 - z.r0));
+      c.strokeStyle = '#1F7F8C'; c.lineWidth = 2; c.beginPath(); c.moveTo(X(r) - dx, Y(U(r) - slope * dr)); c.lineTo(X(r) + dx, Y(U(r) + slope * dr)); c.stroke();
+      c.restore();
+      // σ (where the energy is zero) and the well's depth ε, marked; handles to drag on a custom pair
+      const editable = pa === 'custom' || pb === 'custom';
+      const sx = X(p.sigma), wx = X(PA.rest(p.sigma)), wy = Y(-p.eps);
+      c.beginPath(); c.arc(sx, Y(0), editable ? 8 : 5, 0, Math.PI * 2); c.fillStyle = editable ? '#E8A33D' : P.muted; c.fill(); if (editable) { c.lineWidth = 2; c.strokeStyle = P.text; c.stroke(); }
+      D.text(c, t('graph.sigma', { n: Math.round(p.sigma) }), sx, Y(0) - 14, { color: P.muted, size: 11, align: 'center' });
+      c.beginPath(); c.arc(wx, wy, editable ? 8 : 5, 0, Math.PI * 2); c.fillStyle = editable ? '#E8A33D' : P.muted; c.fill(); if (editable) { c.lineWidth = 2; c.strokeStyle = P.text; c.stroke(); }
+      D.text(c, t('graph.well', { e: Math.round(p.eps) }), wx + 12, Math.min(g.y + g.h - 8, wy + 14), { color: P.muted, size: 11 });
+      D.text(c, t('graph.distance'), g.x + g.w / 2, g.y + g.h + 26, { color: P.muted, size: 12, align: 'center' });
+      c.save(); c.translate(g.x - 40, g.y + g.h / 2); c.rotate(-Math.PI / 2); D.text(c, t('graph.energyK'), 0, 0, { color: P.muted, size: 12, align: 'center' }); c.restore();
+      c.beginPath(); c.arc(X(r), Y(Math.min(z.u1, U(r))), 7, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = P.text; c.stroke();
+    }
+    /** Sets the pair's size and depth from the graph's handles: the custom atom takes what makes the pair right. */
+    function setPair(sigma, eps) {
+      const other = pa === 'custom' && pb === 'custom' ? null : atomOf(pa === 'custom' ? pb : pa);
+      const cs = other ? 2 * sigma - other.sigma : sigma, ce = other ? (eps * eps) / other.eps : eps;
+      custom = { sigma: Math.max(200, Math.min(450, cs)), eps: Math.max(20, Math.min(300, ce)) };
+      syncCustom(); r = Math.max(rMin(), r); v = 0; refresh();
+    }
+    const near = (x, y) => geo && Math.hypot(x - (geo.x0 + r * geo.px), y - geo.cy) < atomOf(pb).sigma * 0.5 * geo.px + 14;
+    function down(x, y) {
+      y -= pad;
+      if (locked || !geo) return;
+      const { X, Y } = axes(), p = pair(), editable = pa === 'custom' || pb === 'custom';
+      if (near(x, y)) held = 'atom';
+      else if (editable && Math.hypot(x - X(p.sigma), y - Y(0)) < 16) held = 'sigma';
+      else if (editable && Math.hypot(x - X(PA.rest(p.sigma)), y - Y(-p.eps)) < 16) held = 'eps';
+      else if (Math.hypot(x - X(r), y - Y(Math.min(ZOOM[zoom].u1, U(r)))) < 18) held = 'dot';
+      if (held) { v = 0; move(x, y + pad); }
+    }
+    function move(x, y) {
+      if (!held) return;
+      y -= pad;
+      const { R, E } = axes(), p = pair();
+      if (held === 'atom') r = Math.max(rMin(), Math.min(rMax(), (x - geo.x0) / geo.px));
+      else if (held === 'dot') r = Math.max(rMin(), Math.min(rMax(), R(x)));
+      else if (held === 'sigma') setPair(R(x), p.eps);
+      else if (held === 'eps') setPair(p.sigma, -E(y));
+      v = 0;
+    }
+    function up() {
+      if (!held) return;
+      const was = held; held = null; v = 0;
+      // with reduced motion the atom doesn't swing: it goes straight to where the pull and push balance
+      if (ctx.reduce && (was === 'atom' || was === 'dot')) { const k = pullOf(); r = restAt(); if (k !== 'rest') ctx.announce(t('say.toRest')); }
+      refresh();
+    }
     function key(ev) {
       if (locked) return;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); r = Math.max(rMin(), Math.min(rMax(), r + (ev.key === 'ArrowRight' ? 10 : -10))); v = 0; refresh(); }
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); r = Math.max(rMin(), Math.min(rMax(), r + (ev.key === 'ArrowRight' ? 10 : -10) / (zoom + 1))); v = 0; refresh(); }
     }
+    let tc = null;
     function build() {
       const ps = ctx.panel(t('panel.atoms'));
-      side.sub = ctx.seg(ps, { label: t('panel.atoms'), value: sub, items: ['neon', 'argon', 'oxygen', 'custom'].map(id => ({ id, text: t('sub.' + id) })), change: setSub });
-      side.size = ctx.slider(ps, { label: t('ctl.size'), min: 200, max: 450, step: 5, value: sigma, format: x => t('size.pm', { n: x }), change: x => { sigma = x; v = 0; r = Math.max(rMin(), Math.min(rMax(), r)); refresh(); } });
-      side.strength = ctx.slider(ps, { label: t('ctl.strength'), min: 20, max: 200, step: 1, value: eps, format: x => t('strength.k', { n: x }), change: x => { eps = x; v = 0; refresh(); } });
+      ps.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ctl.pinned') }));
+      side.a = ctx.seg(ps, { label: t('ctl.pinned'), value: pa, items: PAIR_IDS.map(id => ({ id, text: t('sym.' + id) })), change: id => setAtom('a', id) });
+      ps.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ctl.free') }));
+      side.b = ctx.seg(ps, { label: t('ctl.free'), value: pb, items: PAIR_IDS.map(id => ({ id, text: t('sym.' + id) })), change: id => setAtom('b', id) });
+      side.segButtons = [...ps.querySelectorAll('button')];
+      side.custom = el('div'); ps.appendChild(side.custom);
+      side.size = ctx.slider(side.custom, { label: t('ctl.size'), min: 200, max: 450, step: 5, value: custom.sigma, format: x => t('size.pm', { n: x }), change: x => { custom.sigma = x; v = 0; r = Math.max(rMin(), Math.min(rMax(), r)); refresh(); } });
+      side.strength = ctx.slider(side.custom, { label: t('ctl.strength'), min: 20, max: 300, step: 1, value: custom.eps, format: x => t('strength.k', { n: x }), change: x => { custom.eps = x; v = 0; refresh(); } });
       side.size.input.setAttribute('data-k', 'size'); side.strength.input.setAttribute('data-k', 'strength');
-      side.size.input.disabled = side.strength.input.disabled = true;
+      side.custom.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('note.handles') }));
       const pf = ctx.panel(t('panel.forces'));
       ctx.seg(pf, { label: t('panel.forces'), value: show, items: [{ id: 'none', text: t('forces.none') }, { id: 'total', text: t('forces.total') }, { id: 'parts', text: t('forces.parts') }], change: x => { show = x; } });
       const pn = ctx.panel(t('panel.pair'));
-      side.dist = el('p', { class: 'ps-out' }); side.pull = el('p', { class: 'ps-out' }); side.note = el('p', { class: 'meta', style: 'margin:0' });
-      pn.append(side.dist, side.pull, side.note);
+      side.dist = el('p', { class: 'ps-out' }); side.pull = el('p', { class: 'ps-out' }); side.depth = el('p', { class: 'meta', style: 'margin:0' }); side.note = el('p', { class: 'meta', style: 'margin:0' });
+      pn.append(side.dist, side.pull, side.depth, side.note);
       const row = el('div', { class: 'row' }); pn.appendChild(row);
-      side.ret = ctx.button(row, t('ctl.return'), () => { if (locked) return; r = sigma * 1.6; v = 0; refresh(); }); side.ret.setAttribute('data-k', 'return');
+      side.ret = ctx.button(row, t('ctl.return'), () => { if (locked) return; home(); refresh(); }); side.ret.setAttribute('data-k', 'return');
+      side.settle = ctx.check(pn, t('ctl.settle'), settle, x => { settle = x; }); side.settle.setAttribute('data-k', 'settle');
+      const pg = ctx.panel(t('panel.graph'));
+      const zr = el('div', { class: 'row' }); pg.appendChild(zr);
+      side.zin = ctx.button(zr, t('ctl.zoomIn'), () => { zoom = Math.min(ZOOM.length - 1, zoom + 1); refresh(); }); side.zin.setAttribute('data-k', 'zoom-in');
+      side.zout = ctx.button(zr, t('ctl.zoomOut'), () => { zoom = Math.max(0, zoom - 1); refresh(); }); side.zout.setAttribute('data-k', 'zoom-out');
+      pg.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('note.boil') }));
+      tc = timeControls(ctx, () => { advance(0.05); refresh(); });
       ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keysForces') }));
     }
+    function pullOf() { const f = F(r), p = pair(); return Math.abs(f) < (p.eps / p.sigma) * 0.05 ? 'rest' : f > 0 ? 'apart' : 'together'; }
     function refresh() {
       if (!side.dist) return;
-      const f = F(r), k = Math.abs(f) < eps / sigma * 0.05 ? 'rest' : f > 0 ? 'apart' : 'together';
+      const k = pullOf(), p = pair();
       side.dist.textContent = t('out.distance', { d: Math.round(r) });
       side.pull.textContent = t('pull.' + k);
+      side.depth.textContent = t('out.depth', { e: Math.round(p.eps), s: Math.round(PA.rest(p.sigma)) });
       side.note.textContent = t('note.' + k);
-      side.ret.disabled = locked;
-      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('bench.forces') + ' ' + side.dist.textContent + '. ' + side.pull.textContent);
+      side.ret.disabled = locked; side.segButtons.forEach(x => { x.disabled = locked; });
+      side.zin.disabled = zoom >= ZOOM.length - 1; side.zout.disabled = zoom <= 0;
+      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('bench.forces') + ' ' + side.dist.textContent + '. ' + side.pull.textContent + '. ' + side.depth.textContent);
     }
     build();
+    home(); syncCustom();
     ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.forces') });
     refresh();
     return {
       stop() { ctx.stageEl.stop(); },
-      sample: () => ({ sub, sigma, eps, r, v, rest: PA.rest(sigma), held, show }),
-      set(o) { if (o.sub) setSub(o.sub); if (o.r != null) { r = o.r; v = 0; } locked = !!o.lock; refresh(); },
-      atomAt: () => ({ x: geo.x0 + r * geo.px, y: geo.cy, px: geo.px, x0: geo.x0 }),
-      debug: () => ({ mode: 'forces', sub, sigma, eps, r, v, show, held, geo: geo && { top: geo.top, graph: geo.graph, px: geo.px, x0: geo.x0, cy: geo.cy } }),
+      sample: () => ({ a: pa, b: pb, sigma: pair().sigma, eps: pair().eps, custom: { ...custom }, r, v, rest: restAt(), held: !!held, show, zoom, settle, paused: tc.paused(),
+        /** the last second or so of the atom's place (one per frame), for a Check that never hangs on one frame */
+        recent: recent.slice(-30).map(x => x.r), heldLately: recent.slice(-30).some(x => x.held) }),
+      /** Sets the pair up: { a, b, sub (both), r, custom: { sigma, eps }, settle, lock }. */
+      set(o) {
+        locked = false;
+        if (o.sub) { pa = pb = o.sub; }
+        if (o.a) pa = o.a;
+        if (o.b) pb = o.b;
+        if (o.custom) custom = { ...o.custom };
+        if (o.settle != null) { settle = o.settle; side.settle.checked = settle; }
+        side.a.set(pa); side.b.set(pb); syncCustom(); home();
+        if (o.r != null) { r = o.r; v = 0; }
+        locked = !!o.lock; refresh();
+      },
+      atomAt: () => ({ x: geo.x0 + r * geo.px, y: geo.cy + pad, px: geo.px, x0: geo.x0 }),
+      graphAt: () => { const { X, Y } = axes(), p = pair(); return { dot: { x: X(r), y: Y(Math.min(ZOOM[zoom].u1, U(r))) + pad }, sigma: { x: X(p.sigma), y: Y(0) + pad }, eps: { x: X(PA.rest(p.sigma)), y: Y(-p.eps) + pad }, rest: { x: X(PA.rest(p.sigma)) } }; },
+      debug: () => ({ mode: 'forces', a: pa, b: pb, sigma: pair().sigma, eps: pair().eps, r, v, show, zoom, held, geo: geo && { top: geo.top, graph: geo.graph, px: geo.px, x0: geo.x0, cy: geo.cy } }),
     };
   }
 
@@ -1668,6 +2252,8 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     if (state === 'gas') return { ok: false, text: ctx.t(s.phase === 'boiling' ? 'check.boiling' : 'check.notGas') };
     return { ok: false, text: ctx.t('check.notLiquid') };
   }
+  /** Three answer buttons for a state. */
+  const STATE_ITEMS = ctx => PH.STATES.map(id => ({ id, text: ctx.t('phase.' + id) }));
   const LEVELS = [
     { id: 'melt', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'solid', T: -20 }), check: (ctx, i) => all(ctx, i, 'melt', 'water', 'liquid') },
     { id: 'boil', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'liquid', T: 60 }), check: (ctx, i) => all(ctx, i, 'boil', 'water', 'gas') },
@@ -1689,25 +2275,73 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       check: (ctx, i) => { const a = num(i.answers()[0]); if (a == null) return { ok: false, text: ctx.t('check.answer') }; return Math.abs(a - PH.SUBSTANCES.oxygen.boil) <= 2 ? { ok: true, text: ctx.t('ok.boilPoint') } : { ok: false, text: ctx.t('check.boilPoint') }; } },
     { id: 'condense', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'gas', T: 120 }),
       check: (ctx, i) => all(ctx, i, 'condense', 'water', 'liquid', s => (s.T >= 20 && s.T <= 40 ? { ok: true, text: ctx.t('ok.condense') } : { ok: false, text: ctx.t('check.range', { T: Math.round(s.T) }) })) },
-    { id: 'squeeze', screen: 'pressure', setup: (ctx, i) => i.set({ sub: 'argon', t: 1.0, h: 17.5 }),
+    // the squeeze: the mean of the last 2 seconds of readings (never one jittery reading), with the lid on
+    { id: 'squeeze', screen: 'pressure', setup: (ctx, i) => i.set({ sub: 'argon', t: 1.0, h: 17.5, held: true }),
       check: (ctx, i) => {
         const s = i.sample();
         if (s.lidOff) return { ok: false, text: ctx.t('check.squeezeOff') };
-        return s.atm >= 5 ? { ok: true, text: ctx.t('ok.squeeze') } : { ok: false, text: ctx.t('check.squeezeLow', { p: s.atm.toFixed(1) }) };
+        if (s.sub !== 'argon') return { ok: false, text: ctx.t('check.substance', { name: ctx.t('sub.argon') }) };
+        if (s.readings < 8) return { ok: false, text: ctx.t('check.wait') };
+        return s.mean >= 5 ? { ok: true, text: ctx.t('ok.squeeze') } : { ok: false, text: ctx.t('check.squeezeLow', { p: s.mean.toFixed(1) }) };
       } },
+    // at rest: the atom stayed within 5% of the bottom of the well for the last half second or so, and was let go
     { id: 'well', screen: 'forces', setup: (ctx, i) => i.set({ sub: 'argon' }),
       check: (ctx, i) => {
         const s = i.sample();
-        if (Math.abs(s.r - s.rest) > s.rest * 0.04) return { ok: false, text: ctx.t('check.wellFar', { k: ctx.t(s.r > s.rest ? 'pull.together' : 'pull.apart').toLowerCase() }) };
-        if (s.held || Math.abs(s.v) > 0.02) return { ok: false, text: ctx.t('check.wellMoving') };
+        if (s.held || s.heldLately) return { ok: false, text: ctx.t('check.wellMoving') };
+        const far = s.recent.reduce((m, x) => Math.max(m, Math.abs(x - s.rest)), Math.abs(s.r - s.rest));
+        if (Math.abs(s.r - s.rest) > s.rest * 0.05) return { ok: false, text: ctx.t('check.wellFar', { k: ctx.t(s.r > s.rest ? 'pull.together' : 'pull.apart').toLowerCase() }) };
+        if (far > s.rest * 0.05 || s.recent.length < 10) return { ok: false, text: ctx.t('check.wellMoving') };
         return { ok: true, text: ctx.t('ok.well') };
       } },
     { id: 'which', screen: 'states',
-      setup: (ctx, i) => { i.set({ sub: 'iron', state: 'liquid', T: 2000, hide: { state: true, temp: true }, lock: true }); i.ask([ctx.t('ask.state')]); },
+      setup: (ctx, i) => { i.set({ sub: 'iron', state: 'liquid', T: 2000, hide: { state: true, temp: true }, lock: true }); i.choose(ctx.t('ask.state'), STATE_ITEMS(ctx)); },
       check: (ctx, i) => {
-        const a = (i.answers()[0] || '').toLowerCase();
+        const a = i.answers()[0];
         if (!a) return { ok: false, text: ctx.t('check.whichEmpty') };
-        return a === 'liquid' || a === ctx.t('phase.liquid').toLowerCase() ? { ok: true, text: ctx.t('ok.which') } : { ok: false, text: ctx.t('check.which') };
+        return a === 'liquid' ? { ok: true, text: ctx.t('ok.which') } : { ok: false, text: ctx.t('check.which') };
+      } },
+    // melt it, then freeze it back: a change heating and cooling can undo (grade 2)
+    { id: 'refreeze', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'solid', T: -10 }),
+      check: (ctx, i) => {
+        const s = i.sample();
+        if (s.sub !== 'water') return { ok: false, text: ctx.t('check.substance', { name: ctx.t('sub.water') }) };
+        if (!s.melted) return { ok: false, text: ctx.t('check.notMelted') };
+        return s.phase === 'solid' ? { ok: true, text: ctx.t('ok.refreeze') } : { ok: false, text: ctx.t('check.notFrozen') };
+      } },
+    { id: 'zero', screen: 'states', setup: (ctx, i) => i.set({ sub: 'argon', state: 'solid', T: -200 }),
+      check: (ctx, i) => { const s = i.sample(); return s.K < 1 ? { ok: true, text: ctx.t('ok.zero') } : { ok: false, text: ctx.t('check.zero', { k: Math.round(s.K) }) }; } },
+    { id: 'ice', screen: 'states',
+      setup: (ctx, i) => { i.set({ sub: 'water', state: 'solid', T: -10 }); i.choose(ctx.t('ask.ice'), [{ id: 'ice', text: ctx.t('ans.ice') }, { id: 'liquid', text: ctx.t('ans.liquidWater') }, { id: 'same', text: ctx.t('ans.same') }]); },
+      check: (ctx, i) => { const a = i.answers()[0]; if (!a) return { ok: false, text: ctx.t('check.pick') }; return a === 'ice' ? { ok: true, text: ctx.t('ok.ice') } : { ok: false, text: ctx.t('check.ice') }; } },
+    { id: 'weakest', screen: 'pressure',
+      setup: (ctx, i) => { i.set({ sub: 'argon', k: 40, h: 17.5, held: true }); i.choose(ctx.t('ask.weakest'), ['neon', 'argon', 'oxygen'].map(id => ({ id, text: ctx.t('sub.' + id) }))); },
+      check: (ctx, i) => { const a = i.answers()[0]; if (!a) return { ok: false, text: ctx.t('check.pick') }; return a === 'neon' ? { ok: true, text: ctx.t('ok.weakest') } : { ok: false, text: ctx.t('check.weakest') }; } },
+    { id: 'hotter', screen: 'pressure', setup: (ctx, i) => i.set({ sub: 'argon', t: 1.0, h: 17.5, held: true, lidLock: true }),
+      check: (ctx, i) => {
+        const s = i.sample();
+        if (s.lidOff) return { ok: false, text: ctx.t('check.squeezeOff') };
+        if (s.readings < 8) return { ok: false, text: ctx.t('check.wait') };
+        return s.mean >= 5 ? { ok: true, text: ctx.t('ok.hotter') } : { ok: false, text: ctx.t('check.hotterLow', { p: s.mean.toFixed(1) }) };
+      } },
+    // squeeze it to a liquid: the box's point in the liquid region (no gas left above it) for the last 1.5 seconds
+    // (five of the last six looks: a few dozen particles, one may hop out of the liquid now and then)
+    { id: 'toLiquid', screen: 'pressure', setup: (ctx, i) => i.set({ sub: 'argon', t: 0.48, from: 1.0, n: 24, h: 17.5, held: true }),
+      check: (ctx, i) => {
+        const s = i.sample();
+        if (s.lidOff) return { ok: false, text: ctx.t('check.squeezeOff') };
+        if (s.states.length < 6) return { ok: false, text: ctx.t('check.wait') };
+        if (s.states.filter(x => x === 'liquid').length >= 5) return { ok: true, text: ctx.t('ok.toLiquid') };
+        if (s.states.some(x => x === 'gas' || x === 'fluid')) return { ok: false, text: ctx.t('check.toLiquidGas') };
+        if (s.states.some(x => x.startsWith('solid'))) return { ok: false, text: ctx.t('check.toLiquidSolid') };
+        return { ok: false, text: ctx.t('check.toLiquidWith') };
+      } },
+    { id: 'deeper', screen: 'forces', setup: (ctx, i) => i.set({ a: 'custom', b: 'custom', custom: { sigma: 340, eps: 120 } }),
+      check: (ctx, i) => {
+        const s = i.sample();
+        if (s.a !== 'custom' || s.b !== 'custom') return { ok: false, text: ctx.t('check.deeperPair') };
+        if (Math.abs(s.eps - 240) <= 12) return { ok: true, text: ctx.t('ok.deeper') };
+        return { ok: false, text: ctx.t('check.deeper', { e: Math.round(s.eps) }) };
       } },
   ];
 
