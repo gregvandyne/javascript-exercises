@@ -104,7 +104,7 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
   assert.match(r.text, /<h1>Teaching tools<\/h1>/);
   assert.match(r.text, /Make something for your class, then hand it out in the Hub or assign it\./);
   const tabs = [...r.text.matchAll(/<a href="([^"]+)" data-tools-tab="(\w+)"( aria-current="page")?>([^<]+)</g)].map(m => [m[2], m[1], m[4], !!m[3]]);
-  assert.deepEqual(tabs, [['make', '/tools', 'Make', true], ['library', '/tools?view=library', 'My library', false], ['oomba', '/tools?view=oomba', 'Find Oomba activities', false]]);
+  assert.deepEqual(tabs, [['make', '/tools', 'Create', true], ['library', '/tools?view=library', 'My library', false], ['oomba', '/tools?view=oomba', 'Find Oomba activities', false]]);
   assert.match(r.text, /<a class="tls-build" href="\/build\/new">[\s\S]*Build your own activity or lesson[\s\S]*Describe it, paste a lesson plan or upload a PDF\. The Builder makes it and you can keep changing it\./);
   const cards = [...r.text.matchAll(/<article class="tls-tool" data-tool="(\w+)">[\s\S]*?<h3 class="tls-name" dir="auto">([^<]+)<\/h3>[\s\S]*?<a class="btn btn-primary tls-go" href="([^"]+)">([^<]+)<\/a>/g)].map(m => [m[1], m[2], m[3], m[4]]);
   assert.deepEqual(cards, [

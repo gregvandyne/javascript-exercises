@@ -42,7 +42,7 @@ export const PAGES = Object.freeze({
   schoolSettings: '/school/:school?tab=settings',
   inviteTeacher: '/school/:school/invite',
   figures: '/figures',
-  // Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): Make, My library, Find Oomba activities.
+  // Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): Create, My library, Find Oomba activities.
   tools: '/tools',
   myLibrary: '/tools?view=library',
   findOomba: '/tools?view=oomba',

@@ -22392,3 +22392,13 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   page, the panel and the chat say the same thing.
 - **Builder and chat guidance:** the chat finds them like any activity (companion-games.js GAMES_META, subject
   science); a new guidance-sync group `labs` watches labkit/. The Builder does not build on the Lab kit.
+
+## Teaching tools and Study tools: Create, not Make (5 Dec 2026)
+
+- The owner asked for "Build or Create" in place of "Make". The first tab of Teaching tools (/tools) and of a student's
+  Study tools (/study) is now **Create**. Not Build: the top bar already has Build (the kids' Builder), and teachers
+  have no Build page (the chat is told never to name one). Most languages already said "create" (Crear, Créer...);
+  German and Hebrew's Study tools tab now match their Teaching tools tab. The addresses and the code's own `make` key
+  stay as they are.
+- Builder and chat guidance: the chat's Teaching tools lines (companion.js TOOLS_NAME, "Where things are", the page
+  line, FLUENCY_LINE) say Create.

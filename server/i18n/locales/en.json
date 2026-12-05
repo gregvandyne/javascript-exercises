@@ -20271,7 +20271,7 @@
   "toolsHome": {
     "lead": "Make something for your class, then hand it out in the Hub or assign it.",
     "tabs": {
-      "make": "Make"
+      "make": "Create"
     },
     "build": {
       "title": "Build your own activity or lesson",
@@ -20403,7 +20403,7 @@
   "study": {
     "lead": "Make your own activities, and practice your own way.",
     "tabs": {
-      "make": "Make",
+      "make": "Create",
       "mine": "My activities"
     },
     "build": {
