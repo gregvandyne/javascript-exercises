@@ -287,7 +287,21 @@ export async function assignGame(
   const a = await assignable(u, g, c); if (!a.ok) return a;
   // A game that opens at a teacher's problem or question set (options; Algebra Builder) may be in a class once per
   // problem or set, named after it (named); any other game once.
-  if (!again && (await assignmentOf(c.id, g.id, options ? options : null))) return { ok: false, code: 'alreadyAssigned', className: c.name };
+  const had = again ? null : await assignmentOf(c.id, g.id, options ? options : null);
+  if (had) {
+    // Already there for some students only (a Hub handout to a desk or a group, an Assign to some students): the class
+    // never gets it twice, so the same assignment is widened to the whole class, or to the students added (the pilot
+    // playthrough, 5 Dec 2026: a one-student handout made Assign to the whole class refuse). Refused only when everyone
+    // picked already has it.
+    const now_ = (await q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', had.id)).map(r => r.user_id);
+    const add = (students || []).filter(id => !now_.includes(id));
+    if (!now_.length || (students && students.length && !add.length)) return { ok: false, code: 'alreadyAssigned', className: c.name };
+    const r = await L.updateAssignment(u, had.id, { students: students && students.length ? [...now_, ...add] : [], ...(dueAt ? { dueAt } : {}), ...(opensAt ? { opensAt } : {}) });
+    if (!r.ok) return r;
+    if (!(students && students.length)) await q.run("UPDATE homeroom_handouts SET target='all' WHERE class_lesson_id=?", had.id);
+    await audit(u.id, 'lesson.assignGame', had.lesson_id, { game: g.slug || g.id, class: c.id, widened: true });
+    return ok({ classLesson: (await L.getClassLesson(had.id)) || had, game: g, class: c, widened: true });
+  }
   const title = String(named || g.title).slice(0, 100);
   // summary: a line under the title on the class and progress pages (an Arithmetic Lab activity's own name is the title,
   // and "Long division, 16 problems, Guided" this line)

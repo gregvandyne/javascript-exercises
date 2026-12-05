@@ -1,0 +1,132 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "states",
+      "items": [
+        "water, neon, argon, oxygen and iron",
+        "a closed box of particles",
+        "particles in rows, shaking, in a solid",
+        "particles sliding past each other in a liquid",
+        "particles flying apart in a gas",
+        "melting and boiling, part solid and part liquid, part liquid and part gas",
+        "a heater and cooler, three steps each way",
+        "a thermometer",
+        "a scale showing the mass the whole time",
+        "jump to solid, liquid or gas",
+        "what the particles are doing, in words",
+        "temperature in °C or kelvin",
+        "water and oxygen drawn as molecules (H₂O bent, O₂ two atoms), the others as atoms",
+        "ice with room between its molecules, and the room each state takes (ice 109 mL, liquid water 100 mL)",
+        "cooling all the way to absolute zero, where the particles stop",
+        "pause and step, at normal speed or slow motion",
+        "a small picture of each substance's particle beside its name (one atom, an O₂ pair, a bent H₂O)"
+      ]
+    },
+    {
+      "id": "curve",
+      "items": [
+        "everything on the States screen",
+        "the heating curve, temperature against energy added",
+        "the melting and boiling parts named",
+        "the curve drawn as the sample heats or cools",
+        "where the sample is now on the curve",
+        "the energy added",
+        "freezing and condensing named while it cools",
+        "pause and step, at normal speed or slow motion"
+      ]
+    },
+    {
+      "id": "pressure",
+      "items": [
+        "neon, argon, oxygen and water",
+        "atoms that attract and repel, moving in a box",
+        "solid, liquid and gas that form on their own as it heats or cools",
+        "a heater and cooler",
+        "a lid you drag down or up to change the volume",
+        "a pump to add atoms",
+        "a pressure gauge",
+        "the lid blows off when the pressure is too high, and atoms escape",
+        "put the lid back",
+        "a thermometer, in °C or kelvin",
+        "the phase diagram, with the box's point on it",
+        "the triple point and the critical point",
+        "jump to solid, liquid or gas",
+        "real attracting particles: each substance its own size and pull, so they melt and boil at their own temperatures",
+        "a made-up substance with an attraction slider",
+        "oxygen and water drawn as molecules that tumble; ice's open spacing",
+        "the gauge reads only the push on the walls and lid (a solid's weight is not pressure), and turns red before the lid blows",
+        "the lid goes back on keeping the particles that are left",
+        "hold the temperature, or insulate the box so squeezing warms it",
+        "the pump's spout where particles come in, and how many more fit",
+        "the box's point on the phase diagram from what the particles are doing; on the line when two states share the box",
+        "the supercritical region, the everyday-pressure line and the melting and boiling points on it",
+        "the energy between two of these particles",
+        "open and close the diagrams",
+        "pause and step, at normal speed or slow motion",
+        "a small picture of each substance's particle beside its name (one atom, an O₂ pair, a bent H₂O)",
+        "the phase diagram stays for the made-up substance, its point still read from what the particles are doing"
+      ]
+    },
+    {
+      "id": "forces",
+      "items": [
+        "two atoms, one pinned and one free",
+        "drag the free atom and let go",
+        "the potential energy graph against distance",
+        "where the atoms rest: the bottom of the energy well",
+        "adjustable atoms: size and how strongly they attract",
+        "the total force arrow",
+        "attraction and repulsion arrows",
+        "pulling together, pushing apart, or at rest, in words",
+        "put the atom back",
+        "two different atoms: any pair of neon, argon, oxygen and a custom atom",
+        "fixed axes in picometres and kelvin, so size and strength visibly change the well",
+        "the size (where the energy is zero) and the well's depth marked on the curve",
+        "drag the dot on the graph, and the size and depth handles",
+        "zoom the graph",
+        "the force is the slope: a tangent at the dot",
+        "the total energy line: where the atom turns back",
+        "let it settle (a little friction)",
+        "with reduced motion, let go and it goes to rest",
+        "a deeper well means a higher boiling point",
+        "pause and step, at normal speed or slow motion",
+        "a coloured atom beside each choice"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "a real phase diagram's numbers for each substance (water's backward-leaning melting line, dry ice)",
+      "why": "the diagram is drawn as a schematic to show the regions and lines; the box's point follows what the particles are doing, not a rescaled number. The heating curve gives each substance's real melting and boiling points"
+    },
+    {
+      "item": "a true particle simulation on the States screen",
+      "why": "States keeps its drawn particles for the youngest grades (they follow the heating curve exactly); the Pressure screen is the real simulation, with the same substances"
+    },
+    {
+      "item": "hydrogen bonds as their own force",
+      "why": "water's pull is one deep, round well; ice's open spacing is modelled by the molecules holding a little farther apart as it freezes"
+    },
+    {
+      "item": "choosing the sample's mass and the heater's power on the Heating curve",
+      "why": "the sample is always 100 g on a fixed heater, so every curve is comparable; the energy readout gives the amounts"
+    },
+    {
+      "item": "a copyable data table of the heating run",
+      "why": "not in this version: the readouts and the curve show every value"
+    },
+    {
+      "item": "a projector or high-contrast palette",
+      "why": "the activity follows the page's light and dark themes; a high-contrast mode would belong in the shell for every activity"
+    },
+    {
+      "item": "words in other languages",
+      "why": "English only for now; the strings are in one file, ready for translation"
+    },
+    {
+      "item": "hiding the phase diagram when the made-up substance is chosen (the reference shows only the energy graph then)",
+      "why": "kept on purpose: our diagram is a schematic whose regions are scaled to each substance's own pull, and the box's point comes from what the particles are actually doing (solid, liquid, gas, two sharing the box), not from a table of real numbers. So for the made-up substance it is just as true as for neon: drag the attraction slider and the point moves the same way, which is the lesson (a stronger pull stays solid or liquid to a higher temperature)."
+    }
+  ]
+}

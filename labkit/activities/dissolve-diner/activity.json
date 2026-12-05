@@ -1,0 +1,68 @@
+{
+  "title": "Dissolve Diner",
+  "models": [
+    "solutions"
+  ],
+  "emoji": "🥤",
+  "short": "solutions: concentration, molarity, saturation, dilution and solubility",
+  "teaches": [
+    "Solutes, solvents and solutions",
+    "Concentration and molarity",
+    "Saturation and solubility",
+    "Dilution",
+    "Solubility and temperature",
+    "Color and concentration"
+  ],
+  "search": [
+    "solutions",
+    "solute",
+    "solvent",
+    "dissolving",
+    "concentration",
+    "molarity",
+    "moles",
+    "mol/L",
+    "saturation",
+    "saturated",
+    "solubility",
+    "crystals",
+    "dilution",
+    "serial dilution",
+    "evaporation",
+    "solubility curve",
+    "supersaturated",
+    "percent by mass",
+    "ppm",
+    "chemistry",
+    "mixtures"
+  ],
+  "standards": [
+    "MS-PS1-2",
+    "HS-PS1-3",
+    "HS-PS1-7",
+    "7.RP.A.2",
+    "HSN-Q.A.1"
+  ],
+  "aloud": "each screen's description, Describe it on every screen, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Solutes and solvents",
+      "Concentration",
+      "Molarity",
+      "Saturation and solubility",
+      "Dilution",
+      "Color and concentration",
+      "Solubility and temperature"
+    ],
+    "goals": [
+      "Mix a solution of a given strength and check it with a meter.",
+      "Say how adding water, adding solute, draining or letting water evaporate changes the concentration, and why.",
+      "Tell when a solution is saturated and what extra solute does.",
+      "Work out molarity from moles and liters, and the moles or grams needed for a target.",
+      "Plan a dilution from a stock solution, and a dilution of a dilution.",
+      "Compare how much of different solutes dissolves, and read a solubility curve to see how warming changes it."
+    ],
+    "grades": "7-12",
+    "minutes": 35
+  }
+}

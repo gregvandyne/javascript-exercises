@@ -1,0 +1,119 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test reaches every item (tests/unit/labkit-dissolve-diner.test.js REACH).",
+  "screens": [
+    {
+      "id": "counter",
+      "items": [
+        "a beaker that holds up to one liter, marked in liters or milliliters",
+        "a tap that pours water in, its flow set by a slider",
+        "a tap at the bottom that drains the solution, its flow set by a slider; the crystals stay",
+        "a lamp that makes water evaporate while its slider is held, springing back to off when let go",
+        "a shelf of eight lab solutes and four kitchen ones (drink mix, table sugar, table salt, baking soda), each with its color swatch",
+        "a shaker of the solid: shake it over the beaker or press Shake",
+        "a dropper of strong stock solution: hold to drip or squeeze once",
+        "remove the solute and keep the water",
+        "no more than seven moles in the beaker",
+        "the solution's color gets deeper as it gets stronger",
+        "crystals settle on the bottom when no more will dissolve",
+        "a saturated sign",
+        "a meter with a probe for the beaker, the dropper's drip, the drain's stream and the water tap, and nothing when it is in the air",
+        "the meter in mol/L, g/L, percent by mass or ppm",
+        "divide by the water's volume or by the whole solution's volume, and the difference shown",
+        "the solution's volume, shown or hidden",
+        "the dissolved solute in grams and in moles, shown or hidden",
+        "a balance under the beaker",
+        "each solute's limit and temperature",
+        "a particle window: solute dots in a small cube of the solution",
+        "record the meter as a line over time",
+        "predict first: hide the meter, choose up, down or same, then show it",
+        "a tone that drops as the solution gets stronger and sparkles past the limit, off by default, with words for it",
+        "a safety note for every solute",
+        "describe it in words"
+      ]
+    },
+    {
+      "id": "recipe",
+      "items": [
+        "the lab solutes, gold chloride, table sugar and table salt, each with its color swatch",
+        "a moles slider from 0 to 1",
+        "a liters slider from 0.2 to 1",
+        "the molarity bar from 0 to 5 mol/L with a pointer; past the limit the pointer stops there and the bar above it greys out",
+        "show or hide the numbers: moles, liters, molarity and the beaker's liter marks, or words like none, some and lots",
+        "the beaker labelled with the solute's name and formula; the color gets deeper as the molarity goes up",
+        "crystals and a saturated sign past the limit, more crystals the further past",
+        "each solute's limit marked on the molarity bar",
+        "the working: moles divided by liters",
+        "grams from moles with the molar mass",
+        "a tone that drops as the solution gets stronger and sparkles past the limit, with words for it",
+        "the keys: moles and liters by the arrow keys",
+        "describe it in words"
+      ]
+    },
+    {
+      "id": "dilute",
+      "items": [
+        "stock bottles of a chosen strength for six solutes",
+        "a pipette that takes a chosen volume",
+        "flasks of 50, 100 or 250 mL filled with water to their line",
+        "the new molarity worked out as you go, stock times volume over the new volume",
+        "make a dilution from a dilution, three flasks in a row",
+        "compare flasks side by side by color and number",
+        "a meter for the stock or any flask, in mol/L, mmol/L, g/L or ppm"
+      ]
+    },
+    {
+      "id": "heat",
+      "items": [
+        "a hot plate and an ice bath, 0 to 100 °C",
+        "a thermometer",
+        "crystals dissolve as it warms and come back as it cools",
+        "the solubility curve for each solute, grams per 100 g of water against temperature",
+        "the beaker's point on the curve: under, on or over the line",
+        "cool slowly to go past the line, then a seed crystal makes crystals grow",
+        "table sugar, table salt, potassium nitrate and copper sulfate"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "the reference's solubility for every lab solute at every temperature",
+      "why": "the Heat screen uses four solutes with published curves; the lab solutes keep their 25 °C limits (20 °C for the drink mix) on the other screens, as the references do"
+    },
+    {
+      "item": "the reference's lab solutes sold under their old names (cobalt(II), nickel(II), copper(II), gold(III))",
+      "why": "the same compounds under the names a grade 7-12 student reads on a label: cobalt nitrate, cobalt chloride, nickel chloride, copper sulfate, gold chloride; sodium chloride is on the shelf as table salt"
+    },
+    {
+      "item": "pan and zoom by pinch",
+      "why": "the Lab kit's stage fills the screen and the player has 150% text; browser zoom still works"
+    },
+    {
+      "item": "a page setting to turn external links off",
+      "why": "the activity has no external links"
+    },
+    {
+      "item": "a separate preferences dialog",
+      "why": "every preference (beaker marks, meter units, the volume rule, what is shown, the tone) is a choice in the side panel, where it is seen and spoken"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    }
+  ],
+  "challenges": [
+    "make copper sulfate at 1.00 mol/L by any route",
+    "half the drink, the same strength",
+    "up, down or same: four changes to a beaker drawn each time, unsaturated or saturated",
+    "find the limit of a solute drawn each time",
+    "dissolve the crystals without removing the solute",
+    "reach 0.50 mol/L with the dropper only",
+    "name a mystery clear solute from its limit",
+    "set the liters for a recipe drawn each time",
+    "weigh out the grams for a recipe drawn each time",
+    "dilute a stock to order, drawn each time",
+    "a serial dilution to one thousandth",
+    "warm it up and dissolve more",
+    "grow crystals from a supersaturated solution",
+    "read the solubility curve, drawn each time"
+  ]
+}

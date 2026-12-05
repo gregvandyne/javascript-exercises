@@ -1,0 +1,68 @@
+{
+  "title": "pH Patrol",
+  "models": [
+    "acidbase"
+  ],
+  "emoji": "🍋",
+  "short": "acids, bases, the pH scale, strong and weak, indicators and neutralizing",
+  "teaches": [
+    "Acids, bases and the pH scale",
+    "Hydronium and hydroxide ions",
+    "Dilution and the pH",
+    "Strong and weak acids and bases",
+    "Indicators, pH paper and conductivity",
+    "Neutralization and titration curves"
+  ],
+  "search": [
+    "acids",
+    "bases",
+    "pH",
+    "pH scale",
+    "acidic",
+    "basic",
+    "neutral",
+    "alkaline",
+    "hydronium",
+    "hydroxide",
+    "dilution",
+    "strong acid",
+    "weak acid",
+    "indicators",
+    "litmus",
+    "red cabbage",
+    "neutralization",
+    "titration",
+    "chemistry",
+    "scientific notation",
+    "logarithms",
+    "ocean acidification"
+  ],
+  "standards": [
+    "MS-PS1-2",
+    "HS-PS1-6",
+    "8.EE.A.4",
+    "HSF-LE.A.4"
+  ],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Acids and bases",
+      "The pH scale",
+      "Hydronium and hydroxide",
+      "Dilution",
+      "Strong and weak",
+      "Indicators and meters",
+      "Neutralizing"
+    ],
+    "goals": [
+      "Sort everyday liquids into acidic, neutral and basic, and put them in order on the pH scale.",
+      "Predict how adding water changes a liquid's pH, and explain why it moves toward 7 and never past it.",
+      "Find the hydronium and hydroxide in a liquid from its pH, and say how many times more acidic one liquid is than another.",
+      "Tell a strong acid from a weak one with a pH meter, pH paper and a bulb tester, and explain strength as how much of it splits into ions.",
+      "Make a weak acid and a strong acid with the same pH, and show that strong does not always mean a lower pH.",
+      "Neutralize an acid with a base, read the pH curve and use the end point to find an unknown concentration."
+    ],
+    "grades": "6-12",
+    "minutes": 40
+  }
+}

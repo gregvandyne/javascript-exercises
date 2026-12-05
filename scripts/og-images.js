@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { appMark, wordmark } from '../server/views/brand.js';
 import { chromiumPath } from './chromium.js';
+import { LABS } from '../labkit/registry.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'og');
@@ -115,7 +116,11 @@ if (fs.existsSync(path.join(COVERS, 'grammar-lab.jpg'))) CARDS.push({ file: 'gra
 const KICKER = { learning: 'Free learning game', words: 'Free word game', board: 'Free board game', music: 'Free music game', puzzle: 'Free puzzle game', arcade: 'Free arcade game', sports: 'Free sports game', adventure: 'Free adventure game', silly: 'Free silly game' };
 for (const f of fs.readdirSync(COVERS).filter(f => f.endsWith('.jpg'))) {
   const slug = f.slice(0, -4); let g; try { g = seed(slug); } catch { continue; }
-  CARDS.push({ file: `${slug}.jpg`, html: page(`<div class="card"><div>${brand()}<span class="kicker">${esc(KICKER[g.category] || 'Free game')}</span><h1>${esc(g.title)}</h1><p class="sub">Free in any browser · Grades K–8</p></div>
+  // a Science or Math Lab activity: its own grades and the word activity (labkit/registry.js), never "game" or K-8
+  const lab = LABS.find(l => l.slug === slug);
+  const kicker = lab ? (lab.collection === 'math-lab' ? 'Free math activity' : 'Free science activity') : KICKER[g.category] || 'Free game';
+  const grades = lab ? `Grades ${lab.grades[0]}–${lab.grades[1]}` : 'Grades K–8';
+  CARDS.push({ file: `${slug}.jpg`, html: page(`<div class="card"><div>${brand()}<span class="kicker">${esc(kicker)}</span><h1>${esc(g.title)}</h1><p class="sub">Free in any browser · ${grades}</p></div>
     <div class="one"><img src="${cover(slug)}"></div><p class="url">oomba.ai</p></div>`) });
 }
 

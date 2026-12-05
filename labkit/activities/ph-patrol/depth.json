@@ -1,0 +1,155 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "kitchen",
+      "items": [
+        "a beaker up to 1.2 liters with marks and the volume",
+        "22 everyday liquids, from battery acid to drain cleaner, each with its color in words",
+        "battery acid and drain cleaner look the same: color doesn't tell you the pH",
+        "a dropper to add more of the liquid, a squirt at a time or held down",
+        "a water tap to dilute, from 0 to 0.25 liters a second",
+        "a drain tap, from 0 to 0.25 liters a second",
+        "fill to half a liter when you pick a liquid, or keep what is in the beaker",
+        "a pH probe to drag or press into the beaker, on a 0 to 14 line from acidic to basic with neutral marked",
+        "the pH to two decimals, shown or hidden",
+        "acidic, neutral or basic written in the liquid",
+        "mix two liquids in the beaker",
+        "keep a copy beside it, and how many times more acidic one is",
+        "where you meet each liquid, and a safety note for cleaners",
+        "describe the beaker in words"
+      ]
+    },
+    {
+      "id": "ions",
+      "items": [
+        "the same liquids, dropper, taps and beaker",
+        "the pH as a number, shown or hidden",
+        "hydronium, hydroxide and water as markers on a scale, not bars, from 10^-16 to 10^2",
+        "their values in scientific notation, shown or hidden",
+        "per liter or in the whole beaker",
+        "a log scale or an even scale, with zoom for the even one",
+        "dots in the beaker for the hydronium to hydroxide ratio",
+        "the number of each particle in the beaker",
+        "a magnifier with hydronium and hydroxide, water on demand",
+        "a ladder: each pH step is ten times",
+        "how many times more hydronium than hydroxide, in words"
+      ]
+    },
+    {
+      "id": "dial",
+      "items": [
+        "set the pH from -1 to 15 with up and down buttons, hold to go fast, or the arrow keys",
+        "drag hydronium or hydroxide, and the other moves with it",
+        "per liter or in the whole beaker, log or even",
+        "the ratio dots, the magnifier and the particle counts",
+        "a clear liquid that never changes color, half a liter"
+      ]
+    },
+    {
+      "id": "strength",
+      "items": [
+        "pure water, a strong acid, a weak acid, a strong base and a weak base, all at 0.010 mol/L",
+        "general formulas for an acid (HA), a strong base (MOH) and a weak base (B), and a real example of each",
+        "a magnifier with every kind of particle, water shown or hidden",
+        "a bar graph of every particle's amount once it has settled, log scale, the value on each bar",
+        "just the liquid, with neither",
+        "the equation: one arrow for strong, two for weak, each part sized by how much there is, with its particle",
+        "how much of the acid or base has split, as a percent",
+        "one tool at a time: a pH probe to dip",
+        "pH paper to dip, with its color key in numbers and words",
+        "a bulb tester with two wires; pure water stays dark",
+        "describe the solution in words"
+      ]
+    },
+    {
+      "id": "brew",
+      "items": [
+        "acid or base",
+        "how much is dissolved: a slider from 0.001 to 1 mol/L, with the number",
+        "strong or weak, and for weak a slider from weaker to stronger (K from 10^-10 to 10^2)",
+        "the strength number shown or hidden",
+        "the same views, equation, percent split and three tools",
+        "a copy beside it to make the same pH from different acids"
+      ]
+    },
+    {
+      "id": "neutralize",
+      "items": [
+        "an acid in a flask and a base in a burette, or the other way",
+        "add a drop, a milliliter, or open the tap",
+        "the pH meter",
+        "a live graph of pH against the volume added",
+        "the point where acid and base cancel, marked",
+        "an indicator that changes color near that point, its range shaded on the graph",
+        "strong acid with strong base, and weak acid with strong base",
+        "the particles: hydronium and hydroxide making water"
+      ]
+    },
+    {
+      "id": "indicators",
+      "items": [
+        "red cabbage juice",
+        "red and blue litmus paper",
+        "phenolphthalein",
+        "bromothymol blue",
+        "methyl orange",
+        "universal indicator, the dye in pH paper",
+        "each indicator's colors drawn on the 0 to 14 line, and listed in words",
+        "test any of the 22 liquids",
+        "all six indicators side by side"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "the exact acid of each everyday liquid when it is diluted or mixed",
+      "why": "everyday liquids are mixtures with buffers and their acids are unknown; dilution and mixing use the major ion and water's own ions (labkit/models/acidbase.js), the same simplification the reference makes"
+    },
+    {
+      "item": "spit at pH 7.40",
+      "why": "the reference uses 7.40; standard tables give saliva 6.4 to 6.9 (resting saliva 6.2 to 7.6), so it is 6.8 here. The other eleven reference liquids keep the reference's values, which sit inside the tables' ranges"
+    },
+    {
+      "item": "water's own ions in the strength and brew magnifier",
+      "why": "at 10^-7 mol/L they are too few to draw beside the acid's particles; the pH, the graph and the bar values still include them"
+    },
+    {
+      "item": "folding away the pH box and the graph",
+      "why": "the pH number and the graph's values can be hidden with Show the pH and Show the values, which is what folding them is for (predicting); the graph itself stays on the bench"
+    },
+    {
+      "item": "a liquid picker in alphabetical order with color swatches",
+      "why": "the picker lists the liquids in pH order (a browser list can't hold swatches); each liquid's color is written in words under it and shown in the dropper"
+    },
+    {
+      "item": "the dial screen's scale fixed to log",
+      "why": "not left out but widened: the dial also has the even scale and zoom"
+    },
+    {
+      "item": "a rising tone with the pH",
+      "why": "the kit's sound goes through the player's named sound effects; the pH is written, spoken by Describe and placed on the line instead"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    }
+  ],
+  "challenges": [
+    "sort five liquids by pH (new liquids each time)",
+    "acidic, neutral or basic, the labels hidden (new liquids each time)",
+    "coffee and water to pH 6.00",
+    "dilute and predict: never past 7",
+    "ten times less acidic, and the water it took",
+    "name three mystery liquids by red cabbage color (new each time)",
+    "neutralize to green with bromothymol blue, and the volume",
+    "read [H3O+] and [OH-] from the pH (new pH each time)",
+    "set [OH-] and type the pH (new target each time)",
+    "the ocean from pH 8.2 to 8.1: how many times more hydronium",
+    "a mystery solution found with the three tools",
+    "a weak and a strong acid with the same pH, and what still differs",
+    "disprove 'a strong acid always has a lower pH'",
+    "an unknown acid's concentration from the end point (new each time)",
+    "a mystery weak acid's pKa from halfway to the end point (new each time)"
+  ]
+}

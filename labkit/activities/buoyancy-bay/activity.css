@@ -1,0 +1,16 @@
+/* Buoyancy Bay: answer boxes, readout lines, the density line, the dunk graph and its table */
+.bb-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .85rem; }
+.bb-ans { width: 8em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.bb-lines { display: grid; gap: 2px; }
+.bb-line { margin: 0; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.bb-gauge { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bb-max { color: #8A5F00; font-weight: 800; }
+:root[data-theme="dark"] .bb-max { color: var(--spark); }
+.bb-dline { position: relative; height: 46px; margin: 6px 8px 0; border-top: 3px solid var(--line); }
+.bb-tick { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; color: var(--muted); font-weight: 700; }
+.bb-pin { position: absolute; top: -13px; transform: translateX(-50%); min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; border: 2px solid var(--ink); color: #141414; font-size: 12px; font-weight: 800; display: grid; place-items: center; box-sizing: border-box; }
+.bb-pin-liq { background: #5FB8F0 !important; top: 18px; }
+.bb-graph { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.bb-table { width: 100%; min-height: 70px; font: 12px ui-monospace, monospace; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); resize: vertical; box-sizing: border-box; }
+.bb-formula .bb-line { font-family: ui-monospace, monospace; font-size: .8rem; }
+.bb-pane { display: grid; gap: 8px; }

@@ -1,0 +1,35 @@
+/* Salt and Sugar Splash: the bars, the periodic table, the notebook, the answer boxes and the 3D water molecule */
+.ss-out { margin: 0; font-weight: 800; }
+.ss-vals { white-space: normal; }
+.ss-sat { color: #9A5B00; font-weight: 700; }
+:root[data-theme="dark"] .ss-sat { color: var(--spark); }
+.ss-steps .btn { padding: 0 10px; min-height: 44px; font-size: .9rem; }
+.ss-tests .btn { padding: 0 12px; min-height: 44px; font-size: .9rem; }
+.ss-bars { display: grid; gap: 6px; }
+.ss-bar { display: grid; grid-template-columns: 5.4em 1fr 3em; align-items: center; gap: 6px; font-weight: 700; font-size: .9rem; }
+.ss-bar-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-bar-track { height: 14px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.ss-bar-fill { display: block; height: 100%; background: #8E8A7C; transition: width .25s; }
+.ss-bar-fill.pos { background: #D9503F; }
+.ss-bar-fill.neg { background: #3C7FC9; }
+.ss-bar-fill.salt { background: #8E9BB0; }
+.ss-bar-fill.sugar { background: #D8B25A; }
+.ss-bar-num { text-align: end; font-variant-numeric: tabular-nums; }
+.ss-table { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; }
+.ss-cell { aspect-ratio: 1; border-radius: 4px; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; min-width: 0; overflow: hidden; }
+.ss-cell b { font-size: 9px; }
+.ss-cell.metal { background: repeating-linear-gradient(45deg, var(--card-2), var(--card-2) 3px, var(--line) 3px, var(--line) 5px); }
+.ss-cell.on { background: #1F9D63; color: #fff; border-color: #1F9D63; outline: 2px solid var(--text); }
+.ss-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .85rem; }
+.ss-ans, .ss-select { min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ss-ans { width: 8em; }
+.ss-book { width: 100%; border-collapse: collapse; font-size: .78rem; table-layout: fixed; }
+.ss-book th, .ss-book td { border: 1px solid var(--line); padding: 3px 2px; text-align: center; overflow-wrap: anywhere; }
+.ss-book thead th { font-size: .72rem; }
+.ss-3d { width: 100%; height: 120px; border-radius: 10px; background: var(--card); touch-action: none; }
+.ss-3d:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ss-bar-fill { transition: none; } }
+
+
+/* eleven compounds in rows of three: a smaller type so the longest word (Magnesium, Potassium) fits a third of the panel */
+.side .seg.ss-compounds > button { font-size: 13px; padding: 4px 2px; min-height: 44px; }

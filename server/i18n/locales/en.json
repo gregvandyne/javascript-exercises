@@ -11111,9 +11111,21 @@
       "flashcards": "Term and definition cards for any subject: make your own, paste a list or let AI draft them, or start from the ready-made library, then study with Flip, Learn, Match and Test.",
       "timeMaster": "Learn to tell time with Time Bot: drag the clock's hands, read o'clock to the minute, work out elapsed time on a timeline, and plan a day that fits.",
       "fractionLab": "Fractions you can see: split a Petri dish of germs into equal groups to find 3/4 of 24, and multiply fractions with see-through overlays on shaded cards.",
-      "moleculeWorkshop": "Atoms and molecules: snap atoms into more than 360 real molecules, fill order boxes, see their shapes in 3D, and solve challenges from water to isomers.",
-      "springStreet": "Springs and forces: hang masses on springs, find three mystery masses, try the Moon and Jupiter, see the force arrows and energy bars as they bounce, and time the bounce.",
-      "slopeSlide": "Slope and lines: drag two points to see the rise and the run, build y = mx + b, write a line through a point, and check which points are on a line."
+      "leftoverLab": "Limiting reactants: build bikes from a pile of parts, then run real reactions to find what runs out first, what is made and what is left over, up to moles, grams and percent yield.",
+      "moleculeWorkshop": "Atoms and molecules: snap atoms into nearly 700 real molecules, fill order boxes, see their shapes in 3D and their lone pairs, find name patterns from methane to butane, and solve challenges from water to sulfuric acid.",
+      "atomForge": "Atoms and ions: build atoms from protons, neutrons and electrons, see which element you made, its charge and its mass, light it up on the periodic table, read its symbol, then name mystery atoms and fill in symbols in fresh questions every time.",
+      "buoyancyBay": "Floating and sinking: weigh crates in and out of water, catch the water they push aside, try other liquids and planets, steer a submarine, load a cargo boat, and see where the buoyant force comes from.",
+      "dissolveDiner": "Solutions and concentration: mix drinks and lab solutions, measure how strong they are in moles per liter, find when no more dissolves, dilute them step by step, and warm them to dissolve more.",
+      "energyWorkshop": "Energy: heat blocks and pots and watch heat move from hot to cold, build energy chains from the sun, wind or a bike to a bulb, compare bulbs, and tell everyday energy stories.",
+      "gasGarage": "Gases: pump, heat and squeeze a box of gas to see pressure, volume and temperature, graph the gas laws, see the spread of particle speeds, and watch two gases mix.",
+      "isotopeIsland": "Isotopes and atomic mass: build isotopes and weigh them, see which are stable and how common each is in nature, mix samples to find an element's average atomic mass, and name mystery elements from their mass spectra.",
+      "phPatrol": "Acids and bases: test everyday liquids on the pH scale, see the ions inside, compare strong and weak acids, neutralize one with the other on a curve, and watch indicators change color.",
+      "phaseStation": "States of matter: heat and cool water, neon, argon, oxygen and iron, watch the particles melt, boil, condense and freeze, read the heating curve, see the mass stay the same, squeeze a gas on a phase diagram, and feel the forces between two atoms.",
+      "reactionKitchen": "Chemical equations: balance them as kitchen recipes, weigh both sides to see mass conserved, watch atoms swap partners, and turn equations into pictures and back.",
+      "densityDock": "Mass, volume and density: weigh crates, measure their volume three ways, see why some float and others sink, graph mass against volume, pour liquids in layers, and name mystery crates at customs.",
+      "springStreet": "Springs and forces: hang masses on springs, find three mystery masses, try the Moon and Jupiter, see the force arrows and energy bars as they bounce, time the bounce, find a mystery planet's gravity, stretch and squash springs by hand, and join springs in a row or side by side.",
+      "saltAndSugarSplash": "Dissolving: shake salt and sugar into water, zoom in to the ions and molecules, see water pull a crystal apart, test what lights the bulb, and name mystery powders.",
+      "slopeSlide": "Slope and lines: drag two points to see the rise and the run, build y = mx + b, write a line through a point, check which points are on a line, read rates of change from stories and tables, and find perpendicular lines."
     },
     "hubs": {
       "math": {
@@ -11311,15 +11323,15 @@
       },
       "science": {
         "name": "Science",
-        "short": "Hands-on science activities: atoms and molecules first, more on the way",
-        "title": "Free science activities for grades 5-8: molecules, atoms and more",
-        "description": "Free hands-on science activities for kids at school and at home: build molecules, turn them in 3D and see why they have their shape. No ads, in any browser.",
+        "short": "Hands-on science activities: atoms, isotopes, molecules, reactions, states of matter, gases, density, buoyancy, solutions, acids and bases, forces and energy",
+        "title": "Free science activities for grades 4-12: atoms, molecules, reactions, matter, solutions, forces and energy",
+        "description": "Free hands-on science activities for kids at school and at home: build atoms, isotopes and molecules, balance reactions, melt, boil and squeeze matter and watch its particles, pump and heat a gas, float and sink crates, dissolve and dilute solutions, hang masses on springs and follow energy from the sun to a bulb. No ads, in any browser.",
         "h1": "Science activities",
         "lead": "Hands-on science you can touch: build it, change it, measure it. Each activity has an Explore screen for the classroom board and challenges for students on their own.",
         "tips": "Put an activity on the board and explore it together first: ask the class what they think will happen, then try it. Then hand it out to desks for the challenges.",
         "faq": {
           "q1": "What science is here?",
-          "a1": "Chemistry and physics first: Molecule Workshop, where students snap atoms into more than 360 real molecules and see their shapes in 3D, and Spring Street, where they hang masses on springs and see the forces and energy. Earth and space, and life science activities are on the way.",
+          "a1": "Chemistry and physics first: Atom Forge, where students build atoms from protons, neutrons and electrons and make ions, Molecule Workshop, where students snap atoms into more than 360 real molecules and see their shapes in 3D, Phase Station, where they heat and cool water, oxygen and iron through solid, liquid and gas and read the heating curve, and Spring Street, where they hang masses on springs and see the forces and energy. Earth and space, and life science activities are on the way.",
           "q2": "Which grades are they for?",
           "a2": "Grades 5 to 8 first. Each activity says its grades, its topics and sample learning goals.",
           "q3": "Is it free?",
@@ -18151,6 +18163,7 @@
       "tooMany": "You have the most folders allowed. Delete one first.",
       "full": "This folder is full.",
       "publishFirst": "Publish this activity first, for your class or your school, so students can play it.",
+      "alreadyAssigned": "Everyone you picked in {class} already has this activity. Change its dates from the ⋯ menu on the class's Overview.",
       "publishFirstForTeachers": "Publish this activity first, for your class or your school, so students can play it."
     },
     "sharedTitle": "Shared by colleagues",
@@ -20342,7 +20355,7 @@
         "go": "Make slides"
       },
       "science": {
-        "desc": "Hands-on science: build molecules, hang masses on springs, and more on the way. Explore one on the board, then hand it out.",
+        "desc": "Hands-on science: atoms and molecules, reactions, matter and gases, density and buoyancy, solutions, springs and energy. Explore one on the board, then hand it out.",
         "go": "See the science activities"
       },
       "mathLab": {
@@ -20695,5 +20708,12 @@
     "topics": "Topics",
     "goals": "Sample learning goals",
     "minutes": "About {n} minutes"
+  },
+  "labStart": {
+    "label": "Start at",
+    "whole": "The whole activity",
+    "screen": "{name} screen",
+    "challenges": "All the challenges",
+    "challenge": "Challenge {n}: {name}"
   }
 }

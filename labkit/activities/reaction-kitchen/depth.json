@@ -1,0 +1,123 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items. This is the grades 7-8 depth (docs/plans/lab-parity/reaction-kitchen.md, Decision 3); the grades 9-12 screens are in leftOut until step 8.",
+  "screens": [
+    {
+      "id": "first-dishes",
+      "items": [
+        "three starter recipes: making ammonia, splitting water, burning methane",
+        "pick a recipe",
+        "a number dial in front of every substance, 0 to 4",
+        "start each dial at 0 or 1",
+        "a tray of molecules for the starting side and one for the made side",
+        "molecules drawn as balls, colored by element, each atom lettered",
+        "hide the molecules and keep the symbols",
+        "a helper: none, a balance for each element, bars for each element, or the atom ledger",
+        "each element's balance tips to the side with more and lights up when it is level",
+        "bars for each element on both sides, with their counts",
+        "the atom ledger: each element's count on both sides and the difference, copied or read aloud",
+        "balanced or not, in words, with a sound and a check mark",
+        "the arrow lights up when it is balanced",
+        "weigh it: the total mass of each side, equal when balanced",
+        "try to change a small number in a formula: it becomes a different substance, named",
+        "what should I try next: the strategy coach",
+        "describe it in words, and the colors named",
+        "start again"
+      ]
+    },
+    {
+      "id": "recipe-book",
+      "items": [
+        "three kinds of reaction: combining, breaking apart, burning",
+        "a list of recipes for each kind, more than ten each",
+        "everyday recipes: baking soda and vinegar, rust, photosynthesis, breathing, a gas grill",
+        "a number dial in front of every substance, 0 to 12",
+        "every helper from the first screen",
+        "hide the molecules",
+        "balanced, and in its simplest numbers, told apart",
+        "make it simplest: divide every number by what they share",
+        "states shown: solid, liquid, gas, dissolved",
+        "weigh it on both sides",
+        "type your own equation and the bench checks it",
+        "balance it for me: the bench works out the numbers"
+      ]
+    },
+    {
+      "id": "watch-it",
+      "items": [
+        "react the balanced recipe",
+        "molecules break into atoms and the atoms join into new molecules",
+        "an atom counter for each element that never changes",
+        "the mass before and after, the same",
+        "step through one molecule at a time, or play",
+        "signs a reaction happened: a gas, a color change, a solid forming, warmth, light"
+      ]
+    },
+    {
+      "id": "picture-it",
+      "items": [
+        "from symbols to pictures: fill the trays to match a balanced equation",
+        "from pictures to symbols: write the equation that the trays show",
+        "a shelf of molecules to drag into a tray, with look-alikes",
+        "count by coefficient and by subscript, side by side",
+        "check the match"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "groups that stay together (sulfate, nitrate, hydroxide, carbonate, ammonium, phosphate), counted as one piece, with parentheses in formulas",
+      "why": "grades 9-12 depth: the ions screen comes in step 8 of the plan (Decision 3); the model already reads parentheses and groups (formulaGroups)"
+    },
+    {
+      "item": "swap one and swap two reactions (single and double replacement)",
+      "why": "grades 9-12 depth, step 8, with the ionic recipes they need; the model already has five of them and classifies both kinds"
+    },
+    {
+      "item": "the algebra method: letters for the numbers, one equation per element, solved",
+      "why": "grades 9-12 depth (HSA-REI.C.6), step 8; the model already writes the rows (algebraRows) and solves them (solve)"
+    },
+    {
+      "item": "a fraction step for burning (7/2 O2), then double everything",
+      "why": "grades 9-12 depth, step 8, with the algebra screen; the grades 7-8 dials stay whole numbers"
+    },
+    {
+      "item": "word equations turned into formula equations, the seven elements that come in pairs flagged",
+      "why": "grades 9-12 depth, step 8"
+    },
+    {
+      "item": "a separate scored game screen with three levels of five random equations, two tries each and best scores",
+      "why": "replaced by the shared Challenge flow: thirteen named challenges with stars and the optional timer; two of them draw a new three-part or four-part recipe each time they open (numbers up to 4, and up to 7), and Guided help shows the next element to balance as the reference's show-why does"
+    },
+    {
+      "item": "redox balancing with electrons, and reactions with charges",
+      "why": "past the grade 12 general chemistry this activity is for"
+    },
+    {
+      "item": "a printable worksheet of the same equations, and a teacher-picked set of equations",
+      "why": "not part of the activity page: a worksheet and a lesson plan are made in Oomba's own builders; a lesson step can lock one challenge or one screen"
+    },
+    {
+      "item": "pan and zoom",
+      "why": "the bench fits the screen at every size (phone to board), so nothing needs panning; the browser's own zoom works"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    }
+  ],
+  "challenges": [
+    "balance splitting water with the balances on",
+    "balance making ammonia with no helper and the molecules hidden",
+    "count the atoms on the made side from coefficients and subscripts",
+    "big number or small number: four questions",
+    "a new three-part recipe each time, numbers up to 4",
+    "a new four-part recipe each time, numbers up to 7",
+    "a balanced equation written in its simplest numbers",
+    "balance burning ethanol",
+    "baking soda and vinegar, and name the gas",
+    "sort three reactions by kind (new ones each time)",
+    "predict the mass of the products, then react it",
+    "fill the trays for a burning recipe",
+    "write the equation the trays show"
+  ]
+}

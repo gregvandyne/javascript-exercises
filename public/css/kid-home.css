@@ -19,6 +19,7 @@
 .kh-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .kh-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card-2);border-radius:var(--r-sm);padding:12px 14px}
 .kh-ico{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);flex:none}
+.kh-emoji{font-size:30px;line-height:1}
 .kh-t{min-width:0;color:var(--text)}
 a.kh-t:hover{text-decoration:none}
 .kh-t b{display:block;font-size:1.1rem;line-height:1.25}

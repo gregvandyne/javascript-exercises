@@ -1,0 +1,150 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d; docs/plans/lab-parity/gas-garage.md): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; tests/unit/labkit-gas-garage.test.js uses the items.",
+  "screens": [
+    {
+      "id": "garage",
+      "items": [
+        "a box of gas particles: big ones and small ones, with their real masses",
+        "a pump for each kind: press its handle on the box, or a key",
+        "pump in or let out particles one at a time or fifty at a time, up to 1000 in the box",
+        "empty the box",
+        "drag the box's wall to make it wider or narrower, without pushing on the gas (the gas waits while you drag)",
+        "a ruler for the box's width (10.0 nm at the start), and its volume",
+        "a heater and cooler",
+        "a thermometer, in kelvin or °C",
+        "a pressure gauge with a needle and a number, in kPa (the start), atm, mmHg or psi; the choice is kept on every screen",
+        "the gauge read from the hits themselves (it wobbles)",
+        "a wall-hit counter that counts for 5, 10, 20 or 50 ps (10 at the start)",
+        "a stopwatch",
+        "a lid that slides open; particles escape through the gap",
+        "too much pressure blows the lid off; put it back",
+        "particles bump into each other, or pass through each other",
+        "pause, step and three speeds",
+        "the box read aloud",
+        "reset"
+      ]
+    },
+    {
+      "id": "laws",
+      "items": [
+        "keep one thing steady: nothing, the volume, the temperature, or the pressure (by moving the wall or by heating)",
+        "a note when something can't be kept steady, and why",
+        "a live graph of any two of pressure, volume, temperature and number of particles",
+        "record a point, and a best-fit line or curve through the points",
+        "a data table you can copy",
+        "PV = NkT with today's numbers filled in",
+        "predict first: the gauge stays covered until you type a prediction and show it",
+        "pressure units: kPa, atm, mmHg, psi",
+        "everything on the Garage screen"
+      ]
+    },
+    {
+      "id": "push",
+      "items": [
+        "push the wall in and the gas warms; pull it out and the gas cools",
+        "an arrow for how fast the wall moves",
+        "a top speed for the wall, so the lid holds",
+        "a sealed box or a box held at one temperature",
+        "the energy the wall gave or took, the heat in or out, what the pump and the lid carried, and the gas's energy change",
+        "the pumps, the heater, the lid, the gauge, the thermometer, the ruler, the hit counter and the stopwatch"
+      ]
+    },
+    {
+      "id": "speeds",
+      "items": [
+        "a live bar chart of particle speeds",
+        "a live bar chart of particle energies",
+        "show big, small or all particles on the charts",
+        "zoom the charts",
+        "the settled spread drawn over the bars",
+        "the average speed of each kind, in m/s",
+        "the average energy of each kind: the same at one temperature",
+        "pump particles in at the box's temperature or at a temperature you choose (50-1000 K)",
+        "collisions between particles on or off",
+        "every particle at one speed",
+        "pump in or let out particles one or fifty at a time",
+        "the heater, the thermometer and the gauge"
+      ]
+    },
+    {
+      "id": "mixing",
+      "items": [
+        "a box with a divider: one gas on each side",
+        "take the divider out or put it back",
+        "each side: how many particles (0-200), how heavy (4-64 u, 28 at the start), how big (50-250 pm, 125 at the start), how hot (50-1000 K, 300 at the start)",
+        "how many of each kind are on each side",
+        "the average temperature of each side",
+        "a marker at the middle of each gas",
+        "arrows for how many particles cross the middle each way",
+        "a scale bar",
+        "a stopwatch",
+        "a graph of how mixed it is over time, and the time to half mixed",
+        "one particle's path traced, and the average distance between its bumps",
+        "how many times faster the light gas spreads, worked out from the masses",
+        "pause, step and three speeds: Slow, Normal and Fast"
+      ]
+    },
+    {
+      "id": "workshop",
+      "items": [
+        "a tyre on a cold morning and a hot road",
+        "a syringe with a finger on the end",
+        "a balloon in the freezer",
+        "a hot-air balloon with an open bottom",
+        "the working: PV = nRT for each one, with the numbers",
+        "the same gauge, thermometer and units as the other screens"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "a gas that sticks together or turns liquid",
+      "why": "this activity is about gases that never condense; Phase Station's Pressure screen covers attraction and condensing"
+    },
+    {
+      "item": "a three-dimensional box",
+      "why": "the box is drawn flat with a fixed depth (10 nm) and height (8 nm), so the volume follows the width; the numbers use that depth, and the Speeds screen says the flat box's average energy is kT where a real gas's is 3/2 kT"
+    },
+    {
+      "item": "real atoms' sizes for the two kinds",
+      "why": "their masses are real; their sizes are chosen so the two kinds are easy to tell apart, and Mixing lets you set any size"
+    },
+    {
+      "item": "holding an arrow button to change a value fast",
+      "why": "Mixing's values are sliders: drag them, or hold an arrow key on one to change it fast"
+    },
+    {
+      "item": "a teacher choosing a set of challenges",
+      "why": "the shell's lesson step locks one challenge (?chapter=challenge&level=N&lock=1); a set is a lesson plan with one step per challenge"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    },
+    {
+      "item": "up to 1000 particles of each kind (2000 in all)",
+      "why": "the box holds 1000 in all: 2000 big particles would cover over four fifths of the flat box even at its widest, so they could hardly move, and 1000 already gives a steady gauge"
+    },
+    {
+      "item": "panels that fold shut",
+      "why": "the shell's side panels are always open; each screen shows only the panels it needs, so nothing has to be folded away"
+    }
+  ],
+  "challenges": [
+    "double the pressure without heating (more particles or less room)",
+    "push the pressure high without blowing the lid",
+    "predict, then test: half the room at a steady temperature",
+    "a steady pressure: how much wider when heated from 300 K to 450 K",
+    "a new target each time: heat to a pressure, then read the temperature",
+    "twice the particles, twice the pressure",
+    "warm the gas by pushing the wall",
+    "cool the gas by pulling the wall",
+    "which kind is faster, and by how many times",
+    "compare the average energies",
+    "turn the bumps on and describe the speed chart",
+    "a new mystery gas each time: its mass from its speed",
+    "mix two gases fast",
+    "mix two gases slowly",
+    "a new tyre each time: predict its pressure on a hot road, then test it"
+  ]
+}

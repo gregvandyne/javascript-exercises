@@ -1,0 +1,78 @@
+{
+  "title": "Gas Garage",
+  "models": [
+    "gas"
+  ],
+  "emoji": "💨",
+  "short": "gas particles, pressure, volume, temperature, the gas laws, particle speeds and mixing",
+  "teaches": [
+    "Gas particles and pressure",
+    "Pressure, volume and temperature",
+    "The gas laws and PV = NkT",
+    "Work done by a moving wall",
+    "Speeds and energies of particles",
+    "How gases mix"
+  ],
+  "search": [
+    "gas",
+    "gases",
+    "gas laws",
+    "ideal gas law",
+    "pressure",
+    "volume",
+    "temperature",
+    "kinetic theory",
+    "kinetic molecular theory",
+    "particles",
+    "Boyle's law",
+    "Charles's law",
+    "Gay-Lussac's law",
+    "Avogadro's law",
+    "diffusion",
+    "Graham's law",
+    "mean free path",
+    "speed distribution",
+    "kinetic energy",
+    "work",
+    "heat",
+    "thermal energy",
+    "kelvin",
+    "absolute zero",
+    "tyre pressure",
+    "balloon",
+    "physics",
+    "chemistry"
+  ],
+  "standards": [
+    "5-PS1-1",
+    "MS-PS1-4",
+    "MS-PS3-4",
+    "HS-PS3-1",
+    "HS-PS3-2",
+    "HS-PS3-4",
+    "HSA-CED.A.4"
+  ],
+  "aloud": "each screen's description, the box read aloud, each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Gas particles and pressure",
+      "Pressure, volume and temperature",
+      "How many particles",
+      "Gas laws",
+      "Pushing a wall does work",
+      "Speeds and energies of particles",
+      "Light and heavy gases",
+      "How gases mix"
+    ],
+    "goals": [
+      "Explain pressure as particles hitting the walls, and predict how more particles, more heat or less room change it.",
+      "Keep one quantity steady and find how the other two change together, from a graph I make.",
+      "Use PV = NkT to predict a pressure, a volume or a temperature, then test it.",
+      "Explain why pushing a wall in warms a gas and letting it out cools it.",
+      "Describe the spread of particle speeds, and explain why light particles are faster than heavy ones at the same temperature.",
+      "Design an experiment to find what makes two gases mix faster."
+    ],
+    "grades": "5-12",
+    "minutes": 40
+  }
+}

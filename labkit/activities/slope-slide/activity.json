@@ -1,16 +1,78 @@
 {
   "title": "Slope Slide",
-  "models": ["line"],
+  "models": [
+    "line"
+  ],
+  "emoji": "📐",
+  "short": "slope and y = mx + b",
+  "teaches": [
+    "Slope",
+    "Slope-intercept form",
+    "Point-slope form",
+    "Graphing lines",
+    "Parallel and perpendicular lines",
+    "Similar slope triangles",
+    "Unit rate and proportional relationships",
+    "Linear and non-linear functions"
+  ],
+  "search": [
+    "slope",
+    "algebra",
+    "lines",
+    "rise and run",
+    "rate of change",
+    "linear equations",
+    "slope-intercept form",
+    "y = mx + b",
+    "y-intercept",
+    "point-slope form",
+    "graphing lines",
+    "coordinate plane",
+    "parallel lines",
+    "linear functions",
+    "perpendicular lines",
+    "similar triangles",
+    "unit rate",
+    "proportional relationships",
+    "table of values",
+    "linear vs nonlinear",
+    "standard form"
+  ],
+  "standards": [
+    "8.EE.B.5",
+    "8.EE.B.6",
+    "8.F.A.3",
+    "8.F.B.4",
+    "7.RP.A.2",
+    "HSF-IF.C.7",
+    "HSF-LE.A.2",
+    "HSG-GPE.B.5"
+  ],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
   "about": {
-    "topics": ["Slope", "Rise and run", "Slope-intercept form", "Point-slope form", "Graphing lines", "Parallel lines"],
-    "goals": [
-      "Find the slope of a line from two points on it, as rise over run.",
-      "Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b from its equation.",
-      "Write the equation of a line from its graph, from two points, or from a point and a slope.",
-      "Tell whether a point is on a line, and find points that are.",
-      "Recognise that parallel lines have the same slope."
+    "topics": [
+      "Slope",
+      "Rise and run",
+      "Slope-intercept form",
+      "Point-slope form",
+      "Graphing lines",
+      "Parallel lines",
+      "Perpendicular lines",
+      "Similar slope triangles",
+      "Unit rate",
+      "Proportional relationships",
+      "Linear and non-linear"
     ],
-    "grades": "7-8",
-    "minutes": 30
+    "goals": [
+      "Find the slope of a line from two points on it, as rise over run, and explain with similar triangles why any two points give the same slope.",
+      "Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b and y - y1 = m(x - x1) from their equations.",
+      "Write the equation of a line from its graph, from two points, from a table, or from a point and a slope.",
+      "Tell whether a point is on a line, and find points that are.",
+      "Read a unit rate as the slope of a proportional relationship, tell whether a relationship is proportional, and compare two rates shown in different ways.",
+      "Tell a linear function from a non-linear one from its table or its graph.",
+      "Recognise that parallel lines have the same slope and perpendicular lines have slopes whose product is -1."
+    ],
+    "grades": "7-10",
+    "minutes": 40
   }
 }

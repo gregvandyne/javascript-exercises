@@ -5,6 +5,8 @@
 // weight m*g down, the spring k*y up (Hooke's law), and friction c*v against the motion (c from the "friction" dial).
 // Energies: motion (1/2 m v^2), the spring's (1/2 k y^2), height (m g h, measured from the bottom of the ruler,
 // RULER metres below the hook) and heat (the work friction did). Their sum never changes.
+// Also: the acceleration now, a spring cut to another length (same wire), two springs as a team (in a row, or side by
+// side) and Hooke's law for a spring held by a hand (force from stretch, stored energy), for the Stretch and Teams screens.
 
 export const G = { earth: 9.8, moon: 1.6, mars: 3.7, jupiter: 24.8 };
 export const RULER = 1.2;
@@ -18,6 +20,8 @@ export function newSpring({ k = 10, m = 0.25, g = G.earth, friction = 0 } = {}) 
 export const dampingOf = s => s.friction * 2 * Math.sqrt(s.k * s.m);
 
 const accel = (s, y, v) => (s.m * s.g - s.k * y - dampingOf(s) * v) / s.m;
+/** The mass's acceleration now (m/s², down positive): the total force ÷ the mass (Newton's second law). */
+export const accelOf = s => accel(s, s.y, s.v);
 
 /** Moves time on by dt seconds (small RK4 steps), keeping the heat friction made. The mass can't go above the hook. */
 export function step(s, dt) {
@@ -65,3 +69,28 @@ export const SPRINGS = [
   { key: 'medium', k: 12 },
   { key: 'stiff', k: 24 },
 ];
+
+/** The same wire cut to another length: a piece L long is stiffer the shorter it is (k × Lref ÷ L). */
+export const kForLength = (k, Lref, L) => (k * Lref) / L;
+/** Two springs in a row (one pulls the other): softer than either, 1/k = 1/k1 + 1/k2. */
+export const seriesK = (k1, k2) => (k1 * k2) / (k1 + k2);
+/** Two springs side by side (both pulled the same distance): their stiffnesses add. */
+export const parallelK = (k1, k2) => k1 + k2;
+/** Hooke's law for a held spring: the force to hold it at stretch x (newtons; negative = squashed, a push). */
+export const hookeForce = (k, x) => k * x;
+/** The energy a spring stores at stretch (or squash) x: 1/2 k x^2, the area under its force line. */
+export const storedEnergy = (k, x) => 0.5 * k * x * x;
+
+/**
+ * Two springs as a team, held at a total stretch x: how = 'row' (in a row) or 'side' (side by side). ->
+ * { k (the team's stiffness), F (the hand's force), energy, parts: [{ k, x, F, energy }] (each spring's own share). }
+ * In a row each spring feels the whole force and stretches F/ki; side by side each stretches x and the force splits.
+ */
+export function team(k1, k2, how, x) {
+  const k = how === 'row' ? seriesK(k1, k2) : parallelK(k1, k2), F = k * x;
+  const parts = [k1, k2].map(ki => {
+    const xi = how === 'row' ? F / ki : x, Fi = ki * xi;
+    return { k: ki, x: xi, F: Fi, energy: storedEnergy(ki, xi) };
+  });
+  return { k, F, energy: parts[0].energy + parts[1].energy, parts };
+}

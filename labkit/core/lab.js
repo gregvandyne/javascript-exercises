@@ -3,7 +3,8 @@
 // shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
 // screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
 //
-// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there.
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
 // Saved per player (BRB.storage): stars per level, and the last screen.
 /* global BRB */
 var Lab = (function () {
@@ -30,6 +31,8 @@ var Lab = (function () {
   var store = {
     get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
     set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
   };
   var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
 
@@ -165,6 +168,10 @@ var Lab = (function () {
       try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
     }
     var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
     // the frame
     var root = el('div', { class: 'lab' });
@@ -175,7 +182,11 @@ var Lab = (function () {
       readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
       if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     } }, [icon(readAloud ? 'sound' : 'mute')]);
-    var top = el('header', { class: 'lab-top' }, [back, title, tabs, speaker]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
     var body = el('main', { class: 'lab-body' });
     var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
     var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
@@ -187,6 +198,7 @@ var Lab = (function () {
       clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
     }
     var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
     var current = null;
 
     function ctxFor(screen, level, work) {
@@ -237,7 +249,7 @@ var Lab = (function () {
 
     function clear() {
       if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
-      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true;
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
       if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     }
 
@@ -305,6 +317,7 @@ var Lab = (function () {
       body.appendChild(work);
       store.set('lab.last', s.id);
       current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
       say(t('screen.' + s.id + '.d'));
     }
 
@@ -316,6 +329,7 @@ var Lab = (function () {
         var n = stars[l.id] || 0;
         tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
           el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
         ]));
       });
       body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
@@ -335,7 +349,10 @@ var Lab = (function () {
       body.appendChild(work);
       var screen = def.screens.find(function (x) { return x.id === l.screen; });
       var ctx = ctxFor(screen, l, work);
-      var misses = 0, hinted = false;
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
       var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
       var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
       var goal = el('div', { class: 'goal' }, [
@@ -345,15 +362,39 @@ var Lab = (function () {
       work.querySelector('.stage').appendChild(goal);
       var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
       var row = el('div', { class: 'row' });
-      ctx.button(row, t('lab.check'), function () {
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
         var r = l.check(ctx, inst);
         fb.hidden = false;
         if (r && r.ok) {
-          fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
-          var got = misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
-          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars);
-          report();
-          finish(i, got, r.text);
+          pass(r); return;
         } else {
           misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
           say(fb.textContent);
@@ -363,24 +404,41 @@ var Lab = (function () {
         hinted = true; fb.hidden = false; fb.className = 'feedback hint';
         fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
       });
+      checkBtn.hidden = help === 'guided';
       actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
       ctx.side.appendChild(actions);
       var inst = screen.mount(ctx) || {};
-      current = inst;
       if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
       say(goalText);
     }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
     function report() {
-      var done = def.levels.filter(function (l) { return stars[l.id]; }).length;
-      var score = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
-      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: Math.max(1, done), total: def.levels.length, score: score }); } catch (e) { /* older page */ }
-      try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: score }); } catch (e) { /* older page */ }
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
     }
-    function finish(i, got, text) {
+    function finish(i, got, text, took) {
       if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
-      var next = i + 1 < def.levels.length;
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
       var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
         el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
         el('div', { class: 'row', style: 'justify-content:center' }, [
           next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
           lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
@@ -388,7 +446,7 @@ var Lab = (function () {
       ])]);
       body.appendChild(card);
       var f = card.querySelector('button'); if (f) f.focus();
-      say(t('lab.wellDone') + ' ' + (text || ''));
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
     }
 
     // ---------------------------------------------------------------------------------------------- routing
@@ -400,7 +458,6 @@ var Lab = (function () {
       if (where === 'levels') return levels();
       if (where === 'level') return level(arg);
     }
-    var ch = String(P.chapter || '');
     if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
     else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
     else go('home');
@@ -564,10 +621,13 @@ var Lab = (function () {
   var WORDS = {
     'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
     'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
-    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Level {n}', 'lab.stars': '{n} stars',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
-    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
-    'lab.reset': 'Reset',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
   };
   return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
 })();

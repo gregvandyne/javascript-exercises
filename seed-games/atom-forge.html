@@ -1,0 +1,1692 @@
+<!doctype html>
+<!-- Atom Forge. Built by labkit/build.mjs from labkit/activities/atom-forge: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atom Forge</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
+}
+.lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Atom Forge: the particle rows, the charge meter, the periodic table, the words and the answer boxes */
+.af-pdots { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding-left: 22px; }
+.af-pdots i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.af-scale { max-width: 260px; }
+.af-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: .88rem; align-items: baseline; }
+.af-keys dt { font-weight: 700; white-space: nowrap; }
+.af-keys dd { margin: 0; }
+.af-keys kbd { font: inherit; font-size: .8rem; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card-2); }
+.af-prow { display: grid; grid-template-columns: 14px 1fr auto 2.2em auto; align-items: center; gap: 8px; font-weight: 700; }
+.af-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.af-pn { text-align: center; font-size: 1.15rem; }
+.af-out { margin: 0; font-weight: 800; }
+.af-element { font-size: 1.15rem; }
+.af-charge { display: grid; gap: 4px; }
+.af-meter { position: relative; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #3C7FC9, var(--card-2) 50%, #D9503F); border: 2px solid var(--line); }
+.af-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .5; }
+.af-mark { position: absolute; top: -6px; width: 6px; height: 22px; margin-left: -3px; border-radius: 3px; background: var(--text); transition: left .2s; }
+.af-table { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; }
+.af-cell { padding: 0; font: inherit; color: inherit; cursor: default; aspect-ratio: 1; border-radius: 4px; background: var(--card-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; min-width: 0; overflow: hidden; }
+.af-cell small { font-size: 7px; color: var(--muted); }
+.af-cell b { font-size: 10px; }
+.af-cell.on { background: #D9503F; color: #fff; border-color: #D9503F; }
+.af-cell.on small { color: #fff; }
+.af-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.af-ans { width: 8em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+
+.af-table.pick .af-cell { cursor: pointer; }
+.af-cell.picked { outline: 3px solid var(--text); outline-offset: 1px; }
+.af-chip { font-weight: 700; padding: 0 4px; border-radius: 6px; }
+.af-chip.on { background: #7B4FC9; color: #fff; }
+.af-outer { color: #3C7FC9; font-weight: 700; }
+.af-word { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: .88rem; padding: 6px 2px; min-height: 40px; cursor: pointer; }
+.af-word:first-of-type { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .af-mark { transition: none; } }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Atom Forge's words (en is the fallback for a missing key): labkit/activities/atom-forge/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Atom Forge","lead":"Build atoms from protons, neutrons and electrons, and see which element you made, its charge and its mass.","screen.atom":"Atom","screen.atom.d":"Drag protons, neutrons and electrons into the atom. The protons decide the element; see its charge, its mass number and whether its nucleus is stable.","screen.symbol":"Symbol","screen.symbol.d":"Build an atom and watch its symbol: the mass number at the top left, the atomic number at the bottom left and the charge at the top right.","bench.atom":"The atom and three buckets: protons, neutrons and electrons. Drag one from a bucket into the atom, or out of the atom to take it away. Keys: P, N or E adds one, Shift with P, N or E takes one away, 0 empties the atom.","bench.symbol":"The atom, its symbol card and three buckets. Drag one from a bucket into the atom, or out of the atom to take it away. Keys: P, N or E adds one, Shift with P, N or E takes one away, 0 empties the atom.","p.one":"Proton","n.one":"Neutron","e.one":"Electron","p.many":"Protons","n.many":"Neutrons","e.many":"Electrons","bucket.left":"{n} left","bucket.empty":"none left","bucket.some":"take one","stable":"Stable","unstable":"Unstable","nucleus.none":"No nucleus yet","symbol.title":"Symbol","symbol.none":"Add a proton to make an element.","panel.particles":"Particles","panel.atom":"Your atom","panel.show":"Show","panel.model":"Electrons","panel.table":"Periodic table","panel.words":"Words to know","ctl.add":"Add a {what}","ctl.remove":"Take away a {what}","ctl.empty":"Empty the atom","ctl.describe":"Describe the atom","model.shells":"Shells","model.cloud":"Cloud","show.element":"Element name","show.charge":"Net charge","show.mass":"Mass number","show.stable":"Stable or unstable","show.kind":"Neutral atom or ion","show.dots":"Counts as dots","kind.atom":"Neutral atom","kind.positive":"Positive ion","kind.negative":"Negative ion","scale.say":"A balance: the nucleus ({p} protons and {n} neutrons) on one side weighs the same as {a} mass units on the other. Electrons add almost nothing.","panel.keys":"Keyboard shortcuts","key.add":"P / N / E","key.add.d":"add a proton, a neutron or an electron (on the atom: Tab to it first)","key.take":"Shift + P","key.take.d":"take one away (Shift with P, N or E)","key.empty":"0","key.empty.d":"empty the atom","key.move":"Tab","key.move.d":"move between the atom, the buttons and the answer boxes","key.press":"Enter / Space","key.press.d":"press the button or choice in focus","key.table":"Enter","key.table.d":"on an element of the periodic table, when a question asks for one: answer with it","show.math":"Show the math","show.notation":"Charges on a symbol are written","out.count":"{p} protons, {n} neutrons, {e} electrons","out.element":"Element: {name} ({sym})","out.noElement":"Element: none yet (no protons)","out.charge":"Net charge: {q}","out.mass":"Mass number: {a}","out.atom":"A neutral atom: as many electrons as protons.","out.positive":"A positive ion: fewer electrons than protons.","out.negative":"A negative ion: more electrons than protons.","out.shells":"Electron shells: {s}","out.shellNote":"(From potassium on, the fourth shell starts filling before the third holds all it can: a deeper model of the shells explains why.)","out.outer":"Outer shell: {n} electrons","out.outer1":"Outer shell: 1 electron","out.chargeMath":"{p} protons − {e} electrons = {q}","out.massMath":"{p} protons + {n} neutrons = {a}","out.amu":"Its mass is about {a} u (atomic mass units: a proton or a neutron is about 1 u, an electron almost nothing). {name} in nature averages {w} u.","out.isotopes":"{name} found in nature, not decaying:","desc.empty":"The atom is empty.","desc.element":"This is {name}","desc.countsHidden":"The particle counts are hidden in this challenge: count them in the picture","desc.stable":"The nucleus is stable","desc.unstable":"The nucleus is unstable","out.hidden":"hidden in this challenge","table.here":"{name}, atomic number {z}","table.pick":"Tap an element to answer with it.","full":"The bucket is empty.","say.made":"{name}","word.read":"Read aloud: {what}","word.proton":"Proton","word.proton.d":"a particle with a charge of +1 in the nucleus. The number of protons is the atomic number, and it decides the element.","word.neutron":"Neutron","word.neutron.d":"a particle with no charge in the nucleus. It adds mass, and it helps hold the nucleus together.","word.electron":"Electron","word.electron.d":"a tiny particle with a charge of −1 that moves around the nucleus. It has almost no mass.","word.nucleus":"Nucleus","word.nucleus.d":"the small center of an atom, made of protons and neutrons. Almost all the mass is there.","word.atom":"Atom","word.atom.d":"the smallest piece of an element. A neutral atom has as many electrons as protons.","word.ion":"Ion","word.ion.d":"an atom that has gained or lost electrons, so it has a charge: fewer electrons make it positive, more make it negative.","word.isotope":"Isotope","word.isotope.d":"atoms of the same element with different numbers of neutrons, so different mass numbers (carbon-12 and carbon-13).","word.shell":"Outer shell","word.shell.d":"the electrons farthest from the nucleus. They decide how an atom joins with others.","el.1":"Hydrogen","el.2":"Helium","el.3":"Lithium","el.4":"Beryllium","el.5":"Boron","el.6":"Carbon","el.7":"Nitrogen","el.8":"Oxygen","el.9":"Fluorine","el.10":"Neon","el.11":"Sodium","el.12":"Magnesium","el.13":"Aluminum","el.14":"Silicon","el.15":"Phosphorus","el.16":"Sulfur","el.17":"Chlorine","el.18":"Argon","el.19":"Potassium","el.20":"Calcium","level.hydrogen":"Hydrogen","goal.hydrogen":"Make a neutral hydrogen atom with mass number 1.","hint.hydrogen":"Hydrogen has one proton. Mass number 1 means no neutrons. A neutral atom has as many electrons as protons.","ok.hydrogen":"One proton and one electron: the simplest atom there is.","level.helium":"Helium","goal.helium":"Make a neutral helium atom with a stable nucleus and mass number 4.","hint.helium":"Helium has two protons. The mass number is protons plus neutrons, so 4 needs two neutrons.","ok.helium":"Two protons, two neutrons, two electrons: helium-4.","level.count":"Count the particles","goal.count":"This is a neutral atom of lithium-7. How many protons, neutrons and electrons does it have?","hint.count":"Lithium is atomic number 3, so 3 protons. The mass number 7 is protons plus neutrons. Neutral means as many electrons as protons.","ok.count":"3 protons, 4 neutrons and 3 electrons.","level.which":"Which element?","goal.which":"The element name is hidden. Count the protons and type the element: its name or its symbol.","hint.which":"Only the protons decide the element. Count the red particles in the nucleus, then find that atomic number.","ok.which":"Sodium: 11 protons, so atomic number 11.","level.carbon13":"Carbon-13","goal.carbon13":"Make a neutral atom of carbon-13.","hint.carbon13":"Carbon has 6 protons. Carbon-13 has mass number 13, so 13 minus 6 neutrons.","ok.carbon13":"Carbon-13: 6 protons and 7 neutrons. Same element as carbon-12, one more neutron.","level.fluoride":"A negative ion","goal.fluoride":"Make the ion {sym}: fluorine with mass number 19 and one extra electron.","hint.fluoride":"F is fluorine, 9 protons. Mass number 19 means 10 neutrons. The minus sign means one more electron than protons.","ok.fluoride":"Fluoride: 9 protons, 10 electrons, so a charge of minus 1.","level.magnesium":"A positive ion","goal.magnesium":"Make the ion {sym}: magnesium with mass number 24 and a charge of {q}.","hint.magnesium":"Mg is magnesium, 12 protons. {q} means two fewer electrons than protons.","ok.magnesium":"Magnesium 2+: 12 protons and 10 electrons.","level.stable":"A stable boron","goal.stable":"Make a neutral boron atom with a stable nucleus.","hint.stable":"Boron has 5 protons. Try 5 or 6 neutrons and watch Stable or Unstable under the nucleus.","ok.stable":"A stable boron atom. Boron-10 and boron-11 are both found in nature.","check.protons":"Not that element yet: it needs {n} protons. The protons decide the element.","check.neutrons":"The right element. Now the mass number: it needs {n} neutrons (protons plus neutrons is {a}).","check.electrons":"Count the electrons: this needs {n}.","check.neutral":"Almost: a neutral atom has as many electrons as protons.","check.unstable":"That nucleus is unstable. Try another number of neutrons.","check.answer":"Type a number in each box.","check.countP":"Not quite. The protons are the atomic number.","check.countN":"Not quite. The neutrons are the mass number minus the protons.","check.countE":"Not quite. A neutral atom has as many electrons as protons.","check.which":"Not that one. Count the protons again: that is the atomic number.","check.whichEmpty":"Type the element’s name or symbol.","check.byElectrons":"That element has as many protons as this has electrons. The electrons don’t decide the element: count the protons.","check.byNeutrons":"That comes from the neutrons or the mass number. Only the protons decide the element.","check.answerAll":"Fill in every box.","check.mass":"Not quite: the mass number is protons plus neutrons.","check.charge":"Not quite: the net charge is protons minus electrons.","check.z":"Not quite: the atomic number is the number of protons.","check.sym":"Not that element: the atomic number (the protons) decides it. Find it on the periodic table.","check.pickAll":"Choose an answer for all three.","check.pickKind":"Choose: neutral atom, positive ion or negative ion.","check.ionKind":"The right element. Now compare the electrons with the protons: as many makes a neutral atom, fewer a positive ion, more a negative ion.","check.predEl":"Look at the element again: only a change in the protons changes the element.","check.predQ":"Look at the charge again: it is protons minus electrons. Neutrons have no charge.","check.predA":"Look at the mass number again: it is protons plus neutrons. Electrons add almost nothing.","ask.title":"Your answer","ask.p":"Protons","ask.n":"Neutrons","ask.e":"Electrons","ask.element":"Element (name or symbol)","ask.kind":"Neutral atom or ion?","ask.mass":"Mass number","ask.charge":"Net charge (0 if neutral)","ask.a":"Mass number (top left)","ask.z":"Atomic number (bottom left)","ask.sym":"Element symbol","ask.q":"Charge (top right, 0 if neutral)","ask.predEl":"The element","ask.predQ":"The net charge","ask.predA":"The mass number","pred.stays":"Stays the same","pred.changes":"Changes","pred.up":"Up 1","pred.same":"Same","pred.down":"Down 1","change.add":"add one {what}","change.take":"take away one {what}","level.qelement":"Name that element","goal.q.element":"Which element is this? Its name is hidden. Type its name or symbol, or tap it on the periodic table.","hint.q.element":"Only the protons decide the element: not the neutrons, not the electrons. Find that atomic number on the table.","ok.q.element":"{name}: {p} protons, so atomic number {p}.","level.qion":"Atom or ion?","goal.q.ion":"Which element is this, and is it a neutral atom or an ion? Its name and charge are hidden: count the particles.","hint.q.ion":"The protons name the element. Then compare: electrons equal to the protons is a neutral atom, fewer is a positive ion, more is a negative ion.","ok.q.ion":"{name}: {p} protons and {e} electrons, so a {kind}.","level.qmass":"Mass and charge","goal.q.masscharge":"The mass number and the net charge are hidden. Work them out from the particles.","hint.q.masscharge":"Mass number = protons + neutrons. Net charge = protons − electrons.","ok.q.masscharge":"Mass number {p} + {n} = {a}. Net charge {p} − {e} = {q}.","level.qpredict":"Predict the change","goal.q.predict":"Here is {name}-{a}. Predict: if you {change}, what happens to the element, the net charge and the mass number?","hint.q.predict":"Protons decide the element. Net charge = protons − electrons. Mass number = protons + neutrons (electrons add almost nothing).","ok.q.predict":"Right: {change} and {from} becomes {to}.","level.qfill":"Fill in the symbol","goal.q.fill":"Some parts of this atom’s symbol are missing. Use the particles to fill them in.","hint.q.fill":"Atomic number = protons, and it names the element. Mass number = protons + neutrons. Charge = protons − electrons.","ok.q.fill":"The whole symbol: {sym}.","level.qwrite":"Write the symbol","goal.q.write":"Write this atom’s whole symbol: its mass number, atomic number, element symbol and charge.","level.qbuild":"Build from a symbol","goal.q.build":"Build {sym}: mass number {a}, atomic number {z}, charge {q}. The readouts are hidden: work it out from the symbol.","hint.q.build":"The atomic number is the protons. Neutrons = mass number − atomic number. Electrons = protons − charge.","ok.q.build":"{sym}: {p} protons, {n} neutrons and {e} electrons.","level.qmixed":"Mixed review","about.topic.1":"Protons, neutrons and electrons","about.topic.2":"The nucleus and electron shells","about.topic.3":"Elements and the periodic table","about.topic.4":"Ions and net charge","about.topic.5":"Mass number","about.topic.6":"Stable and unstable nuclei","about.topic.7":"Isotope and ion symbols","about.topic.8":"Outer-shell electrons","about.goal.1":"Build an atom from protons, neutrons and electrons, and name the element from its protons.","about.goal.2":"Predict how adding or taking away a proton, a neutron or an electron changes the element, the net charge and the mass number.","about.goal.3":"Find the net charge of an atom or ion, and make a positive or a negative ion.","about.goal.4":"Work out the mass number from the protons and neutrons, and read it from a symbol.","about.goal.5":"Write an atom's or ion's symbol from its particles, and build the atom a symbol describes.","about.goal.6":"Count the electrons in the outer shell, and use the words proton, neutron, electron, nucleus, ion and isotope correctly."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Atoms = (function () {
+'use strict';
+// Atom Forge's model (labkit/activities/atom-forge): an atom from its protons, neutrons and electrons. Pure: no page, no
+// drawing. tests/unit/labkit-models.test.js checks it against the periodic table.
+//
+// The element is set by the protons alone (the atomic number). The mass number is protons + neutrons. The net charge is
+// protons - electrons: 0 is a neutral atom, more protons a positive ion, more electrons a negative ion. A nucleus is
+// stable when that isotope is one found in nature that does not decay (STABLE below; a few that decay over billions of
+// years, potassium-40 and calcium-48, count as unstable). Electrons fill shells of 2, 8, 8 and then 8 (the simple shell
+// model taught to grade 8, enough for the first 20 elements).
+
+/** The first 20 elements: symbol, the stable mass numbers, and the standard atomic weight. */
+const ELEMENTS = [
+  null,
+  { z: 1, sym: 'H', stable: [1, 2], weight: 1.008 },
+  { z: 2, sym: 'He', stable: [3, 4], weight: 4.0026 },
+  { z: 3, sym: 'Li', stable: [6, 7], weight: 6.94 },
+  { z: 4, sym: 'Be', stable: [9], weight: 9.0122 },
+  { z: 5, sym: 'B', stable: [10, 11], weight: 10.81 },
+  { z: 6, sym: 'C', stable: [12, 13], weight: 12.011 },
+  { z: 7, sym: 'N', stable: [14, 15], weight: 14.007 },
+  { z: 8, sym: 'O', stable: [16, 17, 18], weight: 15.999 },
+  { z: 9, sym: 'F', stable: [19], weight: 18.998 },
+  { z: 10, sym: 'Ne', stable: [20, 21, 22], weight: 20.180 },
+  { z: 11, sym: 'Na', stable: [23], weight: 22.990 },
+  { z: 12, sym: 'Mg', stable: [24, 25, 26], weight: 24.305 },
+  { z: 13, sym: 'Al', stable: [27], weight: 26.982 },
+  { z: 14, sym: 'Si', stable: [28, 29, 30], weight: 28.085 },
+  { z: 15, sym: 'P', stable: [31], weight: 30.974 },
+  { z: 16, sym: 'S', stable: [32, 33, 34, 36], weight: 32.06 },
+  { z: 17, sym: 'Cl', stable: [35, 37], weight: 35.45 },
+  { z: 18, sym: 'Ar', stable: [36, 38, 40], weight: 39.948 },
+  { z: 19, sym: 'K', stable: [39, 41], weight: 39.098 },
+  { z: 20, sym: 'Ca', stable: [40, 42, 43, 44, 46], weight: 40.078 },
+];
+/** The most of each particle the bench holds. */
+const MAX = { p: 20, n: 26, e: 20 };
+/** Where the first 20 sit in the periodic table: [row, column] (columns 1-18). */
+const PLACE = [null, [1, 1], [1, 18], [2, 1], [2, 2], [2, 13], [2, 14], [2, 15], [2, 16], [2, 17], [2, 18],
+  [3, 1], [3, 2], [3, 13], [3, 14], [3, 15], [3, 16], [3, 17], [3, 18], [4, 1], [4, 2]];
+/** The shells' sizes, innermost first. */
+const SHELLS = [2, 8, 8, 8];
+
+/** The element (by atomic number), or null with no protons. */
+const elementOf = p => (p >= 1 && p < ELEMENTS.length ? ELEMENTS[p] : null);
+const massNumber = (p, n) => p + n;
+const charge = (p, e) => p - e;
+/** 'atom' (neutral), 'positive' or 'negative' (an ion); null with nothing on the bench. */
+function kind(p, n, e) {
+  if (!p && !n && !e) return null;
+  const q = charge(p, e);
+  return q === 0 ? 'atom' : q > 0 ? 'positive' : 'negative';
+}
+/** Is this nucleus stable? (No protons: not an atom, so no.) */
+const isStable = (p, n) => { const el = elementOf(p); return !!el && el.stable.includes(p + n); };
+/** Electrons per shell, innermost first: 11 -> [2, 8, 1]. */
+function shells(e) {
+  const out = [];
+  let left = e;
+  for (const cap of SHELLS) { if (left <= 0) break; out.push(Math.min(cap, left)); left -= cap; }
+  return out;
+}
+/** The charge as written on a symbol: '', '+', '2+', '-', '3-'; with style 'first', the sign first: '+', '+2', '-3'. */
+function chargeText(q, style) {
+  if (!q) return '';
+  const m = Math.abs(q), sign = q > 0 ? '+' : '-', num = m === 1 ? '' : String(m);
+  return style === 'first' ? sign + num : num + sign;
+}
+/** A typed charge back to a number: '0', '2+', '+2', '2-', '-2', '−2', '+', '-', '2' (no sign: positive). null if not a charge. */
+function parseCharge(s) {
+  const t = String(s == null ? '' : s).trim().replace(/[−–]/g, '-').replace(/\s+/g, '');
+  if (t === '0') return 0;
+  if (t === '+' || t === '-') return t === '+' ? 1 : -1;
+  let m = t.match(/^([+-])?(\d+)$/);
+  if (m) return (m[1] === '-' ? -1 : 1) * +m[2];
+  m = t.match(/^(\d+)([+-])$/);
+  if (m) return (m[2] === '-' ? -1 : 1) * +m[1];
+  return null;
+}
+/** Which element a typed answer names (its symbol or English name, any case), or 0. names: z -> name (optional). */
+function parseElement(s, names) {
+  const t = String(s == null ? '' : s).trim().toLowerCase();
+  if (!t) return 0;
+  for (let z = 1; z < ELEMENTS.length; z++) {
+    if (ELEMENTS[z].sym.toLowerCase() === t) return z;
+    if (names && names[z] && String(names[z]).toLowerCase() === t) return z;
+  }
+  return 0;
+}
+/** Everything a readout needs, for p protons, n neutrons and e electrons. */
+function describe(p, n, e) {
+  const el = elementOf(p);
+  return { z: p, sym: el ? el.sym : '', mass: massNumber(p, n), charge: charge(p, e), chargeText: chargeText(charge(p, e)), kind: kind(p, n, e), stable: isStable(p, n), shells: shells(e), outer: shells(e).slice(-1)[0] || 0 };
+}
+/** What one more (d = 1) or one fewer (d = -1) proton, neutron or electron (k = 'p', 'n', 'e') does to the element, the
+ * charge and the mass number: { atom (after), element: 'same' | 'changes', charge: 1 | 0 | -1, mass: 1 | 0 | -1 }. */
+function change(a, k, d) {
+  const b = { p: a.p + (k === 'p' ? d : 0), n: a.n + (k === 'n' ? d : 0), e: a.e + (k === 'e' ? d : 0) };
+  return { atom: b, element: b.p === a.p ? 'same' : 'changes', charge: Math.sign(charge(b.p, b.e) - charge(a.p, a.e)), mass: Math.sign(massNumber(b.p, b.n) - massNumber(a.p, a.n)) };
+}
+
+/** A seeded random number source (mulberry32): rng(seed)() gives 0 <= x < 1, the same run for the same seed. */
+function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** A random atom for a question: an element from zMin to zMax, one of its stable isotopes, and a charge from -maxQ to
+ * maxQ (never fewer than 0 electrons or more than the bench holds). rand: rng(seed). */
+function randomAtom(rand, o) {
+  const zMin = o.zMin || 1, zMax = Math.min(ELEMENTS.length - 1, o.zMax || 20), maxQ = o.maxQ || 0;
+  const z = zMin + Math.floor(rand() * (zMax - zMin + 1));
+  const st = ELEMENTS[z].stable, a = st[Math.floor(rand() * st.length)];
+  let q = maxQ ? Math.floor(rand() * (2 * maxQ + 1)) - maxQ : 0;
+  q = Math.max(z - MAX.e, Math.min(z, q));
+  return { p: z, n: a - z, e: z - q };
+}
+
+/** The particles of a neutral atom of the element's most common stable isotope (or the given mass number). */
+function neutral(z, mass) {
+  const el = ELEMENTS[z];
+  const a = mass || el.stable.reduce((best, m) => (Math.abs(m - el.weight) < Math.abs(best - el.weight) ? m : best), el.stable[0]);
+  return { p: z, n: a - z, e: z };
+}
+
+return { ELEMENTS, MAX, PLACE, SHELLS, elementOf, massNumber, charge, kind, isStable, shells, chargeText, parseCharge, parseElement, describe, change, rng, randomAtom, neutral };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          pass(r); return;
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      checkBtn.hidden = help === 'guided';
+      actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text, took) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7","about.topic.8"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"6-10","minutes":30};
+
+// Atom Forge (labkit/activities/atom-forge): build atoms from protons, neutrons and electrons.
+// Screens: Atom (three buckets, the nucleus and electron shells or a cloud, the element, net charge, mass number, stable
+// or unstable, neutral atom or ion, the outer shell, the isotopes found in nature, the math behind the readouts, a few words
+// to know, and the periodic table) and Symbol (the same, with the symbol card: the mass number, atomic number and charge
+// around the element's symbol, the charge written 2+ or +2). Sixteen challenges: eight fixed ones (build, count, name),
+// then eight drawn at random each time they open (name the element, atom or ion, mass and charge, predict a change, fill in or write
+// the symbol, build from a symbol, a mixed one). A challenge hides whatever it asks for. Everything the pointer does, the side panel
+// does too, and the bench takes keys (P, N, E add one; Shift takes one away; 0 empties it).
+// The chemistry is labkit/models/atoms.js (Atoms here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Atoms, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const A = Atoms;
+  const KINDS = ['p', 'n', 'e'];
+  const COLOR = { p: '#D9503F', n: '#8C8C86', e: '#3C7FC9' };
+  const MINUS = '−';
+
+  // ------------------------------------------------------------------------------------------------ colors
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    pal = { card: v('--card'), card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), bg: v('--bg'), ok: v('--ok'), bad: v('--bad') };
+    palAt = now;
+    return pal;
+  }
+  const signed = q => (q > 0 ? '+' + q : q < 0 ? MINUS + Math.abs(q) : '0');
+
+  // ------------------------------------------------------------------------------------------------ the nucleus
+  /** Where each nucleon sits: a tight spiral (the sunflower's), protons and neutrons mixed the way they were added. */
+  function nucleonSpots(list, r) {
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    return list.map((k, i) => {
+      const d = r * 0.95 * Math.sqrt(i), a = i * golden;
+      return { k, x: Math.cos(a) * d, y: Math.sin(a) * d };
+    });
+  }
+  /** The nucleus' radius for this many nucleons. */
+  const nucleusR = (count, r) => (count ? r * 0.95 * Math.sqrt(Math.max(0, count - 1)) + r : 0);
+
+  // ------------------------------------------------------------------------------------------------ the hero
+  function hero(c, w, h, time) {
+    const g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#2B3A67'); g.addColorStop(0.55, '#3C7FC9'); g.addColorStop(1, '#7B4FC9');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    // carbon-12 to the right of the title: its two shells, six electrons going round
+    const cx = w > 560 ? w * 0.72 : w * 0.5, cy = h * 0.47, R = Math.min(w * 0.3, h * 0.44), pr = Math.max(5, R * 0.07);
+    c.save(); c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 2; c.setLineDash([6, 6]);
+    for (let s = 0; s < 2; s++) { c.beginPath(); c.arc(cx, cy, R * (0.55 + 0.4 * s), 0, Math.PI * 2); c.stroke(); }
+    c.restore();
+    const list = ['p', 'n', 'p', 'n', 'p', 'n', 'p', 'n', 'p', 'n', 'p', 'n'];
+    nucleonSpots(list, pr).forEach(s => Lab.draw.sphere(c, cx + s.x, cy + s.y, pr, COLOR[s.k], { shadow: false }));
+    [[0, 2], [1, 4]].forEach(([shell, count]) => { for (let i = 0; i < count; i++) {
+      const r = R * (0.55 + 0.4 * shell), a = time * (shell ? 0.5 : 0.8) + (i / count) * Math.PI * 2 + shell;
+      Lab.draw.sphere(c, cx + Math.cos(a) * r, cy + Math.sin(a) * r, pr * 0.8, '#9CC8F5', { shadow: false });
+    } });
+    const shade = c.createLinearGradient(0, h * 0.5, 0, h);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+
+  // ------------------------------------------------------------------------------------------------ symbols in text
+  const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '+': '⁺', '-': '⁻' };
+  const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
+  const sup = s => String(s).split('').map(c => SUP[c] || c).join('');
+  const sub = s => String(s).split('').map(c => SUB[c] || c).join('');
+  /** How the player writes a charge on a symbol: 'last' (2+) or 'first' (+2), kept per player (the Show panel's choice). */
+  function prefStyle() {
+    try {
+      const v = typeof BRB !== 'undefined' && BRB.storage ? BRB.storage.get('af.charge') : JSON.parse(localStorage.getItem('af.charge'));
+      return v === 'first' ? 'first' : 'last';
+    } catch (e) { return 'last'; }
+  }
+  /** An atom's symbol as text: ²⁴₁₂Mg²⁺ (the charge written the player's way). */
+  const symText = (a, style) => sup(a.p + a.n) + sub(a.p) + A.ELEMENTS[a.p].sym + sup(A.chargeText(a.p - a.e, style || prefStyle()));
+  /** A charge in words for a goal: "2+" (or "+2"), or "0" for a neutral atom. */
+  const qWord = (q, style) => (q ? A.chargeText(q, style || prefStyle()).replace('-', MINUS) : '0');
+
+  // ------------------------------------------------------------------------------------------------ a screen
+  function mount(mode) {
+    return function (ctx) {
+      const t = ctx.t, el = ctx.el, D = ctx.draw;
+      const symbolScreen = mode === 'symbol';
+      // the bench: the counts, and the order the nucleons came in (so the nucleus doesn't reshuffle)
+      let p = 0, n = 0, e = 0, order = [];
+      let model = 'shells';
+      let style = prefStyle();
+      const show = { element: true, kind: true, charge: true, mass: true, stable: true, dots: true, math: false };
+      // what a challenge hides (it asks for it): the element, the charge, the mass number, the atomic number on the card,
+      // the particle counts, the periodic table
+      const hidden = { element: false, charge: false, mass: false, z: false, counts: false, table: false };
+      let locked = false, question = null, pickInput = null;
+      let carry = null;           // { k, x, y, from: 'bucket' | 'atom' }
+      let geo = null, time = 0, shake = 0;
+      const side = {};
+
+      const nameOf = z => (z ? t('el.' + z) : '');
+      const nameKey = k => t(k + '.one').toLowerCase();
+
+      // ---------------------------------------------------------------------------------- changing the atom
+      function add(k, quiet) {
+        if (locked) return false;
+        const have = k === 'p' ? p : k === 'n' ? n : e;
+        if (have >= A.MAX[k]) { if (!quiet) ctx.toast(t('full')); return false; }
+        if (k === 'p') { p++; order.push('p'); } else if (k === 'n') { n++; order.push('n'); } else e++;
+        ctx.sfx('click'); changed(k);
+        return true;
+      }
+      function remove(k) {
+        if (locked) return false;
+        if (k === 'p' && p) { p--; order.splice(order.lastIndexOf('p'), 1); }
+        else if (k === 'n' && n) { n--; order.splice(order.lastIndexOf('n'), 1); }
+        else if (k === 'e' && e) e--;
+        else return false;
+        ctx.sfx('click'); changed(k);
+        return true;
+      }
+      function setAtom(o) {
+        p = o.p; n = o.n; e = o.e;
+        order = [];
+        for (let i = 0; i < Math.max(p, n); i++) { if (i < p) order.push('p'); if (i < n) order.push('n'); }
+        lastZ = p;
+        refresh();
+      }
+      function empty() { if (locked) return; p = n = e = 0; order = []; ctx.sfx('click'); refresh(); }
+      let lastZ = 0;
+      function changed(k) {
+        const d = A.describe(p, n, e);
+        if ((k === 'p' || k === 'n') && !d.stable && p) shake = 0.6;
+        refresh();
+        if (k === 'p' && p && p !== lastZ && !hidden.element) ctx.announce(t('say.made', { name: nameOf(p) }));
+        lastZ = p;
+      }
+
+      // ---------------------------------------------------------------------------------- the layout
+      function layout(w, h) {
+        const bucketH = Math.min(120, Math.max(86, h * 0.17));
+        const cardW = symbolScreen ? Math.min(170, w * 0.3) : 0;
+        const areaW = w - cardW - (symbolScreen ? 24 : 0), areaH = h - bucketH - 16;
+        const R = Math.max(60, Math.min(areaW * 0.46, areaH * 0.47));
+        const pr = Math.max(6, Math.min(13, R * 0.05));
+        const cx = symbolScreen ? areaW / 2 + 8 : w / 2, cy = 12 + areaH / 2;
+        const inner = nucleusR(A.MAX.p + A.MAX.n, pr) * 0.62 + pr * 2;
+        const shellR = i => inner + (R - inner) * (i + 1) / A.SHELLS.length;
+        const bw = Math.min(170, (w - 40) / 3);
+        const buckets = KINDS.map((k, i) => ({ k, x: w / 2 + (i - 1) * (bw + 12), y: h - bucketH / 2 - 6, w: bw, h: bucketH - 14 }));
+        // (in a challenge on a narrow screen the goal card covers the stage's top right: the symbol card goes under it)
+        let cardY = 14;
+        if (symbolScreen && goalEl && ctx.stageEl) {
+          const gr = goalEl.getBoundingClientRect(), sr = ctx.stageEl.canvas.getBoundingClientRect();
+          if (gr.right - sr.left > w - cardW - 12) cardY = Math.max(14, gr.bottom - sr.top + 8);
+        }
+        const card = symbolScreen ? { x: w - cardW - 12, y: cardY, w: cardW, h: cardW * 1.05 } : null;
+        return { w, h, cx, cy, R, pr, shellR, buckets, card };
+      }
+      /** Each electron's place: on its shell, spread evenly and turning slowly; or, as a cloud, round the nucleus. */
+      function electronSpots() {
+        const out = [];
+        const sh = A.shells(e);
+        sh.forEach((count, s) => {
+          const r = geo.shellR(s), spin = (ctx.reduce ? 0 : time) * (0.5 / (s + 1));
+          for (let i = 0; i < count; i++) {
+            const a = spin + (i / count) * Math.PI * 2 + s * 0.4;
+            out.push({ s, x: geo.cx + Math.cos(a) * r, y: geo.cy + Math.sin(a) * r });
+          }
+        });
+        return out;
+      }
+      function nucleons() {
+        const shakeX = shake > 0 && !ctx.reduce ? Math.sin(time * 60) * 2.5 * shake : 0;
+        return nucleonSpots(order, geo.pr).map(s => ({ k: s.k, x: geo.cx + s.x + shakeX, y: geo.cy + s.y }));
+      }
+
+      // ---------------------------------------------------------------------------------- drawing
+      function draw(c, w, h, dt) {
+        time += dt; shake = Math.max(0, shake - dt);
+        if (w < 120 || h < 160) return;   // (a stage still being laid out: nothing fits yet)
+        geo = layout(w, h);
+        const P = colors();
+        c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+        const d = A.describe(p, n, e);
+        // the electrons: shells (rings, the outer one lit) or a cloud
+        if (model === 'shells') {
+          c.save(); c.strokeStyle = P.line; c.lineWidth = 2; c.setLineDash([6, 6]);
+          for (let s = 0; s < A.SHELLS.length; s++) { c.beginPath(); c.arc(geo.cx, geo.cy, geo.shellR(s), 0, Math.PI * 2); c.stroke(); }
+          c.restore();
+          if (e && !hidden.counts) {
+            c.save(); c.strokeStyle = COLOR.e; c.globalAlpha = 0.55; c.lineWidth = 4;
+            c.beginPath(); c.arc(geo.cx, geo.cy, geo.shellR(d.shells.length - 1), 0, Math.PI * 2); c.stroke(); c.restore();
+          }
+          electronSpots().forEach(s => D.sphere(c, s.x, s.y, geo.pr * 0.75, COLOR.e));
+        } else if (e) {
+          const reach = geo.shellR(Math.max(0, d.shells.length - 1));
+          const g = c.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, reach * 1.1);
+          const a = Math.min(0.55, 0.12 + e * 0.03);
+          g.addColorStop(0, `rgba(60,127,201,${a})`); g.addColorStop(0.7, `rgba(60,127,201,${a * 0.5})`); g.addColorStop(1, 'rgba(60,127,201,0)');
+          c.fillStyle = g; c.beginPath(); c.arc(geo.cx, geo.cy, reach * 1.1, 0, Math.PI * 2); c.fill();
+        }
+        if (model === 'cloud') {
+          c.save(); c.strokeStyle = P.line; c.lineWidth = 2; c.setLineDash([4, 8]);
+          c.beginPath(); c.arc(geo.cx, geo.cy, geo.R, 0, Math.PI * 2); c.stroke(); c.restore();
+        }
+        // the nucleus
+        nucleons().forEach(s => D.sphere(c, s.x, s.y, geo.pr, COLOR[s.k]));
+        if (!p && !n) D.text(c, t('nucleus.none'), geo.cx, geo.cy, { color: P.muted, size: 14, align: 'center' });
+        // the element's name and stable or unstable, under the atom
+        const name = show.element && !hidden.element && p ? nameOf(p) : '';
+        const stab = show.stable && (p || n) ? t(d.stable ? 'stable' : 'unstable') : '';
+        // neutral atom or ion, at the atom (never while a challenge hides the charge)
+        const kind = show.kind && !hidden.charge && p && d.kind ? t('kind.' + d.kind) : '';
+        if (name || stab || kind) {
+          const y = Math.min(geo.cy + geo.R + 4, geo.buckets[0].y - geo.buckets[0].h / 2 - 20);
+          D.pill(c, geo.cx, y, [name, kind, stab].filter(Boolean).join(' · '), !stab ? '#2B3A67' : d.stable ? '#1F9D63' : '#C0392B');
+        }
+        // the symbol card
+        if (geo.card) drawCard(c, geo.card, d, P);
+        // the buckets
+        geo.buckets.forEach(b => drawBucket(c, b, P));
+        // what is being carried
+        if (carry) D.sphere(c, carry.x, carry.y, carry.k === 'e' ? geo.pr * 0.75 : geo.pr, COLOR[carry.k], { ring: P.text });
+      }
+      function drawBucket(c, b, P) {
+        const have = b.k === 'p' ? p : b.k === 'n' ? n : e, left = A.MAX[b.k] - have;
+        D.rr(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 16);
+        c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
+        // a pile of what is left, in two rows above the bucket's name (sized to the bucket: a phone's are small)
+        const room = b.h - 44, r = Math.max(3, Math.min(b.k === 'e' ? geo.pr * 0.75 : geo.pr, room / 3.6, b.w / 12)), shown = Math.min(left, 9);
+        for (let i = 0; i < shown; i++) {
+          const col = i % 5, row = Math.floor(i / 5);
+          D.sphere(c, b.x - 4 * r + col * r * 2, b.y - b.h / 2 + 6 + r + row * r * 1.7, r, COLOR[b.k], { shadow: false });
+        }
+        D.text(c, t(b.k + '.many'), b.x, b.y + b.h / 2 - 30, { color: P.text, size: 15, weight: 800, align: 'center' });
+        // (the number left would give the count away when a challenge hides it)
+        const label = hidden.counts ? t('bucket.some') : left ? t('bucket.left', { n: left }) : t('bucket.empty');
+        D.text(c, label, b.x, b.y + b.h / 2 - 12, { color: P.muted, size: 12, align: 'center' });
+      }
+      function drawCard(c, k, d, P) {
+        D.rr(c, k.x, k.y, k.w, k.h, 14);
+        c.fillStyle = P.card2; c.fill(); c.lineWidth = 3; c.strokeStyle = P.text; c.stroke();
+        D.text(c, t('symbol.title'), k.x + k.w / 2, k.y + 16, { color: P.muted, size: 12, weight: 700, align: 'center' });
+        if (!p) { D.text(c, '?', k.x + k.w / 2, k.y + k.h / 2 + 8, { color: P.muted, size: 40, weight: 800, align: 'center' }); return; }
+        const big = Math.round(k.w * 0.34), small = Math.round(k.w * 0.13);
+        const q = (on, v) => (on ? '?' : v);
+        D.text(c, q(hidden.element, d.sym), k.x + k.w / 2, k.y + k.h * 0.6, { color: hidden.element ? P.muted : P.text, size: big, weight: 800, align: 'center' });
+        D.text(c, q(hidden.mass, String(d.mass)), k.x + k.w * 0.2, k.y + k.h * 0.3, { color: hidden.mass ? P.muted : '#7B4FC9', size: small, weight: 800, align: 'center' });
+        D.text(c, q(hidden.z, String(d.z)), k.x + k.w * 0.2, k.y + k.h * 0.84, { color: hidden.z ? P.muted : COLOR.p, size: small, weight: 800, align: 'center' });
+        D.text(c, q(hidden.charge, A.chargeText(d.charge, style).replace('-', MINUS) || '0'), k.x + k.w * 0.82, k.y + k.h * 0.3, { color: hidden.charge ? P.muted : COLOR.e, size: small, weight: 800, align: 'center' });
+      }
+
+      // ---------------------------------------------------------------------------------- the pointer
+      const near = (x, y, a, b, r) => Math.hypot(x - a, y - b) <= r;
+      function bucketAt(x, y) { return geo && geo.buckets.find(b => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2); }
+      function down(x, y) {
+        if (!geo || locked) return;
+        const b = bucketAt(x, y);
+        if (b) {
+          const have = b.k === 'p' ? p : b.k === 'n' ? n : e;
+          if (have >= A.MAX[b.k]) { ctx.toast(t('full')); return; }
+          carry = { k: b.k, x, y, from: 'bucket' }; return;
+        }
+        // an electron (the outermost goes: electrons leave from the outside in)
+        const es = model === 'shells' ? electronSpots() : [];
+        if (es.some(s => near(x, y, s.x, s.y, geo.pr * 1.6)) || (model === 'cloud' && e && !near(x, y, geo.cx, geo.cy, nucleusR(p + n, geo.pr) + 4) && near(x, y, geo.cx, geo.cy, geo.R))) {
+          e--; carry = { k: 'e', x, y, from: 'atom' }; refresh(); return;
+        }
+        // a nucleon: the one under the pointer's kind, the last of that kind added
+        const ns = nucleons();
+        let best = null, bd = 1e9;
+        ns.forEach(s => { const dd = Math.hypot(x - s.x, y - s.y); if (dd < bd) { bd = dd; best = s; } });
+        if (best && bd <= geo.pr * 1.4) {
+          if (best.k === 'p') { p--; order.splice(order.lastIndexOf('p'), 1); } else { n--; order.splice(order.lastIndexOf('n'), 1); }
+          carry = { k: best.k, x, y, from: 'atom' }; refresh();
+        }
+      }
+      function move(x, y) { if (carry) { carry.x = x; carry.y = y; } }
+      function up(x, y) {
+        if (!carry) return;
+        const k = carry.k, inside = near(x, y, geo.cx, geo.cy, geo.R * 1.05) && !bucketAt(x, y);
+        carry = null;
+        if (inside) add(k);           // into the atom (or back into it)
+        else { ctx.sfx('click'); changed(k); }   // out of the atom: back in its bucket
+      }
+      function key(ev) {
+        const k = ev.key.toLowerCase();
+        if (KINDS.includes(k)) { ev.preventDefault(); if (ev.shiftKey) remove(k); else add(k); }
+        else if (ev.key === '0') { ev.preventDefault(); empty(); }
+      }
+
+      // ---------------------------------------------------------------------------------- in words
+      /** The whole atom in words, for the bench's label and Describe the atom (never what a challenge hides). */
+      function describe() {
+        if (!p && !n && !e) return t('desc.empty');
+        const d = A.describe(p, n, e), out = [];
+        if (p && !hidden.element) out.push(t('desc.element', { name: nameOf(p) }));
+        out.push(hidden.counts ? t('desc.countsHidden') : t('out.count', { p, n, e }));
+        if (e && !hidden.counts) out.push(t('out.shells', { s: d.shells.join(', ') }), t(d.outer === 1 ? 'out.outer1' : 'out.outer', { n: d.outer }));
+        if ((p || n) && show.stable) out.push(t(d.stable ? 'desc.stable' : 'desc.unstable'));
+        if (!hidden.mass) out.push(t('out.mass', { a: d.mass }));
+        if (!hidden.charge) out.push(t('out.charge', { q: signed(d.charge) }), d.kind ? t('out.' + d.kind) : '');
+        return out.filter(Boolean).map(s => s.replace(/[.:]?$/, '')).join('. ') + '.';
+      }
+
+      // ---------------------------------------------------------------------------------- the side panel
+      function build() {
+        const pp = ctx.panel(t('panel.particles'));
+        side.counts = {};
+        KINDS.forEach(k => {
+          const row = el('div', { class: 'af-prow' });
+          const dot = el('span', { class: 'af-dot', style: 'background:' + COLOR[k] });
+          const name = el('span', { class: 'af-pname', text: t(k + '.many') });
+          const out = el('b', { class: 'af-pn' });
+          const minus = el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t('ctl.remove', { what: nameKey(k) }), 'data-k': 'minus-' + k, text: MINUS, onclick: () => remove(k) });
+          const plus = el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t('ctl.add', { what: nameKey(k) }), 'data-k': 'plus-' + k, text: '+', onclick: () => add(k) });
+          // the count drawn as dots too (one dot a particle), on a line of its own under the row
+          const dots = el('span', { class: 'af-pdots', 'aria-hidden': 'true', 'data-dots': k });
+          row.append(dot, name, minus, out, plus, dots); pp.appendChild(row);
+          side.counts[k] = { out, minus, plus, dots };
+        });
+        const er = el('div', { class: 'row' }); pp.appendChild(er);
+        side.empty = ctx.button(er, t('ctl.empty'), empty); side.empty.setAttribute('data-k', 'empty');
+        side.describe = ctx.button(er, t('ctl.describe'), () => { const s = describe(); ctx.announce(s); ctx.say(s); side.said.textContent = s; });
+        side.describe.setAttribute('data-k', 'describe');
+        side.said = el('p', { class: 'meta af-said', style: 'margin:0' }); pp.appendChild(side.said);
+
+        const pa = ctx.panel(t('panel.atom'));
+        side.element = el('p', { class: 'af-out af-element' });
+        side.chargeRow = el('div', { class: 'af-charge' });
+        side.chargeText = el('p', { class: 'af-out' });
+        side.meter = el('div', { class: 'af-meter', role: 'img' }, [el('span', { class: 'af-mid' })]);
+        side.marker = el('span', { class: 'af-mark' }); side.meter.appendChild(side.marker);
+        side.chargeMath = el('p', { class: 'meta af-math', style: 'margin:0' });
+        side.chargeRow.append(side.chargeText, side.meter, side.chargeMath);
+        side.mass = el('p', { class: 'af-out' });
+        // the mass number on a balance: the nucleus on one pan, that many mass units on the other
+        side.scale = el('div', { class: 'af-scale', role: 'img', 'data-k': 'scale' });
+        side.massMath = el('p', { class: 'meta af-math', style: 'margin:0' });
+        side.amu = el('p', { class: 'meta af-math', style: 'margin:0' });
+        side.kind = el('p', { class: 'meta', style: 'margin:0' });
+        side.shells = el('p', { class: 'meta', style: 'margin:0' });
+        side.outer = el('p', { class: 'meta af-outer', style: 'margin:0' });
+        side.iso = el('p', { class: 'meta af-iso', style: 'margin:0' });
+        pa.append(side.element, side.chargeRow, side.mass, side.scale, side.massMath, side.amu, side.kind, side.shells, side.outer, side.iso);
+
+        const pm = ctx.panel(t('panel.model'));
+        side.model = ctx.seg(pm, { label: t('panel.model'), value: model, items: [{ id: 'shells', text: t('model.shells') }, { id: 'cloud', text: t('model.cloud') }], change: v => { model = v; refresh(); } });
+
+        const ps = ctx.panel(t('panel.show'));
+        side.toggles = {};
+        ['element', 'kind', 'charge', 'mass', 'stable', 'dots', 'math'].forEach(k => { side.toggles[k] = ctx.check(ps, t('show.' + k), show[k], v => { show[k] = v; refresh(); }); });
+        ps.appendChild(el('p', { class: 'meta', style: 'margin:4px 0 0', text: t('show.notation') }));
+        side.notation = ctx.seg(ps, { label: t('show.notation'), value: style, items: [{ id: 'last', text: '2+' }, { id: 'first', text: '+2' }], change: v => { style = v; ctx.store.set('af.charge', v); refresh(); } });
+
+        side.tablePanel = ctx.panel(t('panel.table'));
+        side.table = el('div', { class: 'af-table', role: 'group', 'aria-label': t('panel.table') });
+        side.cells = [];
+        for (let z = 1; z <= 20; z++) {
+          const [r, col] = A.PLACE[z];
+          const cell = el('button', { type: 'button', tabindex: '-1', class: 'af-cell', 'data-z': String(z), style: `grid-row:${r};grid-column:${col}`, 'aria-label': t('table.here', { name: nameOf(z), z }), onclick: () => pickCell(z) }, [
+            el('small', { text: String(z) }), el('b', { text: A.ELEMENTS[z].sym }),
+          ]);
+          side.table.appendChild(cell); side.cells[z] = cell;
+        }
+        side.tablePanel.append(side.table);
+        side.pickNote = el('p', { class: 'meta', style: 'margin:4px 0 0', hidden: true, text: t('table.pick') });
+        side.tablePanel.append(side.pickNote);
+
+        const pw = ctx.panel(t('panel.words'));
+        WORDS.forEach(w => {
+          const text = t('word.' + w) + ': ' + t('word.' + w + '.d');
+          pw.appendChild(el('button', { type: 'button', class: 'af-word', 'data-word': w, 'aria-label': t('word.read', { what: text }), onclick: () => { ctx.say(text); ctx.announce(text); } }, [el('b', { text: t('word.' + w) }), ' ' + t('word.' + w + '.d')]));
+        });
+        // the keyboard shortcuts, listed
+        const pk = ctx.panel(t('panel.keys'));
+        pk.appendChild(el('dl', { class: 'af-keys' }, KEYS.flatMap(k => [el('dt', {}, t('key.' + k).split(' ').map(x => (x === '+' || x === '/' ? ' ' + x + ' ' : el('kbd', { text: x })))), el('dd', { text: t('key.' + k + '.d') })])));
+      }
+      /** A tap on the periodic table: while a challenge asks for an element, it writes that element's symbol. */
+      function pickCell(z) {
+        if (!pickInput) return;
+        pickInput.value = A.ELEMENTS[z].sym;
+        pickInput.dispatchEvent(new Event('input', { bubbles: true }));
+        side.cells.forEach((c, i) => { if (c) c.classList.toggle('picked', i === z); });
+        ctx.sfx('click');
+      }
+      /** The balance: the nucleus' protons and neutrons as dots on the left pan, a weight marked with the mass number on
+       *  the right, the beam level (electrons add almost nothing). */
+      function drawScale(d) {
+        const key = p + ',' + n;
+        if (side.scale.dataset.at === key) return;
+        side.scale.dataset.at = key;
+        side.scale.setAttribute('aria-label', t('scale.say', { p, n, a: d.mass }));
+        const dots = [], per = 6, r = 4.2;
+        order.forEach((k, i) => { const row = Math.floor(i / per), col = i % per; dots.push(`<circle cx="${34 + col * 9 + (row % 2) * 4}" cy="${58 - row * 7.5}" r="${r}" fill="${COLOR[k]}"/>`); });
+        const top = 58 - Math.floor((order.length - 1) / per) * 7.5 - r - 4;
+        side.scale.innerHTML = `<svg viewBox="0 0 200 104" width="100%" height="104" aria-hidden="true" focusable="false">
+          <path d="M100 30 L88 96 L112 96 Z" fill="var(--line)"/><rect x="70" y="94" width="60" height="6" rx="3" fill="var(--line)"/>
+          <rect x="20" y="27" width="160" height="5" rx="2.5" fill="var(--muted)"/><circle cx="100" cy="29" r="5" fill="var(--text)"/>
+          <path d="M28 32 L22 64 M72 32 L78 64 M128 32 L122 64 M172 32 L178 64" stroke="var(--muted)" stroke-width="1.5"/>
+          <path d="M16 64 H84 Q80 74 50 74 Q20 74 16 64 Z" fill="var(--card-2)" stroke="var(--muted)" stroke-width="2"/>
+          <path d="M116 64 H184 Q180 74 150 74 Q120 74 116 64 Z" fill="var(--card-2)" stroke="var(--muted)" stroke-width="2"/>
+          ${dots.join('')}
+          <path d="M134 62 L138 ${Math.max(36, top)} H162 L166 62 Z" fill="#7B4FC9"/>
+          <text x="150" y="${Math.max(36, top) + (62 - Math.max(36, top)) / 2 + 6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${d.mass}</text>
+        </svg>`;
+      }
+      function refresh() {
+        if (!side.counts) return;
+        const d = A.describe(p, n, e);
+        KINDS.forEach(k => {
+          const have = k === 'p' ? p : k === 'n' ? n : e;
+          side.counts[k].out.textContent = hidden.counts ? '?' : have;
+          side.counts[k].minus.disabled = locked || !have; side.counts[k].plus.disabled = locked || have >= A.MAX[k];
+          const dd = side.counts[k].dots;
+          dd.hidden = !show.dots || hidden.counts || !have;
+          if (!dd.hidden && dd.childElementCount !== have) dd.replaceChildren(...Array.from({ length: have }, () => el('i', { style: 'background:' + COLOR[k] })));
+        });
+        side.empty.disabled = locked;
+        const hid = t('out.hidden');
+        side.element.hidden = !show.element;
+        side.element.textContent = !p ? t('out.noElement') : hidden.element ? t('out.element', { name: '?', sym: '?' }) : t('out.element', { name: nameOf(p), sym: d.sym });
+        side.chargeRow.hidden = !show.charge;
+        side.chargeText.textContent = t('out.charge', { q: hidden.charge ? hid : signed(d.charge) });
+        const q = hidden.charge ? 0 : Math.max(-10, Math.min(10, d.charge));
+        side.marker.style.left = `${50 + q * 5}%`; side.marker.hidden = hidden.charge;
+        side.meter.setAttribute('aria-label', t('out.charge', { q: hidden.charge ? hid : signed(d.charge) }));
+        const math = show.math && !hidden.counts;
+        side.chargeMath.hidden = !(math && !hidden.charge && (p || e));
+        side.chargeMath.textContent = t('out.chargeMath', { p, e, q: signed(d.charge) }).replace(/-/g, MINUS);
+        side.mass.hidden = !show.mass;
+        side.mass.textContent = t('out.mass', { a: hidden.mass ? hid : d.mass });
+        side.massMath.hidden = !(show.mass && math && !hidden.mass && (p || n));
+        side.scale.hidden = !show.mass || hidden.mass || hidden.counts || !(p || n);
+        if (!side.scale.hidden) drawScale(d);
+        side.massMath.textContent = t('out.massMath', { p, n, a: d.mass });
+        side.amu.hidden = !(show.mass && show.math && !hidden.mass && !hidden.element && p);
+        side.amu.textContent = p ? t('out.amu', { a: d.mass, name: nameOf(p), w: A.ELEMENTS[p].weight }) : '';
+        side.kind.textContent = d.kind && !hidden.charge ? t('out.' + d.kind) : '';
+        side.shells.textContent = e && !hidden.counts ? t('out.shells', { s: d.shells.join(', ') }) + (e > 18 ? ' ' + t('out.shellNote') : '') : '';
+        side.outer.textContent = e && !hidden.counts ? t(d.outer === 1 ? 'out.outer1' : 'out.outer', { n: d.outer }) : '';
+        // the element's isotopes found in nature, this one marked
+        side.iso.replaceChildren();
+        side.iso.hidden = !(p && !hidden.element && !hidden.mass);
+        if (!side.iso.hidden) {
+          side.iso.append(t('out.isotopes', { name: nameOf(p) }) + ' ');
+          A.ELEMENTS[p].stable.forEach((m, i) => side.iso.append(i ? ', ' : '', el('span', { class: 'af-chip' + (m === d.mass ? ' on' : ''), 'aria-current': m === d.mass ? 'true' : null, text: nameOf(p) + '-' + m })));
+        }
+        side.tablePanel.hidden = hidden.table;
+        side.cells.forEach((c, z) => { if (c) c.classList.toggle('on', z === p && !hidden.element); });
+        ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.' + mode) + ' ' + describe());
+      }
+
+      build();
+      const goalEl = ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal');
+      ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.' + mode) });
+      refresh();
+
+      return {
+        stop() { ctx.stageEl.stop(); },
+        atom: () => ({ p, n, e }),
+        /** Sets the bench up for a challenge: the particles, what is hidden, whether it can change, and the question. */
+        set(o) {
+          if (o.atom) setAtom(o.atom);
+          Object.assign(hidden, o.hide || {});
+          locked = !!o.lock;
+          if (o.q) question = o.q;
+          refresh();
+        },
+        /** Answer boxes in the side panel for a challenge. A field is a label (a text box), { label, element: true } (a
+         * text box the periodic table writes into) or { label, choices: [{ id, text }] } (one choice). answers() gives
+         * each one's text or the chosen id ('' while none is). */
+        ask(fields) {
+          const pnl = el('section', { class: 'panel' }, [el('h3', { text: t('ask.title') })]);
+          const get = fields.map(f => {
+            const o = typeof f === 'string' ? { label: f } : f;
+            if (o.choices) {
+              let v = '';
+              const wrap = el('div', { class: 'af-field', role: 'group', 'aria-label': o.label }, [el('span', { text: o.label })]);
+              pnl.appendChild(wrap);
+              ctx.seg(wrap, { label: o.label, value: null, items: o.choices, change: id => { v = id; } });
+              return () => v;
+            }
+            const id = 'a-' + Math.random().toString(36).slice(2, 7);
+            const i = el('input', { id, type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', class: 'af-ans', 'data-ask': o.key || '' });
+            pnl.appendChild(el('label', { for: id, class: 'af-field' }, [el('span', { text: o.label }), i]));
+            if (o.element) {
+              pickInput = i;
+              side.table.classList.add('pick'); side.pickNote.hidden = false;
+              side.cells.forEach(c => { if (c) c.setAttribute('tabindex', '0'); });
+            }
+            return () => i.value.trim();
+          });
+          ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+          this.answers = () => get.map(g => g());
+        },
+        answers: () => [],
+        debug: () => ({ mode, p, n, e, order: order.slice(), d: A.describe(p, n, e), model, style, show: { ...show }, hidden: { ...hidden }, locked, carrying: carry && carry.k, q: question,
+          described: describe(),
+          geo: geo && { cx: geo.cx, cy: geo.cy, R: geo.R, pr: geo.pr, buckets: geo.buckets.map(b => ({ k: b.k, x: b.x, y: b.y })), card: geo.card },
+          electrons: geo ? electronSpots().map(s => [Math.round(s.x), Math.round(s.y)]) : [], nucleons: geo ? nucleons().map(s => [s.k, Math.round(s.x), Math.round(s.y)]) : [] }),
+      };
+    };
+  }
+  const KEYS = ['add', 'take', 'empty', 'move', 'press', 'table'];
+  const WORDS = ['proton', 'neutron', 'electron', 'nucleus', 'atom', 'ion', 'isotope', 'shell'];
+
+  // ------------------------------------------------------------------------------------------------ challenges
+  /** Checks a built atom against a target { p, n, e } (n or e may be a list of allowed values, or null for any). */
+  function want(ctx, i, tg) {
+    const { p, n, e } = i.atom();
+    const ok = (v, w) => w == null || (Array.isArray(w) ? w.includes(v) : v === w);
+    if (p !== tg.p) return { ok: false, text: ctx.t('check.protons', { n: tg.p }) };
+    if (!ok(n, tg.n)) return Array.isArray(tg.n) ? { ok: false, text: ctx.t('check.unstable') } : { ok: false, text: ctx.t('check.neutrons', { n: tg.n, a: tg.p + tg.n }) };
+    if (!ok(e, tg.e)) return tg.e === tg.p ? { ok: false, text: ctx.t('check.neutral') } : { ok: false, text: ctx.t('check.electrons', { n: tg.e }) };
+    if (tg.stable && !Atoms.isStable(p, n)) return { ok: false, text: ctx.t('check.unstable') };
+    return { ok: true, text: tg.okText || ctx.t('ok.' + tg.id) };
+  }
+  const num = s => (/^\d+$/.test(s) ? +s : null);
+  // the build challenges hide what they ask for: the element, the charge and the mass number (the counts are yours)
+  const BUILD_HIDE = { hide: { element: true, charge: true, mass: true } };
+  const builds = (ctx, i) => i.set(BUILD_HIDE);
+
+  // ---------------------------------------------------------------------- questions drawn at random, new each time
+  // A question challenge draws its atom when it opens (from a seed: Atoms.rng), and its check is fixed for that question
+  // (the instance's debug() shows it as q). Each one is harder than the last: more elements, then ions, then all mixed.
+  const randFor = () => Atoms.rng(Math.floor(Math.random() * 4294967296));
+  const names = t => { const o = {}; for (let z = 1; z <= 20; z++) o[z] = t('el.' + z); return o; };
+  const PARTS = ['a', 'z', 'sym', 'q'];
+  const CHANGES = [['p', 1], ['p', -1], ['n', 1], ['n', -1], ['e', 1], ['e', -1]];
+
+  /** Makes one question of a kind. */
+  function makeQ(kind, rand, o) {
+    if (kind === 'element') return { kind, atom: A.randomAtom(rand, { zMax: o.zMax || 12, maxQ: o.maxQ == null ? 1 : o.maxQ }) };
+    if (kind === 'masscharge') return { kind, atom: A.randomAtom(rand, { zMax: 20, maxQ: 2 }) };
+    // neutral atom or ion: as likely neutral as either ion (maxQ 1 draws −1, 0 or +1 evenly)
+    if (kind === 'ion') return { kind, atom: A.randomAtom(rand, { zMax: 18, maxQ: 1 }) };
+    if (kind === 'fill') {
+      const pool = PARTS.slice(), blanks = [];
+      const k = o.all ? 4 : 1 + Math.floor(rand() * 2);
+      while (blanks.length < k) blanks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+      return { kind, atom: A.randomAtom(rand, { zMax: 20, maxQ: 2 }), blanks: PARTS.filter(x => blanks.includes(x)), all: !!o.all };
+    }
+    if (kind === 'build') return { kind, atom: A.randomAtom(rand, { zMin: 2, zMax: 20, maxQ: 2 }) };
+    // predict: a neutral atom, then one particle more or fewer
+    const atom = A.randomAtom(rand, { zMin: 2, zMax: 17, maxQ: 0 });
+    const ch = CHANGES[Math.floor(rand() * CHANGES.length)];
+    return { kind: 'predict', atom, k: ch[0], d: ch[1] };
+  }
+  const changeWords = (t, q) => t('change.' + (q.d > 0 ? 'add' : 'take'), { what: t(q.k + '.one').toLowerCase() });
+  function goalOf(q, t) {
+    if (q.kind === 'element') return t('goal.q.element');
+    if (q.kind === 'masscharge') return t('goal.q.masscharge');
+    if (q.kind === 'ion') return t('goal.q.ion');
+    if (q.kind === 'fill') return t(q.all ? 'goal.q.write' : 'goal.q.fill');
+    if (q.kind === 'build') return t('goal.q.build', { sym: symText(q.atom), a: q.atom.p + q.atom.n, z: q.atom.p, q: qWord(q.atom.p - q.atom.e) });
+    return t('goal.q.predict', { change: changeWords(t, q), name: t('el.' + q.atom.p), a: q.atom.p + q.atom.n });
+  }
+  function setupOf(q, ctx, i) {
+    const t = ctx.t;
+    if (q.kind === 'element') {
+      i.set({ atom: q.atom, lock: true, q, hide: { element: true } });
+      i.ask([{ label: t('ask.element'), element: true, key: 'element' }]);
+    } else if (q.kind === 'ion') {
+      i.set({ atom: q.atom, lock: true, q, hide: { element: true, charge: true } });
+      i.ask([{ label: t('ask.element'), element: true, key: 'element' },
+        { label: t('ask.kind'), choices: [{ id: 'atom', text: t('kind.atom') }, { id: 'positive', text: t('kind.positive') }, { id: 'negative', text: t('kind.negative') }] }]);
+    } else if (q.kind === 'masscharge') {
+      i.set({ atom: q.atom, lock: true, q, hide: { mass: true, charge: true } });
+      i.ask([{ label: t('ask.mass'), key: 'a' }, { label: t('ask.charge'), key: 'q' }]);
+    } else if (q.kind === 'fill') {
+      const b = x => q.blanks.includes(x);
+      i.set({ atom: q.atom, lock: true, q, hide: { mass: b('a'), z: b('z'), element: b('sym'), charge: b('q') } });
+      i.ask(q.blanks.map(x => (x === 'sym' ? { label: t('ask.sym'), element: true, key: x } : { label: t('ask.' + x), key: x })));
+    } else if (q.kind === 'build') {
+      i.set({ atom: { p: 0, n: 0, e: 0 }, q, hide: { element: true, mass: true, charge: true } });
+    } else {
+      i.set({ atom: q.atom, lock: true, q });
+      const three = [{ id: 'up', text: t('pred.up') }, { id: 'same', text: t('pred.same') }, { id: 'down', text: t('pred.down') }];
+      i.ask([
+        { label: t('ask.predEl'), choices: [{ id: 'same', text: t('pred.stays') }, { id: 'changes', text: t('pred.changes') }] },
+        { label: t('ask.predQ'), choices: three },
+        { label: t('ask.predA'), choices: three },
+      ]);
+    }
+  }
+  const WAY = { 1: 'up', 0: 'same', '-1': 'down' };
+  function checkOf(q, ctx, i) {
+    const t = ctx.t, a = q.atom, A0 = a.p + a.n, Q0 = a.p - a.e;
+    if (q.kind === 'element' || q.kind === 'ion') {
+      const [s, kind] = i.answers();
+      if (!s) return { ok: false, text: t('check.whichEmpty') };
+      if (q.kind === 'ion' && !kind) return { ok: false, text: t('check.pickKind') };
+      const z = A.parseElement(s, names(t));
+      if (z === a.p && q.kind === 'ion') {
+        const right = Q0 > 0 ? 'positive' : Q0 < 0 ? 'negative' : 'atom';
+        return kind === right ? { ok: true, text: t('ok.q.ion', { name: t('el.' + a.p), p: a.p, e: a.e, kind: t('kind.' + right).toLowerCase() }) } : { ok: false, text: t('check.ionKind') };
+      }
+      if (z === a.p) return { ok: true, text: t('ok.q.element', { name: t('el.' + a.p), p: a.p }) };
+      if (z && z === a.e) return { ok: false, text: t('check.byElectrons') };
+      if (z && (z === a.n || z === A0)) return { ok: false, text: t('check.byNeutrons') };
+      return { ok: false, text: t('check.which') };
+    }
+    if (q.kind === 'masscharge') {
+      const [m, c] = i.answers();
+      const mv = num(m), cv = A.parseCharge(c);
+      if (mv == null || cv == null) return { ok: false, text: t('check.answerAll') };
+      if (mv !== A0) return { ok: false, text: t('check.mass') };
+      if (cv !== Q0) return { ok: false, text: t('check.charge') };
+      return { ok: true, text: t('ok.q.masscharge', { p: a.p, n: a.n, e: a.e, a: A0, q: signed(Q0) }) };
+    }
+    if (q.kind === 'fill') {
+      const ans = i.answers(), got = {};
+      q.blanks.forEach((x, k) => { got[x] = ans[k]; });
+      const val = { a: num(got.a), z: num(got.z), sym: got.sym ? A.parseElement(got.sym, names(t)) || -1 : null, q: got.q != null ? A.parseCharge(got.q) : null };
+      if (q.blanks.some(x => !got[x] || val[x] == null)) return { ok: false, text: t('check.answerAll') };
+      for (const x of q.blanks) {
+        const right = x === 'a' ? A0 : x === 'z' ? a.p : x === 'sym' ? a.p : Q0;
+        if (val[x] !== right) return { ok: false, text: t({ a: 'check.mass', z: 'check.z', sym: 'check.sym', q: 'check.charge' }[x]) };
+      }
+      return { ok: true, text: t('ok.q.fill', { sym: symText(a) }) };
+    }
+    if (q.kind === 'build') return want(ctx, i, { p: a.p, n: a.n, e: a.e, okText: t('ok.q.build', { sym: symText(a), p: a.p, n: a.n, e: a.e }) });
+    // predict
+    const [pe, pq, pa] = i.answers();
+    if (!pe || !pq || !pa) return { ok: false, text: t('check.pickAll') };
+    const r = A.change(a, q.k, q.d);
+    if (pe !== r.element) return { ok: false, text: t('check.predEl') };
+    if (pq !== WAY[r.charge]) return { ok: false, text: t('check.predQ') };
+    if (pa !== WAY[r.mass]) return { ok: false, text: t('check.predA') };
+    const b = r.atom;
+    return { ok: true, text: t('ok.q.predict', { change: changeWords(t, q), from: symText(a), to: b.p >= 1 && b.p <= 20 ? symText(b) : '?' }) };
+  }
+  const hintOf = (q, t) => t('hint.q.' + q.kind);
+
+  /** A question challenge: its question is drawn when the goal is first shown (each time it opens). */
+  function questionLevel(id, screen, idx, pick) {
+    const L = { id, screen, q: null };
+    L.goal = t => { const rand = randFor(idx); const kind = typeof pick === 'function' ? pick(rand) : pick.kind; L.q = makeQ(kind, rand, pick.o || { zMax: 20, maxQ: 2 }); return goalOf(L.q, t); };
+    L.setup = (ctx, i) => setupOf(L.q, ctx, i);
+    L.check = (ctx, i) => checkOf(L.q, ctx, i);
+    L.hint = (t) => hintOf(L.q, t);
+    return L;
+  }
+  const MIXED = ['element', 'ion', 'masscharge', 'fill', 'build', 'predict'];
+
+  const LEVELS = [
+    { id: 'hydrogen', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'hydrogen', p: 1, n: 0, e: 1 }) },
+    { id: 'helium', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'helium', p: 2, n: 2, e: 2, stable: true }) },
+    { id: 'count', screen: 'atom',
+      // the counts are what it asks: hidden everywhere (the panel, the buckets, the shells line, the bench's label)
+      setup: (ctx, i) => { i.set({ atom: { p: 3, n: 4, e: 3 }, lock: true, hide: { counts: true } }); i.ask([ctx.t('ask.p'), ctx.t('ask.n'), ctx.t('ask.e')]); },
+      check: (ctx, i) => {
+        const [a, b, c] = i.answers().map(num);
+        if (a == null || b == null || c == null) return { ok: false, text: ctx.t('check.answer') };
+        if (a !== 3) return { ok: false, text: ctx.t('check.countP') };
+        if (b !== 4) return { ok: false, text: ctx.t('check.countN') };
+        if (c !== 3) return { ok: false, text: ctx.t('check.countE') };
+        return { ok: true, text: ctx.t('ok.count') };
+      } },
+    { id: 'which', screen: 'atom',
+      setup: (ctx, i) => { i.set({ atom: { p: 11, n: 12, e: 11 }, lock: true, hide: { element: true, table: false } }); i.ask([{ label: ctx.t('ask.element'), element: true }]); },
+      check: (ctx, i) => {
+        const a = (i.answers()[0] || '').toLowerCase();
+        if (!a) return { ok: false, text: ctx.t('check.whichEmpty') };
+        return a === 'na' || a === ctx.t('el.11').toLowerCase() || a === 'sodium' ? { ok: true, text: ctx.t('ok.which') } : { ok: false, text: ctx.t('check.which') };
+      } },
+    { id: 'carbon13', screen: 'symbol', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'carbon13', p: 6, n: 7, e: 6 }) },
+    { id: 'fluoride', screen: 'symbol', goal: t => t('goal.fluoride', { sym: symText({ p: 9, n: 10, e: 10 }) }), setup: builds, check: (ctx, i) => want(ctx, i, { id: 'fluoride', p: 9, n: 10, e: 10 }) },
+    { id: 'magnesium', screen: 'symbol', goal: t => t('goal.magnesium', { sym: symText({ p: 12, n: 12, e: 10 }), q: qWord(2) }), hint: t => t('hint.magnesium', { q: qWord(2) }), setup: builds, check: (ctx, i) => want(ctx, i, { id: 'magnesium', p: 12, n: 12, e: 10 }) },
+    { id: 'stable', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'stable', p: 5, n: [5, 6], e: 5, stable: true }) },
+    questionLevel('qelement', 'atom', 9, { kind: 'element', o: { zMax: 20, maxQ: 2 } }),
+    questionLevel('qion', 'atom', 10, { kind: 'ion' }),
+    questionLevel('qmass', 'atom', 11, { kind: 'masscharge' }),
+    questionLevel('qpredict', 'atom', 12, { kind: 'predict' }),
+    questionLevel('qfill', 'symbol', 13, { kind: 'fill' }),
+    questionLevel('qwrite', 'symbol', 14, { kind: 'fill', o: { all: true } }),
+    questionLevel('qbuild', 'symbol', 15, { kind: 'build' }),
+    questionLevel('qmixed', 'symbol', 16, rand => MIXED[Math.floor(rand() * MIXED.length)]),
+  ];
+
+  Lab.app({
+    id: 'atom-forge',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'atom', icon: '⚛️', mount: mount('atom') },
+      { id: 'symbol', icon: '🔣', mount: mount('symbol') },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

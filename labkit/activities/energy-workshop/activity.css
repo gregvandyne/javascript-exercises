@@ -1,0 +1,17 @@
+/* Energy Workshop: the side panel's fields, readings, colour key and cards */
+.ew-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ew-select, .ew-ans { min-height: 44px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); width: 100%; }
+.ew-ans { max-width: 12em; }
+.ew-reads { display: grid; gap: 2px; }
+.ew-read { margin: 0; font-weight: 700; font-size: .9rem; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ew-said { margin: 0; font-size: .9rem; }
+.ew-said:empty { display: none; }
+.ew-sub { margin: 4px 0 0; font-weight: 800; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ew-swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.2); }
+.ew-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-weight: 700; font-size: .88rem; }
+.ew-key li { display: flex; gap: 8px; align-items: center; }
+.ew-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ew-card { padding: 0 6px; min-height: 44px; font-size: .85rem; border-width: 3px; box-shadow: none; }
+.ew-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ew-three .btn { padding: 0 6px; min-height: 44px; }
+.ew-col { display: grid; gap: 8px; }

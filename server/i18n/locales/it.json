@@ -16724,6 +16724,7 @@
       "tooMany": "Hai il numero massimo di cartelle. Eliminane prima una.",
       "full": "Questa cartella è piena.",
       "publishFirst": "Pubblica prima questa attività, per la tua classe o la tua scuola, così gli alunni possono giocarci.",
+      "alreadyAssigned": "Tutti quelli che hai scelto in {class} hanno già questa attività. Cambia le date dal menu ⋯ nella Panoramica della classe.",
       "publishFirstForTeachers": "Pubblica prima questa attività, per la tua classe o la tua scuola, così gli studenti possono giocarla."
     },
     "sharedTitle": "Condivise dai colleghi",
@@ -18962,5 +18963,12 @@
       "notesLong": "Le note del relatore hanno al massimo {n} caratteri.",
       "diagram": "Non è stato possibile disegnare il diagramma. Controlla i suoi numeri."
     }
+  },
+  "labStart": {
+    "label": "Inizia da",
+    "whole": "Tutta l'attività",
+    "screen": "Schermata {name}",
+    "challenges": "Tutte le sfide",
+    "challenge": "Sfida {n}: {name}"
   }
 }

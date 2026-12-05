@@ -1,0 +1,2290 @@
+<!doctype html>
+<!-- Dissolve Diner. Built by labkit/build.mjs from labkit/activities/dissolve-diner: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dissolve Diner</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
+}
+.lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Dissolve Diner: the answer boxes and the side panel's lines */
+.dd-out { margin: 0; font-weight: 700; }
+.dd-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; }
+.dd-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.dd-safety { border-inline-start: 4px solid #C99A00; padding-inline-start: 8px; }
+.readout-sm { font-weight: 700; }
+/* long solute names on the shelf wrap inside their button */
+.side .seg[data-k="shelf"] button { hyphens: auto; overflow-wrap: anywhere; font-size: .86rem; }
+.dd-sw { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; margin-inline-end: 5px; vertical-align: -1px; border: 1.5px solid var(--line); }
+.side .seg[data-k="shelf"] button { display: inline-flex; align-items: center; justify-content: center; }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Dissolve Diner's words (en is the fallback for a missing key): labkit/activities/dissolve-diner/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Dissolve Diner","lead":"Mix drinks and lab solutions: pour, drain, shake and warm, measure how strong they are, and find out when no more will dissolve.","screen.counter":"Counter","screen.counter.d":"Pour water in, drain it out, let it evaporate, and shake in a solid or drip in a strong solution. A meter measures how strong it is; crystals settle when no more will dissolve.","screen.recipe":"Recipe","screen.recipe.d":"Set the moles of solute and the liters of solution and watch the molarity: moles divided by liters. Some solutes reach their limit and leave crystals.","screen.dilute":"Dilute","screen.dilute.d":"Take a measured amount of a strong stock with the pipette, put it in a flask and fill the flask with water to its line. Make a dilution of a dilution, three flasks in a row.","screen.heat":"Heat","screen.heat.d":"Warm or cool 100 g of water from 0 to 100 °C and see how much of a solute dissolves. The solubility curve shows where your beaker is: under, on or over the line.","sol.drink":"Drink mix","sol.cobaltNitrate":"Cobalt nitrate","sol.cobaltChloride":"Cobalt chloride","sol.dichromate":"Potassium dichromate","sol.chromate":"Potassium chromate","sol.nickel":"Nickel chloride","sol.copper":"Copper sulfate","sol.permanganate":"Potassium permanganate","sol.gold":"Gold chloride","sol.sugar":"Table sugar","sol.salt":"Table salt","sol.soda":"Baking soda","sol.saltpeter":"Potassium nitrate","sol.mystery":"Mystery solute","col.drink":"red","col.cobaltNitrate":"rose red","col.cobaltChloride":"pink","col.dichromate":"orange","col.chromate":"yellow","col.nickel":"green","col.copper":"blue","col.permanganate":"purple","col.gold":"gold","col.sugar":"clear","col.salt":"clear","col.soda":"clear","col.saltpeter":"clear","col.mystery":"clear","hazard.lab":"Lab only: never at home.","hazard.dichromate":"Toxic and can cause cancer. Only with gloves, goggles and a teacher.","hazard.chromate":"Toxic and can cause cancer. Only with gloves, goggles and a teacher.","hazard.cobaltNitrate":"Harmful and may cause cancer; an oxidizer. Lab only.","hazard.cobaltChloride":"Harmful and may cause cancer. Lab only.","hazard.nickel":"Toxic, may cause cancer and skin allergies. Lab only.","hazard.copper":"Harmful if swallowed; stings eyes and skin. Lab only.","hazard.permanganate":"A strong oxidizer that stains skin brown. Lab only.","hazard.gold":"Corrosive: it burns skin and eyes. Lab only.","hazard.saltpeter":"An oxidizer: keep it away from flames. Lab only.","hazard.kitchen":"A kitchen ingredient. Even so, never taste anything in a lab.","hazard.mystery":"An unknown: treat it like a lab chemical and never taste it.","bench.counter":"The counter: a 1 liter beaker with a water tap above it and a drain tap at its bottom, a shaker or a dropper over it, a lamp under it, a balance and a concentration meter with a probe. Keys: W pours 10 mL of water, D drains 10 mL, E evaporates 10 mL (with Shift, 100 mL), S shakes in solid, P squeezes the dropper, X empties the solute, M moves the probe.","panel.meter":"Meter","panel.shelf":"Solute","panel.taps":"Water","panel.beaker":"In the beaker","panel.show":"Show","panel.predict":"Predict first","panel.safety":"Safety","panel.ask":"Your answer","form.label":"Add it as","form.solid":"Solid (shaker)","form.solution":"Solution (dropper)","ctl.shake":"Shake","ctl.squeeze":"Squeeze","ctl.drip":"Hold to drip","ctl.remove":"Remove solute","ctl.describe":"Describe it","flow.in":"Water tap","flow.out":"Drain tap","flow.evap":"Lamp: evaporate","flow.off":"off","flow.rate":"{v} mL/s","probe.label":"Probe in","probe.beaker":"Beaker","probe.tap":"Tap water","probe.drain":"Drain stream","probe.dropper":"Dropper drip","probe.air":"Out","units.label":"Meter units","unit.mol":"mol/L","unit.gL":"g/L","unit.pct":"%","unit.ppm":"ppm","unit.mmol":"mmol/L","fmt.mol":"{v} mol/L","fmt.gL":"{v} g/L","fmt.pct":"{v} % by mass","fmt.ppm":"{v} ppm","fmt.mmol":"{v} mmol/L","meter.none":"—","meter.hidden":"?","meter.reads":"The meter reads {v}.","meter.noLiquid":"The meter reads nothing: the probe is not in any liquid.","rule.label":"Divide the moles by","rule.water":"Water","rule.solution":"Whole solution","rule.diff":"By the water: {a}. By the whole solution: {b}, {p} % lower, because the dissolved solute takes up room too.","marks.label":"Beaker marks","marks.L":"Liters","marks.mL":"Milliliters","show.volume":"Solution volume","show.amount":"Dissolved solute (g and mol)","show.particles":"Particle window","show.record":"Record the meter","show.predict":"Predict first (hide the meter)","show.tone":"Tone (sound)","out.volume":"Volume: {v}","out.amount":"Dissolved: {g} g ({m} mol)","out.solid":"Crystals on the bottom: {g} g ({m} mol)","out.noSolid":"No crystals: it all dissolved.","out.saturated":"Saturated: no more will dissolve.","out.balance":"Balance: {g} g","out.limit":"{name} dissolves up to {s} mol per liter of water at {t} °C.","out.particles":"Particle window: {n} solute particles in the little cube.","out.record":"Recording: the meter as a line over the last minute.","out.tone":"Tone: high and light means weak, lower means stronger, and a sparkle means past the limit.","out.max":"The beaker holds at most 7 moles of solute.","pred.up":"Up","pred.down":"Down","pred.same":"Same","pred.note":"Choose up, down or same, make a change, then show the meter.","pred.reveal":"Show the meter","pred.pick":"Choose up, down or same first.","pred.right":"You were right: it went {way} ({from} to {to}).","pred.wrong":"Not this time: it went {way} ({from} to {to}).","way.up":"up","way.down":"down","way.same":"the same","full":"The beaker is full: the tap stopped.","empty":"The beaker is empty.","maxed":"That is the most solute the beaker takes: 7 moles.","swap":"A fresh solute: the old one was poured away, the water kept.","say.sat":"Saturated: crystals are settling on the bottom.","say.unsat":"All the crystals dissolved.","desc.empty":"The beaker is empty.","desc.water":"The beaker holds {v} of water with no solute.","desc.sol":"The beaker holds {v} of {color} {name} solution, {strength}","desc.crystals":"with crystals on the bottom","strength.weak":"weak","strength.medium":"medium strength","strength.strong":"strong","strength.limit":"as strong as it can get","side.keys":"Keys on the counter: W water, D drain, E evaporate (Shift for 100 mL), S shake, P squeeze, X empty the solute, M move the probe.","bench.recipe":"A beaker of solution and a molarity bar from 0 to 5 mol/L. Keys: Up and Down change the moles, Left and Right the liters (Shift for bigger steps).","panel.recipe":"Recipe","panel.result":"Molarity","rec.mol":"Solute (moles)","rec.L":"Solution (liters)","rec.values":"Show the numbers","q.mol.0":"none","q.mol.1":"a little","q.mol.2":"some","q.mol.3":"lots","q.L.0":"low","q.L.1":"half full","q.L.2":"full","q.M.0":"zero","q.M.1":"low","q.M.2":"medium","q.M.3":"high","rec.M":"Molarity: {v}","rec.work":"{m} mol ÷ {l} L = {M} mol/L","rec.grams":"{m} mol × {mm} g/mol = {g} g of {name}","rec.limitMark":"limit","rec.bar":"Molarity bar, 0 to 5 mol/L","rec.zero":"zero","rec.high":"high","rec.sat":"Saturated: {s} mol of crystals did not dissolve.","rec.limit":"The limit for {name}: {s} mol/L. On this bar it is {where}.","rec.limitOn":"marked","rec.limitOff":"past the top: it never saturates here","rec.hidden":"hidden in this challenge","desc.recipe":"{name}: {m}, {l}. Molarity {M}","bench.dilute":"A stock bottle, a pipette and three volumetric flasks, A, B and C. Keys: 1, 2 and 3 choose the flask, Up and Down change the pipette, P pipettes it in, F fills to the line, X empties the flask.","panel.stock":"Stock","panel.pipette":"Pipette","panel.flasks":"Flasks","stock.M":"Stock strength","pip.V":"Pipette volume","pip.from":"Take from","pip.into":"Into","pip.size":"Flask size","src.stock":"Stock","fl.A":"Flask A","fl.B":"Flask B","fl.C":"Flask C","ctl.pipette":"Pipette it in","ctl.fill":"Fill to the line","ctl.emptyFlask":"Empty the flask","pip.over":"That would go past the flask’s line.","pip.notEnough":"There is not that much in that flask.","pip.same":"Take from a different flask than the one you pour into.","pip.sizeLocked":"Empty the flask to change its size.","pip.emptySrc":"That flask is empty.","fl.empty":"{f}: empty","fl.part":"{f}: {v} mL, {M} (not filled to the line yet)","fl.full":"{f}: {v} mL at {M}","fl.work":"{f}: {M1} mol/L × {v1} mL ÷ {v2} mL = {M2} mol/L","fl.workMany":"{f}: {mm} mmol ÷ {v} mL = {M} mol/L","fl.hidden":"{f}: {v} mL (strength hidden in this challenge)","meter.on":"Meter on","desc.dilute":"Stock: {M} {name}. {flasks}","bench.heat":"A beaker of 100 g of water on a hot plate with an ice bath, a thermometer, and the solubility curve with the beaker’s point. Keys: Up and Down change the temperature by 5 °C, A adds 10 g, K drops a seed crystal.","panel.heat":"Hot plate","heat.T":"Set the plate","heat.speed":"Cooling","heat.fast":"Fast","heat.slow":"Slow","ctl.add10":"Add 10 g","ctl.add1":"Add 1 g","ctl.takeOut":"Pour it out","ctl.seed":"Drop a seed crystal","heat.now":"Thermometer: {t} °C","heat.in":"In the beaker: 100 g of water and {g} g of {name}","heat.dis":"Dissolved: {d} g. Crystals: {s} g.","heat.line":"The line at {t} °C: {g} g per 100 g of water.","heat.under":"Under the line: unsaturated. More can dissolve.","heat.on":"On the line: saturated.","heat.over":"Over the line: supersaturated. More is dissolved than should be: a seed crystal will start crystals growing.","heat.seeded":"Crystals bloomed from the seed!","heat.noSeed":"The seed crystal just sits there: the solution is not supersaturated.","graph.x":"Temperature (°C)","graph.y":"g per 100 g water","graph.under":"unsaturated","graph.over":"supersaturated","heat.cold":"ice bath","heat.hot":"hot plate","desc.heat":"{t} °C. {g} g of {name} in 100 g of water: {d} g dissolved, {s} g of crystals. {region}","ask.title":"Your answer","check.answer":"Type your answer first.","check.pick":"Choose an answer for each one.","level.onemolar":"Make it 1.00 mol/L","goal.onemolar":"Make copper sulfate at 1.00 mol/L (0.98 to 1.02 on the meter), with no crystals.","hint.onemolar":"0.5 L of water needs 0.5 mol for 1.00 mol/L. Shake, watch the meter, and add water if you go over.","ok.onemolar":"Copper sulfate at {M} mol/L: {m} mol in {l} L of water.","check.onemolar.low":"The meter reads {M} mol/L: too weak. Add solute or take some water away.","check.onemolar.high":"The meter reads {M} mol/L: too strong. Add water.","check.crystals":"There are crystals on the bottom: not everything dissolved.","level.halfwater":"Same color, half the drink","goal.halfwater":"This 0.6 L of drink is 0.80 mol/L. Make about half as much (0.28 to 0.32 L) that looks and tastes the same: still 0.80 mol/L.","hint.halfwater":"Which tap takes solution away without changing how strong it is?","ok.halfwater":"Draining takes water and drink mix away together, so it stays {M} mol/L.","check.halfwater.vol":"There is {v} of drink: aim for 0.28 to 0.32 L.","check.halfwater.M":"It is {M} mol/L now: it has to stay 0.80 mol/L.","level.predict":"Up, down or same?","goal.predict":"The beaker holds {state}. For each change, will the meter go up, down or stay the same? Try them on the counter if you like.","state.unsat":"0.6 mol/L copper sulfate, no crystals","state.sat":"potassium permanganate with crystals on the bottom","pq.water":"Pour in more water","pq.drain":"Drain some out","pq.evap":"Let some water evaporate","pq.solid":"Shake in more solid","pq.stock":"Drip in the dropper’s stock","hint.predict":"Draining keeps the mix the same. Water spreads the solute out. With crystals on the bottom, the water already holds all it can.","ok.predict":"All right. A saturated solution stays at its limit while crystals are there.","check.predict":"{n} of {of} right. Try the changes on the counter and look at the meter.","level.limit":"Find the limit","goal.limit":"Shake {name} into the water until crystals stay on the bottom. Then type the most mol/L that dissolves.","ask.limit":"Its limit (mol/L)","hint.limit":"Once crystals stay on the bottom, the meter reads the limit, and adding more does not change it.","ok.limit":"{name} dissolves up to {s} mol/L.","check.limit.sat":"Keep shaking until crystals stay on the bottom.","check.limit.num":"Not quite: read the meter while crystals sit on the bottom.","level.rescue":"Rescue the crystals","goal.rescue":"Crystals of copper sulfate sit on the bottom. Get them all to dissolve without removing the solute.","hint.rescue":"More water can hold more solute: 1.0 mol needs at least 0.73 L of water.","ok.rescue":"More water, more room: all {m} mol dissolved.","check.rescue":"There are still {g} g of crystals.","level.dropper":"Drop by drop","goal.dropper":"With the dropper only, make 0.50 mol/L nickel chloride (0.49 to 0.51). Its stock is 5.00 mol/L.","hint.dropper":"Each squeeze adds 2 mL of stock: about 28 squeezes. The stock brings water too.","ok.dropper":"{M} mol/L. The stock is a solution, so each drop brought water in as well as nickel chloride: the beaker now holds {l}.","check.dropper":"The meter reads {M} mol/L.","level.mystery":"The mystery solute","goal.mystery":"A clear solute has lost its label. Find its limit, then say what it is.","ask.mystery":"It is","hint.mystery":"Shake until crystals stay, then read the limit. Compare with the shelf: sugar 5.96, salt 6.13, baking soda 1.22 mol/L.","ok.mystery":"It is {name}: its limit is {s} mol/L.","check.mystery.sat":"First find its limit: shake until crystals stay on the bottom.","check.mystery.no":"Not that one: compare its limit with the shelf’s.","level.recipe":"Recipe card","goal.recipe":"You have {m} mol of cobalt chloride. Set the liters of solution to make {M} mol/L.","hint.recipe":"Liters = moles ÷ molarity.","ok.recipe":"{m} mol ÷ {l} L = {M} mol/L.","check.recipe":"{m} mol in {l} L is not {M} mol/L yet.","level.weigh":"Weigh it out","goal.weigh":"Make {l} L of {M} mol/L {name}: set the moles and liters, then type how many grams to weigh out.","ask.grams":"Grams to weigh","hint.weigh":"Moles = molarity × liters. Grams = moles × molar mass ({mm} g/mol).","ok.weigh":"{m} mol × {mm} g/mol = {g} g.","check.weigh.sliders":"Set the sliders first: {l} L and the moles that make {M} mol/L.","check.weigh.g":"Not that many grams: moles × molar mass.","level.dilute":"Dilute to order","goal.dilute":"From {S} mol/L nickel chloride stock, make 100 mL of {M} mol/L in flask A.","hint.dilute":"Volume of stock = {M} × 100 mL ÷ {S}. Pipette it into flask A, then fill to the line.","ok.dilute":"{S} mol/L × {v} mL ÷ 100 mL = {M} mol/L.","check.dilute.fill":"Fill flask A to its line.","check.dilute.size":"Use a 100 mL flask A.","check.dilute.M":"Flask A is not {M} mol/L.","check.dilute.empty":"Flask A is empty.","level.serial":"Three in a row","goal.serial":"Make flask C one thousandth as strong as the 1.00 mol/L stock (0.00100 mol/L): stock into A, A into B, B into C.","hint.serial":"Each flask one tenth of the one before: 10 mL into a 100 mL flask, filled to the line, three times.","ok.serial":"One tenth, one hundredth, one thousandth: flask C is {M} mol/L.","check.serial":"Flask C is not one thousandth of the stock yet (filled to its line).","level.warm":"Warm it up","goal.warm":"This sugar water is saturated at 20 °C. Warm it to 80 °C and add sugar until no more will dissolve, with no crystals left.","hint.warm":"At 80 °C, 100 g of water holds about 362 g of sugar.","ok.warm":"At {t} °C it holds {g} g of sugar: warm water dissolves much more.","check.warm.T":"Warm it to 80 °C first.","check.warm.solid":"There are crystals: warm it a little more, or the line is lower than you think.","check.warm.more":"More will still dissolve: it is under the line.","level.grow":"Grow crystals","goal.grow":"Make a supersaturated potassium nitrate solution, then drop in a seed crystal and watch crystals grow.","hint.grow":"With no crystals in it, cool it slowly well below its line, then drop the seed.","ok.grow":"Supersaturated, then a seed: the extra came out as crystals all at once.","check.grow":"No crystals have bloomed from a seed yet.","level.readcurve":"Read the curve","goal.readcurve":"At what temperature does {g} g of {name} just dissolve in 100 g of water?","ask.temp":"Temperature (°C)","hint.readcurve":"Find {g} g on the up axis, go across to the curve, then down to the temperature.","ok.readcurve":"About {t} °C: below it some stays solid, above it all dissolves.","check.readcurve":"Not quite: find {g} g on the curve.","about.topic.1":"Solutes and solvents","about.topic.2":"Concentration","about.topic.3":"Molarity","about.topic.4":"Saturation and solubility","about.topic.5":"Dilution","about.topic.6":"Color and concentration","about.topic.7":"Solubility and temperature","about.goal.1":"Mix a solution of a given strength and check it with a meter.","about.goal.2":"Say how adding water, adding solute, draining or letting water evaporate changes the concentration, and why.","about.goal.3":"Tell when a solution is saturated and what extra solute does.","about.goal.4":"Work out molarity from moles and liters, and the moles or grams needed for a target.","about.goal.5":"Plan a dilution from a stock solution, and a dilution of a dilution.","about.goal.6":"Compare how much of different solutes dissolves, and read a solubility curve to see how warming changes it."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Solutions = (function () {
+'use strict';
+// Dissolve Diner's model (labkit/activities/dissolve-diner): solutions. Pure: no page, no drawing.
+// tests/unit/labkit-model-solutions.test.js checks it against known cases.
+//
+// A beaker holds water and some solute (moles). Only so much dissolves: the solubility, in moles per liter of water at
+// the solute's temperature. Past it, the rest stays as crystals on the bottom. Concentration (molarity) = dissolved moles
+// / liters; which liters is a choice: the water's (the simple rule many classroom models use) or the whole solution's
+// (water plus the room the solute itself takes up, what chemists mean by mol/L). Dissolved and solid are worked out from
+// the state every time, never stored, so nothing drifts.
+//
+// Sources for the numbers (checked 5 Dec 2026):
+//  - Molar masses from the IUPAC standard atomic weights (H 1.008, C 12.011, N 14.007, O 15.999, Na 22.990, S 32.065,
+//    Cl 35.453, K 39.098, Cr 51.996, Mn 54.938, Co 58.933, Ni 58.693, Cu 63.546, Au 196.967).
+//  - Solubilities at 25 °C (sucrose and the drink mix at 20 °C) from the CRC Handbook of Chemistry and Physics,
+//    "Aqueous solubility of inorganic compounds at various temperatures" (mass percent turned into moles per liter of
+//    water, with water at 0.997 kg/L): NaCl 26.45 % -> 6.13 mol/L; NaHCO3 9.32 % -> 1.22; CuSO4 18.0 % -> 1.38; KMnO4
+//    7.6 g/100 g -> 0.48; K2Cr2O7 15 g/100 g -> 0.51; K2CrO4 65 g/100 g -> 3.35; NiCl2 40.3 % -> 5.21; CoCl2 36.0 % ->
+//    4.33; Co(NO3)2 50.8 % -> 5.64; sucrose 203.9 g/100 g at 20 °C -> 5.94 (5.96 kept, a common rounding). Gold(III) chloride: 68 g per 100 mL of water
+//    at 20 °C (CRC; Merck Index) -> 2.25 mol/L.
+//  - Solubility curves (g per 100 g of water at 0, 20, 40, 60, 80 and 100 °C), CRC Handbook: NaCl 35.7, 36.0, 36.6,
+//    37.3, 38.4, 39.2; sucrose 179.2, 203.9, 238.1, 287.3, 362.1, 487.2; KNO3 (27.7 % at 25 °C -> 3.78 mol/L) 13.3, 31.6, 63.9, 110, 169, 246;
+//    CuSO4 (counted as the anhydrous salt) 14.3, 20.7, 28.5, 40.0, 55.0, 75.4.
+//  - Crystal densities (g/cm³, CRC "Physical constants of inorganic compounds"; sucrose from the Merck Index), used for
+//    the room a solute takes up in the whole-solution rule: the dry crystal's volume, an estimate (dissolved solutes
+//    usually take a little less; for sucrose the measured 211 cm³/mol is close to the crystal's 216).
+//  - Water: 0.997 g/mL at 25 °C (CRC).
+
+const MAX_MOL = 7;            // the most solute the beaker takes (the shaker and dropper stop there)
+const BEAKER_L = 1;           // the beaker holds 1 L of water
+const WATER_G_PER_L = 997;    // water at 25 °C
+const FLOW_MAX = 0.25;        // L per second, the taps and the lamp at full
+
+/** The solutes. sol: moles that dissolve per liter of water at tempC. stock: the dropper's solution (mol/L, always
+ *  below sol). color: the solution's color at full strength (null: colorless). rho: crystal density (g/cm³). ions:
+ *  particles per formula unit when dissolved. kind: lab (handle with care) or kitchen. */
+const SOLUTES = {
+  drink:        { formula: 'C12H22O11', mm: 342.296, sol: 5.96, tempC: 20, stock: 5.50, color: '#E3262E', rho: 1.587, ions: 1, kind: 'kitchen' },
+  cobaltNitrate:{ formula: 'Co(NO3)2', mm: 182.942, sol: 5.64, tempC: 25, stock: 5.00, color: '#C21E56', rho: 2.49, ions: 3, kind: 'lab' },
+  cobaltChloride:{ formula: 'CoCl2', mm: 129.839, sol: 4.33, tempC: 25, stock: 4.00, color: '#F0609E', rho: 3.356, ions: 3, kind: 'lab' },
+  dichromate:   { formula: 'K2Cr2O7', mm: 294.185, sol: 0.51, tempC: 25, stock: 0.50, color: '#F07A12', rho: 2.68, ions: 3, kind: 'lab' },
+  chromate:     { formula: 'K2CrO4', mm: 194.191, sol: 3.35, tempC: 25, stock: 3.00, color: '#F2C200', rho: 2.73, ions: 3, kind: 'lab' },
+  nickel:       { formula: 'NiCl2', mm: 129.599, sol: 5.21, tempC: 25, stock: 5.00, color: '#2E9E48', rho: 3.51, ions: 3, kind: 'lab' },
+  copper:       { formula: 'CuSO4', mm: 159.609, sol: 1.38, tempC: 25, stock: 1.00, color: '#1E6FD9', rho: 3.60, ions: 2, kind: 'lab' },
+  permanganate: { formula: 'KMnO4', mm: 158.034, sol: 0.48, tempC: 25, stock: 0.40, color: '#7B1FA2', rho: 2.70, ions: 2, kind: 'lab' },
+  gold:         { formula: 'AuCl3', mm: 303.326, sol: 2.25, tempC: 20, stock: 2.00, color: '#E0A400', rho: 4.70, ions: 4, kind: 'lab' },
+  sugar:        { formula: 'C12H22O11', mm: 342.296, sol: 5.96, tempC: 20, stock: 5.50, color: null, rho: 1.587, ions: 1, kind: 'kitchen' },
+  salt:         { formula: 'NaCl', mm: 58.443, sol: 6.13, tempC: 25, stock: 5.00, color: null, rho: 2.17, ions: 2, kind: 'kitchen' },
+  soda:         { formula: 'NaHCO3', mm: 84.006, sol: 1.22, tempC: 25, stock: 1.00, color: null, rho: 2.20, ions: 2, kind: 'kitchen' },
+  saltpeter:    { formula: 'KNO3', mm: 101.102, sol: 3.78, tempC: 25, stock: 3.00, color: null, rho: 2.11, ions: 2, kind: 'lab' },
+};
+/** Which solutes each screen offers. */
+const SHELF = ['drink', 'cobaltNitrate', 'cobaltChloride', 'dichromate', 'chromate', 'nickel', 'copper', 'permanganate', 'sugar', 'salt', 'soda'];
+const RECIPE = ['drink', 'cobaltNitrate', 'cobaltChloride', 'dichromate', 'gold', 'chromate', 'nickel', 'copper', 'permanganate', 'sugar', 'salt'];
+const STOCKS = ['copper', 'nickel', 'cobaltChloride', 'chromate', 'permanganate', 'drink'];
+const HEAT = ['sugar', 'salt', 'saltpeter', 'copper'];
+
+/** Solubility curves: grams per 100 g of water at CURVE_T (see the sources above). */
+const CURVE_T = [0, 20, 40, 60, 80, 100];
+const CURVES = {
+  sugar: [179.2, 203.9, 238.1, 287.3, 362.1, 487.2],
+  salt: [35.7, 36.0, 36.6, 37.3, 38.4, 39.2],
+  saltpeter: [13.3, 31.6, 63.9, 110, 169, 246],
+  copper: [14.3, 20.7, 28.5, 40.0, 55.0, 75.4],
+};
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r6 = v => Math.round(v * 1e9) / 1e9;
+
+// ------------------------------------------------------------------------------------------------ the beaker
+/** A beaker: { solute, waterL, mol }. */
+function beaker(solute, waterL, mol) { return { solute, waterL: clamp(waterL || 0, 0, BEAKER_L), mol: clamp(mol || 0, 0, MAX_MOL) }; }
+/** The most moles the water can hold. */
+function limitMol(s) { return SOLUTES[s.solute].sol * s.waterL; }
+function dissolved(s) { return Math.min(s.mol, limitMol(s)); }
+function solid(s) { return r6(Math.max(0, s.mol - limitMol(s))); }
+function saturated(s) { return s.mol > 0 && s.mol >= limitMol(s) - 1e-9; }
+/** How far past the limit, as a fraction of it (0 when not past): more crystals, a deeper sparkle. */
+function overBy(s) { const l = limitMol(s); return l > 0 ? Math.max(0, s.mol - l) / l : s.mol > 0 ? 1 : 0; }
+/** The room the dissolved solute takes up (L), from its crystal's volume. */
+function soluteL(id, mol) { return (mol * SOLUTES[id].mm) / (SOLUTES[id].rho * 1000); }
+/** The whole solution's volume: the water and the dissolved solute. */
+function solutionL(s) { return s.waterL + soluteL(s.solute, dissolved(s)); }
+/** Molarity (mol/L) by rule 'water' (dissolved / water) or 'solution' (dissolved / whole solution). null: no liquid. */
+function molarity(s, rule) {
+  if (s.waterL <= 1e-9) return null;
+  return dissolved(s) / (rule === 'solution' ? solutionL(s) : s.waterL);
+}
+function grams(id, mol) { return mol * SOLUTES[id].mm; }
+/** A molarity in other units, for a solute: g/L, percent by mass, ppm (mass), mmol/L. (The water rule's liters are
+ *  water, so percent = grams of solute / (grams of solute + grams of that water).) */
+function inUnits(id, M, unit) {
+  if (M == null) return null;
+  const g = M * SOLUTES[id].mm;   // grams per liter of water
+  if (unit === 'gL') return g;
+  if (unit === 'pct') return (100 * g) / (g + WATER_G_PER_L);
+  if (unit === 'ppm') return (1e6 * g) / (g + WATER_G_PER_L);
+  if (unit === 'mmol') return M * 1000;
+  return M;
+}
+/** Percent by mass of g grams of solute in waterG grams of water. */
+function percentByMass(g, waterG) { return (100 * g) / (g + waterG); }
+/** The solution's mass (g): the water, every bit of solute (crystals too). */
+function massG(s) { return s.waterL * WATER_G_PER_L + grams(s.solute, s.mol); }
+
+// actions: each gives a new beaker
+function addWater(s, L) { return { ...s, waterL: r6(clamp(s.waterL + L, 0, BEAKER_L)) }; }
+/** Drains L of solution: water and dissolved solute go in proportion; the crystals stay. */
+function drain(s, L) {
+  const take = clamp(L, 0, s.waterL);
+  if (!take) return { ...s };
+  const c = dissolved(s) / s.waterL;
+  return { ...s, waterL: r6(s.waterL - take), mol: r6(Math.max(0, s.mol - c * take)) };
+}
+/** Water leaves, the solute stays (some may come out as crystals). */
+function evaporate(s, L) { return { ...s, waterL: r6(clamp(s.waterL - L, 0, BEAKER_L)) }; }
+function addSolid(s, mol) { return { ...s, mol: r6(clamp(s.mol + mol, 0, MAX_MOL)) }; }
+/** The dropper's stock solution: water and solute both come in (stock mol per liter of water). */
+function addStock(s, L) {
+  const room = Math.min(BEAKER_L - s.waterL, (MAX_MOL - s.mol) / SOLUTES[s.solute].stock);
+  const v = clamp(L, 0, Math.max(0, room));
+  return { ...s, waterL: r6(s.waterL + v), mol: r6(s.mol + SOLUTES[s.solute].stock * v) };
+}
+function emptySolute(s) { return { ...s, mol: 0 }; }
+
+/** How strong the color looks, 0 to 1: like light through a colored liquid (1 - 10^(-kM)), nearly opaque at the
+ *  solute's limit. 0 for a colorless solute. */
+function colorStrength(id, M) {
+  if (!SOLUTES[id].color || !M) return 0;
+  return 1 - Math.pow(10, -(1.3 / SOLUTES[id].sol) * M);
+}
+/** The liquid's color: { r, g, b, a } (a = strength, at least a pale tint of water). */
+function color(id, M) {
+  const hex = SOLUTES[id].color || '#BFE6F5', n = parseInt(hex.slice(1), 16);
+  return { r: n >> 16, g: (n >> 8) & 255, b: n & 255, a: SOLUTES[id].color ? colorStrength(id, M) : 0 };
+}
+/** Dots for a fixed little cube of solution: the count follows the concentration, not the amount. */
+function particlesInCube(M, perMolar = 10, cap = 60) { return Math.min(cap, Math.round((M || 0) * perMolar)); }
+
+// ------------------------------------------------------------------------------------------------ the recipe sliders
+/** The recipe screen: mol of solute in L of solution (chemists' molarity, the solution's volume). */
+function recipe(id, mol, L) {
+  const sol = SOLUTES[id].sol, maxMol = sol * L, dis = Math.min(mol, maxMol);
+  return { M: L > 0 ? dis / L : 0, dissolved: dis, solid: r6(Math.max(0, mol - maxMol)), saturated: mol > 0 && mol >= maxMol - 1e-9, over: maxMol > 0 ? Math.max(0, mol - maxMol) / maxMol : 0 };
+}
+function molesFor(M, L) { return M * L; }
+function gramsFor(id, M, L) { return M * L * SOLUTES[id].mm; }
+function litersFor(mol, M) { return M > 0 ? mol / M : null; }
+
+// ------------------------------------------------------------------------------------------------ dilution
+/** C1 V1 = C2 V2: the new molarity when V1 of M1 is made up to V2. */
+function dilute(M1, V1, V2) { return V2 > 0 ? (M1 * V1) / V2 : null; }
+/** The volume of M1 to take to make V2 of M2. */
+function volumeNeeded(M1, M2, V2) { return M1 > 0 ? (M2 * V2) / M1 : null; }
+/** One dilution after another: steps [[V1, V2], ...] from M0. -> the molarity after each step. */
+function serial(M0, steps) { const out = []; let M = M0; for (const [a, b] of steps) { M = dilute(M, a, b); out.push(M); } return out; }
+/** A flask: { size (L), mol, liquidL }. Pipette V of a solution of molarity M into it; fill to the line. */
+function flask(size) { return { size, mol: 0, liquidL: 0 }; }
+function pipetteInto(f, M, V) {
+  if (f.liquidL + V > f.size + 1e-9) return null;   // it would overflow the line
+  return { ...f, mol: r6(f.mol + M * V), liquidL: r6(f.liquidL + V) };
+}
+function fillToLine(f) { return { ...f, liquidL: f.size }; }
+function flaskM(f) { return f.liquidL > 1e-9 ? f.mol / f.liquidL : null; }
+
+// ------------------------------------------------------------------------------------------------ temperature
+/** Grams that dissolve in 100 g of water at tempC (straight lines between the table's points). */
+function curveAt(id, tempC) {
+  const ys = CURVES[id], T = clamp(tempC, 0, 100), i = Math.min(CURVE_T.length - 2, Math.floor(T / 20));
+  const f = (T - CURVE_T[i]) / 20;
+  return ys[i] + (ys[i + 1] - ys[i]) * f;
+}
+/** The same in moles per liter of water. */
+function solubilityAt(id, tempC) { return (curveAt(id, tempC) * 10 * (WATER_G_PER_L / 1000)) / SOLUTES[id].mm; }
+/** The temperature at which g grams just dissolve in 100 g of water (null when never, within 0 to 100 °C). Curves rise. */
+function tempFor(id, g) {
+  const ys = CURVES[id];
+  if (g <= ys[0]) return 0;
+  for (let i = 0; i < ys.length - 1; i++) if (g <= ys[i + 1]) return CURVE_T[i] + (20 * (g - ys[i])) / (ys[i + 1] - ys[i]);
+  return null;
+}
+/**
+ * The hot plate's beaker: { id, waterG (100), g (solute added), T, sup (supersaturated: cooled slowly with no crystal
+ * to start on) }. Dissolved: all of it while sup; else up to the limit.
+ */
+function warmBeaker(id, g, T) { return { id, waterG: 100, g: g || 0, T: T == null ? 20 : T, sup: false }; }
+function warmLimit(s) { return (curveAt(s.id, s.T) * s.waterG) / 100; }
+function warmDissolved(s) { return s.sup ? s.g : Math.min(s.g, warmLimit(s)); }
+function warmSolid(s) { return r6(Math.max(0, s.g - warmDissolved(s))); }
+/** Under the line (unsaturated), on it (saturated: crystals sit, or right at the limit) or over it (supersaturated). */
+function region(s) {
+  const lim = warmLimit(s), d = warmDissolved(s);
+  if (d > lim * 1.005) return 'over';
+  if (d >= lim * 0.985 || warmSolid(s) > 0) return 'on';
+  return 'under';
+}
+/** A new temperature. Cooling slowly with nothing undissolved keeps the extra dissolved (supersaturated); fast cooling,
+ *  or crystals already there, brings the extra out as crystals. Warming past where it all dissolves ends sup. */
+function setTemp(s, T, slow) {
+  const n = { ...s, T: clamp(T, 0, 100) };
+  const lim = warmLimit(n);
+  if (s.sup) n.sup = s.g > lim + 1e-9;
+  else if (slow && warmSolid(s) === 0 && s.g > lim + 1e-9 && n.T < s.T) n.sup = true;
+  return n;
+}
+function addGrams(s, g) { return { ...s, g: r6(clamp(s.g + g, 0, 600)), sup: s.sup && g <= 0 ? s.sup : false }; }
+/** A seed crystal (or a stir): the extra comes out at once. */
+function seed(s) { return { ...s, sup: false }; }
+
+// ------------------------------------------------------------------------------------------------ random setups
+/** A small seeded random generator (mulberry32): the same seed, the same numbers. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** Parses a typed number ("1.5", " 0,25 ", "1.50 M"): null when it is not one. */
+function parseNum(s) {
+  const m = String(s == null ? '' : s).trim().replace(',', '.').match(/^[-+]?(\d+(\.\d*)?|\.\d+)/);
+  if (!m) return null;
+  const rest = String(s).trim().replace(',', '.').slice(m[0].length).trim();
+  if (rest && !/^[a-z%/°µ ]+$/i.test(rest)) return null;
+  return +m[0];
+}
+
+return { MAX_MOL, BEAKER_L, WATER_G_PER_L, FLOW_MAX, SOLUTES, SHELF, RECIPE, STOCKS, HEAT, CURVE_T, CURVES, beaker, limitMol, dissolved, solid, saturated, overBy, soluteL, solutionL, molarity, grams, inUnits, percentByMass, massG, addWater, drain, evaporate, addSolid, addStock, emptySolute, colorStrength, color, particlesInCube, recipe, molesFor, gramsFor, litersFor, dilute, volumeNeeded, serial, flask, pipetteInto, fillToLine, flaskM, curveAt, solubilityAt, tempFor, warmBeaker, warmLimit, warmDissolved, warmSolid, region, setTemp, addGrams, seed, rng, parseNum };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          pass(r); return;
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      checkBtn.hidden = help === 'guided';
+      actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text, took) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"7-12","minutes":35};
+
+// Dissolve Diner (labkit/activities/dissolve-diner): solutes, solvents, concentration, molarity, saturation, dilution
+// and solubility against temperature.
+// Screens: Counter (a 1 L beaker with a water tap, a drain tap and an evaporating lamp; a shelf of eight lab solutes and
+// four kitchen ones, added as a solid from a shaker or as a strong stock from a dropper; crystals past the limit and a
+// saturated sign; a meter with a probe for the beaker and the taps' and dropper's streams, in mol/L, g/L, percent or ppm;
+// either volume rule; the volume and the dissolved solute; a balance; a particle window; the meter recorded as a line;
+// predict first; a tone), Recipe (moles and liters sliders, the molarity bar with each solute's limit, the numbers shown
+// or hidden, the working, grams from moles), Dilute (a stock bottle, a pipette, three volumetric flasks, C1V1 = C2V2 as you
+// go, a dilution of a dilution) and Heat (a hot plate and an ice bath, the thermometer, the solubility curve with the
+// beaker's point, crystals dissolving and coming back, supersaturation and a seed crystal). Fourteen challenges, some
+// drawn fresh each time they open. Everything the pointer does, the side panel and the keys do too.
+// The chemistry is labkit/models/solutions.js (Solutions here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Solutions, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const S = Solutions;
+  const SQUEEZE_L = 0.002, DRIP_LPS = 0.02, SHAKE_MOL = 0.05, STEP_L = 0.01;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    pal = { card: v('--card'), card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), bg: v('--bg'), ok: v('--ok'), bad: v('--bad') };
+    palAt = now;
+    return pal;
+  }
+  const fx = (v, d) => (v == null ? '—' : (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rgba = (c, a) => `rgba(${c.r},${c.g},${c.b},${a})`;
+  /** A reading in a unit, as words: "0.500 mol/L". */
+  function fmtUnit(t, id, M, unit) {
+    if (M == null) return t('meter.none');
+    const v = S.inUnits(id, M, unit);
+    const d = unit === 'mol' ? 3 : unit === 'gL' ? 1 : unit === 'pct' ? 2 : 0;
+    const s = unit === 'ppm' ? Math.round(v).toLocaleString('en-US') : fx(v, d);
+    return t('fmt.' + unit, { v: s });
+  }
+  /** Answer boxes in the side panel for a challenge: a text box (label, key) or one choice ({ label, key, choices }). */
+  function askPanel(ctx, fields) {
+    const el = ctx.el, t = ctx.t;
+    const pnl = el('section', { class: 'panel dd-ask' }, [el('h3', { text: t('ask.title') })]);
+    const get = fields.map(o => {
+      if (o.choices) {
+        let v = '';
+        const wrap = el('div', { class: 'dd-field', role: 'group', 'aria-label': o.label, 'data-ask': o.key || '' }, [el('span', { text: o.label })]);
+        pnl.appendChild(wrap);
+        ctx.seg(wrap, { label: o.label, value: null, items: o.choices, change: id => { v = id; } });
+        wrap.querySelectorAll('button').forEach((b, k) => b.setAttribute('data-v', o.choices[k].id));
+        return () => v;
+      }
+      const id = 'a-' + Math.random().toString(36).slice(2, 7);
+      const i = el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', class: 'dd-ans', 'data-ask': o.key || '' });
+      pnl.appendChild(el('label', { for: id, class: 'dd-field' }, [el('span', { text: o.label }), i]));
+      return () => i.value.trim();
+    });
+    ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+    return () => get.map(g => g());
+  }
+  /** A side-panel choice with a data-k, its buttons reachable to disable. */
+  function segK(ctx, into, k, o) {
+    const s = ctx.seg(into, o), g = into.lastElementChild;
+    g.setAttribute('data-k', k);
+    g.querySelectorAll('button').forEach((b, i) => {
+      b.setAttribute('data-v', o.items[i].id);
+      // a solute's color swatch (a clear solute's is an empty ring), as on a lab bottle's label
+      if (k === 'shelf' && S.SOLUTES[o.items[i].id]) b.prepend(ctx.el('span', { class: 'dd-sw', 'aria-hidden': 'true', style: S.SOLUTES[o.items[i].id].color ? 'background:' + S.SOLUTES[o.items[i].id].color : '' }));
+    });
+    s.el = g;
+    s.disable = on => g.querySelectorAll('button').forEach(b => { b.disabled = on; });
+    return s;
+  }
+  /** How far down the stage the challenge's goal card reaches (0 on a screen): the bench is laid out below it. */
+  function room(ctx) {
+    const g = ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal'), cv = ctx.stageEl && ctx.stageEl.canvas;
+    if (!g || !cv) return 0;
+    return Math.max(0, g.getBoundingClientRect().bottom - cv.getBoundingClientRect().top);
+  }
+  function sliderK(ctx, into, k, o) { const s = ctx.slider(into, o); s.input.setAttribute('data-k', k); return s; }
+  function btnK(ctx, into, k, text, fn, cls) { const b = ctx.button(into, text, fn, cls); b.setAttribute('data-k', k); return b; }
+
+  // ------------------------------------------------------------------------------------------------ the tone
+  // An optional tone (off by default, always with words beside it): its pitch falls as the solution gets stronger, and
+  // past the limit a sparkle of short high notes, quicker the further past. Plain Web Audio, nothing loaded.
+  function makeTone() {
+    let ac = null, osc = null, gain = null, last = 0, on = false;
+    return {
+      set(v) {
+        on = v;
+        try {
+          if (on && !ac) {
+            const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+            ac = new AC(); osc = ac.createOscillator(); gain = ac.createGain();
+            osc.type = 'sine'; gain.gain.value = 0; osc.connect(gain); gain.connect(ac.destination); osc.start();
+          }
+          if (gain) gain.gain.setTargetAtTime(on ? 0.05 : 0, ac.currentTime, 0.05);
+        } catch (e) { /* no sound here */ }
+      },
+      update(frac, over, now) {
+        if (!on || !ac) return;
+        try {
+          osc.frequency.setTargetAtTime(220 + 660 * (1 - clamp(frac, 0, 1)), ac.currentTime, 0.08);
+          if (over > 0 && now - last > Math.max(0.12, 0.5 - over * 0.4)) {
+            last = now;
+            const o = ac.createOscillator(), g = ac.createGain();
+            o.frequency.value = 1600 + Math.random() * 800; g.gain.value = 0.03;
+            g.gain.setTargetAtTime(0, ac.currentTime + 0.03, 0.03);
+            o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.15);
+          }
+        } catch (e) { /* fine */ }
+      },
+      stop() { try { if (ac) ac.close(); } catch (e) { /* gone */ } ac = null; },
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ drawing pieces
+  /** A beaker's glass: walls, a lip and tick marks. ticks: [{ y, label }]. */
+  function glass(c, x, y, w, h, P, ticks) {
+    c.save();
+    c.strokeStyle = P.text; c.lineWidth = 3; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(x - 8, y - 6); c.lineTo(x, y); c.lineTo(x, y + h - 10); c.quadraticCurveTo(x, y + h, x + 10, y + h);
+    c.lineTo(x + w - 10, y + h); c.quadraticCurveTo(x + w, y + h, x + w, y + h - 10); c.lineTo(x + w, y); c.lineTo(x + w + 8, y - 6); c.stroke();
+    c.globalAlpha = 0.18; c.fillStyle = '#ffffff'; c.fillRect(x + 6, y + 6, 6, h - 20); c.globalAlpha = 1;
+    (ticks || []).forEach(k => {
+      c.beginPath(); c.moveTo(x, k.y); c.lineTo(x + (k.label ? 16 : 9), k.y); c.lineWidth = 2; c.stroke();
+      if (k.label) Lab.draw.text(c, k.label, x + 20, k.y, { size: 12, color: P.text });
+    });
+    c.restore();
+  }
+  /** The liquid in a box: a pale water tint and the solute's color on top. */
+  function liquid(c, x, y, w, h, col, a) {
+    if (h <= 0.5) return;
+    c.save();
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + h - 9); c.quadraticCurveTo(x, y + h, x + 9, y + h); c.lineTo(x + w - 9, y + h);
+    c.quadraticCurveTo(x + w, y + h, x + w, y + h - 9); c.lineTo(x + w, y); c.closePath(); c.clip();
+    c.fillStyle = 'rgba(176,222,242,0.6)'; c.fillRect(x, y, w, h);
+    if (a > 0) { c.fillStyle = rgba(col, Math.min(0.96, a)); c.fillRect(x, y, w, h); }
+    c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x, y, w, 3);
+    c.restore();
+  }
+  /** A heap of small crystals on a floor, n of them. */
+  function crystals(c, x, floor, w, n, hex) {
+    const fill = hex ? Lab.draw.shade(hex, -0.15) : '#F4F4F2', edge = hex ? Lab.draw.shade(hex, -0.5) : '#8C8C86';
+    c.save(); c.lineWidth = 1;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(Math.sqrt(i) * 0.9), spread = Math.max(0.15, 1 - row * 0.12);
+      const u = (((i * 0.618034) % 1) - 0.5) * spread;
+      const cx = x + w / 2 + u * (w - 16), cy = floor - 4 - row * 4.2 - ((i * 7) % 3);
+      c.save(); c.translate(cx, cy); c.rotate((i * 1.7) % 3.14);
+      c.fillStyle = fill; c.strokeStyle = edge; c.fillRect(-3, -3, 6, 6); c.strokeRect(-3, -3, 6, 6); c.restore();
+    }
+    c.restore();
+  }
+  // ---------------------------------------------------------------------------------------------- the hero
+  function hero(c, w, h, time) {
+    const g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#FF7A59'); g.addColorStop(0.5, '#E8467C'); g.addColorStop(1, '#7B4FC9');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    // the diner counter: a checked strip, three glasses from weak to strong, a sugar shaker
+    const top = h * 0.78;
+    c.fillStyle = '#3A2546'; c.fillRect(0, top, w, h - top);
+    for (let i = 0; i * 18 < w; i++) { c.fillStyle = i % 2 ? '#141414' : '#FFFDF2'; c.fillRect(i * 18, top, 18, 7); }
+    const base = w > 560 ? w * 0.5 : w * 0.18, gw = Math.min(70, w * 0.1), gh = gw * 1.6;
+    [0.25, 0.55, 0.9].forEach((k, i) => {
+      const x = base + i * (gw + 22), y = top - gh;
+      c.save(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + gw, y); c.lineTo(x + gw * 0.88, top); c.lineTo(x + gw * 0.12, top); c.closePath();
+      c.fillStyle = 'rgba(255,255,255,0.35)'; c.fill();
+      c.clip(); c.fillStyle = `rgba(227,38,46,${k})`; c.fillRect(x, y + gh * 0.25, gw, gh);
+      for (let b = 0; b < 4; b++) {
+        const by = top - ((time * 30 + b * 23 + i * 11) % (gh * 0.7)), bx = x + gw * (0.3 + 0.13 * b);
+        c.beginPath(); c.arc(bx, by, 2.5, 0, 7); c.fillStyle = 'rgba(255,255,255,0.6)'; c.fill();
+      }
+      c.restore();
+      c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + gw * 0.12, top); c.lineTo(x + gw * 0.88, top); c.lineTo(x + gw, y); c.stroke();
+      c.strokeStyle = '#5FB8F0'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(x + gw * 0.6, top - gh * 0.3); c.lineTo(x + gw * 0.8, y - gh * 0.3); c.stroke();
+    });
+    const sx = base + 3 * (gw + 22) + 10;
+    if (sx + 40 < w) {
+      c.fillStyle = '#D9D6CC'; Lab.draw.rr(c, sx, top - 70, 36, 70, 8); c.fill();
+      c.fillStyle = '#8C8C86'; Lab.draw.rr(c, sx - 2, top - 84, 40, 16, 6); c.fill();
+    }
+    const shade = c.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0.4, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.25)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+
+  // ================================================================================================ the counter
+  function mountCounter(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let b = S.beaker('drink', 0.5, 0);
+    let form = 'solid', unit = 'mol', rule = 'water', marks = 'L';
+    const flow = { in: 0, out: 0, evap: 0 };
+    let dripping = false, probe = { spot: 'beaker', x: null, y: null }, dragging = null, shakerX = null, lastShakeX = null;
+    const show = { volume: false, amount: false, particles: false, record: false, predict: false, tone: false };
+    const lim = { noRemove: false, noSolid: false, lockRule: false, lockSolute: false, mystery: null };
+    let q = null;   // a challenge's question (the tests' view)
+    const pred = { choice: '', base: null, shownM: null, said: '', dirty: false };   // dirty: the beaker changed since the meter was shown
+    let trace = [], traceT = 0, time = 0, geo = null, wasSat = false, answers = () => [];
+    const tone = makeTone();
+    const side = {};
+    const solName = id => t('sol.' + (lim.mystery ? 'mystery' : id));
+
+    // ---------------------------------------------------------------------------------- the state
+    const M = () => S.molarity(b, rule);
+    function reading() {
+      const sp = probe.spot;
+      if (sp === 'beaker') return b.waterL > 1e-6 ? M() : null;
+      if (sp === 'tap') return flow.in > 0 && b.waterL < S.BEAKER_L ? 0 : null;
+      if (sp === 'drain') return flow.out > 0 && b.waterL > 1e-6 ? M() : null;
+      if (sp === 'dropper') return dripping && form === 'solution' ? S.SOLUTES[b.solute].stock : null;
+      return null;
+    }
+    const hiddenMeter = () => show.predict && (pred.shownM == null || pred.dirty);
+    function setBeaker(n, quiet) {
+      if (!quiet && n.mol >= S.MAX_MOL - 1e-9 && b.mol < S.MAX_MOL - 1e-9) ctx.toast(t('maxed'));
+      if (show.predict && (n.waterL !== b.waterL || n.mol !== b.mol || n.solute !== b.solute)) pred.dirty = true;
+      b = n;
+      const sat = S.saturated(b) && S.solid(b) > 0;
+      if (sat !== wasSat) { ctx.announce(t(sat ? 'say.sat' : 'say.unsat')); wasSat = sat; }
+      refresh();
+    }
+    function water(L) { if (b.waterL >= S.BEAKER_L - 1e-9 && L > 0) { ctx.toast(t('full')); return; } setBeaker(S.addWater(b, L)); }
+    function drainL(L) { if (b.waterL <= 1e-9) { ctx.toast(t('empty')); return; } setBeaker(S.drain(b, L)); }
+    function evapL(L) { setBeaker(S.evaporate(b, L)); }
+    function shake(mol) { if (lim.noSolid || form !== 'solid') return; ctx.sfx('click'); setBeaker(S.addSolid(b, mol)); }
+    function squeeze(L) { if (form !== 'solution') return; setBeaker(S.addStock(b, L)); }
+    function removeSolute() { if (lim.noRemove) return; setBeaker(S.emptySolute(b)); }
+    function pickSolute(id) {
+      if (lim.lockSolute) return;
+      if (b.mol > 0) ctx.toast(t('swap'));
+      b = S.beaker(id, b.waterL, 0); wasSat = false; refresh();
+    }
+    const SPOTS = ['beaker', 'tap', 'drain', 'dropper', 'air'];
+    function setProbe(sp) { probe = { spot: sp, x: null, y: null }; refresh(); }
+
+    // ---------------------------------------------------------------------------------- the layout
+    function layout(w, h) {
+      const top0 = room(ctx);
+      const rc = clamp(w * 0.27, 96, 230), la = w - rc - 12;
+      const by = top0 + clamp(h * 0.2, 100, 130), maxBh = h - by - 40;
+      let bw = Math.min(la * 0.78, h * 0.78), bh = bw * 0.82;
+      if (bh > maxBh) { bh = Math.max(60, maxBh); bw = bh / 0.82; }
+      const bx = 10 + (la - bw) * 0.42;
+      const tap = { x: bx + bw * 0.16, y: by - 56 };
+      const disp = { x: shakerX != null ? clamp(shakerX, bx + 20, bx + bw - 20) : bx + bw * 0.62, y: by - 50 };
+      const drain = { x: bx + bw + 26, y: by + bh - 14 };
+      const mx = w - rc - 4;
+      const meter = { x: mx, y: top0 + 8, w: rc, h: 62 };
+      const pw = Math.min(rc, h * 0.2);
+      const parts = { x: mx + (rc - pw) / 2, y: meter.y + meter.h + 54, w: pw, h: pw };
+      const rec = { x: mx, y: parts.y + (show.particles ? pw + 22 : 0), w: rc, h: Math.min(90, h * 0.17) };
+      const bal = { x: bx - 10, y: by + bh + 4, w: bw + 20, h: 26 };
+      return { w, h, bx, by, bw, bh, tap, disp, drain, meter, parts, rec, bal };
+    }
+    const levelY = () => geo.by + geo.bh * (1 - clamp(volShown(), 0, S.BEAKER_L) / S.BEAKER_L);
+    const volShown = () => (rule === 'solution' ? S.solutionL(b) : b.waterL);
+    function probeHome() { return { x: geo.meter.x + geo.meter.w * 0.3, y: geo.meter.y + geo.meter.h + 30 }; }
+    function spotAt(x, y) {
+      const top = levelY();
+      if (x >= geo.bx && x <= geo.bx + geo.bw && y >= top - 2 && y <= geo.by + geo.bh) return 'beaker';
+      if (Math.abs(x - geo.tap.x) < 16 && y > geo.tap.y && y < top) return 'tap';
+      if (Math.abs(x - (geo.drain.x + 4)) < 16 && y > geo.drain.y + 8) return 'drain';
+      if (Math.abs(x - geo.disp.x) < 16 && y > geo.disp.y + 20 && y < top) return 'dropper';
+      return 'air';
+    }
+    /** Where the probe is drawn for its spot (or where it was dropped). */
+    function probeAt() {
+      if (probe.x != null) return { x: probe.x, y: probe.y };
+      const top = levelY();
+      if (probe.spot === 'beaker') return { x: geo.bx + geo.bw * 0.78, y: Math.min(geo.by + geo.bh - 18, Math.max(top + 18, geo.by + geo.bh * 0.7)) };
+      if (probe.spot === 'tap') return { x: geo.tap.x, y: (geo.tap.y + top) / 2 + 10 };
+      if (probe.spot === 'drain') return { x: geo.drain.x + 4, y: Math.min(geo.h - 16, geo.drain.y + 50) };
+      if (probe.spot === 'dropper') return { x: geo.disp.x, y: (geo.disp.y + 40 + top) / 2 };
+      return probeHome();
+    }
+
+    // ---------------------------------------------------------------------------------- drawing
+    function draw(c, w, h, dt) {
+      time += dt;
+      // the flows
+      if (dt > 0) {
+        if (flow.in > 0) { if (b.waterL >= S.BEAKER_L - 1e-9) { stopFlow('in'); ctx.toast(t('full')); } else setBeaker(S.addWater(b, flow.in * dt), true); }
+        if (flow.out > 0) { if (b.waterL <= 1e-9) stopFlow('out'); else setBeaker(S.drain(b, flow.out * dt), true); }
+        if (flow.evap > 0 && b.waterL > 0) setBeaker(S.evaporate(b, flow.evap * dt), true);
+        if (dripping && form === 'solution') setBeaker(S.addStock(b, DRIP_LPS * dt), true);
+        if (show.record) { traceT += dt; if (traceT >= 0.25) { traceT = 0; trace.push(reading()); if (trace.length > 240) trace.shift(); } }
+        if (show.tone) { const m = M() || 0; tone.update(m / S.SOLUTES[b.solute].sol, S.overBy(b), time); }
+      }
+      if (w < 120 || h < 160) return;
+      geo = layout(w, h);
+      const P = colors(), sol = S.SOLUTES[b.solute], m = M();
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      // the lamp under the beaker (glows while it evaporates)
+      if (flow.evap > 0) {
+        const gl = c.createRadialGradient(geo.bx + geo.bw / 2, geo.by + geo.bh, 4, geo.bx + geo.bw / 2, geo.by + geo.bh, geo.bw * 0.6);
+        gl.addColorStop(0, `rgba(255,180,60,${0.25 + flow.evap})`); gl.addColorStop(1, 'rgba(255,180,60,0)');
+        c.fillStyle = gl; c.fillRect(geo.bx - 20, geo.by, geo.bw + 40, geo.bh + 30);
+        for (let i = 0; i < 4; i++) { // wisps of vapor
+          const k = ((time * 0.6 + i / 4) % 1), x = geo.bx + geo.bw * (0.2 + 0.2 * i), y = levelY() - k * 50;
+          c.strokeStyle = `rgba(150,150,150,${0.5 * (1 - k)})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 6, y - 8, x, y - 16); c.stroke();
+        }
+      }
+      // the balance
+      D.rr(c, geo.bal.x, geo.bal.y, geo.bal.w, geo.bal.h, 8); c.fillStyle = P.card2; c.fill(); c.strokeStyle = P.line; c.lineWidth = 2; c.stroke();
+      D.text(c, t('out.balance', { g: fx(S.massG(b), 1) }), geo.bal.x + geo.bal.w / 2, geo.bal.y + geo.bal.h / 2, { size: 12, align: 'center', color: P.text });
+      // the liquid, the crystals, the glass
+      const top = levelY();
+      const col = S.color(b.solute, m || 0);
+      liquid(c, geo.bx, top, geo.bw, geo.by + geo.bh - top, col, col.a);
+      const sl = S.solid(b);
+      if (sl > 0) crystals(c, geo.bx + 4, geo.by + geo.bh - 2, geo.bw - 8, Math.min(140, Math.ceil(8 + sl * 90)), sol.color);
+      const ticks = [];
+      for (let i = 1; i <= 10; i++) ticks.push({ y: geo.by + geo.bh * (1 - i / 10), label: i === 5 || i === 10 ? (marks === 'L' ? (i === 5 ? '0.5 L' : '1 L') : (i * 100) + ' mL') : '' });
+      glass(c, geo.bx, geo.by, geo.bw, geo.bh, P, ticks);
+      if (S.saturated(b) && sl > 0) D.pill(c, geo.bx + geo.bw / 2, geo.by - 14, t('out.saturated').split(':')[0], '#C0392B');
+      // the water tap and its stream
+      c.save(); c.fillStyle = '#9AA3AD';
+      D.rr(c, -10, geo.tap.y - 26, geo.tap.x + 10, 16, 6); c.fill();
+      D.rr(c, geo.tap.x - 12, geo.tap.y - 26, 24, 26, 6); c.fill();
+      c.fillStyle = '#3C7FC9'; c.beginPath(); c.arc(geo.tap.x, geo.tap.y - 32, 7 + flow.in * 20, 0, 7); c.fill();
+      c.restore();
+      if (flow.in > 0) { c.fillStyle = 'rgba(120,190,235,0.8)'; c.fillRect(geo.tap.x - 2 - flow.in * 16, geo.tap.y, 4 + flow.in * 32, top - geo.tap.y); }
+      // the drain tap and its stream
+      c.save(); c.fillStyle = '#9AA3AD';
+      D.rr(c, geo.bx + geo.bw - 2, geo.drain.y - 7, 30, 14, 5); c.fill();
+      D.rr(c, geo.drain.x - 8, geo.drain.y - 7, 24, 22, 5); c.fill();
+      c.fillStyle = '#3C7FC9'; c.beginPath(); c.arc(geo.drain.x + 18, geo.drain.y - 12, 6 + flow.out * 20, 0, 7); c.fill(); c.restore();
+      if (flow.out > 0 && b.waterL > 0) { c.fillStyle = col.a ? rgba(col, Math.max(0.35, col.a)) : 'rgba(120,190,235,0.8)'; c.fillRect(geo.drain.x + 4 - 2 - flow.out * 16, geo.drain.y + 15, 4 + flow.out * 32, h - geo.drain.y); }
+      // the shaker or the dropper
+      const dx = geo.disp.x, dy = geo.disp.y;
+      if (lim.noSolid && form === 'solid') { /* (no shaker in a dropper-only challenge) */ } else if (form === 'solid') {
+        const wob = dragging === 'shaker' ? Math.sin(time * 30) * 0.15 : 0;
+        c.save(); c.translate(dx, dy); c.rotate(-0.5 + wob);
+        D.rr(c, -18, -34, 36, 56, 9); c.fillStyle = '#D9D6CC'; c.fill(); c.strokeStyle = P.text; c.lineWidth = 2; c.stroke();
+        c.fillStyle = sol.color || '#FFFFFF'; c.fillRect(-14, -8, 28, 14); c.strokeRect(-14, -8, 28, 14);
+        D.rr(c, -20, 18, 40, 12, 5); c.fillStyle = '#8C8C86'; c.fill();
+        c.restore();
+        D.text(c, solName(b.solute), dx, dy - 46, { size: 11, align: 'center', color: P.muted });
+      } else {
+        c.save();
+        D.rr(c, dx - 9, dy - 30, 18, 14, 6); c.fillStyle = '#3C3C3C'; c.fill();
+        D.rr(c, dx - 7, dy - 16, 14, 44, 4); c.fillStyle = 'rgba(200,220,235,0.7)'; c.fill(); c.strokeStyle = P.text; c.lineWidth = 2; c.stroke();
+        const sc = S.color(b.solute, sol.stock); if (sc.a) { c.fillStyle = rgba(sc, sc.a); c.fillRect(dx - 5, dy - 2, 10, 28); }
+        c.beginPath(); c.moveTo(dx - 4, dy + 28); c.lineTo(dx, dy + 40); c.lineTo(dx + 4, dy + 28); c.fillStyle = P.text; c.fill();
+        c.restore();
+        if (dripping) for (let i = 0; i < 3; i++) {
+          const k = (time * 2 + i / 3) % 1, y = dy + 42 + k * (top - dy - 42);
+          c.beginPath(); c.arc(dx, y, 3.5, 0, 7); c.fillStyle = sc.a ? rgba(sc, Math.max(0.5, sc.a)) : 'rgba(120,190,235,0.9)'; c.fill();
+        }
+        D.text(c, solName(b.solute), dx, dy - 42, { size: 11, align: 'center', color: P.muted });
+      }
+      // the meter and the probe
+      const mt = geo.meter, pr = probeAt();
+      c.save(); c.strokeStyle = '#555'; c.lineWidth = 3; c.beginPath(); c.moveTo(mt.x + mt.w * 0.3, mt.y + mt.h);
+      c.bezierCurveTo(mt.x + mt.w * 0.3, mt.y + mt.h + 40, pr.x + 30, pr.y - 30, pr.x, pr.y - 12); c.stroke(); c.restore();
+      D.rr(c, mt.x, mt.y, mt.w, mt.h, 12); c.fillStyle = '#7A1E4E'; c.fill();
+      D.rr(c, mt.x + 8, mt.y + 26, mt.w - 16, 28, 7); c.fillStyle = '#FFFDF2'; c.fill();
+      D.text(c, t('panel.meter'), mt.x + mt.w / 2, mt.y + 14, { size: 12, align: 'center', color: '#FFFDF2' });
+      const rd = hiddenMeter() ? t('meter.hidden') : fmtUnit(t, b.solute, reading(), unit);
+      D.text(c, rd, mt.x + mt.w / 2, mt.y + 40, { size: mt.w < 130 ? 11 : 14, weight: 800, align: 'center', color: '#141414' });
+      c.beginPath(); c.arc(pr.x, pr.y, 12, 0, 7); c.fillStyle = '#7A1E4E'; c.fill();
+      c.beginPath(); c.arc(pr.x, pr.y, 6, 0, 7); c.fillStyle = '#FFFDF2'; c.fill();
+      c.strokeStyle = '#7A1E4E'; c.lineWidth = 2; c.beginPath(); c.moveTo(pr.x - 9, pr.y); c.lineTo(pr.x + 9, pr.y); c.moveTo(pr.x, pr.y - 9); c.lineTo(pr.x, pr.y + 9); c.stroke();
+      // the particle window: the same little cube of solution, its solute particles
+      if (show.particles) {
+        const pw = geo.parts, n = S.particlesInCube(m || 0);
+        D.rr(c, pw.x, pw.y, pw.w, pw.h, 8); c.fillStyle = 'rgba(176,222,242,0.5)'; c.fill(); c.strokeStyle = P.text; c.lineWidth = 2; c.stroke();
+        for (let i = 0; i < n; i++) {
+          const u = ((i * 0.7548776662 + 0.5) % 1), v = ((i * 0.5698402910 + 0.5) % 1);   // (an even spread: the R2 sequence)
+          const jig = ctx.reduce ? 0 : Math.sin(time * 3 + i) * 1.2;
+          c.beginPath(); c.arc(pw.x + 6 + u * (pw.w - 12) + jig, pw.y + 6 + Math.abs(v) * (pw.h - 12), 3, 0, 7); c.fillStyle = sol.color || '#5B584F'; c.fill();
+        }
+        D.text(c, t('show.particles'), pw.x + pw.w / 2, pw.y + pw.h + 10, { size: 10, align: 'center', color: P.muted });
+      }
+      // the recorded line
+      if (show.record) {
+        const r = geo.rec;
+        D.rr(c, r.x, r.y, r.w, r.h, 8); c.fillStyle = P.card2; c.fill(); c.strokeStyle = P.line; c.lineWidth = 2; c.stroke();
+        const vals = trace.filter(v => v != null), top2 = Math.max(1, ...vals) * 1.1;
+        c.strokeStyle = '#7A1E4E'; c.lineWidth = 2; c.beginPath();
+        let pen = false;
+        trace.forEach((v, i) => {
+          if (v == null) { pen = false; return; }
+          const x = r.x + 4 + (i / 240) * (r.w - 8), y = r.y + r.h - 4 - (v / top2) * (r.h - 8);
+          if (pen) c.lineTo(x, y); else c.moveTo(x, y); pen = true;
+        });
+        c.stroke();
+        D.text(c, fx(top2, 1), r.x + 4, r.y + 9, { size: 9, color: P.muted });
+      }
+    }
+
+    // ---------------------------------------------------------------------------------- the pointer and the keys
+    function down(x, y) {
+      if (!geo) return;
+      const pr = probeAt();
+      if (Math.hypot(x - pr.x, y - pr.y) < 22) { dragging = 'probe'; return; }
+      if (Math.hypot(x - geo.disp.x, y - geo.disp.y) < 40) {
+        if (form === 'solid' && !lim.noSolid) { dragging = 'shaker'; lastShakeX = x; } else if (form === 'solution') { dragging = 'dropper'; dripping = true; refresh(); }
+      }
+    }
+    function move(x, y) {
+      if (dragging === 'probe') { probe = { spot: spotAt(x, y), x, y }; side.probe.set(probe.spot); refresh(); }
+      else if (dragging === 'shaker') {
+        shakerX = x;
+        if (lastShakeX != null && x > geo.bx && x < geo.bx + geo.bw) { const d = Math.abs(x - lastShakeX); if (d > 0) setBeaker(S.addSolid(b, d * 0.0015), true); }
+        lastShakeX = x;
+      }
+    }
+    function up() { if (dragging === 'dropper') { dripping = false; refresh(); } dragging = null; lastShakeX = null; }
+    function key(e) {
+      const k = e.key.toLowerCase(), big = e.shiftKey ? 10 : 1;
+      if (k === 'w') water(STEP_L * big);
+      else if (k === 'd') drainL(STEP_L * big);
+      else if (k === 'e') evapL(STEP_L * big);
+      else if (k === 's') { if (form !== 'solid') setForm('solid'); shake(SHAKE_MOL); }
+      else if (k === 'p') { if (form !== 'solution') setForm('solution'); squeeze(SQUEEZE_L); }
+      else if (k === 'x') removeSolute();
+      else if (k === 'm') { setProbe(SPOTS[(SPOTS.indexOf(probe.spot) + 1) % SPOTS.length]); side.probe.set(probe.spot); ctx.announce(probeWords()); }
+      else return;
+      e.preventDefault();
+    }
+    function stopFlow(k) { flow[k] = 0; side.flows[k].set(0); refresh(); }
+    function setForm(f) { if (lim.noSolid && f === 'solid') return; form = f; side.form.set(f); dripping = false; refresh(); }
+
+    // ---------------------------------------------------------------------------------- words
+    function strength() {
+      const m = M() || 0, s = S.SOLUTES[b.solute].sol;
+      if (S.saturated(b)) return t('strength.limit');
+      return t(m < s * 0.2 ? 'strength.weak' : m < s * 0.6 ? 'strength.medium' : 'strength.strong');
+    }
+    const volText = L => (marks === 'L' ? fx(L, 3) + ' L' : fx(L * 1000, 0) + ' mL');
+    function describe() {
+      if (b.waterL <= 1e-9 && b.mol <= 0) return t('desc.empty');
+      if (b.mol <= 0) return t('desc.water', { v: volText(volShown()) });
+      let s = t('desc.sol', { v: volText(volShown()), color: t('col.' + (lim.mystery ? 'mystery' : b.solute)), name: solName(b.solute).toLowerCase(), strength: strength() });
+      if (S.solid(b) > 0) s += ', ' + t('desc.crystals');
+      s += '. ' + (hiddenMeter() ? '' : probeWords());
+      return s.trim();
+    }
+    function probeWords() { const r = reading(); return r == null ? t('meter.noLiquid') : t('meter.reads', { v: fmtUnit(t, b.solute, r, unit) }); }
+
+    // ---------------------------------------------------------------------------------- the side panel
+    function build() {
+      const pm = ctx.panel(t('panel.meter'));
+      side.reading = el('p', { class: 'readout', 'data-k': 'reading' }); pm.appendChild(side.reading);
+      pm.appendChild(el('span', { class: 'meta', text: t('probe.label') }));
+      side.probe = segK(ctx, pm, 'probe', { label: t('probe.label'), value: probe.spot, items: SPOTS.map(id => ({ id, text: t('probe.' + id) })), change: v => setProbe(v) });
+      pm.appendChild(el('span', { class: 'meta', text: t('units.label') }));
+      side.unit = segK(ctx, pm, 'unit', { label: t('units.label'), value: unit, items: ['mol', 'gL', 'pct', 'ppm'].map(id => ({ id, text: t('unit.' + id) })), change: v => { unit = v; refresh(); } });
+      pm.appendChild(el('span', { class: 'meta', text: t('rule.label') }));
+      side.rule = segK(ctx, pm, 'rule', { label: t('rule.label'), value: rule, items: [{ id: 'water', text: t('rule.water') }, { id: 'solution', text: t('rule.solution') }], change: v => { if (lim.lockRule) { side.rule.set(rule); return; } rule = v; refresh(); } });
+      side.ruleDiff = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'rule-diff' }); pm.appendChild(side.ruleDiff);
+
+      const ps = ctx.panel(t('panel.shelf'));
+      side.shelf = segK(ctx, ps, 'shelf', { label: t('panel.shelf'), value: b.solute, items: S.SHELF.map(id => ({ id, text: t('sol.' + id) })), change: v => pickSolute(v) });
+      side.mystery = el('p', { class: 'readout-sm', hidden: true, text: t('sol.mystery') }); ps.appendChild(side.mystery);
+      ps.appendChild(el('span', { class: 'meta', text: t('form.label') }));
+      side.form = segK(ctx, ps, 'form', { label: t('form.label'), value: form, items: [{ id: 'solid', text: t('form.solid') }, { id: 'solution', text: t('form.solution') }], change: v => setForm(v) });
+      const row = el('div', { class: 'row' }); ps.appendChild(row);
+      side.shake = btnK(ctx, row, 'shake', t('ctl.shake'), () => shake(SHAKE_MOL));
+      side.squeeze = btnK(ctx, row, 'squeeze', t('ctl.squeeze'), () => squeeze(SQUEEZE_L));
+      side.drip = btnK(ctx, row, 'drip', t('ctl.drip'), () => {});
+      const startDrip = () => { if (form === 'solution') { dripping = true; refresh(); } }, endDrip = () => { if (dripping) { dripping = false; refresh(); } };
+      side.drip.addEventListener('pointerdown', startDrip); side.drip.addEventListener('pointerup', endDrip); side.drip.addEventListener('pointerleave', endDrip); side.drip.addEventListener('pointercancel', endDrip);
+      side.drip.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startDrip(); } });
+      side.drip.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') endDrip(); });
+      side.remove = btnK(ctx, row, 'remove', t('ctl.remove'), removeSolute);
+      side.safety = el('p', { class: 'meta dd-safety', style: 'margin:0', 'data-k': 'safety' }); ps.appendChild(side.safety);
+
+      const pt = ctx.panel(t('panel.taps'));
+      const rate = v => (v ? t('flow.rate', { v: Math.round(v * 1000) }) : t('flow.off'));
+      side.flows = {};
+      [['in', 'flow.in'], ['out', 'flow.out'], ['evap', 'flow.evap']].forEach(([k, label]) => {
+        side.flows[k] = sliderK(ctx, pt, 'flow-' + k, { label: t(label), min: 0, max: S.FLOW_MAX, step: 0.005, value: 0, format: rate, change: v => { flow[k] = v; refresh(); } });
+      });
+      // the lamp works only while its slider is held: let go and it springs back to off
+      ['pointerup', 'pointercancel', 'blur'].forEach(ev => side.flows.evap.input.addEventListener(ev, () => { if (flow.evap) stopFlow('evap'); }));
+      pt.appendChild(el('span', { class: 'meta', text: t('marks.label') }));
+      side.marks = segK(ctx, pt, 'marks', { label: t('marks.label'), value: marks, items: [{ id: 'L', text: t('marks.L') }, { id: 'mL', text: t('marks.mL') }], change: v => { marks = v; refresh(); } });
+
+      const pb = ctx.panel(t('panel.beaker'));
+      side.volume = el('p', { class: 'dd-out', 'data-k': 'volume' });
+      side.amount = el('p', { class: 'dd-out', 'data-k': 'amount' });
+      side.solid = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'solid' });
+      side.balance = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'balance' });
+      side.limit = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'limit' });
+      side.parts = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'particles' });
+      side.toneWords = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'tone', text: t('out.tone') });
+      pb.append(side.volume, side.amount, side.solid, side.balance, side.limit, side.parts, side.toneWords, el('p', { class: 'meta', style: 'margin:0', text: t('out.max') }));
+      const dr = el('div', { class: 'row' }); pb.appendChild(dr);
+      btnK(ctx, dr, 'describe', t('ctl.describe'), () => { const s = describe(); ctx.announce(s); ctx.say(s); side.said.textContent = s; });
+      side.said = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'said' }); pb.appendChild(side.said);
+
+      const pw = ctx.panel(t('panel.show'));
+      side.toggles = {};
+      ['volume', 'amount', 'particles', 'record', 'predict', 'tone'].forEach(k => {
+        side.toggles[k] = ctx.check(pw, t('show.' + k), show[k], v => {
+          show[k] = v;
+          if (k === 'record') trace = [];
+          if (k === 'tone') tone.set(v);
+          if (k === 'predict') { pred.base = M(); pred.shownM = null; pred.dirty = false; pred.choice = ''; side.pred.set(''); side.predOut.textContent = ''; }
+          refresh();
+        });
+        side.toggles[k].dataset.k = 'show-' + k;
+      });
+      side.predPanel = ctx.panel(t('panel.predict'));
+      side.predPanel.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('pred.note') }));
+      side.pred = segK(ctx, side.predPanel, 'pred', { label: t('panel.predict'), value: '', items: ['up', 'down', 'same'].map(id => ({ id, text: t('pred.' + id) })), change: v => { pred.choice = v; } });
+      const rr = el('div', { class: 'row' }); side.predPanel.appendChild(rr);
+      btnK(ctx, rr, 'reveal', t('pred.reveal'), reveal);
+      side.predOut = el('p', { class: 'dd-out', 'data-k': 'pred-out' }); side.predPanel.appendChild(side.predOut);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keys') }));
+    }
+    function reveal() {
+      if (!pred.choice) { side.predOut.textContent = t('pred.pick'); return; }
+      const now = M() || 0, was = pred.base || 0, d = now - was;
+      const way = Math.abs(d) < 0.0005 ? 'same' : d > 0 ? 'up' : 'down';
+      const vars = { way: t('way.' + way), from: fmtUnit(t, b.solute, was, unit), to: fmtUnit(t, b.solute, now, unit) };
+      side.predOut.textContent = t(pred.choice === way ? 'pred.right' : 'pred.wrong', vars);
+      ctx.announce(side.predOut.textContent);
+      pred.base = now; pred.shownM = now; pred.dirty = false; pred.choice = ''; side.pred.set('');
+      refresh();
+    }
+    function refresh() {
+      if (!side.reading) return;
+      const m = M(), sol = S.SOLUTES[b.solute], g = S.grams(b.solute, S.dissolved(b)), sl = S.solid(b);
+      side.reading.textContent = hiddenMeter() ? t('meter.hidden') : fmtUnit(t, b.solute, reading(), unit);
+      const mw = S.molarity(b, 'water'), ms = S.molarity(b, 'solution');
+      side.ruleDiff.textContent = mw ? t('rule.diff', { a: fmtUnit(t, b.solute, mw, 'mol'), b: fmtUnit(t, b.solute, ms, 'mol'), p: fx(100 * (1 - ms / mw), 1) }) : '';
+      side.rule.disable(lim.lockRule);
+      side.volume.hidden = !show.volume; side.volume.textContent = t('out.volume', { v: volText(volShown()) });
+      side.amount.hidden = !show.amount; side.amount.textContent = t('out.amount', { g: fx(g, 1), m: fx(S.dissolved(b), 3) });
+      side.solid.textContent = b.mol > 0 ? (sl > 0 ? t('out.saturated') + ' ' + t('out.solid', { g: fx(S.grams(b.solute, sl), 1), m: fx(sl, 3) }) : t('out.noSolid')) : '';
+      side.balance.textContent = t('out.balance', { g: fx(S.massG(b), 1) });
+      side.limit.hidden = !!lim.mystery;
+      side.limit.textContent = t('out.limit', { name: solName(b.solute), s: fx(sol.sol, 2), t: sol.tempC });
+      side.parts.hidden = !show.particles; side.parts.textContent = t('out.particles', { n: S.particlesInCube(m || 0) });
+      side.toneWords.hidden = !show.tone;
+      side.predPanel.hidden = !show.predict;
+      side.shelf.el.hidden = !!lim.mystery; side.mystery.hidden = !lim.mystery;
+      side.shelf.disable(lim.lockSolute);
+      side.safety.textContent = lim.mystery ? t('hazard.mystery') : sol.kind === 'lab' ? t('hazard.lab') + ' ' + t('hazard.' + b.solute) : t('hazard.kitchen');
+      side.form.disable(lim.noSolid);
+      side.shake.hidden = form !== 'solid'; side.shake.disabled = lim.noSolid;
+      side.squeeze.hidden = side.drip.hidden = form !== 'solution';
+      side.remove.disabled = lim.noRemove || b.mol <= 0;
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.counter') + ' ' + describe());
+    }
+
+    build();
+    ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.counter') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); tone.stop(); },
+      beaker: () => b, reading, molarity: () => S.molarity(b, 'water'), form: () => form,
+      /** Sets the counter up for a challenge. */
+      set(o) {
+        if (o.beaker) { b = o.beaker; wasSat = S.saturated(b) && S.solid(b) > 0; side.shelf.set(b.solute); }
+        if (o.lim) Object.assign(lim, o.lim);
+        if (o.form) { form = o.form; side.form.set(form); }
+        if (o.probe) { probe = { spot: o.probe, x: null, y: null }; side.probe.set(o.probe); }
+        if (lim.lockRule) { rule = 'water'; side.rule.set('water'); }
+        if (o.q) q = o.q;
+        refresh();
+      },
+      ask(fields) { answers = askPanel(ctx, fields); },
+      answers: () => answers(),
+      debug: () => ({ b: { ...b }, M: M(), Mw: S.molarity(b, 'water'), solid: S.solid(b), saturated: S.saturated(b), reading: reading(), form, unit, rule, marks, flow: { ...flow }, dripping,
+        probe: { ...probe }, show: { ...show }, lim: { ...lim }, hidden: hiddenMeter(), q, trace: trace.length, described: describe(),
+        geo: geo && { bx: geo.bx, by: geo.by, bw: geo.bw, bh: geo.bh, w: geo.w, h: geo.h, disp: geo.disp, tap: geo.tap, drain: geo.drain, meter: geo.meter, parts: geo.parts, rec: geo.rec, bal: geo.bal, probe: probeAt(), level: levelY() } }),
+    };
+  }
+
+  // ================================================================================================ the recipe
+  function mountRecipe(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let id = 'drink', mol = 0.5, L = 0.5, values = false, geo = null, time = 0, answers = () => [];
+    const hide = { M: false, grams: false }, lock = { mol: false, solute: false };
+    let q = null;
+    const tone = makeTone(); let toneOn = false;
+    const side = {};
+    const r = () => S.recipe(id, mol, L);
+    const qMol = m => t('q.mol.' + (m <= 0 ? 0 : m < 0.34 ? 1 : m < 0.67 ? 2 : 3));
+    const qL = l => t('q.L.' + (l < 0.45 ? 0 : l < 0.8 ? 1 : 2));
+    const qM = m => t('q.M.' + (m <= 0 ? 0 : m < 1.67 ? 1 : m < 3.34 ? 2 : 3));
+    const Mtext = () => (hide.M ? t('rec.hidden') : values ? fx(r().M, 3) + ' mol/L' : qM(r().M));
+    function layout(w, h) {
+      const top0 = room(ctx), hh = h - top0;
+      const barW = 34, barH = Math.min(hh - 80, 360), barX = w - barW - Math.max(40, w * 0.08), barY = top0 + 40 + (hh - 80 - barH) / 2;
+      const bw = Math.min(barX - 60, hh * 0.6, 300), bh = Math.min(hh - 70, bw * 1.15);
+      const bx = Math.max(16, (barX - bw) / 2 - 10), by = top0 + (hh - bh) / 2 + 10;
+      return { w, h, bx, by, bw, bh, barX, barY, barW, barH };
+    }
+    function draw(c, w, h, dt) {
+      time += dt;
+      if (toneOn && dt > 0) tone.update(r().M / 5, r().over, time);
+      if (w < 120 || h < 160) return;
+      geo = layout(w, h);
+      const P = colors(), rr = r(), sol = S.SOLUTES[id];
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      const top = geo.by + geo.bh * (1 - L);
+      const col = S.color(id, rr.M);
+      liquid(c, geo.bx, top, geo.bw, geo.by + geo.bh - top, col, col.a);
+      if (rr.solid > 0) crystals(c, geo.bx + 4, geo.by + geo.bh - 2, geo.bw - 8, Math.min(140, Math.ceil(rr.over * 50) + 4), sol.color);
+      const ticks = []; for (let i = 1; i <= 10; i++) ticks.push({ y: geo.by + geo.bh * (1 - i / 10), label: values && (i === 5 || i === 10) ? (i === 5 ? '0.5 L' : '1 L') : '' });
+      glass(c, geo.bx, geo.by, geo.bw, geo.bh, P, ticks);
+      D.pill(c, geo.bx + geo.bw / 2, geo.by + geo.bh * 0.28, t('sol.' + id), P.line, { size: 15 });
+      D.text(c, sol.formula, geo.bx + geo.bw / 2, geo.by + geo.bh * 0.28 + 24, { size: 12, align: 'center', color: P.muted });
+      if (rr.saturated && rr.solid > 0) D.pill(c, geo.bx + geo.bw / 2, geo.by - 14, t('out.saturated').split(':')[0], '#C0392B');
+      // the molarity bar: 0 to 5 mol/L, shaded in the solute's color, the limit marked
+      const { barX, barY, barW, barH } = geo;
+      const g = c.createLinearGradient(0, barY + barH, 0, barY);
+      const full = S.color(id, Math.min(5, sol.sol));
+      g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, sol.color ? rgba(full, 1) : 'rgba(140,140,134,0.8)');
+      c.fillStyle = g; c.fillRect(barX, barY, barW, barH); c.strokeStyle = P.text; c.lineWidth = 2; c.strokeRect(barX, barY, barW, barH);
+      D.text(c, values ? '5 mol/L' : t('rec.high'), barX + barW / 2, barY - 12, { size: 12, align: 'center', color: P.text });
+      D.text(c, values ? '0' : t('rec.zero'), barX + barW / 2, barY + barH + 12, { size: 12, align: 'center', color: P.text });
+      if (sol.sol <= 5) {
+        const ly = barY + barH * (1 - sol.sol / 5);
+        if (rr.saturated) { c.fillStyle = '#A3A39D'; c.fillRect(barX + 1, barY + 1, barW - 2, ly - barY - 1); }   // past the limit: nothing above it can be reached
+        c.setLineDash([5, 4]); c.beginPath(); c.moveTo(barX - 8, ly); c.lineTo(barX + barW + 8, ly); c.stroke(); c.setLineDash([]);
+        D.text(c, t('rec.limitMark'), barX - 10, ly, { size: 11, align: 'right', color: P.muted });
+      }
+      if (!hide.M) {
+        const py = barY + barH * (1 - Math.min(5, rr.M) / 5);
+        c.beginPath(); c.moveTo(barX + barW + 4, py); c.lineTo(barX + barW + 20, py - 9); c.lineTo(barX + barW + 20, py + 9); c.closePath();
+        c.fillStyle = P.text; c.fill();
+        if (values) D.text(c, fx(rr.M, 2), barX + barW + 24, py, { size: 12, color: P.text });
+      }
+    }
+    function key(e) {
+      const big = e.shiftKey ? 10 : 1;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { if (lock.mol) return; mol = clamp(Math.round((mol + (e.key === 'ArrowUp' ? 0.01 : -0.01) * big) * 100) / 100, 0, 1); side.mol.set(mol); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { L = clamp(Math.round((L + (e.key === 'ArrowRight' ? 0.01 : -0.01) * big) * 100) / 100, 0.2, 1); side.L.set(L); }
+      else return;
+      e.preventDefault(); refresh();
+    }
+    function build() {
+      const pr = ctx.panel(t('panel.result'));
+      side.M = el('p', { class: 'readout', 'data-k': 'molarity' });
+      side.work = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'work' });
+      side.grams = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'grams' });
+      side.sat = el('p', { class: 'dd-out', 'data-k': 'sat' });
+      side.lim = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'limit' });
+      pr.append(side.M, side.work, side.grams, side.sat, side.lim);
+      const pc = ctx.panel(t('panel.recipe'));
+      side.mol = sliderK(ctx, pc, 'mol', { label: t('rec.mol'), min: 0, max: 1, step: 0.01, value: mol, format: v => (values ? fx(v, 2) + ' mol' : qMol(v)), change: v => { if (lock.mol) { side.mol.set(mol); return; } mol = v; refresh(); } });
+      side.L = sliderK(ctx, pc, 'liters', { label: t('rec.L'), min: 0.2, max: 1, step: 0.01, value: L, format: v => (values ? fx(v, 2) + ' L' : qL(v)), change: v => { L = v; refresh(); } });
+      side.values = ctx.check(pc, t('rec.values'), values, v => { values = v; side.mol.set(mol); side.L.set(L); refresh(); }); side.values.dataset.k = 'values';
+      const ps = ctx.panel(t('panel.shelf'));
+      side.shelf = segK(ctx, ps, 'shelf', { label: t('panel.shelf'), value: id, items: S.RECIPE.map(x => ({ id: x, text: t('sol.' + x) })), change: v => { if (lock.solute) { side.shelf.set(id); return; } id = v; refresh(); } });
+      side.safety = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'safety' }); ps.appendChild(side.safety);
+      side.tone = ctx.check(ps, t('show.tone'), false, v => { toneOn = v; tone.set(v); refresh(); }); side.tone.dataset.k = 'tone';
+      side.toneWords = el('p', { class: 'meta', style: 'margin:0', text: t('out.tone') }); ps.appendChild(side.toneWords);
+      const dr = el('div', { class: 'row' }); ps.appendChild(dr);
+      btnK(ctx, dr, 'describe', t('ctl.describe'), () => { const s = describe(); ctx.announce(s); ctx.say(s); side.said.textContent = s; });
+      side.said = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'said' }); ps.appendChild(side.said);
+    }
+    const describe = () => t('desc.recipe', { name: t('sol.' + id), m: values ? fx(mol, 2) + ' mol' : qMol(mol), l: values ? fx(L, 2) + ' L' : qL(L), M: Mtext() }) + (r().solid > 0 ? '. ' + t('rec.sat', { s: fx(r().solid, 2) }) : '.');
+    function refresh() {
+      if (!side.M) return;
+      const rr = r(), sol = S.SOLUTES[id];
+      side.M.textContent = t('rec.M', { v: Mtext() });
+      side.work.hidden = !values || hide.M; side.work.textContent = t('rec.work', { m: fx(rr.dissolved, 2), l: fx(L, 2), M: fx(rr.M, 3) });
+      side.grams.hidden = !values || hide.grams; side.grams.textContent = t('rec.grams', { m: fx(mol, 2), mm: fx(sol.mm, 1), g: fx(mol * sol.mm, 1), name: t('sol.' + id).toLowerCase() });
+      side.sat.textContent = rr.solid > 0 ? t('rec.sat', { s: fx(rr.solid, 2) }) : '';
+      side.lim.textContent = t('rec.limit', { name: t('sol.' + id), s: fx(sol.sol, 2), where: t(sol.sol <= 5 ? 'rec.limitOn' : 'rec.limitOff') });
+      side.safety.textContent = sol.kind === 'lab' ? t('hazard.lab') + ' ' + t('hazard.' + id) : t('hazard.kitchen');
+      side.toneWords.hidden = !toneOn;
+      side.mol.input.disabled = lock.mol; side.shelf.disable(lock.solute);
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.recipe') + ' ' + describe());
+    }
+    build();
+    ctx.stageEl = ctx.stage({ draw, key, label: t('bench.recipe') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); tone.stop(); },
+      get: () => ({ id, mol, L, ...r() }),
+      set(o) {
+        if (o.id) { id = o.id; side.shelf.set(id); }
+        if (o.mol != null) { mol = o.mol; }
+        if (o.L != null) { L = o.L; }
+        if (o.values != null) { values = o.values; side.values.checked = values; }
+        side.mol.set(mol); side.L.set(L);
+        Object.assign(hide, o.hide || {}); Object.assign(lock, o.lock || {});
+        if (o.q) q = o.q;
+        refresh();
+      },
+      ask(fields) { answers = askPanel(ctx, fields); },
+      answers: () => answers(),
+      debug: () => ({ q, id, mol, L, values, toneOn, hide: { ...hide }, lock: { ...lock }, r: r(), described: describe(), geo }),
+    };
+  }
+
+  // ================================================================================================ dilute
+  function mountDilute(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    const NAMES = ['A', 'B', 'C'];
+    let id = 'copper', stockM = S.SOLUTES.copper.stock, pipV = 0.01, src = 'stock', into = 0, meterOn = 'stock', unit = 'mol';
+    let flasks = [S.flask(0.1), S.flask(0.1), S.flask(0.1)];
+    const last = [null, null, null];    // the one pour in each flask so far: { M, V } (several pours: null + many)
+    const many = [false, false, false];
+    const hide = { numbers: false }, lock = { stock: false };
+    let q = null;
+    let geo = null, time = 0, flash = 0;
+    const side = {};
+    const srcM = () => (src === 'stock' ? stockM : S.flaskM(flasks[+src]));
+    const fname = i => t('fl.' + NAMES[i]);
+    function pipette() {
+      if (src !== 'stock' && +src === into) { ctx.toast(t('pip.same')); return; }
+      const M = srcM();
+      if (src !== 'stock') {
+        const f = flasks[+src];
+        if (!f.liquidL) { ctx.toast(t('pip.emptySrc')); return; }
+        if (f.liquidL < pipV - 1e-9) { ctx.toast(t('pip.notEnough')); return; }
+      }
+      const n = S.pipetteInto(flasks[into], M, pipV);
+      if (!n) { ctx.toast(t('pip.over')); return; }
+      if (src !== 'stock') { const f = flasks[+src]; flasks[+src] = { ...f, mol: Math.max(0, f.mol - M * pipV), liquidL: Math.max(0, f.liquidL - pipV) }; }
+      if (flasks[into].liquidL > 0) many[into] = true; else last[into] = { M, V: pipV };
+      flasks[into] = n; flash = 0.6; ctx.sfx('click'); refresh();
+    }
+    function fill() { flasks[into] = S.fillToLine(flasks[into]); ctx.sfx('click'); refresh(); }
+    function emptyFlask() { flasks[into] = S.flask(flasks[into].size); last[into] = null; many[into] = false; refresh(); }
+    function setSize(v) {
+      if (flasks[into].liquidL > 0) { ctx.toast(t('pip.sizeLocked')); side.size.set(String(flasks[into].size * 1000)); return; }
+      flasks[into] = S.flask(+v / 1000); refresh();
+    }
+    function layout(w, h) {
+      const narrow = w < 520, top0 = room(ctx), pl = narrow ? 44 : 64;
+      const fw = Math.min(150, (w - 40) / (narrow ? 3.4 : 4.6)), fh = Math.min(fw * 1.9, (h - top0) * (narrow ? 0.4 : 0.62));
+      const floor = h - 44;
+      const stock = { x: 14, y: floor - fh * 0.8, w: fw * 0.9, h: fh * 0.8 };
+      const f0 = narrow ? 14 : stock.x + stock.w + fw * 0.6;
+      const fl = NAMES.map((_, i) => ({ x: narrow ? f0 + i * (fw + (w - 28 - 3 * fw) / 2) : f0 + i * (fw + 18), y: floor - fh, w: fw, h: fh }));
+      if (narrow) { stock.y = top0 + 66; stock.h = Math.max(30, Math.min(stock.h, floor - fh - pl - 40 - stock.y)); }
+      const mw = Math.min(200, w * 0.45);
+      return { w, h, floor, stock, fl, narrow, pl, meter: { x: w - mw - 8, y: top0 + 8, w: mw, h: 50 } };
+    }
+    const shown = M => (hide.numbers ? '?' : fmtUnit(t, id, M, unit));
+    function draw(c, w, h, dt) {
+      time += dt; flash = Math.max(0, flash - dt);
+      if (w < 120 || h < 160) return;
+      geo = layout(w, h);
+      const P = colors();
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      c.fillStyle = P.card2; c.fillRect(0, geo.floor, w, h - geo.floor);
+      // the stock bottle
+      const s = geo.stock, sc = S.color(id, stockM);
+      D.rr(c, s.x, s.y, s.w, s.h, 10); c.fillStyle = 'rgba(176,222,242,0.5)'; c.fill();
+      c.save(); D.rr(c, s.x, s.y + s.h * 0.2, s.w, s.h * 0.8, 10); c.clip(); c.fillStyle = sc.a ? rgba(sc, sc.a) : 'rgba(176,222,242,0.8)'; c.fillRect(s.x, s.y, s.w, s.h); c.restore();
+      D.rr(c, s.x, s.y, s.w, s.h, 10); c.strokeStyle = P.text; c.lineWidth = 2; c.stroke();
+      D.rr(c, s.x + s.w * 0.3, s.y - 14, s.w * 0.4, 16, 4); c.fillStyle = '#3C3C3C'; c.fill();
+      D.text(c, t('src.stock'), s.x + s.w / 2, s.y + s.h + 12, { size: 11, align: 'center', color: P.text });
+      D.text(c, fmtUnit(t, id, stockM, 'mol'), s.x + s.w / 2, s.y + s.h + 26, { size: 10, align: 'center', color: P.muted });
+      // the flasks: a bulb, a neck and the line
+      geo.fl.forEach((f, i) => {
+        const fk = flasks[i], M = S.flaskM(fk), cx = f.x + f.w / 2, bulbR = f.w * 0.46, bulbY = f.y + f.h - bulbR;
+        const neckW = f.w * 0.22, neckTop = f.y + 6, lineY = f.y + f.h * 0.3;
+        const totalH = (f.y + f.h) - lineY;    // from the floor to the line: the flask's size
+        const lvl = f.y + f.h - totalH * (fk.liquidL / fk.size);
+        const col = S.color(id, M || 0);
+        const a = Math.asin(neckW / 2 / bulbR), joinY = bulbY - bulbR * Math.cos(a);
+        c.save(); c.beginPath();
+        c.moveTo(cx - neckW / 2, neckTop); c.lineTo(cx - neckW / 2, joinY); c.arc(cx, bulbY, bulbR, -Math.PI / 2 - a, -Math.PI / 2 + a - Math.PI * 2, true);
+        c.lineTo(cx + neckW / 2, neckTop); c.closePath();
+        c.save(); c.clip(); c.fillStyle = 'rgba(176,222,242,0.18)'; c.fillRect(f.x - 10, f.y, f.w + 20, f.h);
+        if (fk.liquidL > 0) { c.fillStyle = 'rgba(176,222,242,0.6)'; c.fillRect(f.x - 10, lvl, f.w + 20, f.y + f.h - lvl); if (col.a) { c.fillStyle = rgba(col, col.a); c.fillRect(f.x - 10, lvl, f.w + 20, f.y + f.h - lvl); } }
+        c.restore();
+        c.strokeStyle = into === i ? '#1F9D63' : P.text; c.lineWidth = into === i ? 3.5 : 2; c.stroke(); c.restore();
+        c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - neckW / 2 - 5, lineY); c.lineTo(cx + neckW / 2 + 5, lineY); c.stroke();
+        D.text(c, NAMES[i] + ' · ' + Math.round(fk.size * 1000) + ' mL', cx, f.y + f.h + 12, { size: 11, align: 'center', color: P.text });
+        D.text(c, fk.liquidL ? shown(M) : '—', cx, f.y + f.h + 26, { size: 10, align: 'center', color: P.muted });
+      });
+      // the pipette over the flask it pours into
+      const tf = geo.fl[into], px = tf.x + tf.w / 2, pl = geo.pl, pTop = tf.y - pl - 6;
+      const pc = S.color(id, srcM() || 0);
+      D.rr(c, px - 5, pTop, 10, pl, 4); c.fillStyle = 'rgba(176,222,242,0.5)'; c.fill(); c.strokeStyle = P.text; c.lineWidth = 1.5; c.stroke();
+      const fillH = (pl - 4) * (pipV / 0.05);
+      c.fillStyle = pc.a ? rgba(pc, Math.max(0.3, pc.a)) : 'rgba(120,190,235,0.8)'; c.fillRect(px - 4, pTop + pl - 2 - fillH, 8, fillH);
+      if (flash > 0 && !ctx.reduce) { c.beginPath(); c.arc(px, pTop + pl + 6 + (0.6 - flash) * 20, 3, 0, 7); c.fill(); }
+      D.text(c, fx(pipV * 1000, 1) + ' mL', px + 10, pTop + 10, { size: 10, color: P.muted });
+      // the meter
+      const mt = geo.meter;
+      D.rr(c, mt.x, mt.y, mt.w, mt.h, 10); c.fillStyle = '#7A1E4E'; c.fill();
+      const mm = meterOn === 'stock' ? stockM : S.flaskM(flasks[+meterOn]);
+      D.text(c, (meterOn === 'stock' ? t('src.stock') : fname(+meterOn)) + ': ' + (meterOn === 'stock' ? fmtUnit(t, id, mm, unit) : shown(mm)), mt.x + mt.w / 2, mt.y + mt.h / 2, { size: mt.w < 170 ? 11 : 13, weight: 800, align: 'center', color: '#FFFDF2' });
+    }
+    function key(e) {
+      if (['1', '2', '3'].includes(e.key)) { into = +e.key - 1; side.into.set(String(into)); refresh(); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { pipV = clamp(Math.round((pipV + (e.key === 'ArrowUp' ? 0.0005 : -0.0005) * (e.shiftKey ? 10 : 1)) * 20000) / 20000, 0.0005, 0.05); side.pip.set(pipV * 1000); refresh(); }
+      else if (e.key.toLowerCase() === 'p') pipette();
+      else if (e.key.toLowerCase() === 'f') fill();
+      else if (e.key.toLowerCase() === 'x') emptyFlask();
+      else return;
+      e.preventDefault();
+    }
+    function build() {
+      const pf = ctx.panel(t('panel.flasks'));
+      side.lines = NAMES.map((_, i) => { const p = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'flask-' + i }); pf.appendChild(p); return p; });
+      side.work = el('p', { class: 'dd-out', 'data-k': 'work' }); pf.appendChild(side.work);
+      pf.appendChild(el('span', { class: 'meta', text: t('meter.on') }));
+      side.meter = segK(ctx, pf, 'meter', { label: t('meter.on'), value: meterOn, items: [{ id: 'stock', text: t('src.stock') }, ...NAMES.map((n, i) => ({ id: String(i), text: n }))], change: v => { meterOn = v; refresh(); } });
+      side.unit = segK(ctx, pf, 'unit', { label: t('units.label'), value: unit, items: ['mol', 'mmol', 'gL', 'ppm'].map(x => ({ id: x, text: t('unit.' + x) })), change: v => { unit = v; refresh(); } });
+      const pp = ctx.panel(t('panel.pipette'));
+      pp.appendChild(el('span', { class: 'meta', text: t('pip.from') }));
+      side.src = segK(ctx, pp, 'from', { label: t('pip.from'), value: src, items: [{ id: 'stock', text: t('src.stock') }, { id: '0', text: t('fl.A') }, { id: '1', text: t('fl.B') }], change: v => { src = v; refresh(); } });
+      side.pip = sliderK(ctx, pp, 'pip', { label: t('pip.V'), min: 0.5, max: 50, step: 0.5, value: pipV * 1000, format: v => fx(v, 1) + ' mL', change: v => { pipV = v / 1000; refresh(); } });
+      pp.appendChild(el('span', { class: 'meta', text: t('pip.into') }));
+      side.into = segK(ctx, pp, 'into', { label: t('pip.into'), value: String(into), items: NAMES.map((n, i) => ({ id: String(i), text: t('fl.' + n) })), change: v => { into = +v; side.size.set(String(Math.round(flasks[into].size * 1000))); refresh(); } });
+      pp.appendChild(el('span', { class: 'meta', text: t('pip.size') }));
+      side.size = segK(ctx, pp, 'size', { label: t('pip.size'), value: '100', items: ['50', '100', '250'].map(x => ({ id: x, text: x + ' mL' })), change: setSize });
+      const row = el('div', { class: 'row' }); pp.appendChild(row);
+      btnK(ctx, row, 'pipette', t('ctl.pipette'), pipette, 'btn-go');
+      btnK(ctx, row, 'fill', t('ctl.fill'), fill);
+      btnK(ctx, row, 'empty', t('ctl.emptyFlask'), emptyFlask);
+      const ps = ctx.panel(t('panel.stock'));
+      side.shelf = segK(ctx, ps, 'shelf', { label: t('panel.stock'), value: id, items: S.STOCKS.map(x => ({ id: x, text: t('sol.' + x) })), change: v => { if (lock.stock) { side.shelf.set(id); return; } id = v; stockM = Math.min(S.SOLUTES[id].stock, maxStock()); side.stock.input.max = maxStock(); side.stock.set(stockM); refresh(); } });
+      side.stock = sliderK(ctx, ps, 'stock', { label: t('stock.M'), min: 0.1, max: maxStock(), step: 0.05, value: stockM, format: v => fx(v, 2) + ' mol/L', change: v => { if (lock.stock) { side.stock.set(stockM); return; } stockM = v; refresh(); } });
+      side.safety = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'safety' }); ps.appendChild(side.safety);
+      const dr = el('div', { class: 'row' }); ps.appendChild(dr);
+      btnK(ctx, dr, 'describe', t('ctl.describe'), () => { const s = describe(); ctx.announce(s); ctx.say(s); side.said.textContent = s; });
+      side.said = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'said' }); ps.appendChild(side.said);
+    }
+    const maxStock = () => Math.min(5, Math.floor(S.SOLUTES[id].sol * 20) / 20);
+    function flaskLine(i) {
+      const f = flasks[i], M = S.flaskM(f), v = fx(f.liquidL * 1000, 1);
+      if (!f.liquidL) return t('fl.empty', { f: fname(i) });
+      if (hide.numbers) return t('fl.hidden', { f: fname(i), v });
+      return t(Math.abs(f.liquidL - f.size) < 1e-9 ? 'fl.full' : 'fl.part', { f: fname(i), v, M: fmtUnit(t, id, M, unit) });
+    }
+    function workLine(i) {
+      const f = flasks[i];
+      if (!f.liquidL || hide.numbers) return '';
+      if (!many[i] && last[i]) return t('fl.work', { f: fname(i), M1: fx(last[i].M, 4), v1: fx(last[i].V * 1000, 1), v2: fx(f.liquidL * 1000, 1), M2: fx(S.flaskM(f), 5) });
+      return t('fl.workMany', { f: fname(i), mm: fx(f.mol * 1000, 4), v: fx(f.liquidL * 1000, 1), M: fx(S.flaskM(f), 5) });
+    }
+    const describe = () => t('desc.dilute', { M: fmtUnit(t, id, stockM, 'mol'), name: t('sol.' + id).toLowerCase(), flasks: NAMES.map((_, i) => flaskLine(i)).join('. ') + '.' });
+    function refresh() {
+      if (!side.lines) return;
+      side.lines.forEach((p, i) => { p.textContent = flaskLine(i); });
+      side.work.textContent = workLine(into);
+      const sol = S.SOLUTES[id];
+      side.safety.textContent = sol.kind === 'lab' ? t('hazard.lab') + ' ' + t('hazard.' + id) : t('hazard.kitchen');
+      side.shelf.disable(lock.stock); side.stock.input.disabled = lock.stock;
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.dilute') + ' ' + describe());
+    }
+    build();
+    ctx.stageEl = ctx.stage({ draw, key, label: t('bench.dilute') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      flasks: () => flasks.map(f => ({ ...f, M: S.flaskM(f) })), stock: () => ({ id, M: stockM }),
+      set(o) {
+        if (o.id) { id = o.id; side.shelf.set(id); side.stock.input.max = maxStock(); }
+        if (o.stockM) { stockM = o.stockM; side.stock.set(stockM); }
+        Object.assign(hide, o.hide || {}); Object.assign(lock, o.lock || {});
+        if (o.q) q = o.q;
+        refresh();
+      },
+      debug: () => ({ q, id, stockM, pipV, src, into, meterOn, unit, flasks: flasks.map(f => ({ ...f, M: S.flaskM(f) })), hide: { ...hide }, described: describe(), geo }),
+    };
+  }
+
+  // ================================================================================================ heat
+  function mountHeat(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let s = S.warmBeaker('saltpeter', 40, 20), target = 20, slow = false, bloomed = false, bloomT = 0, geo = null, time = 0, answers = () => [];
+    let lastRegion = '', q = null;
+    const side = {};
+    const name = id => t('sol.' + id);
+    function step(dt) {
+      if (Math.abs(s.T - target) < 1e-9) return;
+      const rate = slow ? 4 : 25;
+      const T = ctx.reduce || dt === Infinity ? target : s.T + clamp(target - s.T, -rate * dt, rate * dt);
+      s = S.setTemp(s, Math.abs(T - target) < 0.05 ? target : T, slow);
+      refresh();
+    }
+    function addG(g) { s = S.addGrams(s, g); bloomed = false; ctx.sfx('click'); refresh(); }
+    function pourOut() { s = { ...S.warmBeaker(s.id, 0, s.T) }; bloomed = false; refresh(); }
+    function seedIt() {
+      const grew = s.sup && s.g > S.warmLimit(s);
+      s = S.seed(s); bloomed = bloomed || grew; if (grew) bloomT = 1.2;
+      refresh();
+      ctx.toast(t(grew ? 'heat.seeded' : 'heat.noSeed'));
+    }
+    function pick(id) { s = S.warmBeaker(id, 0, s.T); bloomed = false; refresh(); }
+    function layout(w, h) {
+      const narrow = w < 560, top0 = room(ctx), hh = h - top0;
+      const left = narrow ? { x: 0, y: top0, w, h: hh * 0.5 } : { x: 0, y: top0, w: w * 0.42, h: hh };
+      const graph = narrow ? { x: 46, y: top0 + hh * 0.5 + 20, w: w - 62, h: hh * 0.5 - 56 } : { x: w * 0.42 + 46, y: top0 + 30, w: w * 0.58 - 66, h: hh - 76 };
+      const bw = Math.min(left.w * 0.55, left.h * 0.5), bh = bw * 0.85;
+      const bx = left.x + (left.w - bw) / 2 - 10, by = left.y + left.h - bh - 46;
+      return { w, h, narrow, left, graph, bx, by, bw, bh };
+    }
+    function draw(c, w, h, dt) {
+      time += dt; bloomT = Math.max(0, bloomT - dt);
+      if (dt > 0) step(dt);
+      if (w < 120 || h < 160) return;
+      geo = layout(w, h);
+      const P = colors(), sol = S.SOLUTES[s.id];
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      // the hot plate (glowing as it warms) or the ice bath
+      const plateY = geo.by + geo.bh + 2;
+      D.rr(c, geo.bx - 16, plateY, geo.bw + 32, 22, 6); c.fillStyle = '#5B584F'; c.fill();
+      if (s.T > 25) { c.fillStyle = `rgba(255,90,40,${clamp((s.T - 25) / 75, 0, 1) * 0.9})`; c.fillRect(geo.bx - 8, plateY + 3, geo.bw + 16, 5); }
+      D.text(c, t(s.T < 15 ? 'heat.cold' : 'heat.hot'), geo.bx + geo.bw / 2, plateY + 34, { size: 11, align: 'center', color: P.muted });
+      if (s.T < 15) {
+        c.fillStyle = 'rgba(150,200,240,0.35)'; c.fillRect(geo.bx - 14, geo.by + geo.bh * 0.35, geo.bw + 28, geo.bh * 0.65);
+        for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(220,240,255,0.95)'; D.rr(c, geo.bx - 12 + (i % 2) * (geo.bw + 12), geo.by + geo.bh * (0.4 + 0.18 * Math.floor(i / 2)), 12, 12, 3); c.fill(); }
+      }
+      const top = geo.by + geo.bh * 0.35;
+      const dis = S.warmDissolved(s), solid = S.warmSolid(s);
+      const tint = sol.color ? S.color(s.id, Math.min(sol.sol, (dis * 10 * 0.997) / sol.mm)) : { a: 0 };
+      liquid(c, geo.bx, top, geo.bw, geo.by + geo.bh - top, tint, tint.a);
+      if (solid > 0) crystals(c, geo.bx + 4, geo.by + geo.bh - 2, geo.bw - 8, Math.min(140, Math.ceil(solid * (bloomT > 0 ? 1.4 - bloomT * 0.5 : 1.4)) + 2), sol.color);
+      glass(c, geo.bx, geo.by, geo.bw, geo.bh, P, []);
+      // the thermometer
+      const tx = geo.bx + geo.bw + 26, ty0 = geo.by - 10, ty1 = geo.by + geo.bh - 10;
+      D.rr(c, tx - 5, ty0, 10, ty1 - ty0, 5); c.fillStyle = P.card2; c.fill(); c.strokeStyle = P.text; c.lineWidth = 1.5; c.stroke();
+      const ty = ty1 - (ty1 - ty0 - 6) * (s.T / 100);
+      c.fillStyle = '#D9503F'; c.fillRect(tx - 2.5, ty, 5, ty1 - ty); c.beginPath(); c.arc(tx, ty1 + 4, 8, 0, 7); c.fill();
+      D.text(c, Math.round(s.T) + ' °C', tx, ty0 - 10, { size: 12, weight: 800, align: 'center', color: P.text });
+      // the graph: the curve, the regions, the beaker's point
+      const g = geo.graph, ys = S.CURVES[s.id], ymax = Math.max(...ys) * 1.15;
+      const X = T => g.x + (T / 100) * g.w, Y = v => g.y + g.h - (v / ymax) * g.h;
+      c.save(); c.beginPath(); c.moveTo(X(0), Y(ys[0]));
+      for (let T = 0; T <= 100; T += 2) c.lineTo(X(T), Y(S.curveAt(s.id, T)));
+      c.lineTo(X(100), g.y); c.lineTo(X(0), g.y); c.closePath(); c.fillStyle = 'rgba(255,122,89,0.13)'; c.fill(); c.restore();
+      c.save(); c.beginPath(); c.moveTo(X(0), Y(ys[0]));
+      for (let T = 0; T <= 100; T += 2) c.lineTo(X(T), Y(S.curveAt(s.id, T)));
+      c.lineTo(X(100), g.y + g.h); c.lineTo(X(0), g.y + g.h); c.closePath(); c.fillStyle = 'rgba(102,199,146,0.15)'; c.fill(); c.restore();
+      c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + g.h); c.lineTo(g.x + g.w, g.y + g.h); c.stroke();
+      for (let T = 0; T <= 100; T += 20) D.text(c, String(T), X(T), g.y + g.h + 10, { size: 10, align: 'center', color: P.muted });
+      const yStep = ymax > 300 ? 100 : ymax > 120 ? 50 : ymax > 60 ? 20 : 10;
+      for (let v = 0; v <= ymax; v += yStep) { D.text(c, String(v), g.x - 6, Y(v), { size: 10, align: 'right', color: P.muted }); c.strokeStyle = P.line; c.lineWidth = 1; c.beginPath(); c.moveTo(g.x, Y(v)); c.lineTo(g.x + g.w, Y(v)); c.stroke(); }
+      D.text(c, t('graph.x'), g.x + g.w / 2, g.y + g.h + 24, { size: 11, align: 'center', color: P.muted });
+      D.text(c, t('graph.y'), g.x + 4, g.y - 10, { size: 11, color: P.muted });
+      D.text(c, t('graph.under'), X(78), Y(S.curveAt(s.id, 78)) + 22, { size: 11, align: 'center', color: P.ok });
+      D.text(c, t('graph.over'), X(22), Math.max(g.y + 10, Y(S.curveAt(s.id, 22)) - 22), { size: 11, align: 'center', color: '#C0392B' });
+      c.strokeStyle = '#D9503F'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(0), Y(ys[0]));
+      for (let T = 0; T <= 100; T += 2) c.lineTo(X(T), Y(S.curveAt(s.id, T)));
+      c.stroke();
+      const py = Y(Math.min(ymax, dis));
+      c.beginPath(); c.arc(X(s.T), py, 7, 0, 7); c.fillStyle = '#2B3A67'; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+    }
+    function key(e) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { target = clamp(target + (e.key === 'ArrowUp' ? 5 : -5), 0, 100); side.T.set(target); refresh(); }
+      else if (e.key.toLowerCase() === 'a') addG(10);
+      else if (e.key.toLowerCase() === 'k') seedIt();
+      else return;
+      e.preventDefault();
+    }
+    function build() {
+      const pn = ctx.panel(t('panel.beaker'));
+      side.now = el('p', { class: 'readout', 'data-k': 'temp' });
+      side.in = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'in' });
+      side.dis = el('p', { class: 'dd-out', 'data-k': 'dissolved' });
+      side.line = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'line' });
+      side.region = el('p', { class: 'dd-out', 'data-k': 'region' });
+      pn.append(side.now, side.in, side.dis, side.line, side.region);
+      const ph = ctx.panel(t('panel.heat'));
+      side.T = sliderK(ctx, ph, 'temp', { label: t('heat.T'), min: 0, max: 100, step: 1, value: target, format: v => v + ' °C', change: v => { target = v; refresh(); } });
+      ph.appendChild(el('span', { class: 'meta', text: t('heat.speed') }));
+      side.speed = segK(ctx, ph, 'speed', { label: t('heat.speed'), value: 'fast', items: [{ id: 'fast', text: t('heat.fast') }, { id: 'slow', text: t('heat.slow') }], change: v => { slow = v === 'slow'; } });
+      const row = el('div', { class: 'row' }); ph.appendChild(row);
+      btnK(ctx, row, 'add10', t('ctl.add10'), () => addG(10));
+      btnK(ctx, row, 'add1', t('ctl.add1'), () => addG(1));
+      btnK(ctx, row, 'seed', t('ctl.seed'), seedIt);
+      btnK(ctx, row, 'pour', t('ctl.takeOut'), pourOut);
+      const ps = ctx.panel(t('panel.shelf'));
+      side.shelf = segK(ctx, ps, 'shelf', { label: t('panel.shelf'), value: s.id, items: S.HEAT.map(x => ({ id: x, text: t('sol.' + x) })), change: pick });
+      side.safety = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'safety' }); ps.appendChild(side.safety);
+      const dr = el('div', { class: 'row' }); ps.appendChild(dr);
+      btnK(ctx, dr, 'describe', t('ctl.describe'), () => { const x = describe(); ctx.announce(x); ctx.say(x); side.said.textContent = x; });
+      side.said = el('p', { class: 'meta', style: 'margin:0', 'data-k': 'said' }); ps.appendChild(side.said);
+    }
+    const regionWords = () => t('heat.' + S.region(s));
+    const describe = () => t('desc.heat', { t: Math.round(s.T), g: fx(s.g, 0), name: name(s.id).toLowerCase(), d: fx(S.warmDissolved(s), 1), s: fx(S.warmSolid(s), 1), region: s.g ? regionWords() : '' }).trim();
+    function refresh() {
+      if (!side.now) return;
+      side.now.textContent = t('heat.now', { t: Math.round(s.T) });
+      side.in.textContent = t('heat.in', { g: fx(s.g, 0), name: name(s.id).toLowerCase() });
+      side.dis.textContent = t('heat.dis', { d: fx(S.warmDissolved(s), 1), s: fx(S.warmSolid(s), 1) });
+      side.line.textContent = t('heat.line', { t: Math.round(s.T), g: fx(S.curveAt(s.id, s.T), 1) });
+      const rg = s.g ? S.region(s) : '';
+      side.region.textContent = rg ? regionWords() : '';
+      if (rg && rg !== lastRegion) ctx.announce(regionWords());
+      lastRegion = rg;
+      const sol = S.SOLUTES[s.id];
+      side.safety.textContent = sol.kind === 'lab' ? t('hazard.lab') + ' ' + t('hazard.' + s.id) : t('hazard.kitchen');
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.heat') + ' ' + describe());
+    }
+    build();
+    ctx.stageEl = ctx.stage({ draw, key, label: t('bench.heat') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      state: () => ({ ...s }), bloomed: () => bloomed,
+      set(o) {
+        if (o.s) { s = o.s; target = s.T; side.T.set(target); side.shelf.set(s.id); }
+        if (o.lockSolute) side.shelf.disable(true);
+        if (o.q) q = o.q;
+        refresh();
+      },
+      ask(fields) { answers = askPanel(ctx, fields); },
+      answers: () => answers(),
+      debug: () => ({ q, s: { ...s }, target, slow, bloomed, dissolved: S.warmDissolved(s), solid: S.warmSolid(s), region: S.region(s), limit: S.warmLimit(s), described: describe(), geo }),
+    };
+  }
+
+  // ================================================================================================ challenges
+  const randFor = () => S.rng(Math.floor(Math.random() * 4294967296));
+  const pickOf = (rand, xs) => xs[Math.floor(rand() * xs.length)];
+  const num = s => S.parseNum(s);
+  const ok = text => ({ ok: true, text });
+  const no = text => ({ ok: false, text });
+
+  // the predict challenge: the base beaker and its changes, answered by the model itself
+  const PRED_BASE = { unsat: () => S.beaker('copper', 0.5, 0.3), sat: () => S.beaker('permanganate', 0.5, 0.5) };
+  const PRED_DO = {
+    water: b => S.addWater(b, 0.1), drain: b => S.drain(b, 0.1), evap: b => S.evaporate(b, 0.1), solid: b => S.addSolid(b, 0.1), stock: b => S.addStock(b, 0.02),
+  };
+  function predAnswer(base, k) {
+    const a = S.molarity(base, 'water'), z = S.molarity(PRED_DO[k](base), 'water');
+    return Math.abs(z - a) < 1e-6 ? 'same' : z > a ? 'up' : 'down';
+  }
+
+  const RECIPE_PAIRS = [[0.30, 1.5], [0.45, 1.5], [0.60, 2.0], [0.90, 1.5], [0.80, 2.0], [0.50, 1.25]];
+  const LEVELS = [
+    { id: 'onemolar', screen: 'counter',
+      setup: (ctx, i) => i.set({ beaker: S.beaker('copper', 0.5, 0), form: 'solid', probe: 'beaker', lim: { lockRule: true, lockSolute: true } }),
+      check: (ctx, i) => {
+        const b = i.beaker(), M = i.molarity(), t = ctx.t;
+        if (S.solid(b) > 0) return no(t('check.crystals'));
+        if (M == null || M < 0.98) return no(t('check.onemolar.low', { M: fx(M || 0, 3) }));
+        if (M > 1.02) return no(t('check.onemolar.high', { M: fx(M, 3) }));
+        return ok(t('ok.onemolar', { M: fx(M, 3), m: fx(b.mol, 2), l: fx(b.waterL, 3) }));
+      } },
+    { id: 'halfwater', screen: 'counter',
+      setup: (ctx, i) => i.set({ beaker: S.beaker('drink', 0.6, 0.48), probe: 'beaker', lim: { lockRule: true, lockSolute: true } }),
+      check: (ctx, i) => {
+        const b = i.beaker(), M = i.molarity() || 0, t = ctx.t;
+        if (b.waterL < 0.28 || b.waterL > 0.32) return no(t('check.halfwater.vol', { v: fx(b.waterL, 3) + ' L' }));
+        if (M < 0.78 || M > 0.82) return no(t('check.halfwater.M', { M: fx(M, 3) }));
+        return ok(t('ok.halfwater', { M: fx(M, 2) }));
+      } },
+    (() => {
+      const L = { id: 'predict', screen: 'counter', q: null };
+      L.goal = t => {
+        const rand = randFor(), kind = rand() < 0.5 ? 'unsat' : 'sat', ks = Object.keys(PRED_DO).slice();
+        const pickK = []; while (pickK.length < 4) pickK.push(ks.splice(Math.floor(rand() * ks.length), 1)[0]);
+        L.q = { kind, ks: pickK, answers: pickK.map(k => predAnswer(PRED_BASE[kind](), k)) };
+        return t('goal.predict', { state: t('state.' + kind) });
+      };
+      L.setup = (ctx, i) => {
+        i.set({ beaker: PRED_BASE[L.q.kind](), probe: 'beaker', q: L.q, lim: { lockRule: true, lockSolute: true } });
+        const three = ['up', 'down', 'same'].map(id => ({ id, text: ctx.t('pred.' + id) }));
+        i.ask(L.q.ks.map(k => ({ label: ctx.t('pq.' + k), key: k, choices: three })));
+      };
+      L.check = (ctx, i) => {
+        const a = i.answers();
+        if (a.some(x => !x)) return no(ctx.t('check.pick'));
+        const right = a.filter((x, k) => x === L.q.answers[k]).length;
+        return right === a.length ? ok(ctx.t('ok.predict')) : no(ctx.t('check.predict', { n: right, of: a.length }));
+      };
+      L.hint = t => t('hint.predict');
+      return L;
+    })(),
+    (() => {
+      const L = { id: 'limit', screen: 'counter', q: null };
+      L.goal = t => { L.q = { id: pickOf(randFor(), ['permanganate', 'dichromate', 'copper']) }; return t('goal.limit', { name: t('sol.' + L.q.id).toLowerCase() }); };
+      L.setup = (ctx, i) => { i.set({ beaker: S.beaker(L.q.id, 0.5, 0), form: 'solid', probe: 'beaker', q: L.q, lim: { lockRule: true, lockSolute: true } }); i.ask([{ label: ctx.t('ask.limit'), key: 'limit' }]); };
+      L.check = (ctx, i) => {
+        const t = ctx.t, v = num(i.answers()[0]), b = i.beaker(), sol = S.SOLUTES[L.q.id].sol;
+        if (!(S.solid(b) > 0)) return no(t('check.limit.sat'));
+        if (v == null) return no(t('check.answer'));
+        if (Math.abs(v - sol) > 0.02) return no(t('check.limit.num'));
+        return ok(t('ok.limit', { name: t('sol.' + L.q.id), s: fx(sol, 2) }));
+      };
+      return L;
+    })(),
+    { id: 'rescue', screen: 'counter',
+      setup: (ctx, i) => i.set({ beaker: S.beaker('copper', 0.5, 1.0), probe: 'beaker', lim: { noRemove: true, lockRule: true, lockSolute: true, noSolid: true }, form: 'solution' }),
+      check: (ctx, i) => {
+        const b = i.beaker(), sl = S.solid(b);
+        if (sl > 0) return no(ctx.t('check.rescue', { g: fx(S.grams(b.solute, sl), 1) }));
+        if (b.mol <= 0) return no(ctx.t('check.rescue', { g: '0' }));
+        return ok(ctx.t('ok.rescue', { m: fx(b.mol, 2) }));
+      } },
+    { id: 'dropper', screen: 'counter',
+      setup: (ctx, i) => i.set({ beaker: S.beaker('nickel', 0.5, 0), form: 'solution', probe: 'beaker', lim: { noSolid: true, lockRule: true, lockSolute: true } }),
+      check: (ctx, i) => {
+        const M = i.molarity() || 0, b = i.beaker();
+        if (M < 0.49 || M > 0.51) return no(ctx.t('check.dropper', { M: fx(M, 3) }));
+        return ok(ctx.t('ok.dropper', { M: fx(M, 3), l: fx(b.waterL, 3) + ' L' }));
+      } },
+    (() => {
+      const L = { id: 'mystery', screen: 'counter', q: null };
+      L.goal = t => { L.q = { id: pickOf(randFor(), ['sugar', 'salt', 'soda']) }; return t('goal.mystery'); };
+      L.setup = (ctx, i) => {
+        i.set({ beaker: S.beaker(L.q.id, 0.5, 0), form: 'solid', probe: 'beaker', q: L.q, lim: { mystery: L.q.id, lockRule: true, lockSolute: true } });
+        i.ask([{ label: ctx.t('ask.mystery'), key: 'which', choices: ['sugar', 'salt', 'soda'].map(id => ({ id, text: ctx.t('sol.' + id) })) }]);
+      };
+      L.check = (ctx, i) => {
+        const t = ctx.t, a = i.answers()[0], b = i.beaker();
+        if (!(S.solid(b) > 0)) return no(t('check.mystery.sat'));
+        if (!a) return no(t('check.pick'));
+        if (a !== L.q.id) return no(t('check.mystery.no'));
+        return ok(t('ok.mystery', { name: t('sol.' + a).toLowerCase(), s: fx(S.SOLUTES[a].sol, 2) }));
+      };
+      return L;
+    })(),
+    (() => {
+      const L = { id: 'recipe', screen: 'recipe', q: null };
+      L.goal = t => { const [m, M] = pickOf(randFor(), RECIPE_PAIRS); L.q = { m, M, L: Math.round((m / M) * 100) / 100 }; return t('goal.recipe', { m: fx(m, 2), M: fx(M, 2) }); };
+      L.setup = (ctx, i) => i.set({ id: 'cobaltChloride', mol: L.q.m, L: 1, values: true, q: L.q, hide: { M: true }, lock: { mol: true, solute: true } });
+      L.check = (ctx, i) => {
+        const g = i.get(), t = ctx.t;
+        if (Math.abs(g.L - L.q.L) > 0.004) return no(t('check.recipe', { m: fx(L.q.m, 2), l: fx(g.L, 2), M: fx(L.q.M, 2) }));
+        return ok(t('ok.recipe', { m: fx(L.q.m, 2), l: fx(g.L, 2), M: fx(L.q.M, 2) }));
+      };
+      return L;
+    })(),
+    (() => {
+      const L = { id: 'weigh', screen: 'recipe', q: null };
+      L.goal = t => {
+        const rand = randFor(), id = pickOf(rand, ['sugar', 'salt', 'copper']);
+        const opts = [];
+        [0.2, 0.4, 0.5, 0.8].forEach(M => [0.25, 0.5, 0.75].forEach(V => { const m = M * V; if (Math.abs(m * 100 - Math.round(m * 100)) < 1e-9 && m <= 1) opts.push([M, V]); }));
+        const [M, V] = pickOf(rand, opts);
+        L.q = { id, M, V, m: Math.round(M * V * 100) / 100, g: M * V * S.SOLUTES[id].mm };
+        return t('goal.weigh', { l: fx(V, 2), M: fx(M, 2), name: t('sol.' + id).toLowerCase() });
+      };
+      L.setup = (ctx, i) => { i.set({ id: L.q.id, mol: 0, L: 1, values: true, q: L.q, hide: { grams: true }, lock: { solute: true } }); i.ask([{ label: ctx.t('ask.grams'), key: 'grams' }]); };
+      L.check = (ctx, i) => {
+        const g = i.get(), t = ctx.t, v = num(i.answers()[0]);
+        if (Math.abs(g.mol - L.q.m) > 0.004 || Math.abs(g.L - L.q.V) > 0.004) return no(t('check.weigh.sliders', { l: fx(L.q.V, 2), M: fx(L.q.M, 2) }));
+        if (v == null) return no(t('check.answer'));
+        if (Math.abs(v - L.q.g) > L.q.g * 0.01 + 0.05) return no(t('check.weigh.g'));
+        return ok(t('ok.weigh', { m: fx(L.q.m, 2), mm: fx(S.SOLUTES[L.q.id].mm, 1), g: fx(L.q.g, 1) }));
+      };
+      L.hint = t => t('hint.weigh', { mm: fx(S.SOLUTES[L.q.id].mm, 1) });
+      return L;
+    })(),
+    (() => {
+      const L = { id: 'dilute', screen: 'dilute', q: null };
+      L.goal = t => { const rand = randFor(); L.q = { S: pickOf(rand, [2.0, 1.0]), M: pickOf(rand, [0.25, 0.2, 0.1]) }; return t('goal.dilute', { S: fx(L.q.S, 2), M: fx(L.q.M, 2) }); };
+      L.setup = (ctx, i) => i.set({ id: 'nickel', stockM: L.q.S, q: L.q, hide: { numbers: true }, lock: { stock: true } });
+      L.check = (ctx, i) => {
+        const f = i.flasks()[0], t = ctx.t, v = { M: fx(L.q.M, 2), S: fx(L.q.S, 2) };
+        if (!f.liquidL) return no(t('check.dilute.empty'));
+        if (Math.abs(f.size - 0.1) > 1e-9) return no(t('check.dilute.size'));
+        if (Math.abs(f.liquidL - f.size) > 1e-9) return no(t('check.dilute.fill'));
+        if (Math.abs(f.M - L.q.M) > L.q.M * 0.01) return no(t('check.dilute.M', v));
+        return ok(t('ok.dilute', { ...v, v: fx(S.volumeNeeded(L.q.S, L.q.M, 0.1) * 1000, 1) }));
+      };
+      L.hint = t => t('hint.dilute', { M: fx(L.q.M, 2), S: fx(L.q.S, 2) });
+      return L;
+    })(),
+    { id: 'serial', screen: 'dilute',
+      setup: (ctx, i) => i.set({ id: 'copper', stockM: 1.0, lock: { stock: true } }),
+      check: (ctx, i) => {
+        const f = i.flasks()[2];
+        if (!f.liquidL || Math.abs(f.liquidL - f.size) > 1e-9 || Math.abs(f.M - 0.001) > 0.00001) return no(ctx.t('check.serial'));
+        return ok(ctx.t('ok.serial', { M: fx(f.M, 5) }));
+      } },
+    { id: 'warm', screen: 'heat',
+      setup: (ctx, i) => i.set({ s: S.warmBeaker('sugar', 210, 20), lockSolute: true }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.T < 78) return no(t('check.warm.T'));
+        if (S.warmSolid(s) > 0) return no(t('check.warm.solid'));
+        if (S.warmDissolved(s) < S.warmLimit(s) * 0.985) return no(t('check.warm.more'));
+        return ok(t('ok.warm', { t: Math.round(s.T), g: fx(s.g, 0) }));
+      } },
+    { id: 'grow', screen: 'heat',
+      setup: (ctx, i) => i.set({ s: S.warmBeaker('saltpeter', 60, 60), lockSolute: true }),
+      check: (ctx, i) => (i.bloomed() ? ok(ctx.t('ok.grow')) : no(ctx.t('check.grow'))) },
+    (() => {
+      const L = { id: 'readcurve', screen: 'heat', q: null };
+      L.goal = t => {
+        const rand = randFor(), id = pickOf(rand, ['saltpeter', 'copper']), g = pickOf(rand, id === 'saltpeter' ? [40, 60, 80, 100] : [25, 35, 50]);
+        L.q = { id, g, T: S.tempFor(id, g) };
+        return t('goal.readcurve', { g, name: t('sol.' + id).toLowerCase() });
+      };
+      L.setup = (ctx, i) => { i.set({ s: S.warmBeaker(L.q.id, 0, 20), q: L.q, lockSolute: true }); i.ask([{ label: ctx.t('ask.temp'), key: 'temp' }]); };
+      L.check = (ctx, i) => {
+        const v = num(i.answers()[0]), t = ctx.t;
+        if (v == null) return no(t('check.answer'));
+        if (Math.abs(v - L.q.T) > 2.5) return no(t('check.readcurve', { g: L.q.g }));
+        return ok(t('ok.readcurve', { t: Math.round(L.q.T) }));
+      };
+      L.hint = t => t('hint.readcurve', { g: L.q.g });
+      return L;
+    })(),
+  ];
+
+  Lab.app({
+    id: 'dissolve-diner',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'counter', icon: '🥤', mount: mountCounter },
+      { id: 'recipe', icon: '🧾', mount: mountRecipe },
+      { id: 'dilute', icon: '⚗️', mount: mountDilute },
+      { id: 'heat', icon: '🔥', mount: mountHeat },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

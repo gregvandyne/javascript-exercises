@@ -5,7 +5,7 @@
   "cover": "mint",
   "category": "learning",
   "shelf": "learn",
-  "tags": "science,chemistry,atoms,molecules,chemical formulas,bonds,valence,double bonds,triple bonds,coefficients,isomers,molecule shapes,3D,grade 5,grade 6,grade 7,grade 8,5-PS1-1,MS-PS1-1",
+  "tags": "science,chemistry,atoms,molecules,chemical formulas,bonds,valence,double bonds,triple bonds,coefficients,isomers,molecule shapes,3D,naming molecules,Lewis structures,grade 5,grade 6,grade 7,grade 8,grade 9,grade 10,5-PS1-1,MS-PS1-1,HS-PS1-1",
   "description": "Snap atoms together into real molecules on a workbench. Fill order boxes from a kit of atoms, make two or three of a molecule to see what the big number in front of a formula means, and free-build with ten kinds of atoms to discover more than 360 molecules, from water and ammonia to benzene and caffeine. Tap a bond to make it double or triple, cut a bond or take a whole molecule apart, take a molecule back out of its box, and turn any finished one in 3D to see its shape and the angle between its bonds. Nine challenges, from your first water molecule to isomers and a ring.",
   "orientation": "any",
   "players_max": 1,
@@ -19,16 +19,118 @@
       "Bonds and valence",
       "Coefficients",
       "Isomers",
+      "Name patterns",
+      "Lone pairs and Lewis dots",
       "3D molecule shapes"
     ],
     "goals": [
-      "Build a molecule from its formula, and write the formula of a molecule you built.",
-      "Explain why hydrogen makes one bond, oxygen two, nitrogen three and carbon four.",
+      "Tell an atom from a molecule, and a molecule of an element (O₂) from a molecule of a compound (H₂O).",
+      "Build a molecule from its formula, and write the formula of a molecule from its picture.",
+      "Explain why hydrogen makes one bond, oxygen two, nitrogen three and carbon four, and draw the lone pairs left over.",
       "Tell the subscript in a formula (atoms in one molecule) from a coefficient (how many molecules).",
+      "Match a molecule's name to its formula and see the patterns in names: methane, ethane, propane, butane; -ane, -ene, -ol, -oic acid.",
       "Build two different molecules with the same formula, and say how they differ.",
-      "Describe the 3D shape of a small molecule and the angle between its bonds."
+      "Describe the 3D shape of a molecule and the angle between its bonds, including sulfur and phosphorus sharing more than two or three pairs (SO₂, H₂SO₄, PCl₅)."
     ],
-    "grades": "5-8",
-    "minutes": 30
+    "grades": "5-10",
+    "minutes": 40
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "one",
+        "name": "One molecule"
+      },
+      {
+        "id": "many",
+        "name": "Many molecules"
+      },
+      {
+        "id": "free",
+        "name": "Free build"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "water",
+        "name": "Water"
+      },
+      {
+        "id": "ammonia",
+        "name": "Ammonia"
+      },
+      {
+        "id": "co2",
+        "name": "Double bonds"
+      },
+      {
+        "id": "twoWater",
+        "name": "Two of them"
+      },
+      {
+        "id": "threeH2",
+        "name": "Coefficients"
+      },
+      {
+        "id": "ethyne",
+        "name": "Triple bond"
+      },
+      {
+        "id": "isomers",
+        "name": "Same atoms, new molecule"
+      },
+      {
+        "id": "burn",
+        "name": "Use every atom"
+      },
+      {
+        "id": "ring",
+        "name": "A ring"
+      },
+      {
+        "id": "formula",
+        "name": "Write the formula"
+      },
+      {
+        "id": "name",
+        "name": "Name and formula"
+      },
+      {
+        "id": "count",
+        "name": "Count the atoms"
+      },
+      {
+        "id": "sort",
+        "name": "Atom or molecule?"
+      },
+      {
+        "id": "pattern",
+        "name": "Name patterns"
+      },
+      {
+        "id": "fillOne",
+        "name": "Fill a collection"
+      },
+      {
+        "id": "fillMany",
+        "name": "Fill a collection with coefficients"
+      },
+      {
+        "id": "lonePairs",
+        "name": "Lone pairs"
+      },
+      {
+        "id": "so2",
+        "name": "More than two bonds"
+      },
+      {
+        "id": "pcl5",
+        "name": "Five bonds"
+      },
+      {
+        "id": "sulfuric",
+        "name": "Sulfuric acid"
+      }
+    ]
   }
 }

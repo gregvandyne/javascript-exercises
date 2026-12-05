@@ -1,0 +1,110 @@
+{
+  "slug": "isotope-island",
+  "title": "Isotope Island",
+  "icon": "🏝️",
+  "cover": "beach",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,isotopes,atomic mass,average atomic mass,mass number,natural abundance,neutrons,nucleus,stable and unstable,weighted average,mass spectrum,periodic table,atomic mass units,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS1-1,HS-PS1-1,HS-PS1-8,7.RP.A.3",
+  "description": "Atoms of one element can have different numbers of neutrons. Build isotopes and weigh them on a scale, see which are stable and how common each is in nature, mix samples of up to 100 atoms (or scoop them at random) and watch the average atomic mass, and read mass spectra. Fourteen challenges: build, sort, predict, explain, mix to a target, work out an average by hand, and name a mystery element from its peaks.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry; parity plan docs/plans/lab-parity/isotope-island.md), built by labkit/build.mjs from labkit/activities/isotope-island with the Lab kit (labkit/core) and the model labkit/models/isotopes.js (elements 1-20 plus copper, bromine, silver, gold, lead and uranium: each isotope's mass in u and natural abundance from the NIST/IUPAC tables, stable, slowly decaying, trace or made; averages, nature's nearest sample, random scoops). Screens: Isotope (periodic table, neutron bucket, counts, name, symbol card, a scale in mass number or u, stable or unstable with a shaking nucleus, a Found in nature pie, a cloud sized for the element, a strip of every isotope), Mix (a sample jar, a bucket or slider per isotope, pie and table, the average on a number line, a sample from nature, scoops of 10, 100 or 1000, Show the math) and Spectrum (peaks at each mass, height the abundance, the average from the peaks, a mystery element). Fourteen challenges, four drawn fresh each time. Keys: N and Shift+N, M, [ and ]; 1-6 and Shift, 0; arrows on the spectrum.",
+  "about": {
+    "topics": [
+      "Isotopes",
+      "Mass number and atomic mass",
+      "Natural abundance",
+      "Average atomic mass",
+      "Stable and unstable nuclei",
+      "Weighted averages",
+      "Mass spectra"
+    ],
+    "goals": [
+      "Explain what makes two atoms isotopes of the same element.",
+      "Name an isotope, such as carbon-13, and find its mass number from its protons and neutrons.",
+      "Use abundance data to show that some isotopes of an element are far more common than others.",
+      "Calculate an element's average atomic mass from its isotopes' masses and abundances.",
+      "Predict what changes when an atom gains a neutron or a proton, and tell stable nuclei from unstable ones.",
+      "Predict which way the average atomic mass moves when one isotope becomes more common, and read a mass spectrum."
+    ],
+    "grades": "8-12",
+    "minutes": 35
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "isotope",
+        "name": "Isotope"
+      },
+      {
+        "id": "mix",
+        "name": "Mix"
+      },
+      {
+        "id": "spectrum",
+        "name": "Spectrum"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "hydrogens",
+        "name": "Three hydrogens"
+      },
+      {
+        "id": "same",
+        "name": "Same element?"
+      },
+      {
+        "id": "stable",
+        "name": "Find the stable ones"
+      },
+      {
+        "id": "common",
+        "name": "Common or rare?"
+      },
+      {
+        "id": "trace",
+        "name": "Why a trace?"
+      },
+      {
+        "id": "whole",
+        "name": "Whole or not?"
+      },
+      {
+        "id": "boron",
+        "name": "Boron blend"
+      },
+      {
+        "id": "bromine",
+        "name": "Bromine split"
+      },
+      {
+        "id": "chlorine",
+        "name": "Chlorine by hand"
+      },
+      {
+        "id": "which",
+        "name": "Which way?"
+      },
+      {
+        "id": "neon",
+        "name": "Nature in 20"
+      },
+      {
+        "id": "scoop",
+        "name": "Big scoop"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery peaks"
+      },
+      {
+        "id": "peaks",
+        "name": "Average from peaks"
+      }
+    ]
+  }
+}

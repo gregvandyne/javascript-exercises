@@ -1,0 +1,21 @@
+/* Density Dock: the answer boxes, the readouts, the log and the tables */
+.dd-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.dd-select { min-height: 44px; font: inherit; font-size: .95rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); max-width: 100%; }
+.dd-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.dd-out { margin: 0; font-weight: 700; font-size: .92rem; }
+.dd-read { display: grid; gap: 4px; }
+.dd-read p { margin: 0; }
+.dd-said { font-size: .85rem; }
+.dd-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dd-grid3 .btn { padding: 0 6px; min-height: 44px; font-size: .85rem; line-height: 1.1; }
+.dd-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.35); flex: none; }
+.dd-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.dd-table th, .dd-table td { text-align: start; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.dd-log { display: grid; gap: 4px; }
+.dd-logrow { display: grid; grid-template-columns: 1.4em repeat(3, minmax(0, 1fr)) 44px; gap: 4px; align-items: center; }
+.dd-loghead b { font-size: .75rem; color: var(--muted); text-align: center; }
+.dd-cell { width: 100%; min-width: 0; min-height: 38px; font: inherit; font-size: .9rem; padding: 2px 4px; border-radius: 8px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.dd-calc { width: 44px; min-width: 44px; min-height: 40px; font-size: 1.1rem; }
+.dd-logmat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: .85rem; font-weight: 700; margin-bottom: 6px; }
+.dd-mark.ok { color: var(--ok); } .dd-mark.no { color: var(--bad); }
+.dd-ask .seg { margin-top: 2px; }

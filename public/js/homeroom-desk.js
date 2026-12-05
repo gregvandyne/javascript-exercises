@@ -147,7 +147,7 @@ function cardHtml(x) {
   // (a Manipulatives tool: open practice in its live room, docs/decisions.md "Homeroom: watching desks and the full catalog")
   // (a lesson assigned in Classroom with several steps: its lesson page, steps done)
   // (Grammar Lab work: the topics mastered of all, or a proofread room; it opens Grammar Lab itself)
-  const kind = x.grammar ? (x.what === 'room' ? td('grammarRoom') : td('grammarKind', { done: x.got || 0, count: x.n || 0 })) : x.page ? td('pageKind', { count: x.n || 0 }) : x.manip ? td('manipKind', { count: x.n || 0 }) : x.tool ? (x.ready ? td('toolKind') : td('toolNotOpen')) : !x.ready ? td('notReady') : x.lesson ? td(x.unit === 'words' ? 'worksheetWords' : x.unit === 'cards' ? 'worksheetCards' : 'worksheet', { count: x.n || 0 }) : td('freePlay');
+  const kind = x.grammar ? (x.what === 'room' ? td('grammarRoom') : td('grammarKind', { done: x.got || 0, count: x.n || 0 })) : x.page ? td('pageKind', { count: x.n || 0 }) : x.manip ? td('manipKind', { count: x.n || 0 }) : x.tool ? (x.ready ? td('toolKind') : td('toolNotOpen')) : !x.ready ? td('notReady') : x.lesson ? td(x.unit === 'words' ? 'worksheetWords' : x.unit === 'cards' ? 'worksheetCards' : 'worksheet', { count: x.n || 0 }) : x.part ? '' : td('freePlay');   // (a Lab activity's screen or challenge: its title says which)
   const sub = [kind, x.due ? dueLabel(x.due, x.dueMin) : ''].filter(Boolean).join(' · ');
   const title = x.lesson ? td('lessonTitle', { title: x.title }) : x.title;
   const inner = `${badge}<span class="hd-cico" aria-hidden="true">${iconHtml(x.lesson ? '📄' : x.icon, { size: 26 })}</span><b class="hd-ct"${x.grammar && x.what !== 'room' ? ' lang="en"' : ''} dir="auto">${esc(title)}</b><span class="hd-csub">${esc(sub)}</span>

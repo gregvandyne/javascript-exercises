@@ -5,30 +5,145 @@
   "cover": "sunset",
   "category": "learning",
   "shelf": "learn",
-  "tags": "science,physics,springs,Hooke's law,forces,weight,gravity,mass,friction,energy,elastic energy,kinetic energy,potential energy,energy conservation,period,oscillation,grade 6,grade 7,grade 8,MS-PS2-2,MS-PS3-1,MS-PS3-2,MS-PS3-5",
-  "description": "Hang masses on springs and watch them bounce. Find how far each mass stretches a spring, solve three mystery crates, try the Moon and Jupiter, see the force arrows and the energy bars move as it bounces, and time the bounce with a stopwatch. Eight challenges.",
+  "tags": "science,physics,springs,Hooke's law,forces,weight,gravity,mass,friction,velocity,acceleration,energy,elastic energy,kinetic energy,potential energy,energy conservation,period,oscillation,series and parallel springs,grade 6,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS2-2,MS-PS3-1,MS-PS3-2,MS-PS3-5,HS-PS2-1,HS-PS3-1,HS-PS3-2",
+  "description": "Hang masses on springs and watch them bounce. Find how far each mass stretches a spring, solve mystery crates, find the gravity of Planet X, see the force, velocity and acceleration arrows and the energy bars move as it bounces, and time the bounce. Then stretch and squash a spring by hand, with force and energy graphs, and team two springs in a row or side by side. Twenty challenges.",
   "orientation": "any",
   "players_max": 1,
   "age_rating": "everyone",
   "featured": false,
-  "notes": "A Science activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/spring-street with the Lab kit (labkit/core) and the physics model labkit/models/spring.js (Hooke's law, RK4, friction as heat). Screens: Intro (two springs, a shelf of 50, 100 and 250 g masses and three mystery crates, natural length and rest lines, a ruler, a marker line, stiffness 2-40 N/m, friction, gravity: Earth, Moon, Mars, Jupiter or custom 1-30 N/kg, pause, step, slow motion), Forces (arrows for weight, the spring's pull, friction and the total, with values), Energy (bars for motion, spring, height and heat and their total, a height zero line to drag or move, Clear the heat) and Lab (a mass of 20-300 g by slider, a stopwatch, a trace of the bounce, the measured period). Eight challenges (Lab shell: stars saved in lab.stars; each Check that passes calls BRB.setProgress and BRB.gameOver). Lessons: chapter intro, forces, energy, lab or challenge (with level); lock keeps the student there. Everything the pointer does the side panel does too, and the street takes keys.",
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/spring-street with the Lab kit (labkit/core) and the physics model labkit/models/spring.js (Hooke's law, RK4, friction as heat, acceleration, springs in series and parallel). Screens: Intro (two springs, a shelf of 50, 100 and 250 g masses and three mystery crates, natural length and rest lines, a ruler to drag, a marker line, stiffness 2-40 N/m, natural length 20-40 cm, friction, gravity: Earth, Moon, Mars, Jupiter, Planet X or custom 0-30 N/kg, pause, step 0.01 or 0.1 s, slow motion, Describe it now), Forces (arrows for weight, the spring's pull, friction and the total with values, velocity and acceleration arrows, a stretch arrow, the centre line, a second spring), Energy (bars for motion, spring, height and heat and their total, a height zero line to drag or move, Clear the heat, zoom, mass by slider), Lab (a mass of 20-300 g by slider or three mystery crates whose size misleads, a second spring, a stopwatch, traces, the measured period, velocity and acceleration arrows, energy bars), Stretch (a hand pulls or pushes a spring: force and stretch sliders, arrows, force-stretch and energy-stretch graphs) and Teams (two springs in a row or side by side: the team's stiffness, the force in each). Twenty challenges (Lab shell: stars saved in lab.stars; each Check that passes calls BRB.setProgress and BRB.gameOver). Lessons: chapter intro, forces, energy, lab, stretch, teams or challenge (with level); lock keeps the student there. Everything the pointer does the side panel does too, and the stage takes keys.",
   "about": {
     "topics": [
       "Springs and Hooke's law",
       "Forces and balance",
       "Weight and gravity",
+      "Velocity and acceleration",
       "Elastic energy",
       "Energy conservation",
-      "Period of a bounce"
+      "Period of a bounce",
+      "Springs in a row and side by side"
     ],
     "goals": [
       "Explain why a hanging mass comes to rest where the spring's pull equals its weight.",
-      "Use the stretch of a spring to compare masses and find an unknown mass.",
+      "Use the stretch or the bounce of a spring to find an unknown mass, and the gravity of an unknown planet.",
       "Predict how a stiffer spring, a bigger mass or weaker gravity changes the stretch.",
+      "Describe how the velocity, acceleration and forces change through a bounce, and where each is largest or zero.",
       "Describe how energy moves between motion, the spring and height as a mass bounces, and how friction turns it into heat.",
-      "Measure the period of a bounce and say how mass and stiffness change it."
+      "Measure the period of a bounce and show by a fair test that mass and stiffness change it, but the pull and gravity do not.",
+      "Use the force-stretch graph to find a spring's stiffness, and the area under it for the energy it stores.",
+      "Work out the stiffness of two springs in a row and side by side, and the force in each."
     ],
-    "grades": "6-8",
-    "minutes": 30
+    "grades": "6-12",
+    "minutes": 45
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "intro",
+        "name": "Intro"
+      },
+      {
+        "id": "forces",
+        "name": "Forces"
+      },
+      {
+        "id": "energy",
+        "name": "Energy"
+      },
+      {
+        "id": "lab",
+        "name": "Lab"
+      },
+      {
+        "id": "stretch",
+        "name": "Stretch"
+      },
+      {
+        "id": "teams",
+        "name": "Teams"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "hang",
+        "name": "At rest"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery crate"
+      },
+      {
+        "id": "planet",
+        "name": "Another planet"
+      },
+      {
+        "id": "balance",
+        "name": "Balanced"
+      },
+      {
+        "id": "stiff",
+        "name": "Just stiff enough"
+      },
+      {
+        "id": "heat",
+        "name": "Where did it go?"
+      },
+      {
+        "id": "period",
+        "name": "One-second bounce"
+      },
+      {
+        "id": "measure",
+        "name": "Measure the stiffness"
+      },
+      {
+        "id": "planetX",
+        "name": "Planet X"
+      },
+      {
+        "id": "crate",
+        "name": "Size can fool you"
+      },
+      {
+        "id": "top",
+        "name": "Caught at the top"
+      },
+      {
+        "id": "fastest",
+        "name": "Fastest point"
+      },
+      {
+        "id": "bottom",
+        "name": "Energy at the bottom"
+      },
+      {
+        "id": "heavier",
+        "name": "Heavier but quicker"
+      },
+      {
+        "id": "fair",
+        "name": "A fair test"
+      },
+      {
+        "id": "hooke",
+        "name": "Pull just right"
+      },
+      {
+        "id": "squash",
+        "name": "Squash it"
+      },
+      {
+        "id": "double",
+        "name": "Double the stiffness"
+      },
+      {
+        "id": "series",
+        "name": "Softer together"
+      },
+      {
+        "id": "parallel",
+        "name": "Stronger together"
+      }
+    ]
   }
 }

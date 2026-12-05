@@ -1613,7 +1613,10 @@
     storage: {
       get: function (k) { var v = local.getItem(k); if (v === null) return null; try { return JSON.parse(v); } catch (e) { return v; } },
       set: function (k, v) { local.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); },
-      remove: function (k) { local.removeItem(k); }
+      remove: function (k) { local.removeItem(k); },
+      // Send what is waiting now, without the 400 ms wait (a result the player must not lose if they leave at once: a
+      // Lab activity's stars as a challenge is passed).
+      flush: function () { if (timer) { clearTimeout(timer); flush(); } }
     },
     // How far the player is through a set of questions (docs/sdk.md): { done, total, score, label? } after each one is
     // answered. Opened from a student's lesson step, the page counts the step as started with the score so far, and as

@@ -1,0 +1,99 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d; docs/plans/lab-parity/energy-workshop.md): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; tests/unit/labkit-energy-workshop.test.js uses the items.",
+  "screens": [
+    {
+      "id": "warm",
+      "items": [
+        "a metal block, a stone block and a wooden block",
+        "a pot of water and a pot of cooking oil",
+        "two hot-and-cold plates, each with a slider and buttons",
+        "move both plates together",
+        "stack blocks, and put a block in a pot",
+        "heat moves from the hotter object to the cooler one where they touch",
+        "heat-flow arrows between touching objects",
+        "four thermometers that name the object they read, with numbers",
+        "°C or °F",
+        "energy dots that show each object's heat energy, on or off",
+        "energy dots leaving to the air from hot objects",
+        "steam when the water boils; the water never boils away",
+        "the cold plate stops at the freezing point of water",
+        "same size or same mass",
+        "pause, step, normal and fast",
+        "reset",
+        "a move panel and keys for everything the pointer does",
+        "describe the bench in words"
+      ]
+    },
+    {
+      "id": "chains",
+      "items": [
+        "a source, a changer and a user to pick, each from a shelf",
+        "sources: a stream, sunshine with clouds, a steam kettle, a rider who eats a snack, wind, a battery",
+        "a strength slider on every source",
+        "changers: a generator, a solar panel and a plain wire",
+        "users: an old glowing-wire bulb, a spiral (fluorescent) bulb, an LED bulb, a pot heater with its thermometer, a fan, a speaker",
+        "energy dots coloured by form: motion, light, electrical, heat, sound, chemical, on or off",
+        "a key to the colours, the colours named in words",
+        "heat to the air at every step",
+        "parts that do not fit together say why",
+        "an efficiency meter: how much reached the job",
+        "a bar of where the energy went",
+        "pause, step, normal and fast",
+        "reset",
+        "describe the chain in words"
+      ]
+    },
+    {
+      "id": "story",
+      "items": [
+        "everyday scenes: toast, a bike ride, a solar calculator, a campfire, a wind-up toy",
+        "energy form cards to drag into the order the energy goes",
+        "the story read back as sentences",
+        "the sun at the start of food and fuel stories",
+        "is my story right?"
+      ]
+    },
+    {
+      "id": "lab",
+      "items": [
+        "one plate and one object, any material and any mass",
+        "the energy added in joules, and the energy lost to the air",
+        "the temperature against time graph, several runs kept to compare",
+        "how much energy to warm it 1 °C, worked out",
+        "an ice cube that melts at 0 °C",
+        "a foam wrap to slow heat down",
+        "particles that jiggle faster as it warms",
+        "a stopwatch",
+        "give an exact amount of energy: 1 000 J or 10 000 J",
+        "pause, step, normal and fast"
+      ]
+    }
+  ],
+  "leftOut": [
+    { "item": "boiling all the water away", "why": "the volume change of boiling is not a goal here; Phase Station covers boiling and changes of state. The steam made is counted in the energy kept." },
+    { "item": "the room's air warming up", "why": "the room is far bigger than the objects, so its temperature stays put; the heat sent to it is still counted (Lab: lost to the air)" },
+    { "item": "exact joules from the energy dots", "why": "the dots are a picture with large steps (one dot is 2 000 J on Warm up; on Chains they show the shares, not each joule); the Lab screen and the Chains numbers give the watts and joules" },
+    { "item": "a real-sized meal for the bike rider", "why": "the rider's food store is shrunk so a ride runs out in seconds and the snack matters; the efficiency (a quarter of the food energy becomes motion) is real" },
+    { "item": "heating anything above 250 °C", "why": "a kitchen hot plate's thermostat stops there, and the cooking oil would start to smoke; the thermometers read any temperature" },
+    { "item": "setting the stream's flow on the tap itself", "why": "every source has the same strength slider in the side panel (and Up and Down on the picture), so one control works for all six and for keyboards" },
+    { "item": "a plate slider that springs back to the middle", "why": "the plates keep their setting so a student can heat for a timed run and compare; Off puts a plate back to the middle in one tap" },
+    { "item": "dragging the chain's parts on the picture", "why": "the shelves are in the side panel (one tap each, the same for keyboard and screen readers), and S, C and U change them on the picture" },
+    { "item": "other languages", "why": "English first in this wave; strings.js holds every word so the translations can follow" }
+  ],
+  "challenges": [
+    "predict, then check, which same-size block warms faster",
+    "boil the water and keep it boiling",
+    "a new hot block each time: predict where it and the water end, then watch",
+    "cool a hot block below 40 °C within a time limit",
+    "build a chain that lights a bulb from sunshine",
+    "fix a chain whose parts don't fit",
+    "light a bulb with at least 30 % efficiency",
+    "keep the rider's fan turning for 30 s (feed the rider)",
+    "put the toast story's energy cards in order",
+    "put the bike ride's energy cards in order, starting with the sun",
+    "same mass: which needs more energy to warm, water or oil",
+    "type the joules to warm 1 kg of water by 10 °C",
+    "a new mystery block each time: find its material from its temperature rise",
+    "keep water above 65 °C for 300 s with the plate off"
+  ]
+}

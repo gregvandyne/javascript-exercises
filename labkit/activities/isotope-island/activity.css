@@ -1,0 +1,53 @@
+/* Isotope Island: the periodic table, the particle rows, the pies, the isotope strip, the sample table and the answer boxes */
+.ii-table { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 8px repeat(6, minmax(0, 1fr)); gap: 3px; }
+.ii-table .ii-cell { min-height: 34px; aspect-ratio: auto; }
+.ii-heavy { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ii-cell { padding: 0; font: inherit; color: inherit; cursor: pointer; aspect-ratio: 1; border-radius: 4px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; min-width: 0; overflow: hidden; }
+.ii-heavy .ii-cell { aspect-ratio: auto; min-height: 40px; }
+.ii-cell small { font-size: 9px; color: var(--muted); }
+.ii-heavy .ii-cell small { font-size: 9px; }
+.ii-cell b { font-size: 14px; }
+.ii-heavy .ii-cell b { font-size: 14px; }
+.ii-cell.on { background: #D9503F; color: #fff; border-color: #D9503F; }
+.ii-cell.on small { color: #fff; }
+.ii-cell:disabled { cursor: default; opacity: .55; }
+.ii-cell.on:disabled { opacity: 1; }
+.ii-cell:focus-visible, .ii-iso:focus-visible { outline: 3px solid var(--spark); outline-offset: 1px; }
+.ii-prow { display: grid; grid-template-columns: 1fr auto 2.4em auto; align-items: center; gap: 8px; font-weight: 700; }
+.ii-prow > span:first-child { grid-column: 1; }
+.ii-prow .meta { grid-column: 3 / 5; font-size: 12px; font-weight: 600; }
+.ii-pn { text-align: center; font-size: 1.15rem; }
+.ii-out { margin: 0; font-weight: 700; }
+.ii-big { margin: 0; font-weight: 800; font-size: 1.2rem; }
+.ii-ok { color: var(--ok); }
+.ii-bad { color: var(--bad); }
+.ii-h4 { margin: 4px 0 0; font-size: 14px; }
+.ii-pierow { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; }
+.ii-pie { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--text); }
+.ii-pie.off { background: repeating-linear-gradient(45deg, var(--line) 0 6px, var(--card) 6px 12px) !important; }
+.ii-strip, .ii-peaks { display: flex; flex-wrap: wrap; gap: 4px; }
+.ii-iso { display: grid; justify-items: center; min-width: 48px; min-height: 44px; padding: 2px 6px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); font: inherit; cursor: pointer; line-height: 1.1; }
+.ii-iso small { font-size: 10px; color: var(--muted); }
+.ii-iso.k-stable { border-color: #1F9D63; }
+.ii-iso.k-natural { border-color: #C99A00; }
+.ii-iso.k-trace { border-style: dashed; border-color: #C99A00; }
+.ii-iso.k-made { border-style: dotted; opacity: .8; }
+.ii-iso.on { background: var(--ink); color: var(--cream); }
+.ii-iso.on small { color: var(--cream); }
+:root[data-theme="dark"] .ii-iso.on { background: var(--mint); color: var(--ink); }
+:root[data-theme="dark"] .ii-iso.on small { color: var(--ink); }
+.ii-mrow { display: grid; grid-template-columns: 14px 1fr auto 2.4em auto; align-items: center; gap: 6px; font-weight: 700; font-size: .92rem; }
+.ii-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; vertical-align: middle; }
+.ii-inputs { display: grid; gap: 6px; }
+.ii-inputs .slider label { align-items: center; gap: 6px; }
+.ii-inputs .slider label > span:first-of-type { flex: 1; }
+.ii-num { width: 5em; min-height: 40px; padding: 2px 6px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ii-tbl { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.ii-tbl caption { text-align: start; }
+.ii-tbl th, .ii-tbl td { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: end; }
+.ii-tbl th[scope="row"], .ii-tbl tr > th:first-child { text-align: start; white-space: nowrap; }
+.ii-math { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ii-scoops { margin: 0; padding-inline-start: 18px; font-size: .88rem; }
+.ii-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ii-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ii-said { overflow-wrap: anywhere; }

@@ -1,0 +1,67 @@
+{
+  "title": "Salt and Sugar Splash",
+  "models": [
+    "dissolving"
+  ],
+  "emoji": "🧂",
+  "short": "dissolving salt and sugar, ions and molecules, concentration and conductivity",
+  "teaches": [
+    "Dissolving",
+    "Ions and molecules",
+    "Ionic and covalent compounds",
+    "Conductivity and electrolytes",
+    "Concentration in mol/L",
+    "Water as a solvent"
+  ],
+  "search": [
+    "dissolving",
+    "dissolve",
+    "solutions",
+    "solute",
+    "solvent",
+    "salt",
+    "sugar",
+    "ions",
+    "molecules",
+    "ionic",
+    "covalent",
+    "conductivity",
+    "electrolytes",
+    "concentration",
+    "molarity",
+    "saturation",
+    "evaporation",
+    "partial charge",
+    "water molecules",
+    "mystery powders",
+    "chemistry"
+  ],
+  "standards": [
+    "MS-PS1-1",
+    "MS-PS1-2",
+    "HS-PS1-1",
+    "HS-PS1-3"
+  ],
+  "aloud": "each screen's description, Describe it, the mystery test results and demos, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Dissolving",
+      "Ions and molecules",
+      "Ionic and covalent compounds",
+      "Conductivity and electrolytes",
+      "Concentration",
+      "Water as a solvent",
+      "Saturation and evaporation"
+    ],
+    "goals": [
+      "Tell salt water from sugar water with a conductivity test, and explain why one lights the bulb and the other does not.",
+      "Draw what happens to salt and to sugar when they dissolve: charged particles for salt, whole molecules for sugar.",
+      "Say which compounds come apart into ions and how many particles each formula unit gives (CaCl₂ gives three).",
+      "Explain how water's partial charges pull a crystal apart, and which end of a water molecule faces each ion.",
+      "Change a solution's concentration three ways (add solute, add water, evaporate) and predict the result in mol/L.",
+      "Get a dissolved solid back by evaporating the water, and show its mass did not change."
+    ],
+    "grades": "6-12",
+    "minutes": 40
+  }
+}

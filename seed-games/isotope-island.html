@@ -1,0 +1,2064 @@
+<!doctype html>
+<!-- Isotope Island. Built by labkit/build.mjs from labkit/activities/isotope-island: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Isotope Island</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
+}
+.lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Isotope Island: the periodic table, the particle rows, the pies, the isotope strip, the sample table and the answer boxes */
+.ii-table { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) 8px repeat(6, minmax(0, 1fr)); gap: 3px; }
+.ii-table .ii-cell { min-height: 34px; aspect-ratio: auto; }
+.ii-heavy { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ii-cell { padding: 0; font: inherit; color: inherit; cursor: pointer; aspect-ratio: 1; border-radius: 4px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; min-width: 0; overflow: hidden; }
+.ii-heavy .ii-cell { aspect-ratio: auto; min-height: 40px; }
+.ii-cell small { font-size: 9px; color: var(--muted); }
+.ii-heavy .ii-cell small { font-size: 9px; }
+.ii-cell b { font-size: 14px; }
+.ii-heavy .ii-cell b { font-size: 14px; }
+.ii-cell.on { background: #D9503F; color: #fff; border-color: #D9503F; }
+.ii-cell.on small { color: #fff; }
+.ii-cell:disabled { cursor: default; opacity: .55; }
+.ii-cell.on:disabled { opacity: 1; }
+.ii-cell:focus-visible, .ii-iso:focus-visible { outline: 3px solid var(--spark); outline-offset: 1px; }
+.ii-prow { display: grid; grid-template-columns: 1fr auto 2.4em auto; align-items: center; gap: 8px; font-weight: 700; }
+.ii-prow > span:first-child { grid-column: 1; }
+.ii-prow .meta { grid-column: 3 / 5; font-size: 12px; font-weight: 600; }
+.ii-pn { text-align: center; font-size: 1.15rem; }
+.ii-out { margin: 0; font-weight: 700; }
+.ii-big { margin: 0; font-weight: 800; font-size: 1.2rem; }
+.ii-ok { color: var(--ok); }
+.ii-bad { color: var(--bad); }
+.ii-h4 { margin: 4px 0 0; font-size: 14px; }
+.ii-pierow { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; }
+.ii-pie { width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--text); }
+.ii-pie.off { background: repeating-linear-gradient(45deg, var(--line) 0 6px, var(--card) 6px 12px) !important; }
+.ii-strip, .ii-peaks { display: flex; flex-wrap: wrap; gap: 4px; }
+.ii-iso { display: grid; justify-items: center; min-width: 48px; min-height: 44px; padding: 2px 6px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); font: inherit; cursor: pointer; line-height: 1.1; }
+.ii-iso small { font-size: 10px; color: var(--muted); }
+.ii-iso.k-stable { border-color: #1F9D63; }
+.ii-iso.k-natural { border-color: #C99A00; }
+.ii-iso.k-trace { border-style: dashed; border-color: #C99A00; }
+.ii-iso.k-made { border-style: dotted; opacity: .8; }
+.ii-iso.on { background: var(--ink); color: var(--cream); }
+.ii-iso.on small { color: var(--cream); }
+:root[data-theme="dark"] .ii-iso.on { background: var(--mint); color: var(--ink); }
+:root[data-theme="dark"] .ii-iso.on small { color: var(--ink); }
+.ii-mrow { display: grid; grid-template-columns: 14px 1fr auto 2.4em auto; align-items: center; gap: 6px; font-weight: 700; font-size: .92rem; }
+.ii-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; vertical-align: middle; }
+.ii-inputs { display: grid; gap: 6px; }
+.ii-inputs .slider label { align-items: center; gap: 6px; }
+.ii-inputs .slider label > span:first-of-type { flex: 1; }
+.ii-num { width: 5em; min-height: 40px; padding: 2px 6px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ii-tbl { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.ii-tbl caption { text-align: start; }
+.ii-tbl th, .ii-tbl td { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: end; }
+.ii-tbl th[scope="row"], .ii-tbl tr > th:first-child { text-align: start; white-space: nowrap; }
+.ii-math { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ii-scoops { margin: 0; padding-inline-start: 18px; font-size: .88rem; }
+.ii-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ii-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ii-said { overflow-wrap: anywhere; }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Isotope Island's words (en is the fallback for a missing key): labkit/activities/isotope-island/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Isotope Island","lead":"Atoms of one element can have different numbers of neutrons. Build isotopes, weigh them, mix samples and read a mass spectrum to find an element’s average atomic mass.","screen.isotope":"Isotope","screen.isotope.d":"Pick an element and add or take away neutrons. See the isotope’s name and symbol, weigh it on the scale, and find out whether it is stable and how common it is in nature.","screen.mix":"Mix","screen.mix.d":"Fill the sample jar with atoms of one element’s isotopes, and watch the sample’s average atomic mass. Compare it with a sample from nature, or scoop atoms at random.","screen.spectrum":"Spectrum","screen.spectrum.d":"A mass spectrum shows a peak for each isotope: where it sits is its mass, how tall it is is how common it is. Read the peaks, find the average, and name a mystery element.","el.1":"Hydrogen","el.2":"Helium","el.3":"Lithium","el.4":"Beryllium","el.5":"Boron","el.6":"Carbon","el.7":"Nitrogen","el.8":"Oxygen","el.9":"Fluorine","el.10":"Neon","el.11":"Sodium","el.12":"Magnesium","el.13":"Aluminum","el.14":"Silicon","el.15":"Phosphorus","el.16":"Sulfur","el.17":"Chlorine","el.18":"Argon","el.19":"Potassium","el.20":"Calcium","el.29":"Copper","el.35":"Bromine","el.47":"Silver","el.79":"Gold","el.82":"Lead","el.92":"Uranium","el.locked":"This challenge keeps to one element.","el.now":"{name}: atomic number {z}, average atomic mass {w} u.","el.nature":"{name} in nature averages {w} u.","panel.table":"Periodic table","table.cell":"{name}, atomic number {z}","table.heavy":"Heavier elements","table.pickNote":"Tap an element on the table to write its symbol in your answer.","bench.isotope":"The atom on a scale, its symbol card and a bucket of neutrons. Drag a neutron from the bucket into the atom, or out of the nucleus to take it away. Keys: N adds a neutron, Shift and N takes one away, M switches the scale, the square brackets pick the element before or after.","p.many":"Protons","n.many":"Neutrons","e.many":"Electrons","p.set":"set by the element","e.set":"as many as protons: a neutral atom","bucket.drag":"drag in or out","stable":"Stable","unstable":"Unstable","panel.element":"Element","panel.particles":"Particles","panel.isotope":"This isotope","panel.scale":"The scale shows","ctl.lessN":"Take away a neutron","ctl.moreN":"Add a neutron","ctl.describe":"Describe the isotope","scale.number":"Mass number","scale.u":"Mass in u","out.symbol":"Symbol: {sym}","out.massNumber":"Mass number: {p} protons + {n} neutrons = {a}","mass.u":"Mass: {m} u (atomic mass units)","mass.none":"Mass: not shown. This isotope is not found in nature, so it has no measured mass here.","mass.why":"Masses are measured against carbon-12, which is 12 u exactly. A proton or a neutron is about 1 u, so the mass is close to the mass number but not the same.","out.stable":"Stable: this nucleus does not fall apart.","out.unstable":"Unstable: this nucleus falls apart in time (it shakes).","nature.title":"Found in nature","nature.pct":"{pct} of {name} atoms in nature.","nature.decays":"It is found in nature, but it decays very slowly.","nature.trace":"Trace: only a tiny amount is found in nature. It decays, but nature keeps making more (cosmic rays in the air, or the decay of uranium).","nature.made":"Not found in nature: it falls apart too fast. It can only be made for a moment, in a lab.","nature.hidden":"Hidden in this challenge: predict first.","strip.title":"Every isotope of {name} you can build","strip.key":"● stable · ◐ in nature but decays · ○ trace · × not found in nature. Tap one to build it.","mark.stable":"● stable","mark.natural":"◐ decays","mark.trace":"○ trace","mark.made":"× made","kind.stable":"stable, found in nature","kind.natural":"found in nature, decays very slowly","kind.trace":"unstable, a trace in nature","kind.made":"unstable, not found in nature","iso.fewest":"That is as few neutrons as {name} can have here.","iso.most":"That is as many neutrons as {name} can have here.","say.isotope":"{name}: {kind}.","say.element":"{name}, atomic number {z}.","say.scale":"The scale shows {v}: {what}.","desc.iso":"{name}: {p} protons, {n} neutrons and {e} electrons.","desc.stable":"The nucleus is stable.","desc.unstable":"The nucleus is unstable.","keys.isotope":"Keys on the bench: N adds a neutron, Shift+N takes one away, M switches the scale, [ and ] pick the element before or after.","bench.mix":"A number line of the isotope masses, the sample jar and a bucket for each isotope. Drag an atom from a bucket into the jar, or out of the jar to take it away. Keys: 1 to 6 add an atom of that isotope, Shift with the number takes one away, 0 empties the jar.","panel.sample":"Which sample","view.yours":"Your sample","view.nature":"A sample from nature","view.yoursNote":"Your sample: fill the jar yourself.","nature.exact":"Nature’s mix in {n} atoms, exactly.","nature.approx":"Nature’s mix, as close as {n} atoms can get: real samples have far more atoms, so this is only approximate. Too rare for even one atom in {n}: {missing}.","nature.none":"none","panel.add":"Add atoms","input.buckets":"Buckets","input.sliders":"Sliders","ctl.lessAtom":"Take away a {name} atom","ctl.moreAtom":"Add a {name} atom","ctl.count":"How many {name} atoms","ctl.empty":"Empty the jar","ctl.describeMix":"Describe the sample","panel.scoop":"Scoop from nature","scoop.what":"Take atoms at random, the way nature mixes them.","scoop.n":"{n} atoms","scoop.row":"A scoop of {n}: average {avg} u","scoop.said":"A scoop of {n} atoms: average {avg} u.","panel.makeup":"What is in the sample","show.math":"Show the math","avg.is":"Average atomic mass: {avg} u","avg.none":"Average atomic mass: the jar is empty","avg.hidden":"Average atomic mass: hidden in this challenge","tbl.iso":"Isotope","tbl.count":"Atoms","tbl.pct":"Share","tbl.mass":"Mass (u)","tbl.caption":"{n} atoms in the sample","line.title":"Mass (u): each isotope, and the average ▼","in.jar":"in the jar","jar.count":"{n} of {max} atoms","jar.big":"{n} atoms (showing {s})","jar.nature":"Nature’s sample: {n} atoms","mix.full":"The jar holds {n} atoms.","mix.natureLocked":"This is nature’s sample. Switch to Your sample to change it.","mix.single":"{name} has only one isotope in nature, so every atom has the same mass.","mix.emptied":"The jar is empty.","mix.emptyWords":"The {name} sample is empty.","mix.words":"Your {name} sample, {n} atoms:","mix.wordsNature":"A {name} sample from nature, {n} atoms:","mix.part":"{n} of {name} ({pct}%)","mix.avgWords":"Average atomic mass {avg} u.","mix.avgSay":"{n} atoms, average {avg} u.","mix.count":"{n} atoms.","keys.mix":"Keys on the bench: 1 to 6 add an atom of that isotope (the numbers in the list), Shift with the number takes one away, 0 empties the jar.","bench.spectrum":"A mass spectrum. Left and right arrows pick a peak.","spec.title":"Mass spectrum of {name}","spec.mysteryTitle":"Mass spectrum of a mystery element","spec.x":"Mass (u)","spec.y":"Abundance","spec.avg":"average {avg} u","panel.peaks":"Peaks","panel.peakAvg":"Average from the peaks","peak.words":"{name}: mass {m} u, {pct} of the atoms.","peak.anon":"The peak at {a}: mass {m} u, {pct} of the atoms.","say.spectrum":"The mass spectrum of {name}: {n} peaks.","panel.mystery":"A mystery sample","mystery.what":"Read the peaks of an element you can’t see, then name it.","mystery.start":"New mystery","mystery.label":"Which element?","mystery.guess":"Guess","mystery.reveal":"Show me","mystery.started":"A mystery element with {n} peaks. Read them, then guess.","mystery.type":"Type an element’s name or symbol, or tap it on the table.","mystery.right":"Yes: it is {name}.","mystery.wrong":"Not that one. Compare the peaks’ mass numbers with the elements you know.","mystery.was":"It was {name}.","keys.spectrum":"Keys on the spectrum: the left and right arrows pick a peak.","ask.title":"Your answer","pick.equal":"About the same","check.pick":"Pick an answer.","check.pickAll":"Answer every one.","level.hydrogens":"Three hydrogens","goal.hydrogens":"Make hydrogen-1, hydrogen-2 and hydrogen-3. Which of them is found in nature only as a trace?","hint.hydrogens":"Add one neutron at a time. Watch what the panel says under Found in nature.","ask.hTrace":"Only a trace in nature:","check.makeAll":"Make each one first. Still to make: {left}.","check.hTrace":"Look again at Found in nature for each one.","ok.hydrogens":"Hydrogen-1 and hydrogen-2 are stable. Hydrogen-3 (tritium) decays, but cosmic rays keep making a little in the air.","level.same":"Same element?","goal.same":"Six nuclei. Which are isotopes of {name}, and which are a different element?","hint.same":"Only the protons decide the element. Neutrons, and so the mass number, can be different.","card.label":"Nucleus {k}: {p} protons, {n} neutrons","card.same":"Isotope of {name}","card.other":"Another element","check.card":"Look again at nucleus {k}: count its protons.","ok.same":"Every isotope of {name} has {z} protons. The neutrons can change; the protons can’t.","level.stable":"Find the stable ones","goal.stable":"Oxygen has three stable isotopes. Add and take away neutrons to find all three.","hint.stable":"Stable nuclei sit still. Try 8, 9 and 10 neutrons.","check.stable":"You have found {n} of the 3 so far. Keep trying other numbers of neutrons.","ok.stable":"Oxygen-16, -17 and -18 are stable. With too few or too many neutrons, the nucleus falls apart.","level.common":"Common or rare?","goal.common":"Someone says every isotope of an element is just as common as the others. Predict the most common isotope of carbon, lithium and chlorine.","hint.common":"The average atomic mass is pulled toward the most common isotope: carbon 12.011 u, lithium 6.94 u, chlorine 35.45 u.","ask.common":"Most common {name}:","check.equal":"Not about the same: look at where each element’s average atomic mass sits.","check.common":"Look again at {name}: which isotope is its average mass closest to?","ok.common":"Carbon-12 is 98.9% of carbon, lithium-7 is 92.4% of lithium and chlorine-35 is 75.8% of chlorine. Isotopes are not equally common.","level.trace":"Why a trace?","goal.trace":"Carbon-14 is unstable, yet a little of it is always found in nature. Why?","hint.trace":"An unstable nucleus does fall apart. So where does new carbon-14 come from?","ask.why14":"Carbon-14 is in nature because","why14.made":"new carbon-14 is made all the time in the air","why14.never":"carbon-14 never really decays","why14.stable":"carbon-14 is stable after all","check.trace.never":"It does decay: half of it is gone in about 5,700 years.","check.trace.stable":"Look at the bench: the nucleus shakes. It is unstable.","ok.trace":"Cosmic rays hit nitrogen in the air and make new carbon-14 all the time, so a trace is always there.","level.whole":"Whole or not?","goal.whole":"Carbon-13 has a mass number of 13, but its mass is 13.00335 u. Why is one a whole number and the other not?","hint.whole":"What does a mass number count? What does a scale measure?","ask.whole":"Because","whole.count":"the mass number counts protons and neutrons; the mass is measured, and they are not exactly 1 u each","whole.electrons":"the scale is not accurate enough to give a whole number","whole.rounded":"the mass number is the mass, rounded to the nearest whole number by the scale","check.whole.electrons":"The scale is very accurate: it weighs carbon-12 at exactly 12 u.","check.whole.rounded":"Close, but the mass number isn’t rounded from anything: it is a count of particles.","ok.whole":"A count is always whole. A measured mass is not: protons and neutrons are each a little more than 1 u, and the nucleus’s binding takes a little away.","level.boron":"Boron blend","goal.boron":"Boron in nature averages 10.81 u. Make a sample of at least 5 boron atoms with that average (within 0.01 u).","hint.boron":"Try one boron-10 for every four boron-11.","check.atLeast":"Put at least {n} atoms in the jar.","check.tooHeavy":"Your average is {avg} u: too heavy. Use more of the lighter isotope.","check.tooLight":"Your average is {avg} u: too light. Use more of the heavier isotope.","ok.boron":"{a} boron-10 and {b} boron-11: average {avg} u. About 4 in 5 boron atoms are boron-11.","level.bromine":"Bromine split","goal.bromine":"Bromine in nature averages 79.90 u. Use the sliders to make a sample of at least 10 atoms with that average, then say which isotope is more common.","hint.bromine":"79.90 is just below halfway between 78.92 and 80.92, so a little more than half the atoms are bromine-79.","ask.more":"More common:","check.pickMore":"Your average is right. Now say which isotope is more common.","check.more":"Look at your sample: which isotope has more atoms?","ok.bromine":"About {pct}% bromine-79: just over half. In nature it is 50.69%.","level.chlorine":"Chlorine by hand","goal.chlorine":"Chlorine-35 (34.96885 u) is 75.76% of chlorine and chlorine-37 (36.96590 u) is 24.24%. Work out chlorine’s average atomic mass, to two decimal places.","hint.chlorine":"Multiply each mass by its share (75.76% is 0.7576), then add: 0.7576 × 34.96885 + 0.2424 × 36.96590.","ask.avg":"Average atomic mass (u)","check.number":"Type a number, like 12.34.","check.range":"The average must be between the two isotope masses.","check.weighted":"Not quite. Each mass counts as much as its share: it’s a weighted average, not a plain one.","ok.chlorine":"0.7576 × 34.96885 + 0.2424 × 36.96590 = 35.45 u.","level.which":"Which way?","goal.which":"Here is a magnesium sample. Predict: if you add ten magnesium-26 atoms, what happens to the average? Then add them.","hint.which":"Magnesium-26 is the heaviest isotope. More heavy atoms pull the average toward them.","ask.way":"The average will","way.up":"go up","way.same":"stay the same","way.down":"go down","check.predict":"Make your prediction first.","check.way":"Think again: magnesium-26 is heavier than the average.","check.addTen":"Good prediction. Now add ten magnesium-26 atoms (you have {n}; leave the others as they are).","ok.which":"Up, to {avg} u: more of the heaviest isotope pulls the average up.","level.neon":"Nature in 20","goal.neon":"Neon in nature is 90.48% neon-20, 0.27% neon-21 and 9.25% neon-22. Make a sample of exactly 20 atoms as close to nature as you can.","hint.neon":"Work out each share of 20 atoms: 0.9048 × 20 is about 18. Round each to a whole atom.","check.twenty":"Use exactly 20 atoms (you have {n}).","check.neon":"Not the closest yet. Work out each isotope’s share of 20 atoms and round it.","ok.neon":"18 neon-20, no neon-21 and 2 neon-22. Neon-21 is too rare for even one atom in 20: only a bigger sample can show it.","level.scoop":"Big scoop","goal.scoop":"Scoop 10 chlorine atoms from nature (try a few times), then 1000. Which scoop’s average is usually closest to 35.45 u?","hint.scoop":"Compare your scoops in the list. Which ones jump around?","ask.scoop":"Usually closest:","scoopPick.10":"a scoop of 10","scoopPick.1000":"a scoop of 1000","scoopPick.same":"any scoop, the same","check.scoops":"Scoop 10 atoms and 1000 atoms first.","check.scoop":"Look at your scoops: small ones jump around. Which settle near 35.45 u?","ok.scoop":"A big scoop has so many atoms that the luck evens out, so its average settles near nature’s.","level.mystery":"Mystery peaks","goal.mystery":"Here is the mass spectrum of a mystery element. Read its peaks and name the element.","hint.mystery":"Peaks sit at the isotopes’ mass numbers, and the average atomic mass sits among them. Which element has that average?","ask.element":"The element","check.element":"Type the element’s name or symbol, or tap it on the table.","check.notIt":"Not that one: its isotopes have different masses.","check.unknown":"That isn’t an element on the table. Try its symbol, like Cu.","ok.mystery":"It’s {name}: its average atomic mass is {avg} u.","level.peaks":"Average from peaks","goal.peaks":"Read the mass spectrum of {name}. Work out its average atomic mass from the peaks (within 0.01 u).","hint.peaks":"For each peak: its mass × its percent. Add them up and divide by 100.","check.peaks":"Not yet. Use each peak’s mass and its percent: (mass × percent) for each, added up, divided by 100.","ok.peaks":"{name}’s average atomic mass is {avg} u.","about.topic.1":"Isotopes","about.topic.2":"Mass number and atomic mass","about.topic.3":"Natural abundance","about.topic.4":"Average atomic mass","about.topic.5":"Stable and unstable nuclei","about.topic.6":"Weighted averages","about.topic.7":"Mass spectra","about.goal.1":"Explain what makes two atoms isotopes of the same element.","about.goal.2":"Name an isotope, such as carbon-13, and find its mass number from its protons and neutrons.","about.goal.3":"Use abundance data to show that some isotopes of an element are far more common than others.","about.goal.4":"Calculate an element's average atomic mass from its isotopes' masses and abundances.","about.goal.5":"Predict what changes when an atom gains a neutron or a proton, and tell stable nuclei from unstable ones.","about.goal.6":"Predict which way the average atomic mass moves when one isotope becomes more common, and read a mass spectrum."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Isotopes = (function () {
+'use strict';
+// Isotope Island's model (labkit/activities/isotope-island): each element's isotopes, their masses in atomic mass units
+// (u, carbon-12 = 12 u exactly) and how common each is in nature, and the averages a sample of atoms gives. Pure: no
+// page, no drawing. tests/unit/labkit-model-isotopes.test.js checks it against the standard atomic weights.
+//
+// Sources. Masses: the Atomic Mass Evaluation (AME2016) as listed in the NIST "Atomic Weights and Isotopic
+// Compositions" tables. Abundances: the IUPAC "representative isotopic compositions" (the same NIST tables; percent of
+// atoms). Standard atomic weights: IUPAC (abridged, the values printed on school periodic tables). Every element's
+// average from these masses and abundances matches its standard atomic weight (the test checks it).
+//
+// Each isotope has a kind:
+//   'stable'  found in nature and never seen to decay;
+//   'natural' found in nature with a measured abundance, but it decays very slowly (potassium-40, calcium-48, uranium);
+//   'trace'   unstable, but made all the time in nature (by cosmic rays in the air, or by the decay of uranium), so a
+//             tiny amount is always around: too little to count in an element's average (tritium, carbon-14, ...);
+//   'made'    any other mass number you can build: it falls apart, so it is not found in nature and has no measured
+//             mass here.
+// A stand-alone file (labkit/build.mjs inlines each model on its own), so the stable lists for elements 1-20 are
+// written here again; the test checks they match labkit/models/atoms.js. Masses are given to six decimal places (u), five past 100 u (a
+// longer run of digits reads as a phone number to the platform's safety scanner).
+
+const I = (a, mass, pct, kind) => ({ a, mass, pct, kind: kind || 'stable' });
+/** The elements on the island: symbol, the standard atomic weight (abridged), a relative size for the electron cloud
+ * (calculated atomic radius in pm, Clementi et al. 1967; uranium: its metallic radius) and the isotopes found in
+ * nature (pct: percent of the element's atoms; null for trace ones). */
+const ELEMENTS = {
+  1: { z: 1, sym: 'H', weight: 1.008, radius: 53, iso: [I(1, 1.007825, 99.9885), I(2, 2.014102, 0.0115), I(3, 3.016049, null, 'trace')] },
+  2: { z: 2, sym: 'He', weight: 4.0026, radius: 31, iso: [I(3, 3.016029, 0.000134), I(4, 4.002603, 99.999866)] },
+  3: { z: 3, sym: 'Li', weight: 6.94, radius: 167, iso: [I(6, 6.015123, 7.59), I(7, 7.016003, 92.41)] },
+  4: { z: 4, sym: 'Be', weight: 9.0122, radius: 112, iso: [I(7, 7.016929, null, 'trace'), I(9, 9.012183, 100), I(10, 10.013535, null, 'trace')] },
+  5: { z: 5, sym: 'B', weight: 10.81, radius: 87, iso: [I(10, 10.012937, 19.9), I(11, 11.009305, 80.1)] },
+  6: { z: 6, sym: 'C', weight: 12.011, radius: 67, iso: [I(12, 12, 98.93), I(13, 13.003354, 1.07), I(14, 14.003242, null, 'trace')] },
+  7: { z: 7, sym: 'N', weight: 14.007, radius: 56, iso: [I(14, 14.003074, 99.636), I(15, 15.000109, 0.364)] },
+  8: { z: 8, sym: 'O', weight: 15.999, radius: 48, iso: [I(16, 15.994915, 99.757), I(17, 16.999132, 0.038), I(18, 17.99916, 0.205)] },
+  9: { z: 9, sym: 'F', weight: 18.998, radius: 42, iso: [I(19, 18.998403, 100)] },
+  10: { z: 10, sym: 'Ne', weight: 20.180, radius: 38, iso: [I(20, 19.99244, 90.48), I(21, 20.993847, 0.27), I(22, 21.991385, 9.25)] },
+  11: { z: 11, sym: 'Na', weight: 22.990, radius: 190, iso: [I(22, 21.994437, null, 'trace'), I(23, 22.989769, 100)] },
+  12: { z: 12, sym: 'Mg', weight: 24.305, radius: 145, iso: [I(24, 23.985042, 78.99), I(25, 24.985837, 10.00), I(26, 25.982593, 11.01)] },
+  13: { z: 13, sym: 'Al', weight: 26.982, radius: 118, iso: [I(26, 25.986892, null, 'trace'), I(27, 26.981539, 100)] },
+  14: { z: 14, sym: 'Si', weight: 28.085, radius: 111, iso: [I(28, 27.976927, 92.223), I(29, 28.976495, 4.685), I(30, 29.97377, 3.092)] },
+  15: { z: 15, sym: 'P', weight: 30.974, radius: 98, iso: [I(31, 30.973762, 100)] },
+  16: { z: 16, sym: 'S', weight: 32.06, radius: 88, iso: [I(32, 31.972071, 94.99), I(33, 32.971459, 0.75), I(34, 33.967867, 4.25), I(36, 35.967081, 0.01)] },
+  17: { z: 17, sym: 'Cl', weight: 35.45, radius: 79, iso: [I(35, 34.968853, 75.76), I(36, 35.968307, null, 'trace'), I(37, 36.965903, 24.24)] },
+  18: { z: 18, sym: 'Ar', weight: 39.948, radius: 71, iso: [I(36, 35.967545, 0.3336), I(38, 37.962732, 0.0629), I(39, 38.964313, null, 'trace'), I(40, 39.962383, 99.6035)] },
+  19: { z: 19, sym: 'K', weight: 39.098, radius: 243, iso: [I(39, 38.963706, 93.2581), I(40, 39.963998, 0.0117, 'natural'), I(41, 40.961825, 6.7302)] },
+  20: { z: 20, sym: 'Ca', weight: 40.078, radius: 194, iso: [I(40, 39.962591, 96.941), I(41, 40.962278, null, 'trace'), I(42, 41.958618, 0.647), I(43, 42.958766, 0.135), I(44, 43.955482, 2.086), I(46, 45.953689, 0.004), I(48, 47.952523, 0.187, 'natural')] },
+  29: { z: 29, sym: 'Cu', weight: 63.546, radius: 145, iso: [I(63, 62.929598, 69.15), I(65, 64.92779, 30.85)] },
+  35: { z: 35, sym: 'Br', weight: 79.904, radius: 94, iso: [I(79, 78.918338, 50.69), I(81, 80.91629, 49.31)] },
+  47: { z: 47, sym: 'Ag', weight: 107.87, radius: 165, iso: [I(107, 106.90509, 51.839), I(109, 108.90475, 48.161)] },
+  79: { z: 79, sym: 'Au', weight: 196.97, radius: 174, iso: [I(197, 196.96657, 100)] },
+  82: { z: 82, sym: 'Pb', weight: 207.2, radius: 154, iso: [I(204, 203.97304, 1.4), I(206, 205.97447, 24.1), I(207, 206.9759, 22.1), I(208, 207.97665, 52.4), I(210, 209.98419, null, 'trace')] },
+  92: { z: 92, sym: 'U', weight: 238.03, radius: 156, iso: [I(234, 234.04095, 0.0054, 'natural'), I(235, 235.04393, 0.7204, 'natural'), I(238, 238.05079, 99.2742, 'natural')] },
+};
+/** The atomic numbers on the island, in order: 1-20, then the six heavier ones. */
+const ZS = Object.keys(ELEMENTS).map(Number).sort((a, b) => a - b);
+/** The heavier ones (shown as their own row under the periodic table). */
+const HEAVY = [29, 35, 47, 79, 82, 92];
+/** Where 1-20 sit in the periodic table: [row, column]. */
+const PLACE = { 1: [1, 1], 2: [1, 18], 3: [2, 1], 4: [2, 2], 5: [2, 13], 6: [2, 14], 7: [2, 15], 8: [2, 16], 9: [2, 17], 10: [2, 18],
+  11: [3, 1], 12: [3, 2], 13: [3, 13], 14: [3, 14], 15: [3, 15], 16: [3, 16], 17: [3, 17], 18: [3, 18], 19: [4, 1], 20: [4, 2] };
+/** The most atoms the sample jar holds (a scoop from nature can be bigger: it is only counted, not all drawn). */
+const JAR = 100;
+
+const element = z => ELEMENTS[z] || null;
+/** One isotope: { a, mass, pct, kind }; a mass number not found in nature is { a, mass: null, pct: null, kind: 'made' }. */
+function isotope(z, a) {
+  const el = ELEMENTS[z];
+  const hit = el && el.iso.find(x => x.a === a);
+  return hit ? { ...hit } : { a, mass: null, pct: null, kind: 'made' };
+}
+const kindOf = (z, a) => isotope(z, a).kind;
+const isStable = (z, a) => kindOf(z, a) === 'stable';
+/** Found in nature at all (stable, slowly decaying or trace)? Only these have a measured mass on the island. */
+const inNature = (z, a) => kindOf(z, a) !== 'made';
+/** The isotopes with a measured share of the element's atoms (pct > 0), lightest first: what a sample is made of. */
+const natural = z => (ELEMENTS[z] ? ELEMENTS[z].iso.filter(x => x.pct) : []);
+/** The stable mass numbers (as atoms.js lists them for 1-20). */
+const stableList = z => (ELEMENTS[z] ? ELEMENTS[z].iso.filter(x => x.kind === 'stable').map(x => x.a) : []);
+/** The most common isotope's mass number. */
+const mostCommon = z => natural(z).reduce((b, x) => (x.pct > b.pct ? x : b)).a;
+/** The neutrons the bench lets you try: from two below the lightest isotope in nature to two above the heaviest. */
+function nRange(z) {
+  const as = ELEMENTS[z].iso.map(x => x.a);
+  return [Math.max(0, Math.min(...as) - z - 2), Math.max(...as) - z + 2];
+}
+
+/** The average atomic mass of a sample: counts maps mass number -> how many atoms. null for an empty sample. */
+function averageMass(z, counts) {
+  let n = 0, m = 0;
+  for (const x of natural(z)) { const c = counts[x.a] || 0; n += c; m += c * x.mass; }
+  return n ? m / n : null;
+}
+/** A weighted average from a list of { mass, pct } (the percents need not add to exactly 100). */
+function averageOf(list) {
+  const total = list.reduce((s, x) => s + x.pct, 0);
+  return total ? list.reduce((s, x) => s + x.mass * x.pct, 0) / total : null;
+}
+/** The element's average atomic mass in nature, from its isotopes. */
+const natureAverage = z => averageOf(natural(z));
+/** Each isotope in a sample: { a, count, pct (percent of the sample), mass }. */
+function makeup(z, counts) {
+  const n = natural(z).reduce((s, x) => s + (counts[x.a] || 0), 0);
+  return natural(z).map(x => ({ a: x.a, count: counts[x.a] || 0, pct: n ? (100 * (counts[x.a] || 0)) / n : 0, mass: x.mass }));
+}
+/** The total atoms in a sample. */
+const total = counts => Object.values(counts).reduce((s, c) => s + (c || 0), 0);
+
+/** The nearest whole-atom sample of n atoms to nature's mix (largest remainders): { counts, exact, missing }. exact is
+ * false when nature's ratio can't be made with n atoms; missing lists the isotopes too rare to get even one atom. */
+function natureSample(z, n) {
+  const iso = natural(z), raw = iso.map(x => (x.pct / 100) * n);
+  const got = raw.map(Math.floor);
+  let left = n - got.reduce((s, c) => s + c, 0);
+  const order = raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; left > 0; k++, left--) got[order[k % order.length][1]]++;
+  const counts = {};
+  iso.forEach((x, i) => { counts[x.a] = got[i]; });
+  return { counts, exact: raw.every((r, i) => Math.abs(r - got[i]) < 1e-9), missing: iso.filter((x, i) => !got[i]).map(x => x.a) };
+}
+/** A random scoop of n atoms from nature: each atom drawn by the natural abundances. rand: rng(seed). */
+function randomScoop(z, n, rand) {
+  const iso = natural(z), sum = iso.reduce((s, x) => s + x.pct, 0), counts = {};
+  iso.forEach(x => { counts[x.a] = 0; });
+  for (let i = 0; i < n; i++) {
+    let r = rand() * sum, k = 0;
+    while (k < iso.length - 1 && r >= iso[k].pct) { r -= iso[k].pct; k++; }
+    counts[iso[k].a]++;
+  }
+  return counts;
+}
+/** A mass spectrum: one peak per isotope with an abundance, { a, mass, pct }. */
+const spectrum = z => natural(z).map(x => ({ a: x.a, mass: x.mass, pct: x.pct }));
+
+/** Which element a typed answer names (its symbol or a name in names: z -> name, any case), or 0. */
+function parseElement(s, names) {
+  const t = String(s == null ? '' : s).trim().toLowerCase();
+  if (!t) return 0;
+  for (const z of ZS) {
+    if (ELEMENTS[z].sym.toLowerCase() === t) return z;
+    if (names && names[z] && String(names[z]).toLowerCase() === t) return z;
+  }
+  return 0;
+}
+/** A typed number ("35.45", "35,45"), or null while it isn't one. */
+function parseNumber(s) {
+  const t = String(s == null ? '' : s).trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(t) ? +t : null;
+}
+
+/** A seeded random number source (mulberry32): rng(seed)() gives 0 <= x < 1, the same run for the same seed. */
+function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+return { ELEMENTS, ZS, HEAVY, PLACE, JAR, element, isotope, kindOf, isStable, inNature, natural, stableList, mostCommon, nRange, averageMass, averageOf, natureAverage, makeup, total, natureSample, randomScoop, spectrum, parseElement, parseNumber, rng };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          pass(r); return;
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      checkBtn.hidden = help === 'guided';
+      actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text, took) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"8-12","minutes":35};
+
+// Isotope Island (labkit/activities/isotope-island): isotopes, atomic mass and how common each isotope is in nature.
+// Screens: Isotope (pick an element, add or take away neutrons from a bucket, the counts, the isotope's name and symbol
+// card, a scale that weighs it as a mass number or in atomic mass units, stable or unstable with a shaking nucleus, how
+// common it is in nature as a pie, a cloud sized for the element, a strip of every isotope you can build), Mix (a sample
+// jar of up to 100 atoms filled from one bucket per isotope or with sliders, its makeup as a pie and a table, its
+// average atomic mass on a number line, nature's own sample, random scoops of 10, 100 or 1000, the math) and Spectrum
+// (a mass spectrum: a peak per isotope, its height the abundance, the average from the peaks, a mystery to name).
+// Fourteen challenges: build, sort, predict, choose why, mix to a target, type an average, read a spectrum; four of them
+// drawn fresh each time they open. Everything the pointer does, the side panel and the keys do too.
+// The numbers are labkit/models/isotopes.js (Isotopes here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Isotopes, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const M = Isotopes;
+  const P_COL = '#D9503F', N_COL = '#8C8C86';
+  const ISO_COL = ['#3C7FC9', '#D9503F', '#1F9D63', '#C99A00', '#7B4FC9', '#E07B39'];
+  const MINUS = '−';
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    pal = { card: v('--card'), card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), bg: v('--bg'), ok: v('--ok'), bad: v('--bad') };
+    palAt = now;
+    return pal;
+  }
+  const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  const SUB = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉' };
+  const sup = s => String(s).split('').map(c => SUP[c] || c).join('');
+  const sub = s => String(s).split('').map(c => SUB[c] || c).join('');
+  const symText = (z, a) => sup(a) + sub(z) + M.ELEMENTS[z].sym;
+  const nameOf = (t, z) => t('el.' + z);
+  /** The name inside a sentence: carbon, not Carbon. */
+  const low = (t, z) => nameOf(t, z).toLowerCase();
+  const isoName = (t, z, a) => nameOf(t, z) + '-' + a;
+  const names = t => { const o = {}; M.ZS.forEach(z => { o[z] = nameOf(t, z); }); return o; };
+  const u5 = m => m.toFixed(5);
+  const pctText = p => (p >= 1 ? String(+p.toFixed(4)) : String(p)) + '%';
+  const randFor = () => M.rng(Math.floor(Math.random() * 2 ** 32));
+  const nearestGoal = (ctx) => ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal');
+
+  /** The periodic table (1-20) and the heavier row, as buttons. o: { onPick(z), allow(z) } -> { set(z), lock(on), cells } */
+  function picker(ctx, into, o) {
+    const el = ctx.el, t = ctx.t, cells = {};
+    const table = el('div', { class: 'ii-table', role: 'group', 'aria-label': t('panel.table') });
+    for (let z = 1; z <= 20; z++) {
+      const [r, col0] = M.PLACE[z], col = col0 <= 2 ? col0 : col0 - 9;   // (the main groups only: 1, 2, a gap, 13-18)
+      cells[z] = el('button', { type: 'button', class: 'ii-cell', 'data-z': String(z), style: `grid-row:${r};grid-column:${col}`, 'aria-label': t('table.cell', { name: nameOf(t, z), z }), onclick: () => o.onPick(z) }, [
+        el('small', { text: String(z) }), el('b', { text: M.ELEMENTS[z].sym })]);
+      table.appendChild(cells[z]);
+    }
+    const heavy = el('div', { class: 'ii-heavy', role: 'group', 'aria-label': t('table.heavy') });
+    M.HEAVY.forEach(z => {
+      cells[z] = el('button', { type: 'button', class: 'ii-cell', 'data-z': String(z), 'aria-label': t('table.cell', { name: nameOf(t, z), z }), onclick: () => o.onPick(z) }, [
+        el('small', { text: String(z) }), el('b', { text: M.ELEMENTS[z].sym })]);
+      heavy.appendChild(cells[z]);
+    });
+    into.append(table, el('p', { class: 'meta', style: 'margin:0', text: t('table.heavy') }), heavy);
+    return {
+      cells,
+      set(z) { Object.keys(cells).forEach(k => { cells[k].classList.toggle('on', +k === z); cells[k].setAttribute('aria-pressed', String(+k === z)); }); },
+      lock(on) { Object.values(cells).forEach(c => { c.disabled = on; }); },
+    };
+  }
+  /** A pie (a conic gradient) with words for a screen reader. slices: [{ pct, color }] */
+  function setPie(pie, slices, label) {
+    let at = 0;
+    const stops = slices.filter(s => s.pct > 0).map(s => { const a = at, b = at + s.pct; at = b; return `${s.color} ${a.toFixed(3)}% ${b.toFixed(3)}%`; });
+    pie.style.background = stops.length ? `conic-gradient(${stops.join(', ')})` : 'var(--line)';
+    pie.setAttribute('aria-label', label);
+  }
+  /** Answer boxes for a challenge, in a panel at the top of the side. A field is { label, key } (a text box),
+   * { label, key, element: true } (a box the periodic table writes into) or { label, key, choices: [{ id, text }] }. */
+  function askPanel(ctx, fields, onElementBox) {
+    const el = ctx.el, t = ctx.t;
+    const pnl = el('section', { class: 'panel ii-ask' }, [el('h3', { text: t('ask.title') })]);
+    const get = fields.map(o => {
+      if (o.choices) {
+        let v = '';
+        const wrap = el('div', { class: 'ii-field', role: 'group', 'aria-label': o.label, 'data-ask': o.key || '' }, [el('span', { text: o.label })]);
+        pnl.appendChild(wrap);
+        ctx.seg(wrap, { label: o.label, value: null, items: o.choices, change: id => { v = id; } });
+        return () => v;
+      }
+      const id = 'a-' + Math.random().toString(36).slice(2, 7);
+      const i = el('input', { id, type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', inputmode: o.element ? 'text' : 'decimal', class: 'ii-ans', 'data-ask': o.key || '' });
+      pnl.appendChild(el('label', { for: id, class: 'ii-field' }, [el('span', { text: o.label }), i]));
+      if (o.element && onElementBox) onElementBox(i);
+      return () => i.value.trim();
+    });
+    ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+    return () => get.map(g => g());
+  }
+
+  // ------------------------------------------------------------------------------------------------ the hero
+  function hero(c, w, h, time) {
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#5FB8F0'); sky.addColorStop(0.55, '#9ED8F2'); sky.addColorStop(0.56, '#2E8FB8'); sky.addColorStop(1, '#1D6A8C');
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    // the island, its sand and a palm
+    const ix = w > 560 ? w * 0.7 : w * 0.55, iy = h * 0.6;
+    c.fillStyle = '#F2D79B'; c.beginPath(); c.ellipse(ix, iy, Math.min(w * 0.26, 220), h * 0.1, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = '#8A5A2B'; c.lineWidth = 7; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(ix - 30, iy - 4); c.quadraticCurveTo(ix - 40, iy - h * 0.25, ix - 10, iy - h * 0.4); c.stroke();
+    c.fillStyle = '#1F9D63';
+    for (let k = 0; k < 5; k++) { const a = -Math.PI + k * 0.6 + Math.sin(time * 0.8) * 0.05; c.beginPath(); c.ellipse(ix - 10 + Math.cos(a) * 26, iy - h * 0.4 + Math.sin(a) * 10, 30, 8, a, 0, Math.PI * 2); c.fill(); }
+    // three atoms of one element floating over the water: the same protons, different neutrons (their nuclei grow)
+    [6, 7, 8].forEach((n, i) => {
+      const x = (w > 560 ? w * 0.45 : w * 0.2) + i * Math.min(90, w * 0.12), y = h * 0.3 + Math.sin(time * 1.2 + i) * 6;
+      c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(x, y, 26, 0, Math.PI * 2); c.fill();
+      const list = []; for (let k = 0; k < 6 + n; k++) list.push(k % 2 ? 'n' : 'p');
+      nucleonSpots(list, 4).forEach(s => Lab.draw.sphere(c, x + s.x, y + s.y, 4, s.k === 'p' ? P_COL : N_COL, { shadow: false }));
+    });
+    const shade = c.createLinearGradient(0, h * 0.5, 0, h);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+  function nucleonSpots(list, r) {
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    return list.map((k, i) => { const d = r * 0.95 * Math.sqrt(i), a = i * golden; return { k, x: Math.cos(a) * d, y: Math.sin(a) * d }; });
+  }
+  /** Protons and neutrons mixed evenly: each spot in the spiral has a fixed random rank, and the z lowest ranks among
+   * the first z + n spots are the protons (so one more neutron moves few of them). */
+  function nucleonList(z, n) {
+    const A = z + n, rank = i => { const x = Math.sin((i + 1) * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const order = Array.from({ length: A }, (_, i) => i).sort((a, b) => rank(a) - rank(b));
+    const out = new Array(A).fill('n');
+    order.slice(0, z).forEach(i => { out[i] = 'p'; });
+    return out;
+  }
+
+  // ================================================================================================ the Isotope screen
+  function mountIsotope(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let z = 6, n = 6, scaleMode = 'number';
+    const seen = new Set();
+    const hidden = { abundance: false, strip: false };
+    let lockEl = false, carry = null, geo = null, time = 0, cache = null;
+    const side = {};
+    let getAnswers = () => [];
+
+    const range = () => M.nRange(z);
+    const A = () => z + n;
+    function note() { seen.add(z + '-' + A()); }
+    function setN(v, quiet) {
+      const [lo, hi] = range();
+      if (v < lo || v > hi) { if (!quiet) ctx.toast(t(v < lo ? 'iso.fewest' : 'iso.most', { name: low(t, z) })); return false; }
+      n = v; note(); ctx.sfx('click'); refresh();
+      ctx.announce(t('say.isotope', { name: isoName(t, z, A()), kind: kindWords(M.kindOf(z, A())) }));
+      return true;
+    }
+    function setZ(v) {
+      if (lockEl || !M.ELEMENTS[v]) return;
+      z = v; n = M.mostCommon(z) - z; note(); ctx.sfx('click'); refresh();
+      ctx.announce(t('say.element', { name: nameOf(t, z), z }));
+    }
+    const kindWords = k => t('kind.' + k);
+
+    // ---------------------------------------------------------------- layout and drawing
+    function layout(w, h) {
+      const goal = nearestGoal(ctx);
+      let top = 12;
+      if (goal && ctx.stageEl) { const gr = goal.getBoundingClientRect(), sr = ctx.stageEl.canvas.getBoundingClientRect(); top = Math.max(12, gr.bottom - sr.top + 8); }
+      const bandH = Math.max(92, Math.min(130, h * 0.22));
+      const bw = Math.min(150, w * 0.3);
+      const bucket = { x: 12 + bw / 2, y: h - bandH / 2 - 6, w: bw, h: bandH - 14 };
+      const mainX0 = bw + 24;
+      const cx = (mainX0 + w) / 2;
+      const sw = Math.min(240, w - mainX0 - 12);
+      const scale = { x: cx, y: h - bandH / 2 - 6, w: sw, h: bandH - 14 };
+      const cardW = Math.min(118, bw);
+      const card = { x: 12, y: top, w: cardW, h: cardW * 1.05 };
+      const atomTop = top + 4, atomBottom = scale.y - scale.h / 2 - 34;
+      const R = Math.max(40, Math.min((w - mainX0) / 2 - 10, (atomBottom - atomTop) / 2));
+      const cy = atomTop + (atomBottom - atomTop) / 2;
+      const nucMax = R * 0.42, count = Math.max(1, A());
+      const pr = Math.max(2, Math.min(12, nucMax / (0.95 * Math.sqrt(Math.max(0, count - 1)) + 1)));
+      const cloudR = R * (0.38 + 0.62 * Math.min(1, M.ELEMENTS[z].radius / 243));   // (relative sizes only)
+      return { w, h, cx, cy, R, pr, bucket, scale, card, top, cloudR };
+    }
+    const nucleusR = () => (A() ? geo.pr * 0.95 * Math.sqrt(Math.max(0, A() - 1)) + geo.pr : 0);
+    function nucleusImage(P) {
+      const dpr = Math.min(2, window.devicePixelRatio || 1), key = [z, n, geo.pr.toFixed(2), dpr].join('|');
+      if (cache && cache.key === key) return cache;
+      const r = nucleusR() + 4, cv = document.createElement('canvas');
+      cv.width = cv.height = Math.ceil(r * 2 * dpr);
+      const c = cv.getContext('2d'); c.scale(dpr, dpr);
+      nucleonSpots(nucleonList(z, n), geo.pr).forEach(s => D.sphere(c, r + s.x, r + s.y, geo.pr, s.k === 'p' ? P_COL : N_COL, { shadow: false }));
+      cache = { key, cv, r };
+      return cache;
+    }
+    function draw(c, w, h, dt) {
+      time += dt;
+      if (w < 120 || h < 200) return;
+      geo = layout(w, h);
+      const P = colors(), iso = M.isotope(z, A()), k = iso.kind;
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      // the electron cloud, sized for the element (relative sizes only)
+      const cloudR = geo.cloudR;
+      const g = c.createRadialGradient(geo.cx, geo.cy, 0, geo.cx, geo.cy, cloudR);
+      g.addColorStop(0, 'rgba(60,127,201,0.42)'); g.addColorStop(0.7, 'rgba(60,127,201,0.18)'); g.addColorStop(1, 'rgba(60,127,201,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(geo.cx, geo.cy, cloudR, 0, Math.PI * 2); c.fill();
+      c.save(); c.strokeStyle = P.line; c.setLineDash([4, 8]); c.lineWidth = 2; c.beginPath(); c.arc(geo.cx, geo.cy, geo.R, 0, Math.PI * 2); c.stroke(); c.restore();
+      // the nucleus: it shakes when unstable (with reduced motion, a dashed ring says so instead)
+      const img = nucleusImage(P), unstable = k !== 'stable';
+      const sx = unstable && !ctx.reduce ? Math.sin(time * 47) * 2.2 : 0, sy = unstable && !ctx.reduce ? Math.cos(time * 39) * 1.6 : 0;
+      c.drawImage(img.cv, geo.cx - img.r + sx, geo.cy - img.r + sy, img.r * 2, img.r * 2);
+      if (unstable) { c.save(); c.strokeStyle = '#C0392B'; c.lineWidth = 2; c.setLineDash([5, 5]); c.beginPath(); c.arc(geo.cx, geo.cy, img.r + 6, 0, Math.PI * 2); c.stroke(); c.restore(); }
+      // its name and stable or unstable
+      D.pill(c, geo.cx, Math.min(geo.cy + geo.R + 14, geo.scale.y - geo.scale.h / 2 - 16), isoName(t, z, A()) + ' · ' + t(unstable ? 'unstable' : 'stable'), unstable ? '#C0392B' : '#1F9D63');
+      drawCard(c, geo.card, P);
+      drawBucket(c, geo.bucket, P);
+      drawScale(c, geo.scale, P, iso);
+      if (carry) D.sphere(c, carry.x, carry.y, Math.max(7, geo.pr), N_COL, { ring: P.text });
+    }
+    function drawCard(c, k, P) {
+      D.rr(c, k.x, k.y, k.w, k.h, 12); c.fillStyle = P.card2; c.fill(); c.lineWidth = 3; c.strokeStyle = P.text; c.stroke();
+      const big = Math.round(k.w * 0.34), small = Math.round(k.w * 0.14);
+      D.text(c, M.ELEMENTS[z].sym, k.x + k.w * 0.58, k.y + k.h * 0.58, { size: big, weight: 800, align: 'center', color: P.text });
+      D.text(c, String(A()), k.x + k.w * 0.2, k.y + k.h * 0.26, { size: small, weight: 800, align: 'center', color: '#7B4FC9' });
+      D.text(c, String(z), k.x + k.w * 0.2, k.y + k.h * 0.84, { size: small, weight: 800, align: 'center', color: P_COL });
+    }
+    function drawBucket(c, b, P) {
+      const [, hi] = range();
+      D.rr(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 16); c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
+      const r = Math.max(4, Math.min(9, b.w / 14, (b.h - 44) / 3.6)), shown = Math.min(8, hi - n);
+      for (let i = 0; i < shown; i++) D.sphere(c, b.x - 3 * r + (i % 4) * r * 2, b.y - b.h / 2 + 6 + r + Math.floor(i / 4) * r * 1.8, r, N_COL, { shadow: false });
+      D.text(c, t('n.many'), b.x, b.y + b.h / 2 - 30, { size: 14, weight: 800, align: 'center', color: P.text });
+      D.text(c, t('bucket.drag'), b.x, b.y + b.h / 2 - 12, { size: 11, align: 'center', color: P.muted });
+    }
+    function drawScale(c, s, P, iso) {
+      // the pan under the atom, then the body with its window
+      c.fillStyle = '#9AA3AE'; D.rr(c, s.x - s.w * 0.36, s.y - s.h / 2, s.w * 0.72, 9, 4); c.fill();
+      c.fillStyle = '#6B7682'; c.fillRect(s.x - 5, s.y - s.h / 2 + 8, 10, 10);
+      D.rr(c, s.x - s.w / 2, s.y - s.h / 2 + 16, s.w, s.h - 16, 14); c.fillStyle = '#3B4452'; c.fill();
+      const wy = s.y - s.h / 2 + 24, wh = Math.min(40, s.h - 46);
+      D.rr(c, s.x - s.w / 2 + 12, wy, s.w - 24, wh, 8); c.fillStyle = '#16211A'; c.fill();
+      D.text(c, scaleText(iso), s.x, wy + wh / 2, { size: Math.min(24, wh * 0.62), weight: 800, align: 'center', color: '#7BE39F' });
+      D.text(c, t(scaleMode === 'number' ? 'scale.number' : 'scale.u'), s.x, s.y + s.h / 2 - 12, { size: 12, weight: 700, align: 'center', color: '#E6EAF0' });
+    }
+    function scaleText(iso) {
+      if (scaleMode === 'number') return String(A());
+      return iso.mass == null ? '— u' : u5(iso.mass) + ' u';
+    }
+
+    // ---------------------------------------------------------------- pointer and keys
+    const inBucket = (x, y) => geo && Math.abs(x - geo.bucket.x) <= geo.bucket.w / 2 && Math.abs(y - geo.bucket.y) <= geo.bucket.h / 2;
+    function down(x, y) {
+      if (!geo) return;
+      if (inBucket(x, y)) { if (n >= range()[1]) { ctx.toast(t('iso.most', { name: low(t, z) })); return; } carry = { x, y, from: 'bucket' }; return; }
+      if (Math.hypot(x - geo.cx, y - geo.cy) <= nucleusR() + 6 && n > range()[0]) { n--; note(); refresh(); carry = { x, y, from: 'atom' }; }
+    }
+    function move(x, y) { if (carry) { carry.x = x; carry.y = y; } }
+    function up(x, y) {
+      if (!carry) return;
+      const inside = Math.hypot(x - geo.cx, y - geo.cy) <= geo.R && !inBucket(x, y);
+      carry = null;
+      if (inside) setN(n + 1);
+      else { ctx.sfx('click'); refresh(); ctx.announce(t('say.isotope', { name: isoName(t, z, A()), kind: kindWords(M.kindOf(z, A())) })); }
+    }
+    function key(ev) {
+      const k = ev.key;
+      if (k === 'n' || k === 'N') { ev.preventDefault(); setN(n + (ev.shiftKey ? -1 : 1)); }
+      else if (k === 'm' || k === 'M') { ev.preventDefault(); setMode(scaleMode === 'number' ? 'u' : 'number'); }
+      else if (k === ']' || k === '[') {
+        ev.preventDefault();
+        if (lockEl) { ctx.toast(t('el.locked')); return; }
+        const i = M.ZS.indexOf(z), j = Math.max(0, Math.min(M.ZS.length - 1, i + (k === ']' ? 1 : -1)));
+        setZ(M.ZS[j]);
+      }
+    }
+    function setMode(m) { scaleMode = m; side.mode && side.mode.set(m); refresh(); ctx.announce(scaleWords()); }
+    function scaleWords() { const iso = M.isotope(z, A()); return t('say.scale', { v: scaleText(iso), what: t(scaleMode === 'number' ? 'scale.number' : 'scale.u') }); }
+
+    // ---------------------------------------------------------------- in words
+    function natureWords(iso) {
+      if (hidden.abundance) return t('nature.hidden');
+      if (iso.kind === 'made') return t('nature.made');
+      if (iso.kind === 'trace') return t('nature.trace');
+      return t('nature.pct', { pct: pctText(iso.pct), name: low(t, z) }) + (iso.kind === 'natural' ? ' ' + t('nature.decays') : '');
+    }
+    function describe() {
+      const iso = M.isotope(z, A());
+      return [t('desc.iso', { name: isoName(t, z, A()), p: z, n, e: z }), t(iso.kind === 'stable' ? 'desc.stable' : 'desc.unstable'),
+        iso.mass == null ? t('mass.none') : t('mass.u', { m: u5(iso.mass) }), natureWords(iso)].join(' ');
+    }
+
+    // ---------------------------------------------------------------- the side panel
+    function build() {
+      const pe = ctx.panel(t('panel.element'));
+      side.pick = picker(ctx, pe, { onPick: v => { if (lockEl) { ctx.toast(t('el.locked')); return; } setZ(v); } });
+      side.elNote = el('p', { class: 'meta', style: 'margin:0' }); pe.appendChild(side.elNote);
+
+      const pp = ctx.panel(t('panel.particles'));
+      const row = (label, kids) => el('div', { class: 'ii-prow' }, [el('span', { text: label }), ...kids]);
+      side.pOut = el('b', { class: 'ii-pn' }); side.nOut = el('b', { class: 'ii-pn' }); side.eOut = el('b', { class: 'ii-pn' });
+      side.minus = el('button', { type: 'button', class: 'btn btn-icon', 'data-k': 'minus-n', 'aria-label': t('ctl.lessN'), text: MINUS, onclick: () => setN(n - 1) });
+      side.plus = el('button', { type: 'button', class: 'btn btn-icon', 'data-k': 'plus-n', 'aria-label': t('ctl.moreN'), text: '+', onclick: () => setN(n + 1) });
+      pp.append(row(t('p.many'), [side.pOut, el('span', { class: 'meta', text: t('p.set') })]), row(t('n.many'), [side.minus, side.nOut, side.plus]), row(t('e.many'), [side.eOut, el('span', { class: 'meta', text: t('e.set') })]));
+
+      const pi = ctx.panel(t('panel.isotope'));
+      side.name = el('p', { class: 'ii-big' });
+      side.sym = el('p', { class: 'ii-out' });
+      side.massNo = el('p', { class: 'ii-out' });
+      side.massU = el('p', { class: 'ii-out' });
+      side.massWhy = el('p', { class: 'meta', style: 'margin:0', text: t('mass.why') });
+      side.stab = el('p', { class: 'ii-out' });
+      side.pieRow = el('div', { class: 'ii-pierow' });
+      side.pie = el('div', { class: 'ii-pie', role: 'img' });
+      side.nature = el('p', { class: 'ii-out', style: 'margin:0' });
+      side.pieRow.append(side.pie, side.nature);
+      pi.append(side.name, side.sym, side.massNo, side.massU, side.massWhy, side.stab, el('h4', { class: 'ii-h4', text: t('nature.title') }), side.pieRow);
+
+      const ps = ctx.panel(t('panel.scale'));
+      side.mode = ctx.seg(ps, { label: t('panel.scale'), value: scaleMode, items: [{ id: 'number', text: t('scale.number') }, { id: 'u', text: t('scale.u') }], change: v => setMode(v) });
+
+      side.stripPanel = ctx.panel('');
+      side.stripHead = el('h3'); side.stripPanel.appendChild(side.stripHead);
+      side.strip = el('div', { class: 'ii-strip', role: 'group' }); side.stripPanel.appendChild(side.strip);
+      side.stripPanel.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('strip.key') }));
+
+      const pd = el('div', { class: 'row' }); ctx.side.appendChild(pd);
+      side.describe = ctx.button(pd, t('ctl.describe'), () => { const s = describe(); side.said.textContent = s; ctx.announce(s); ctx.say(s); });
+      side.describe.setAttribute('data-k', 'describe');
+      side.said = el('p', { class: 'meta ii-said', style: 'margin:0' }); ctx.side.appendChild(side.said);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.isotope') }));
+    }
+    function refresh() {
+      if (!side.pOut) return;
+      const iso = M.isotope(z, A()), [lo, hi] = range();
+      side.pick.set(z); side.pick.lock(lockEl);
+      side.elNote.textContent = t('el.now', { name: nameOf(t, z), z, w: M.ELEMENTS[z].weight });
+      side.pOut.textContent = z; side.nOut.textContent = n; side.eOut.textContent = z;
+      side.minus.disabled = n <= lo; side.plus.disabled = n >= hi;
+      side.name.textContent = isoName(t, z, A());
+      side.sym.textContent = t('out.symbol', { sym: symText(z, A()) });
+      side.massNo.textContent = t('out.massNumber', { p: z, n, a: A() });
+      side.massU.textContent = iso.mass == null ? t('mass.none') : t('mass.u', { m: u5(iso.mass) });
+      side.stab.textContent = t(iso.kind === 'stable' ? 'out.stable' : 'out.unstable');
+      side.stab.className = 'ii-out ' + (iso.kind === 'stable' ? 'ii-ok' : 'ii-bad');
+      side.pieRow.hidden = false;
+      const nat = M.natural(z);
+      if (hidden.abundance) { setPie(side.pie, [], t('nature.hidden')); side.pie.classList.add('off'); }
+      else {
+        side.pie.classList.remove('off');
+        setPie(side.pie, nat.map((x, i) => ({ pct: x.pct, color: x.a === A() ? P_COL : (i % 2 ? '#B8B3A1' : '#8C8C86') })), nat.map(x => isoName(t, z, x.a) + ' ' + pctText(x.pct)).join(', '));
+      }
+      side.nature.textContent = natureWords(iso);
+      // the strip of every isotope you can build
+      side.stripPanel.hidden = hidden.strip;
+      side.stripHead.textContent = t('strip.title', { name: low(t, z) });
+      side.strip.setAttribute('aria-label', t('strip.title', { name: low(t, z) }));
+      side.strip.replaceChildren();
+      for (let a = z + lo; a <= z + hi; a++) {
+        const kk = M.kindOf(z, a);
+        side.strip.appendChild(el('button', { type: 'button', class: 'ii-iso k-' + kk + (a === A() ? ' on' : ''), 'data-a': String(a), 'aria-pressed': String(a === A()), 'aria-label': isoName(t, z, a) + ', ' + kindWords(kk), onclick: () => setN(a - z) }, [
+          el('b', { text: String(a) }), el('small', { text: t('mark.' + kk) })]));
+      }
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.isotope') + ' ' + describe());
+    }
+
+    build();
+    ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.isotope') });
+    note(); refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      state: () => ({ z, n, a: A(), seen: [...seen], scaleMode }),
+      set(o) {
+        if (o.z) { z = o.z; n = o.n != null ? o.n : M.mostCommon(z) - z; }
+        if (o.mode) setMode(o.mode);
+        Object.assign(hidden, o.hide || {});
+        lockEl = !!o.lockEl;
+        seen.clear(); note(); refresh();
+      },
+      ask(fields) { getAnswers = askPanel(ctx, fields); },
+      answers: () => getAnswers(),
+      debug: () => { if (geo) geo = layout(geo.w, geo.h); return dbg(); },
+    };
+    function dbg() { return ({ screen: 'isotope', z, n, a: A(), kind: M.kindOf(z, A()), seen: [...seen], scaleMode, scale: geo ? scaleText(M.isotope(z, A())) : '', hidden: { ...hidden }, lockEl, carrying: !!carry, described: describe(),
+        geo: geo && { cx: geo.cx, cy: geo.cy, R: geo.R, bucket: { ...geo.bucket }, scale: { ...geo.scale }, card: { ...geo.card }, nucleusR: nucleusR(), cloudR: geo.cloudR, w: geo.w, h: geo.h } }); }
+  }
+
+  // ================================================================================================ the Mix screen
+  function mountMix(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let z = 17, view = 'yours', input = 'buckets', showMath = false;
+    let counts = {}, atoms = [];          // your sample: counts, and the order the atoms came in (so the jar doesn't reshuffle)
+    let lastScoop = null; const scoops = [];
+    const hidden = { avg: false, nature: false, scoop: false, math: false };
+    let lockEl = false, carry = null, geo = null;
+    const side = {};
+    let getAnswers = () => [];
+    const iso = () => M.natural(z);
+    const colOf = a => ISO_COL[Math.max(0, iso().findIndex(x => x.a === a)) % ISO_COL.length];
+    const shown = () => (view === 'nature' ? M.natureSample(z, M.JAR).counts : counts);
+    const tot = () => M.total(counts);
+    const cap = () => Math.max(M.JAR, tot());
+
+    function rebuildAtoms(c) {
+      // round robin by share, so a set sample (sliders, a scoop, nature's) looks mixed
+      const list = [], left = {}; let k = 0;
+      iso().forEach(x => { left[x.a] = c[x.a] || 0; });
+      const n = M.total(left);
+      for (let i = 0; i < n; i++) {
+        let best = null, bs = -1;
+        iso().forEach(x => { if (!left[x.a]) return; const s = left[x.a] / (c[x.a] || 1) + (k++ % 2 ? 1e-6 : 0); if (s > bs) { bs = s; best = x.a; } });
+        list.push(best); left[best]--;
+      }
+      return list;
+    }
+    function setCounts(c, quiet) {
+      counts = {}; iso().forEach(x => { counts[x.a] = Math.max(0, c[x.a] || 0); });
+      atoms = rebuildAtoms(counts);
+      if (!quiet) ctx.sfx('click');
+      refresh();
+    }
+    function add(a, quiet) {
+      if (view === 'nature') { if (!quiet) ctx.toast(t('mix.natureLocked')); return false; }
+      if (tot() >= M.JAR) { if (!quiet) ctx.toast(t('mix.full', { n: M.JAR })); return false; }
+      counts[a] = (counts[a] || 0) + 1; atoms.push(a); lastScoop = null;
+      ctx.sfx('click'); refresh(); announceAvg();
+      return true;
+    }
+    function remove(a) {
+      if (view === 'nature') { ctx.toast(t('mix.natureLocked')); return false; }
+      if (!counts[a]) return false;
+      counts[a]--; const i = atoms.lastIndexOf(a); if (i >= 0) atoms.splice(i, 1); else atoms = rebuildAtoms(counts);
+      lastScoop = null;
+      ctx.sfx('click'); refresh(); announceAvg();
+      return true;
+    }
+    function empty() { if (view === 'nature') { ctx.toast(t('mix.natureLocked')); return; } lastScoop = null; setCounts({}); ctx.announce(t('mix.emptied')); }
+    function setZ(v) {
+      if (lockEl) { ctx.toast(t('el.locked')); return; }
+      if (!M.ELEMENTS[v]) return;
+      z = v; lastScoop = null; scoops.length = 0; setCounts({}, true); buildInputs(); refresh();
+      ctx.announce(t('say.element', { name: nameOf(t, z), z }) + (iso().length === 1 ? ' ' + t('mix.single', { name: nameOf(t, z) }) : ''));
+    }
+    function setView(v) {
+      if (v === 'nature' && hidden.nature) return;
+      view = v; side.view && side.view.set(v); refresh();
+      ctx.announce(sampleWords());
+    }
+    function scoop(size) {
+      if (hidden.scoop) return;
+      if (view === 'nature') setView('yours');
+      const c = M.randomScoop(z, size, randFor());
+      lastScoop = size; setCounts(c);
+      const avg = M.averageMass(z, c);
+      scoops.unshift({ size, avg }); if (scoops.length > 6) scoops.pop();
+      refresh();
+      ctx.announce(t('scoop.said', { n: size, avg: hidden.avg ? '?' : avg.toFixed(3) }));
+    }
+    function announceAvg() { const a = M.averageMass(z, shown()); ctx.announce(hidden.avg || a == null ? t('mix.count', { n: M.total(shown()) }) : t('mix.avgSay', { n: M.total(shown()), avg: a.toFixed(3) })); }
+
+    // ---------------------------------------------------------------- layout and drawing
+    function layout(w, h) {
+      const goal = nearestGoal(ctx);
+      let top = 10;
+      if (goal && ctx.stageEl) { const gr = goal.getBoundingClientRect(), sr = ctx.stageEl.canvas.getBoundingClientRect(); top = Math.max(10, gr.bottom - sr.top + 6); }
+      const lineH = 72, bandH = Math.max(84, Math.min(112, h * 0.2));
+      const line = { x0: 28, x1: w - 28, y: top + 46 };
+      const k = iso().length, bw = Math.min(130, (w - 24 - (k - 1) * 8) / k);
+      const buckets = iso().map((x, i) => ({ a: x.a, x: w / 2 + (i - (k - 1) / 2) * (bw + 8), y: h - bandH / 2 - 6, w: bw, h: bandH - 12 }));
+      const jarTop = top + lineH + 4, jarBottom = h - bandH - 14;
+      const jw = Math.min(w - 32, Math.max(160, (jarBottom - jarTop) * 1.9)), jh = Math.max(60, jarBottom - jarTop);
+      const jar = { x: w / 2 - jw / 2, y: jarTop, w: jw, h: jh };
+      // the slots: a grid inside the jar, filled in a fixed shuffled order so the isotopes look mixed
+      const cols = Math.max(4, Math.round(Math.sqrt(M.JAR * (jw - 24) / (jh - 20)))), rows = Math.ceil(M.JAR / cols);
+      const cw = (jw - 24) / cols, ch = (jh - 20) / rows, r = Math.max(3, Math.min(cw, ch) * 0.42);
+      const rand = M.rng(7), slots = [];
+      for (let i = 0; i < cols * rows; i++) { const cc = i % cols, rr = Math.floor(i / cols); slots.push({ x: jar.x + 12 + cw * (cc + 0.5) + (rand() - 0.5) * cw * 0.2, y: jar.y + 10 + ch * (rr + 0.5) + (rand() - 0.5) * ch * 0.2 }); }
+      for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]]; }
+      return { w, h, line, buckets, jar, slots, r, top };
+    }
+    /** The atoms drawn in the jar: [{ a, x, y }]; a sample over 100 shows 100 in the same shares. */
+    function jarAtoms() {
+      let list;
+      if (view === 'nature') list = rebuildAtoms(shown());
+      else if (tot() > M.JAR) list = rebuildAtoms(scaleTo(counts, M.JAR));
+      else list = atoms;
+      return list.slice(0, geo.slots.length).map((a, i) => ({ a, x: geo.slots[i].x, y: geo.slots[i].y }));
+    }
+    function scaleTo(c, n) {
+      const keys = iso().map(x => x.a), T = M.total(c), raw = keys.map(a => ((c[a] || 0) / T) * n), got = raw.map(Math.floor);
+      let left = n - got.reduce((s, v) => s + v, 0);
+      raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { got[i]++; left--; } });
+      const o = {}; keys.forEach((a, i) => { o[a] = got[i]; }); return o;
+    }
+    function draw(c, w, h) {
+      if (w < 120 || h < 200) return;
+      geo = layout(w, h);
+      const P = colors();
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      drawLine(c, P);
+      // the jar: a tide pool on the sand
+      const j = geo.jar;
+      D.rr(c, j.x - 8, j.y - 6, j.w + 16, j.h + 12, 34); c.fillStyle = '#E9D29C'; c.fill();
+      const water = c.createLinearGradient(0, j.y, 0, j.y + j.h);
+      water.addColorStop(0, '#BFE7F2'); water.addColorStop(1, '#5DB3CF');
+      D.rr(c, j.x, j.y, j.w, j.h, 28); c.fillStyle = water; c.fill();
+      const list = jarAtoms();
+      list.forEach(s => { D.sphere(c, s.x, s.y, geo.r, colOf(s.a), { shadow: false }); if (geo.r >= 8) D.text(c, String(s.a), s.x, s.y + 0.5, { size: Math.max(8, Math.round(geo.r * 0.78)), weight: 800, align: 'center', color: '#fff' }); });
+      const T = M.total(shown());
+      D.pill(c, j.x + j.w / 2, j.y + j.h - 2, view === 'nature' ? t('jar.nature', { n: T }) : T > M.JAR ? t('jar.big', { n: T, s: M.JAR }) : t('jar.count', { n: T, max: M.JAR }), view === 'nature' ? '#1F9D63' : '#2B3A67', { size: 12 });
+      geo.buckets.forEach(b => drawBucket(c, b, P));
+      if (carry) D.sphere(c, carry.x, carry.y, Math.max(8, geo.r), colOf(carry.a), { ring: P.text });
+    }
+    const xOf = m => { const L = geo.line, ms = iso().map(x => x.mass), lo = Math.min(...ms), hi = Math.max(...ms), pad = Math.max(0.6, (hi - lo) * 0.18); return L.x0 + ((m - (lo - pad)) / (hi - lo + 2 * pad)) * (L.x1 - L.x0); };
+    function drawLine(c, P) {
+      const L = geo.line;
+      c.save(); c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(L.x0, L.y); c.lineTo(L.x1, L.y); c.stroke(); c.restore();
+      iso().forEach(x => {
+        const X = xOf(x.mass);
+        c.save(); c.strokeStyle = colOf(x.a); c.lineWidth = 3; c.beginPath(); c.moveTo(X, L.y - 8); c.lineTo(X, L.y + 8); c.stroke(); c.restore();
+        D.text(c, String(x.a), X, L.y + 18, { size: 11, weight: 800, align: 'center', color: P.text });
+      });
+      D.text(c, t('line.title'), L.x0, L.y - 40, { size: 11, weight: 700, color: P.muted });
+      const avg = M.averageMass(z, shown());
+      if (avg != null && !hidden.avg) {
+        const X = xOf(avg);
+        c.fillStyle = '#C0392B'; c.beginPath(); c.moveTo(X, L.y - 3); c.lineTo(X - 7, L.y - 15); c.lineTo(X + 7, L.y - 15); c.closePath(); c.fill();
+        D.pill(c, Math.max(L.x0 + 40, Math.min(L.x1 - 40, X)), L.y - 24, avg.toFixed(3) + ' u', '#C0392B', { size: 11 });
+      }
+    }
+    function drawBucket(c, b, P) {
+      D.rr(c, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 14); c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
+      const r = Math.max(3, Math.min(9, b.w / 12, (b.h - 44) / 3.9));
+      for (let i = 0; i < 5; i++) D.sphere(c, b.x - 2 * r * 1.05 + (i % 3) * r * 2.1 + (i >= 3 ? r : 0), b.y - b.h / 2 + 6 + r + Math.floor(i / 3) * r * 1.7, r, colOf(b.a), { shadow: false });
+      D.text(c, M.ELEMENTS[z].sym + '-' + b.a, b.x, b.y + b.h / 2 - 28, { size: 13, weight: 800, align: 'center', color: P.text });
+      D.text(c, b.w < 90 ? String(counts[b.a] || 0) : (counts[b.a] || 0) + ' ' + t('in.jar'), b.x, b.y + b.h / 2 - 11, { size: 11, align: 'center', color: P.muted });
+    }
+
+    // ---------------------------------------------------------------- pointer and keys
+    const bucketAt = (x, y) => geo && geo.buckets.find(b => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2);
+    const inJar = (x, y) => geo && x >= geo.jar.x && x <= geo.jar.x + geo.jar.w && y >= geo.jar.y && y <= geo.jar.y + geo.jar.h;
+    function down(x, y) {
+      if (!geo) return;
+      if (view === 'nature') { if (bucketAt(x, y) || inJar(x, y)) ctx.toast(t('mix.natureLocked')); return; }
+      const b = bucketAt(x, y);
+      if (b) { if (tot() >= M.JAR) { ctx.toast(t('mix.full', { n: M.JAR })); return; } carry = { a: b.a, x, y, from: 'bucket' }; return; }
+      if (inJar(x, y) && tot() <= M.JAR) {
+        let best = null, bd = 1e9;
+        jarAtoms().forEach(s => { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; best = s; } });
+        if (best && bd <= geo.r * 1.5) { remove(best.a); carry = { a: best.a, x, y, from: 'jar' }; }
+      }
+    }
+    function move(x, y) { if (carry) { carry.x = x; carry.y = y; } }
+    function up(x, y) {
+      if (!carry) return;
+      const a = carry.a; carry = null;
+      if (inJar(x, y)) add(a);
+    }
+    function key(ev) {
+      const m = /^Digit([1-6])$/.exec(ev.code || '');
+      if (m) {
+        ev.preventDefault();
+        const x = iso()[+m[1] - 1];
+        if (x) { if (ev.shiftKey) remove(x.a); else add(x.a); }
+      } else if (ev.key === '0') { ev.preventDefault(); empty(); }
+    }
+
+    // ---------------------------------------------------------------- in words
+    function sampleWords() {
+      const c = shown(), T = M.total(c);
+      if (!T) return t('mix.emptyWords', { name: low(t, z) });
+      const parts = M.makeup(z, c).map(x => t('mix.part', { n: x.count, name: isoName(t, z, x.a), pct: x.pct.toFixed(1) }));
+      const avg = M.averageMass(z, c);
+      return t(view === 'nature' ? 'mix.wordsNature' : 'mix.words', { name: low(t, z), n: T }) + ' ' + parts.join('; ') + '. ' + (hidden.avg ? '' : t('mix.avgWords', { avg: avg.toFixed(3) }));
+    }
+    function mathText(c) {
+      const mk = M.makeup(z, c).filter(x => x.count), T = M.total(c);
+      if (!T) return '';
+      return mk.map(x => `${(x.count / T).toFixed(4)} × ${u5(x.mass)}`).join(' + ') + ` = ${M.averageMass(z, c).toFixed(3)} u`;
+    }
+
+    // ---------------------------------------------------------------- the side panel
+    function build() {
+      const pe = ctx.panel(t('panel.element'));
+      side.pick = picker(ctx, pe, { onPick: v => setZ(v) });
+      side.elNote = el('p', { class: 'meta', style: 'margin:0' }); pe.appendChild(side.elNote);
+
+      side.viewPanel = ctx.panel(t('panel.sample'));
+      side.view = ctx.seg(side.viewPanel, { label: t('panel.sample'), value: view, items: [{ id: 'yours', text: t('view.yours') }, { id: 'nature', text: t('view.nature') }], change: v => setView(v) });
+      side.viewNote = el('p', { class: 'meta', style: 'margin:0' }); side.viewPanel.appendChild(side.viewNote);
+
+      side.addPanel = ctx.panel(t('panel.add'));
+      side.input = ctx.seg(side.addPanel, { label: t('panel.add'), value: input, items: [{ id: 'buckets', text: t('input.buckets') }, { id: 'sliders', text: t('input.sliders') }], change: v => { input = v; buildInputs(); refresh(); } });
+      side.inputs = el('div', { class: 'ii-inputs' }); side.addPanel.appendChild(side.inputs);
+      const er = el('div', { class: 'row' }); side.addPanel.appendChild(er);
+      side.empty = ctx.button(er, t('ctl.empty'), empty); side.empty.setAttribute('data-k', 'empty');
+      side.describe = ctx.button(er, t('ctl.describeMix'), () => { const s = sampleWords(); side.said.textContent = s; ctx.announce(s); ctx.say(s); });
+      side.describe.setAttribute('data-k', 'describe');
+      side.said = el('p', { class: 'meta ii-said', style: 'margin:0' }); side.addPanel.appendChild(side.said);
+
+      side.scoopPanel = ctx.panel(t('panel.scoop'));
+      side.scoopPanel.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('scoop.what') }));
+      const sr = el('div', { class: 'row' }); side.scoopPanel.appendChild(sr);
+      [10, 100, 1000].forEach(s => { const b = ctx.button(sr, t('scoop.n', { n: s }), () => scoop(s)); b.setAttribute('data-k', 'scoop-' + s); });
+      side.scoops = el('ul', { class: 'ii-scoops' }); side.scoopPanel.appendChild(side.scoops);
+
+      const pm = ctx.panel(t('panel.makeup'));
+      side.pieRow = el('div', { class: 'ii-pierow' });
+      side.pie = el('div', { class: 'ii-pie', role: 'img' });
+      side.avg = el('p', { class: 'ii-big ii-avg' });
+      side.pieRow.append(side.pie, side.avg);
+      side.table = el('table', { class: 'ii-tbl' });
+      pm.append(side.pieRow, side.table);
+      side.mathBox = ctx.check(pm, t('show.math'), showMath, v => { showMath = v; refresh(); });
+      side.mathBox.setAttribute('data-k', 'math');
+      side.math = el('p', { class: 'meta ii-math', style: 'margin:0' }); pm.appendChild(side.math);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.mix') }));
+      buildInputs();
+    }
+    /** The +/− rows (buckets) or a slider and number box per isotope (sliders). */
+    function buildInputs() {
+      if (!side.inputs) return;
+      side.inputs.replaceChildren(); side.rows = {};
+      iso().forEach((x, i) => {
+        const name = isoName(t, z, x.a), dot = el('span', { class: 'ii-dot', style: 'background:' + colOf(x.a) });
+        if (input === 'buckets') {
+          const out = el('b', { class: 'ii-pn' });
+          const minus = el('button', { type: 'button', class: 'btn btn-icon', 'data-k': 'minus-' + x.a, 'aria-label': t('ctl.lessAtom', { name }), text: MINUS, onclick: () => remove(x.a) });
+          const plus = el('button', { type: 'button', class: 'btn btn-icon', 'data-k': 'plus-' + x.a, 'aria-label': t('ctl.moreAtom', { name }), text: '+', onclick: () => add(x.a) });
+          side.inputs.appendChild(el('div', { class: 'ii-mrow' }, [dot, el('span', { text: name + ' (' + (i + 1) + ')' }), minus, out, plus]));
+          side.rows[x.a] = { out, minus, plus };
+        } else {
+          const id = 'n-' + x.a + '-' + Math.random().toString(36).slice(2, 6);
+          const box = el('input', { id, type: 'number', min: '0', max: String(M.JAR), step: '1', class: 'ii-num', 'data-k': 'num-' + x.a, 'aria-label': t('ctl.count', { name }) });
+          const sl = ctx.slider(side.inputs, { label: name, min: 0, max: M.JAR, value: counts[x.a] || 0, change: v => setOne(x.a, v) });
+          sl.input.setAttribute('data-k', 'slider-' + x.a);
+          box.addEventListener('change', () => setOne(x.a, Math.round(+box.value || 0)));
+          const lab = sl.input.parentElement.querySelector('label');
+          lab.prepend(dot);
+          sl.input.parentElement.appendChild(box);
+          side.rows[x.a] = { sl, box };
+        }
+      });
+    }
+    function setOne(a, v) {
+      if (view === 'nature') setView('yours');
+      const others = tot() - (counts[a] || 0);
+      const c = { ...counts, [a]: Math.max(0, Math.min(M.JAR - Math.min(others, M.JAR), v)) };
+      if (others > M.JAR) { ctx.toast(t('mix.full', { n: M.JAR })); refresh(); return; }
+      lastScoop = null; setCounts(c, true); announceAvg();
+    }
+    function refresh() {
+      if (!side.pick) return;
+      const c = shown(), T = M.total(c), avg = M.averageMass(z, c), mk = M.makeup(z, c);
+      side.pick.set(z); side.pick.lock(lockEl);
+      side.elNote.textContent = (iso().length === 1 ? t('mix.single', { name: nameOf(t, z) }) + ' ' : '') + (hidden.avg ? '' : t('el.nature', { name: nameOf(t, z), w: M.ELEMENTS[z].weight }));
+      side.viewPanel.hidden = hidden.nature;
+      if (view === 'nature') {
+        const ns = M.natureSample(z, M.JAR);
+        side.viewNote.textContent = ns.exact ? t('nature.exact', { n: M.JAR }) : t('nature.approx', { n: M.JAR, missing: ns.missing.map(a => isoName(t, z, a)).join(', ') || t('nature.none') });
+      } else side.viewNote.textContent = t('view.yoursNote');
+      side.scoopPanel.hidden = hidden.scoop;
+      side.scoops.replaceChildren(...scoops.map(s => el('li', { text: t('scoop.row', { n: s.size, avg: hidden.avg ? '?' : s.avg.toFixed(3) }) })));
+      Object.keys(side.rows || {}).forEach(a => {
+        const r = side.rows[a], v = counts[a] || 0;
+        if (r.out) { r.out.textContent = v; r.minus.disabled = view === 'nature' || !v; r.plus.disabled = view === 'nature' || tot() >= M.JAR; }
+        else { r.sl.set(v); r.box.value = String(v); r.sl.input.disabled = view === 'nature' || tot() > M.JAR; r.box.disabled = r.sl.input.disabled; }
+      });
+      side.empty.disabled = view === 'nature' || !tot();
+      setPie(side.pie, mk.map(x => ({ pct: x.pct, color: colOf(x.a) })), T ? mk.map(x => isoName(t, z, x.a) + ' ' + x.pct.toFixed(1) + '%').join(', ') : t('mix.emptyWords', { name: low(t, z) }));
+      side.avg.textContent = hidden.avg ? t('avg.hidden') : avg == null ? t('avg.none') : t('avg.is', { avg: avg.toFixed(3) });
+      const head = el('tr', {}, [t('tbl.iso'), t('tbl.count'), t('tbl.pct'), t('tbl.mass')].map(s => el('th', { scope: 'col', text: s })));
+      side.table.replaceChildren(el('caption', { class: 'meta', text: t('tbl.caption', { n: T }) }), head, ...mk.map(x => el('tr', {}, [
+        el('th', { scope: 'row' }, [el('span', { class: 'ii-dot', style: 'background:' + colOf(x.a) }), ' ' + isoName(t, z, x.a)]),
+        el('td', { text: String(x.count) }), el('td', { text: x.pct.toFixed(1) + '%' }), el('td', { text: u5(x.mass) })])));
+      side.mathBox.parentElement.hidden = hidden.math;
+      side.math.hidden = !(showMath && !hidden.math && !hidden.avg && T);
+      side.math.textContent = mathText(c);
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.mix') + ' ' + sampleWords());
+    }
+
+    build();
+    ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.mix') });
+    setCounts({}, true);
+    return {
+      stop() { ctx.stageEl.stop(); },
+      state: () => ({ z, counts: { ...counts }, total: tot(), avg: M.averageMass(z, counts), view, scoops: scoops.map(s => s.size) }),
+      set(o) {
+        if (o.z) { z = o.z; scoops.length = 0; }
+        if (o.input) { input = o.input; side.input.set(input); }
+        Object.assign(hidden, o.hide || {});
+        lockEl = !!o.lockEl;
+        view = 'yours'; side.view.set('yours');
+        buildInputs(); setCounts(o.counts || {}, true);
+      },
+      ask(fields) { getAnswers = askPanel(ctx, fields); },
+      answers: () => getAnswers(),
+      debug: () => { if (geo) geo = layout(geo.w, geo.h); return dbg(); },
+    };
+    function dbg() { return ({ screen: 'mix', z, counts: { ...counts }, shown: { ...shown() }, total: tot(), avg: M.averageMass(z, counts), view, input, showMath, lastScoop, scoops: scoops.map(s => s.size), hidden: { ...hidden }, lockEl, described: sampleWords(),
+        geo: geo && { w: geo.w, h: geo.h, jar: { ...geo.jar }, r: geo.r, line: { ...geo.line }, buckets: geo.buckets.map(b => ({ a: b.a, x: b.x, y: b.y, w: b.w, h: b.h })) },
+        drawn: geo ? jarAtoms().map(s => [s.a, Math.round(s.x), Math.round(s.y)]) : [] }); }
+  }
+
+  // ================================================================================================ the Spectrum screen
+  const MYSTERY = [3, 5, 10, 12, 14, 17, 29, 35, 47, 82];
+  function mountSpectrum(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let z = 12, sel = 0, mystery = false, showMath = false, guessBox = null;
+    const hidden = { avg: false, math: false, name: false };
+    let lockEl = false, geo = null;
+    const side = {};
+    let getAnswers = () => [];
+    const peaks = () => M.spectrum(z);
+    const nameHidden = () => mystery || hidden.name;
+
+    function setZ(v) {
+      if (guessBox) { guessBox.value = M.ELEMENTS[v].sym; guessBox.dispatchEvent(new Event('input', { bubbles: true })); ctx.sfx('click'); return; }
+      if (lockEl) { ctx.toast(t('el.locked')); return; }
+      if (!M.ELEMENTS[v]) return;
+      z = v; sel = peaks().reduce((b, p, i, a) => (p.pct > a[b].pct ? i : b), 0); ctx.sfx('click'); refresh();
+      ctx.announce(t('say.spectrum', { name: nameOf(t, z), n: peaks().length }));
+    }
+    function select(i) { const ps = peaks(); sel = (i + ps.length) % ps.length; refresh(); ctx.announce(peakWords(ps[sel])); }
+    function peakWords(p) { return nameHidden() ? t('peak.anon', { a: p.a, m: u5(p.mass), pct: pctText(p.pct) }) : t('peak.words', { name: isoName(t, z, p.a), m: u5(p.mass), pct: pctText(p.pct) }); }
+    function startMystery() {
+      const r = randFor(); let v = z;
+      while (v === z) v = MYSTERY[Math.floor(r() * MYSTERY.length)];
+      z = v; sel = 0; mystery = true; side.result.textContent = '';
+      guessBox = side.guess; side.guess.value = ''; side.mysteryPanel.classList.add('on');
+      refresh(); ctx.announce(t('mystery.started', { n: peaks().length }));
+    }
+    function guess() {
+      const v = M.parseElement(side.guess.value, names(t));
+      if (!v) { side.result.textContent = t('mystery.type'); return; }
+      side.result.textContent = v === z ? t('mystery.right', { name: low(t, z) }) : t('mystery.wrong');
+      if (v === z) reveal(true);
+      ctx.announce(side.result.textContent);
+    }
+    function reveal(kept) { mystery = false; guessBox = null; side.mysteryPanel.classList.remove('on'); if (!kept) side.result.textContent = t('mystery.was', { name: low(t, z) }); refresh(); }
+
+    function layout(w, h) {
+      const goal = nearestGoal(ctx);
+      let top = 12;
+      if (goal && ctx.stageEl) { const gr = goal.getBoundingClientRect(), sr = ctx.stageEl.canvas.getBoundingClientRect(); top = Math.max(12, gr.bottom - sr.top + 8); }
+      const plot = { x0: 56, x1: w - 20, y0: top + 52, y1: h - 48 };
+      const ps = peaks(), ms = ps.map(p => p.mass), lo = Math.floor(Math.min(...ms)) - 1, hi = Math.ceil(Math.max(...ms)) + 1;
+      return { w, h, plot, lo, hi, top };
+    }
+    const X = m => geo.plot.x0 + ((m - geo.lo) / (geo.hi - geo.lo)) * (geo.plot.x1 - geo.plot.x0);
+    const Y = pct => geo.plot.y1 - (pct / 100) * (geo.plot.y1 - geo.plot.y0);
+    function draw(c, w, h) {
+      if (w < 120 || h < 200) return;
+      geo = layout(w, h);
+      const P = colors(), pl = geo.plot, ps = peaks();
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      D.text(c, nameHidden() ? t('spec.mysteryTitle') : t('spec.title', { name: low(t, z) }), w / 2, geo.top + 12, { size: 15, weight: 800, align: 'center', color: P.text });
+      // the axes and the grid
+      c.save(); c.strokeStyle = P.line; c.lineWidth = 1;
+      for (let p = 0; p <= 100; p += 25) { c.beginPath(); c.moveTo(pl.x0, Y(p)); c.lineTo(pl.x1, Y(p)); c.stroke(); D.text(c, p + '%', pl.x0 - 6, Y(p), { size: 11, align: 'right', color: P.muted }); }
+      c.restore();
+      c.save(); c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(pl.x0, pl.y0); c.lineTo(pl.x0, pl.y1); c.lineTo(pl.x1, pl.y1); c.stroke(); c.restore();
+      const step = Math.max(1, Math.ceil((geo.hi - geo.lo) / Math.max(4, (pl.x1 - pl.x0) / 46)));
+      for (let m = geo.lo; m <= geo.hi; m += step) D.text(c, String(m), X(m), pl.y1 + 12, { size: 11, align: 'center', color: P.muted });
+      D.text(c, t('spec.x'), (pl.x0 + pl.x1) / 2, pl.y1 + 32, { size: 12, weight: 700, align: 'center', color: P.muted });
+      D.text(c, t('spec.y'), pl.x0 - 44, pl.y0 - 22, { size: 12, weight: 700, color: P.muted });
+      // the peaks (a tiny one still shows as a stub)
+      ps.forEach((p, i) => {
+        const x = X(p.mass), y = Math.min(pl.y1 - 3, Y(p.pct)), on = i === sel;
+        c.save(); c.strokeStyle = on ? '#C0392B' : '#3C7FC9'; c.lineWidth = on ? 6 : 4; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x, pl.y1); c.lineTo(x, y); c.stroke(); c.restore();
+        D.text(c, String(p.a), x, y - 10, { size: 12, weight: 800, align: 'center', color: on ? '#C0392B' : P.text });
+      });
+      // the average from the peaks
+      const avg = M.averageOf(ps);
+      if (!hidden.avg) {
+        const x = X(avg);
+        c.save(); c.strokeStyle = '#1F9D63'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.moveTo(x, pl.y0 - 8); c.lineTo(x, pl.y1); c.stroke(); c.restore();
+        D.pill(c, Math.max(pl.x0 + 60, Math.min(pl.x1 - 60, x)), pl.y0 - 18, t('spec.avg', { avg: avg.toFixed(3) }), '#1F9D63', { size: 12 });
+      }
+      const p = ps[sel];
+      D.pill(c, Math.max(pl.x0 + 90, Math.min(pl.x1 - 90, X(p.mass))), Math.max(pl.y0 + 14, Math.min(pl.y1 - 20, Y(p.pct) + 24)), (nameHidden() ? p.a + ' u' : isoName(t, z, p.a)) + ': ' + pctText(p.pct), '#C0392B', { size: 12 });
+    }
+    function down(x) {
+      if (!geo) return;
+      let best = 0, bd = 1e9;
+      peaks().forEach((p, i) => { const d = Math.abs(X(p.mass) - x); if (d < bd) { bd = d; best = i; } });
+      if (bd <= 30) select(best);
+    }
+    function key(ev) {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); select(sel + 1); }
+      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { ev.preventDefault(); select(sel - 1); }
+    }
+
+    function build() {
+      side.elPanel = ctx.panel(t('panel.element'));
+      side.pick = picker(ctx, side.elPanel, { onPick: v => setZ(v) });
+      side.pickNote = el('p', { class: 'meta', style: 'margin:0', hidden: true, text: t('table.pickNote') }); side.elPanel.appendChild(side.pickNote);
+
+      const pk = ctx.panel(t('panel.peaks'));
+      side.peaks = el('div', { class: 'ii-peaks', role: 'group', 'aria-label': t('panel.peaks') }); pk.appendChild(side.peaks);
+      side.peak = el('p', { class: 'ii-out', style: 'margin:0' }); pk.appendChild(side.peak);
+
+      const pa = ctx.panel(t('panel.peakAvg'));
+      side.avg = el('p', { class: 'ii-big ii-avg' }); pa.appendChild(side.avg);
+      side.mathBox = ctx.check(pa, t('show.math'), showMath, v => { showMath = v; refresh(); });
+      side.math = el('p', { class: 'meta ii-math', style: 'margin:0' }); pa.appendChild(side.math);
+
+      side.mysteryPanel = ctx.panel(t('panel.mystery'));
+      side.mysteryPanel.classList.add('ii-mystery');
+      side.mysteryPanel.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('mystery.what') }));
+      const mr = el('div', { class: 'row' }); side.mysteryPanel.appendChild(mr);
+      side.start = ctx.button(mr, t('mystery.start'), startMystery); side.start.setAttribute('data-k', 'mystery');
+      const gid = 'g-' + Math.random().toString(36).slice(2, 6);
+      side.guess = el('input', { id: gid, type: 'text', class: 'ii-ans', autocomplete: 'off', 'data-k': 'guess' });
+      side.guessRow = el('div', { class: 'row' }, [el('label', { for: gid, class: 'ii-field' }, [el('span', { text: t('mystery.label') }), side.guess])]);
+      side.mysteryPanel.appendChild(side.guessRow);
+      const gr = el('div', { class: 'row' }); side.mysteryPanel.appendChild(gr);
+      side.guessBtn = ctx.button(gr, t('mystery.guess'), guess, 'btn-spark'); side.guessBtn.setAttribute('data-k', 'guess-go');
+      side.reveal = ctx.button(gr, t('mystery.reveal'), () => { reveal(false); ctx.announce(side.result.textContent); }); side.reveal.setAttribute('data-k', 'reveal');
+      side.result = el('p', { class: 'ii-out', role: 'status', style: 'margin:0' }); side.mysteryPanel.appendChild(side.result);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.spectrum') }));
+    }
+    function refresh() {
+      if (!side.pick) return;
+      const ps = peaks(), avg = M.averageOf(ps);
+      side.pick.set(nameHidden() ? 0 : z); side.pick.lock(lockEl && !guessBox);
+      side.pickNote.hidden = !guessBox;
+      side.peaks.replaceChildren(...ps.map((p, i) => el('button', { type: 'button', class: 'ii-iso' + (i === sel ? ' on' : ''), 'aria-pressed': String(i === sel), 'data-peak': String(i), onclick: () => select(i) }, [
+        el('b', { text: p.a + ' u' }), el('small', { text: pctText(p.pct) })])));
+      side.peak.textContent = peakWords(ps[sel]);
+      side.avg.textContent = hidden.avg ? t('avg.hidden') : t('avg.is', { avg: avg.toFixed(3) });
+      side.mathBox.parentElement.hidden = hidden.math || hidden.avg;
+      side.math.hidden = !(showMath && !hidden.math && !hidden.avg);
+      side.math.textContent = '(' + ps.map(p => `${pctText(p.pct).replace('%', '')} × ${u5(p.mass)}`).join(' + ') + `) ÷ 100 = ${avg.toFixed(3)} u`;
+      const inGame = !!ctx.level;
+      side.mysteryPanel.hidden = inGame;
+      side.guessRow.hidden = side.guessBtn.hidden = side.reveal.hidden = !mystery;
+      ctx.stageEl && ctx.stageEl.canvas.setAttribute('aria-label', t('bench.spectrum') + ' ' + (nameHidden() ? t('spec.mysteryTitle') : t('spec.title', { name: low(t, z) })) + '. ' + ps.map(peakWords).join(' ') + (hidden.avg ? '' : ' ' + t('avg.is', { avg: avg.toFixed(3) })));
+    }
+
+    build();
+    ctx.stageEl = ctx.stage({ draw, down, key, label: t('bench.spectrum') });
+    setZ(12);
+    return {
+      stop() { ctx.stageEl.stop(); },
+      set(o) {
+        if (o.z) { z = o.z; sel = 0; }
+        Object.assign(hidden, o.hide || {});
+        lockEl = !!o.lockEl; refresh();
+      },
+      ask(fields) { getAnswers = askPanel(ctx, fields, box => { guessBox = box; refresh(); }); },
+      answers: () => getAnswers(),
+      debug: () => { if (geo) geo = layout(geo.w, geo.h); return dbg(); },
+    };
+    function dbg() { return ({ screen: 'spectrum', z, sel, mystery, hidden: { ...hidden }, lockEl, peaks: peaks(), avg: M.averageOf(peaks()), showMath,
+        geo: geo && { w: geo.w, h: geo.h, plot: { ...geo.plot }, lo: geo.lo, hi: geo.hi, xs: peaks().map(p => Math.round(X(p.mass))) } }); }
+  }
+
+  // ================================================================================================ challenges
+  const ok = text => ({ ok: true, text });
+  const no = text => ({ ok: false, text });
+  const choices = (t, ids, pre) => ids.map(id => ({ id: String(id), text: typeof pre === 'function' ? pre(id) : t(pre + id) }));
+
+  /** Six nucleus cards around one element: three of its isotopes, three of its neighbours (some with the same mass
+   * number, the usual trap). The same seed, the same cards. */
+  function sameCards(rand) {
+    const z = 3 + Math.floor(rand() * 14), cards = [];
+    const ns = new Set();
+    while (ns.size < 3) ns.add(z - 1 + Math.floor(rand() * 5));
+    [...ns].forEach(n => cards.push({ p: z, n }));
+    const others = [z - 1, z + 1, z + (rand() < 0.5 ? 2 : -2)];
+    others.forEach((p, i) => { const a = cards[i].p + cards[i].n; cards.push({ p, n: i === 0 ? a - p : p + Math.floor(rand() * 3) - 1 }); });
+    for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+    return { z, cards };
+  }
+  const LETTERS = 'ABCDEF';
+
+  const LEVELS = [
+    { id: 'hydrogens', screen: 'isotope',
+      setup: (ctx, i) => { i.set({ z: 1, n: 0, lockEl: true }); i.ask([{ label: ctx.t('ask.hTrace'), key: 'trace', choices: choices(ctx.t, [1, 2, 3], id => isoName(ctx.t, 1, id)) }]); },
+      check: (ctx, i) => {
+        const s = i.state(), left = [1, 2, 3].filter(a => !s.seen.includes('1-' + a));
+        if (left.length) return no(ctx.t('check.makeAll', { left: left.map(a => isoName(ctx.t, 1, a)).join(', ') }));
+        const c = i.answers()[0];
+        if (!c) return no(ctx.t('check.pick'));
+        return c === '3' ? ok(ctx.t('ok.hydrogens')) : no(ctx.t('check.hTrace'));
+      } },
+    { id: 'same', screen: 'isotope', q: null,
+      goal(t) { this.q = sameCards(randFor()); return t('goal.same', { name: low(t, this.q.z) }); },
+      setup(ctx, i) {
+        const t = ctx.t, q = this.q;
+        i.set({ z: q.z });
+        i.ask(q.cards.map((c, k) => ({ key: 'card' + k, label: t('card.label', { k: LETTERS[k], p: c.p, n: c.n }), choices: [{ id: 'same', text: t('card.same', { name: low(t, q.z) }) }, { id: 'other', text: t('card.other') }] })));
+      },
+      check(ctx, i) {
+        const t = ctx.t, q = this.q, a = i.answers();
+        if (a.some(x => !x)) return no(t('check.pickAll'));
+        const bad = q.cards.findIndex((c, k) => (c.p === q.z ? 'same' : 'other') !== a[k]);
+        return bad < 0 ? ok(t('ok.same', { name: low(t, q.z), z: q.z })) : no(t('check.card', { k: LETTERS[bad] }));
+      },
+      hint: (t) => t('hint.same') },
+    { id: 'stable', screen: 'isotope',
+      setup: (ctx, i) => i.set({ z: 8, n: 6, lockEl: true, hide: { strip: true } }),
+      check: (ctx, i) => {
+        const s = i.state(), found = [16, 17, 18].filter(a => s.seen.includes('8-' + a));
+        return found.length === 3 ? ok(ctx.t('ok.stable')) : no(ctx.t('check.stable', { n: found.length }));
+      } },
+    { id: 'common', screen: 'isotope',
+      setup: (ctx, i) => {
+        const t = ctx.t;
+        i.set({ z: 6, hide: { abundance: true } });
+        const row = (z, as) => ({ key: 'c' + z, label: t('ask.common', { name: low(t, z) }), choices: [...as.map(a => ({ id: String(a), text: isoName(t, z, a) })), { id: 'equal', text: t('pick.equal') }] });
+        i.ask([row(6, [12, 13]), row(3, [6, 7]), row(17, [35, 37])]);
+      },
+      check: (ctx, i) => {
+        const t = ctx.t, a = i.answers();
+        if (a.some(x => !x)) return no(t('check.pickAll'));
+        const right = ['12', '7', '35'], zs = [6, 3, 17];
+        if (a.includes('equal')) return no(t('check.equal'));
+        const bad = a.findIndex((x, k) => x !== right[k]);
+        return bad < 0 ? ok(t('ok.common')) : no(t('check.common', { name: low(t, zs[bad]) }));
+      } },
+    { id: 'trace', screen: 'isotope',
+      setup: (ctx, i) => { i.set({ z: 6, n: 8, lockEl: true }); i.ask([{ key: 'why', label: ctx.t('ask.why14'), choices: choices(ctx.t, ['made', 'never', 'stable'], 'why14.') }]); },
+      check: (ctx, i) => { const c = i.answers()[0]; return !c ? no(ctx.t('check.pick')) : c === 'made' ? ok(ctx.t('ok.trace')) : no(ctx.t('check.trace.' + c)); } },
+    { id: 'whole', screen: 'isotope',
+      setup: (ctx, i) => { i.set({ z: 6, n: 7, lockEl: true, mode: 'u' }); i.ask([{ key: 'whole', label: ctx.t('ask.whole'), choices: choices(ctx.t, ['count', 'electrons', 'rounded'], 'whole.') }]); },
+      check: (ctx, i) => { const c = i.answers()[0]; return !c ? no(ctx.t('check.pick')) : c === 'count' ? ok(ctx.t('ok.whole')) : no(ctx.t('check.whole.' + c)); } },
+    { id: 'boron', screen: 'mix',
+      setup: (ctx, i) => i.set({ z: 5, lockEl: true, hide: { nature: true, scoop: true } }),
+      check: (ctx, i) => {
+        const s = i.state();
+        if (s.total < 5) return no(ctx.t('check.atLeast', { n: 5 }));
+        const d = s.avg - 10.81;
+        if (Math.abs(d) <= 0.01) return ok(ctx.t('ok.boron', { a: s.counts[10], b: s.counts[11], avg: s.avg.toFixed(3) }));
+        return no(ctx.t(d > 0 ? 'check.tooHeavy' : 'check.tooLight', { avg: s.avg.toFixed(3) }));
+      } },
+    { id: 'bromine', screen: 'mix',
+      setup: (ctx, i) => { i.set({ z: 35, lockEl: true, input: 'sliders', hide: { nature: true, scoop: true } }); i.ask([{ key: 'more', label: ctx.t('ask.more'), choices: [{ id: '79', text: isoName(ctx.t, 35, 79) }, { id: '81', text: isoName(ctx.t, 35, 81) }, { id: 'equal', text: ctx.t('pick.equal') }] }]); },
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.total < 10) return no(t('check.atLeast', { n: 10 }));
+        const d = s.avg - 79.90;
+        if (Math.abs(d) > 0.01) return no(t(d > 0 ? 'check.tooHeavy' : 'check.tooLight', { avg: s.avg.toFixed(3) }));
+        const c = i.answers()[0];
+        if (!c) return no(t('check.pickMore'));
+        return c === '79' ? ok(t('ok.bromine', { pct: (100 * s.counts[79] / s.total).toFixed(0) })) : no(t('check.more'));
+      } },
+    { id: 'chlorine', screen: 'mix',
+      setup: (ctx, i) => { i.set({ z: 17, lockEl: true, hide: { avg: true, nature: true, scoop: true, math: true } }); i.ask([{ key: 'avg', label: ctx.t('ask.avg') }]); },
+      check: (ctx, i) => {
+        const v = M.parseNumber(i.answers()[0]);
+        if (v == null) return no(ctx.t('check.number'));
+        return Math.abs(v - 35.45) <= 0.01 ? ok(ctx.t('ok.chlorine')) : no(ctx.t(v < 35 || v > 37 ? 'check.range' : 'check.weighted'));
+      } },
+    { id: 'which', screen: 'mix',
+      setup: (ctx, i) => { i.set({ z: 12, lockEl: true, counts: { 24: 8, 25: 1, 26: 1 }, hide: { nature: true, scoop: true } }); i.ask([{ key: 'way', label: ctx.t('ask.way'), choices: choices(ctx.t, ['up', 'same', 'down'], 'way.') }]); },
+      check: (ctx, i) => {
+        const c = i.answers()[0], s = i.state(), t = ctx.t;
+        if (!c) return no(t('check.predict'));
+        if (c !== 'up') return no(t('check.way'));
+        if (s.counts[24] !== 8 || s.counts[25] !== 1 || s.counts[26] !== 11) return no(t('check.addTen', { n: s.counts[26] || 0 }));
+        return ok(t('ok.which', { avg: s.avg.toFixed(3) }));
+      } },
+    { id: 'neon', screen: 'mix',
+      setup: (ctx, i) => i.set({ z: 10, lockEl: true, hide: { nature: true, scoop: true } }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.total !== 20) return no(t('check.twenty', { n: s.total }));
+        const c = s.counts;
+        return c[20] === 18 && c[21] === 0 && c[22] === 2 ? ok(t('ok.neon')) : no(t('check.neon'));
+      } },
+    { id: 'scoop', screen: 'mix',
+      setup: (ctx, i) => { i.set({ z: 17, lockEl: true, hide: { nature: true } }); i.ask([{ key: 'scoop', label: ctx.t('ask.scoop'), choices: choices(ctx.t, ['10', '1000', 'same'], 'scoopPick.') }]); },
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (!s.scoops.includes(10) || !s.scoops.includes(1000)) return no(t('check.scoops'));
+        const c = i.answers()[0];
+        if (!c) return no(t('check.pick'));
+        return c === '1000' ? ok(t('ok.scoop')) : no(t('check.scoop'));
+      } },
+    { id: 'mystery', screen: 'spectrum', q: null,
+      goal(t) { const r = randFor(); this.q = { z: MYSTERY[Math.floor(r() * MYSTERY.length)] }; return t('goal.mystery'); },
+      setup(ctx, i) { i.set({ z: this.q.z, lockEl: true, hide: { name: true } }); i.ask([{ key: 'element', label: ctx.t('ask.element'), element: true }]); },
+      check(ctx, i) {
+        const s = i.answers()[0];
+        if (!s) return no(ctx.t('check.element'));
+        const v = M.parseElement(s, names(ctx.t));
+        return v === this.q.z ? ok(ctx.t('ok.mystery', { name: low(ctx.t, v), avg: M.natureAverage(v).toFixed(3) })) : no(ctx.t(v ? 'check.notIt' : 'check.unknown'));
+      },
+      hint: (t) => t('hint.mystery') },
+    { id: 'peaks', screen: 'spectrum', q: null,
+      goal(t) { const r = randFor(); this.q = { z: [3, 5, 12, 17, 29, 35, 47][Math.floor(r() * 7)] }; return t('goal.peaks', { name: low(t, this.q.z) }); },
+      setup(ctx, i) { i.set({ z: this.q.z, lockEl: true, hide: { avg: true, math: true } }); i.ask([{ key: 'avg', label: ctx.t('ask.avg') }]); },
+      check(ctx, i) {
+        const v = M.parseNumber(i.answers()[0]), want = M.natureAverage(this.q.z);
+        if (v == null) return no(ctx.t('check.number'));
+        return Math.abs(v - want) <= 0.01 ? ok(ctx.t('ok.peaks', { avg: want.toFixed(3), name: nameOf(ctx.t, this.q.z) })) : no(ctx.t('check.peaks'));
+      } },
+  ];
+
+  Lab.app({
+    id: 'isotope-island',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'isotope', icon: '⚛️', mount: mountIsotope },
+      { id: 'mix', icon: '🫙', mount: mountMix },
+      { id: 'spectrum', icon: '📊', mount: mountSpectrum },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

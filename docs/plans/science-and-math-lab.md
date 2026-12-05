@@ -197,6 +197,37 @@ layout.
 - **The cost.** Parity roughly doubles the work per activity. The engine (2a) carries most of it once: a screen switcher,
   the instruments, arrows, graphs and bar charts, used by every activity.
 
+### 2e. Above parity: the audit (5 Dec 2026)
+
+Greg: "Make sure you go through each course first before building and ensure we are above parity for our plans and
+builds." Every built and planned activity was walked against the teacher guide and page of the library's simulation on
+its topic. One report per activity is in `docs/plans/lab-parity/<slug>.md`: each reference screen as a checklist marked
+have / partial / missing, the reference's goals and grades, what we add beyond it, and (for planned ones) a proposed
+`depth.json`, model outline and challenge ideas.
+
+| Activity | State | Short of parity | First fixes |
+| --- | --- | --- | --- |
+| Molecule Workshop | built | 4 missing, 10 partial | more elements and names, name families, formula questions, lone pairs |
+| Atom Forge | built | 6 missing, 10 partial | challenge answers were on screen (bug); random question sets; fill in a symbol |
+| Phase Station | built | 16 missing, 14 partial | phase-diagram marker and pressure bugs; real substances; pause and step |
+| Spring Street | built | 26 missing, 15 partial | motion arrows, mystery planet, a Hooke's-law screen, springs in series and parallel |
+| Slope Slide | built | 11 missing, 11 partial | keyboard and screen-reader gaps; random setups; more question types |
+| Isotope Island, Reaction Kitchen, Leftover Lab, Density Dock, Buoyancy Bay, Gas Garage, Dissolve Diner, Salt and Sugar Splash, pH Patrol, Energy Workshop | planned | everything to plan | built from their reports, above parity from the start |
+
+What every activity now gets, from the shell (`labkit/core/lab.js`):
+
+- **Reset** on every screen and challenge: the screen as it opened.
+- **The help modes** in every challenge: Guided moves on by itself the moment the goal is met and never counts a wrong
+  try (at most 2 stars); On my own judges only on Check. The student picks; a lesson step can set `?mode=guided|own`.
+- `leftOut` is never empty while a reference item is missing: each gap is built or given a reason.
+
+- **An optional timer** (Time me): off unless the student turns it on; the time a challenge took and the best time, per
+  player. It never changes stars or progress, so no one is timed who didn't choose it (Greg: "yes add the optional
+  timer").
+
+Decided with the audit: a reference's separate question screen becomes challenge kinds in our Challenge
+flow; floating and sinking is a density test in Density Dock and a forces topic in Buoyancy Bay.
+
 ## 5. Checks every activity must pass before it ships
 
 - An in-frame playthrough test, like the other seed activities: Explore loads clean, one Challenge level is won, one
@@ -207,6 +238,31 @@ layout.
 - A content review: every Topic and goal matches its standard, at the right grade, in plain words.
 - The third-party-names test (section 0).
 - Depth parity (2d): every screen and item in `depth.json` is reached by the browser test.
+
+## 5a. Lessons from the pilot (5 Dec 2026)
+
+Playing the pilot end to end as a teacher and a student found these. Each wave keeps them; `tests/unit/lab-registry.test.js`
+checks the ones a test can, for every activity.
+
+- **One list.** An activity is listed once: `labkit/activities.json` (its collection and order) and its `activity.json`
+  (emoji, the chat's short words, teaches, search words, standards, what it reads aloud). `labkit/registry.js` feeds
+  Learn, the Hub groups, GAMES_META, LAB_LINE, the lab-activity how-to and read aloud from it. Nothing is written twice.
+- **Standards only from the activity.** Every standard is a real id and is in the seed's tags; the chat names standards
+  only from searchGames.
+- **Progress is honest.** Challenges passed out of all of them; done only when all are passed; a step locked to one
+  challenge is 1 of 1 (the shell does this: never report progress any other way).
+- **Start at.** Screens and challenges come from the seed's `lab` (the build writes it): give each screen and challenge
+  a clear name, "Challenge", never "Level". At least six challenges.
+- **Found by topic.** The subject, five topic tags or more and every grade in the tags, so Hub search and "More like this"
+  find it next to its neighbours.
+- **Its own icon** on cards and the student's To do.
+- **Fits a Chromebook.** The browser test plays it at 1366 x 768 in the desk player; nothing cut off.
+- **Saves at once.** Stars are flushed when a challenge is passed (the shell does this).
+- **The collection page's words** (learn.hubs.science, learn.hubs.mathLab) are updated in the same PR when a wave adds
+  new topics.
+- **Depth parity.** A `depth.json` for every activity; its screens are the activity's.
+- **The server ships the registry.** The Dockerfile copies `labkit/registry.js`, `labkit/activities.json` and
+  `labkit/activities/`.
 
 ## 6. Order
 
@@ -270,7 +326,7 @@ area of the free library it replaces, for this checklist only.
 | Polarity Pull | electronegativity, polar bonds and molecules (Molecule Polarity) | 9-12 |
 | Reaction Kitchen | balancing equations, conservation of mass (Balancing Chemical Equations) | 7-12 |
 | Leftover Lab | limiting reactants, products and leftovers (Reactants, Products and Leftovers) | 8-12 |
-| Phase Station | solid, liquid, gas; heating and cooling; phase changes (States of Matter, both) | 4-10 |
+| Phase Station | solid, liquid, gas; heating and cooling; phase changes (States of Matter, both) | 2-12 |
 | Gas Garage | pressure, volume, temperature, particles; diffusion (Gas Properties, Gases Intro, Diffusion) | 6-12 |
 | Density Dock | mass, volume, density, floating and sinking (Density) | 5-8 |
 | Buoyancy Bay | buoyant force, displacement (Buoyancy, both) | 6-12 |

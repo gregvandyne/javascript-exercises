@@ -1,0 +1,2583 @@
+<!doctype html>
+<!-- Density Dock. Built by labkit/build.mjs from labkit/activities/density-dock: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Density Dock</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
+}
+.lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Density Dock: the answer boxes, the readouts, the log and the tables */
+.dd-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.dd-select { min-height: 44px; font: inherit; font-size: .95rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); max-width: 100%; }
+.dd-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.dd-out { margin: 0; font-weight: 700; font-size: .92rem; }
+.dd-read { display: grid; gap: 4px; }
+.dd-read p { margin: 0; }
+.dd-said { font-size: .85rem; }
+.dd-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dd-grid3 .btn { padding: 0 6px; min-height: 44px; font-size: .85rem; line-height: 1.1; }
+.dd-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.35); flex: none; }
+.dd-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.dd-table th, .dd-table td { text-align: start; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.dd-log { display: grid; gap: 4px; }
+.dd-logrow { display: grid; grid-template-columns: 1.4em repeat(3, minmax(0, 1fr)) 44px; gap: 4px; align-items: center; }
+.dd-loghead b { font-size: .75rem; color: var(--muted); text-align: center; }
+.dd-cell { width: 100%; min-width: 0; min-height: 38px; font: inherit; font-size: .9rem; padding: 2px 4px; border-radius: 8px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.dd-calc { width: 44px; min-width: 44px; min-height: 40px; font-size: 1.1rem; }
+.dd-logmat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: .85rem; font-weight: 700; margin-bottom: 6px; }
+.dd-mark.ok { color: var(--ok); } .dd-mark.no { color: var(--bad); }
+.dd-ask .seg { margin-top: 2px; }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Density Dock's words (en is the fallback for a missing key): labkit/activities/density-dock/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Density Dock","lead":"Weigh crates, sink them in the test tank and find out why some things float and others sink: it all comes down to density.","screen.the-pier":"Pier","screen.the-pier.d":"Change a crate’s material, mass and volume. Weigh it, drop it in the test tank and read how far the water rises.","screen.matched-sets":"Sets","screen.matched-sets.d":"Four crates with the same mass, the same volume or the same density. Slide the shared amount and test which ones float.","screen.graph":"Graph","screen.graph.d":"Plot crates on a mass and volume graph. Each material makes a straight line through zero, and the steeper the line, the denser the material.","screen.layers":"Layers","screen.layers.d":"Pour six liquids into a tall glass and watch them settle in layers by density. Drop things in to see where each one stops, and salt the water to float an egg.","screen.zoom-in":"Zoom","screen.zoom-in.d":"Look at the particles inside two crates. A denser material packs more mass into the same space.","screen.customs":"Customs","screen.customs.d":"Unlabeled crates and odd shapes have come off a ship. Weigh them, measure their volume, work out their density and name each material from the table.","bench.label":"The pier: crates on the dock, the test tank and the dock scale. Keys: 1 to 6 picks a crate; Enter moves it dock, tank, scale; T, S or D puts it in the tank, on the scale or on the dock; arrows move it in the tank; H holds a floating crate under; R shows the ruler.","bench.dock":"Dock","bench.scale":"Dock scale","bench.cup":"Cup","crate":"Crate {id}","where.dock":"on the dock","where.scale":"on the scale","where.tank":"in the tank","state.floats":"floats","state.sinks":"sank to the bottom","state.hangs":"stays where it is put, under the water","state.under":"held under the water","say.tank.floats":"Crate {id} floats.","say.tank.sinks":"Crate {id} sank.","say.tank.hangs":"Crate {id} stays where it is put under the water.","say.tank.under":"Crate {id} is held under the water.","say.rose":"The water rose from {from} to {to}.","say.level":"The water reads {v}.","say.fell":"The water went back down to {v}.","say.scale":"Crate {id} is on the scale: {m}.","say.scaleEmpty":"The dock scale is empty.","say.dock":"Crate {id} is back on the dock.","say.picked":"Crate {id} picked.","say.cup":"The cup holds {v}.","say.under":"Holding crate {id} under: the water reads {v}.","say.letGo":"Let go of crate {id}: the water reads {v}.","say.cut":"Crate {id} cut in half. Each half, {id} and {other}: {m}, {V}, {d}.","say.allIn":"All four in the tank: the water reads {v}.","ruler.cm":"{n} cm","ruler.deep":"{n} cm deep","ruler.odd":"No straight sides to measure","ruler.oddSaid":"Crate {id} has no straight sides: the ruler can’t measure it. Use the water.","cut.full":"The dock holds four pieces at most.","cut.small":"That piece is too small to cut again.","found.water":"You found water’s density! It is on the density line now.","found.on":"Water’s mark is on the density line: you found it.","found.not":"Water’s density isn’t on the line. Make your own crate that stays where you put it under water to find it.","panel.crates":"Crates","panel.place":"Move a crate","panel.readouts":"Readouts","panel.line":"Density line","panel.units":"Units","panel.show":"Show","panel.set":"Set","panel.addPoint":"Add a point","panel.points":"Points","panel.pour":"Pour","panel.drop":"Drop in","panel.salt":"Salt the water","panel.liquids":"Each liquid’s density","panel.mystery":"Mystery set","panel.tools":"Measure","panel.log":"Customs log","panel.table":"Density table","count.one":"One crate","count.two":"Two crates","ctl.which":"Which crate","ctl.material":"Material","ctl.mass":"Mass","ctl.volume":"Volume","ctl.cut":"Cut it in half","ctl.tank":"Into the tank","ctl.scale":"On the scale","ctl.dock":"Back to the dock","ctl.under":"Hold it under (a pole)","ctl.ruler":"Ruler","ctl.describe":"Describe the scene","ctl.allIn":"All into the tank","ctl.allOut":"All back to the dock","ctl.addPoint":"Add the point","ctl.clear":"Clear the points","ctl.copy":"Copy the table","ctl.emptyCol":"Empty the glass","ctl.object":"Thing to drop","ctl.drop":"Drop it in","ctl.takeOut":"Take them out","ctl.salt":"Salt","ctl.newRandom":"New random set","ctl.fill":"Fill to the spout","ctl.emptyCup":"Empty the cup","ctl.checkLog":"Check my names","rule.real":"A real material: change the mass and the volume follows (and the other way round). Its density stays the same.","rule.own":"Your own material: the mass and the volume change on their own, so the density changes too.","out.level":"Water level: {v}","out.cup":"Overflow cup: {v}","out.ruler":"Ruler on crate {id}: {l} cm long, {w} cm deep, {h} cm tall.","line.low":"0 to 3","line.mid":"0 to 5","line.high":"0 to 22","line.water":"water","line.note":"Each crate’s letter marks its density. Names on the line are materials you can match with your own crate.","units.m":"Mass in","units.V":"Volume in","units.rho":"Density in","units.same":"1 L = 1 dm³ = 1000 mL = 1000 cm³. 1 mL = 1 cm³. 1 kg/L = 1 g/cm³ = 1000 kg/m³.","keys.pier":"Keys on the pier: 1 or 2 picks a crate; Enter moves it dock, tank, scale; T, S, D; arrows move it in the tank; H holds it under; R the ruler; X cuts it in half.","keys.bench":"Keys on the pier: 1 to 6 picks a crate; Enter moves it dock, tank, scale; T, S, D; arrows move it in the tank; H holds it under; R the ruler.","keys.graph":"Keys on the graph: Enter adds the point; left and right change the volume; Delete takes the last point away.","keys.layers":"Keys on the glass: 1 to 6 pours a liquid (alcohol, oil, water, soap, syrup, honey); 0 empties it; Enter drops the thing chosen; Delete takes them out.","keys.zoom":"Keys: X or Y says what is in each crate; up and down change its size.","copied":"Copied.","copyNo":"This page can’t reach the clipboard: select the table and copy it.","mat.foam":"Foam","mat.cork":"Cork","mat.pine":"Pine","mat.oak":"Oak","mat.wax":"Candle wax","mat.ice":"Ice","mat.rubber":"Rubber","mat.plastic":"Plastic (PVC)","mat.brick":"Brick","mat.glass":"Glass","mat.aluminum":"Aluminum","mat.iron":"Iron","mat.copper":"Copper","mat.silver":"Silver","mat.lead":"Lead","mat.gold":"Gold","mat.balsa":"Balsa","mat.maple":"Maple","mat.bone":"Bone","mat.titanium":"Titanium","mat.zinc":"Zinc","mat.platinum":"Platinum","mat.water":"Water","mat.rock":"Rock","mat.own":"My own material","liq.alcohol":"Rubbing alcohol","liq.oil":"Oil","liq.water":"Water","liq.soap":"Dish soap","liq.syrup":"Corn syrup","liq.honey":"Honey","obj.cork":"Cork","obj.wax":"Candle","obj.ice":"Ice cube","obj.egg":"Egg","obj.rubber":"Eraser","obj.bead":"Plastic bead","obj.coin":"Coin","obj.rock":"Rock","set.mass":"Same mass","set.volume":"Same volume","set.density":"Same density","set.mass.d":"All four have the same mass, so the denser ones are smaller.","set.volume.d":"All four have the same volume, so the denser ones are heavier.","set.density.d":"All four are as dense as each other: big or small, they all float or all sink.","amount.mass":"Mass of each","amount.volume":"Volume of each","amount.density":"Density of each","sets.dark":"Darker means denser (in the same-density set, heavier). Each crate also has its own letter and pattern.","graph.label":"A mass and volume graph.","graph.x":"Volume ({u})","graph.y":"Mass ({u})","graph.floats":"floats","graph.sinks":"sinks","graph.water":"water","graph.steeper":"The steeper the line, the denser the material: its slope is mass ÷ volume. Above water’s line sinks in water; below it floats.","graph.steepest":"Steepest line: {name}.","graph.full":"The graph holds twelve points.","graph.waterSaid":"Water’s line is shown: points above it sink in water, points below it float.","show.lines":"A line for each material","show.waterLine":"Water’s line","show.table":"Show the density table","say.point":"Point {n}: {name}, {V}, {m}.","table.n":"#","table.material":"Material","table.volume":"Volume ({u})","table.mass":"Mass ({u})","table.density":"Density ({u})","table.crate":"Crate","layers.label":"A tall glass for layers of liquid.","layers.emptyCol":"The glass is empty: pour a liquid.","layers.full":"The glass is full.","layers.order":"From the top: {list}.","say.pour":"{name} poured: it settles {where}.","say.onTop":"on top","say.below":"under the {name}","rest.floor":"The {name} sinks to the bottom.","rest.top":"The {name} floats on the {l}.","rest.on":"The {name} sinks through the {above} and rests on the {l}.","rest.in":"The {name} stays where it is in the {l}.","salt.g":"{g} g per liter","salt.water":"Salt water’s density: {d}","zoom.label":"Two crates, zoomed in to their particles.","zoom.count":"{n} particles in {V}","zoom.note":"A picture: real particles are far too small to see, and they differ in mass too.","zoom.same":"Both crates the same material","zoom.say":"Crate {id}: {name}, {V}, {n} particles in the picture, {sp}.","zoom.tight":"packed tightly","zoom.mid":"packed fairly closely","zoom.loose":"packed loosely","mset.one":"1","mset.two":"2","mset.three":"3","mset.random":"New","code.label":"A set code from your teacher","code.use":"Use the code","code.bad":"A set code is a whole number from 1 to 999999.","code.this":"This set’s code: {n}. Share it so others get the same crates.","code.class":"Your class’s set: {n}.","tool.level":"Water level","tool.cup":"Overflow cup","log.m":"Crate {id} mass in {u}","log.V":"Crate {id} volume in {u}","log.d":"Crate {id} density in {u}","log.calc":"Work out crate {id}’s density: mass ÷ volume","log.calcSaid":"Crate {id}: {d}.","log.need":"Write the mass and the volume first.","log.mat":"Crate {id} is made of","log.is":"{id} is","log.right":"right","log.wrong":"not that one","log.score":"{n} of {of} named right.","ask.title":"Your answer","ask.pick":"Choose…","ask.density":"Density ({u})","ask.twice":"Its density","way.up":"Goes up","way.same":"Stays the same","way.down":"Goes down","pred.floats":"Floats","pred.sinks":"Sinks","ask.order.first":"Biggest volume","ask.order.second":"Second","ask.order.third":"Third","ask.order.fourth":"Smallest volume","ask.which":"Which crate floats","ask.why":"Why","why.less":"Its density is less than water’s","why.bigger":"It is bigger than the others","why.shape":"It has a better shape","ask.halfM":"Each half’s mass (kg)","ask.halfV":"Each half’s volume (L)","ask.halfD":"Each half’s density (kg/L)","ask.copper":"Copper’s line","ask.slope":"Copper’s density from the line ({u})","ask.gcm3":"In g/cm³","ask.kgm3":"In kg/m³","ask.rockV":"The rock’s volume (mL)","ask.tighter":"Packed tighter","level.weigh":"Weigh and measure","goal.weigh":"Find the density of the brick crate. Weigh it on the dock scale, sink it in the tank to read its volume, then divide.","hint.weigh":"Put the crate on the scale for its mass. In the tank, the water rises by the crate’s volume. Density = mass ÷ volume.","ok.weigh":"6 kg ÷ 3 L = 2 kg/L: brick.","level.twice":"Same stuff, new size","goal.twice":"Make the pine crate twice as big (6 L). What happens to its density?","hint.twice":"Drag the volume slider to 6 L and watch the mass follow. Then look at the crate’s mark on the density line.","ok.twice":"Twice the volume, twice the mass: the density stays 0.5 kg/L. Density belongs to the material, not the size.","level.floatsink":"Float or sink?","goal.floatsink":"Predict: which of these float in water and which sink? Test any of them in the tank.","hint.floatsink":"Anything less dense than water (1 kg/L) floats; anything denser sinks. Try each material in the tank.","ok.floatsink":"Ice, candle wax and oak are less dense than water and float; brick, rubber and plastic are denser and sink.","level.samemass":"Same mass, different size","goal.samemass":"All four crates have the same mass. Put them in order of volume, biggest first.","hint.samemass":"With the same mass, the least dense crate takes up the most room. Read each crate’s volume, or compare their sizes.","ok.samemass":"Biggest to smallest: {list}. Same mass, so the least dense is the biggest.","level.oddone":"Odd one out","goal.oddone":"All four crates have the same volume. Which one floats, and why?","hint.oddone":"Put them all in the tank. Then compare each crate’s density with water’s, 1 kg/L.","ok.oddone":"Crate {id} floats: it is the only one less dense than water.","level.halves":"Cut in half","goal.halves":"The oak crate is 4 L and 3 kg. Predict each half’s mass, volume and density if you cut it in half. Cut it to test.","hint.halves":"Each half has half the mass and half the volume. Divide one by the other.","ok.halves":"Each half: 1.5 kg, 2 L and still 0.75 kg/L. Cutting doesn’t change the density.","level.titanium":"Match the mark","goal.titanium":"Build your own crate as dense as titanium (find its name on the density line).","hint.titanium":"Titanium’s mark is at 4.5 kg/L. Any mass and volume where mass ÷ volume = 4.5 works: 9 kg and 2 L, or 18 kg and 4 L.","ok.titanium":"{m} kg ÷ {V} L is titanium’s density. Many crates are right: any with mass 4.5 times its volume.","level.water":"Find water’s density","goal.water":"Make your own crate that stays wherever you leave it under water. Then type its density: that is water’s density.","hint.water":"If it floats, add mass or take away volume; if it sinks, do the opposite. When it stays put, its density equals water’s.","ok.water":"Water is 1 kg/L (1 g/cm³). Water’s mark is on the density line now.","level.readline":"Read the line","goal.readline":"Three materials, three lines. Which line is copper’s, the densest? Work out copper’s density from its line.","hint.readline":"The densest material has the steepest line. Pick a point on it: density = mass ÷ volume.","ok.readline":"Line {id} is copper: 8.96 kg/L, the steepest of the three.","level.units":"Unit swap","goal.units":"{name} is {d} kg/L. Write that density in g/cm³ and in kg/m³.","hint.units":"1 kg/L is 1 g/cm³ (the same number), and 1000 kg/m³ (a cubic meter is 1000 liters).","ok.units":"{g} g/cm³, and {k} kg/m³.","level.rock":"Rock volume","goal.rock":"This rock has no straight sides. Find its volume with the overflow cup, in mL.","hint.rock":"The tank is full to the spout. Put the rock in: the water it pushes aside pours into the cup. Read the cup in mL (Units).","ok.rock":"The rock pushed {v} mL of water into the cup: that is its volume.","level.layerit":"Layer it","goal.layerit":"Pour liquids so an ice cube stops between the oil and the water.","hint.layerit":"Ice (0.92 kg/L) is denser than oil (0.91) but less dense than water (1.00). Pour water and oil, then drop the ice cube in.","ok.layerit":"The ice sank through the oil and rests on the water.","level.egg":"Float the egg","goal.egg":"The egg sinks in fresh water. Salt the water just enough for it to float.","hint.egg":"An egg is about 1.03 kg/L. Add salt a little at a time until the water is denser than the egg.","ok.egg":"{g} g of salt per liter makes the water denser than the egg, so it floats.","level.packed":"Packed tight","goal.packed":"Two crates of mystery materials, the same size. Which one has its particles packed tighter: the denser one?","hint.packed":"Look at the gaps between the particles. More particles in the same space means more mass in the same volume.","ok.packed":"Crate {id}: more particles in the same space, so more mass per liter.","level.case1":"Customs case 1","goal.case1":"Name the three crates. Weigh each, measure its volume with the ruler or the tank, log its density and find it in the table.","hint.case1":"Mass on the scale; volume from the ruler (length × depth × height in cm, ÷ 1000 for liters) or from the water level. ÷ works out the density.","level.case2":"Customs case 2","goal.case2":"Name the two odd shapes. A ruler can’t measure them: use the water.","hint.case2":"The overflow cup catches the water each shape pushes aside. A floating one only pushes aside all its volume when you hold it under.","ok.case":"All named: {list}.","check.weigh":"Weigh the crate first: put it on the dock scale.","check.measureV":"Now its volume: sink it in the tank and read how far the water rises (or use the ruler).","check.typeD":"Type the density in the box.","check.typeV":"Type the volume in the box.","check.divide":"Not quite. Density = mass ÷ volume, in kg/L.","check.twiceV":"Make the volume 6 L first: twice the 3 L it started at.","check.twiceD":"Look at the crate’s mark on the density line as it grows.","check.pickAll":"Choose an answer for each.","check.answerAll":"Fill in every box.","check.floatsink":"Look again at {name}: compare its density with water’s.","check.order":"Not that order. Compare the crates’ volumes.","check.oddWhich":"Not that one. Put them all in the tank to see.","check.oddWhy":"They are all the same size and shape. What makes it float is its density.","check.halfM":"Look at the mass again: each half has half of 3 kg.","check.halfV":"Look at the volume again: each half has half of 4 L.","check.halfD":"Density = mass ÷ volume for one half.","check.tiUp":"Not dense enough yet: add mass or take away volume.","check.tiDown":"Too dense: take away mass or add volume.","check.inTank":"Put your crate in the tank.","check.hangUp":"It floats: make it denser (more mass or less volume).","check.hangDown":"It sinks: make it less dense (less mass or more volume).","check.waterD":"Type your crate’s density: mass ÷ volume.","check.copper":"Not that line. Copper is the densest of the three: its line is the steepest.","check.slope":"Not quite. Pick a point on copper’s line and divide its mass by its volume.","check.gcm3":"Not quite: 1 kg/L is the same as 1 g/cm³.","check.kgm3":"Not quite: 1 kg/L is 1000 kg/m³.","check.inmL":"That is in liters. Write it in mL (1 L = 1000 mL).","check.rockV":"Not quite. Put the rock in the full tank and read the cup.","check.layerPour":"Pour oil and water into the glass.","check.layerDrop":"Drop the ice cube in.","check.layerWhere":"The ice cube needs oil right above it and water right under it.","check.eggSetup":"The egg needs water to float in: Reset brings it back.","check.eggSinks":"The egg still sinks: the water isn’t dense enough yet. Add more salt.","check.eggMuch":"It floats, but that is far more salt than it needs. Find less.","check.packed":"Look again: which has more particles in the same space?","check.nameAll":"Choose a material for every crate in the log.","check.case":"Crate {id} isn’t that material. Check its mass, volume and density again.","about.topic.1":"Mass and volume","about.topic.2":"Density","about.topic.3":"Floating and sinking in water","about.topic.4":"Volume by displacement","about.topic.5":"Density belongs to the material","about.topic.6":"Identifying materials","about.topic.7":"Layers of liquids","about.topic.8":"Mass and volume graphs","about.topic.9":"Units of density","about.goal.1":"Measure an object's mass with a scale and its volume with a ruler or by the water it pushes aside, and work out its density.","about.goal.2":"Explain why a big piece and a small piece of the same material have the same density.","about.goal.3":"Predict whether an object floats or sinks in water from its density, and test it.","about.goal.4":"Show that two objects can have the same mass but different volumes, or the same volume but different masses.","about.goal.5":"Identify an unknown material by measuring its density and comparing it with a table.","about.goal.6":"Read density as the steepness of a material's line on a mass and volume graph."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Density = (function () {
+'use strict';
+// Density Dock's model (labkit/activities/density-dock): mass, volume and density, the water a thing pushes aside,
+// floating or sinking as a test of density against a liquid's, layered liquids, salt water, units and the mystery sets.
+// Pure: no page, no drawing. tests/unit/labkit-model-density.test.js checks it against known cases.
+//
+// Density = mass / volume. Here mass is in kg, volume in liters (L, the same as dm³) and density in kg/L (the same as
+// g/cm³ and g/mL; 1 kg/L = 1000 kg/m³). A thing floats in a liquid when its density is less than the liquid's, sinks when
+// it is more, and stays where it is put when they are the same (within half a percent here). A floating thing has the
+// share density / liquid's density of its volume under the surface (it pushes aside its own mass of liquid); a thing that
+// sinks, or is held under, pushes aside all of its volume. No forces here: those are Buoyancy Bay's.
+//
+// Densities near room temperature (about 20 °C), rounded as a classroom table rounds them. Sources: the CRC Handbook of
+// Chemistry and Physics (metals, ice, water, glass, the liquids) and the Engineering ToolBox's tables of woods, foams,
+// plastics and building materials (cork, polystyrene foam, pine, oak, balsa, maple, brick, PVC, rubber, paraffin wax).
+// Woods and rocks vary from piece to piece: the values are typical ones.
+
+/** Solids for the crates (menu: in the crate menu; else a name on the density line or in the table only). kind solid. */
+const SOLIDS = [
+  { id: 'foam', rho: 0.05, color: '#F2F2EC', pattern: 'bubbles', menu: true },      // expanded polystyrene 0.015-0.05
+  { id: 'cork', rho: 0.24, color: '#C8955A', pattern: 'dots', menu: true },
+  { id: 'pine', rho: 0.50, color: '#E8C27A', pattern: 'grain', menu: true },
+  { id: 'oak', rho: 0.75, color: '#B07A43', pattern: 'grain', menu: true },
+  { id: 'wax', rho: 0.90, color: '#F4E7B8', pattern: 'plain', menu: true },          // paraffin candle wax 0.90
+  { id: 'ice', rho: 0.92, color: '#CDEBF7', pattern: 'ice', menu: true },            // 0.917 at 0 °C
+  { id: 'rubber', rho: 1.10, color: '#4A4A48', pattern: 'plain', menu: true },
+  { id: 'plastic', rho: 1.40, color: '#7FB6E0', pattern: 'stripes', menu: true },    // PVC 1.38-1.40
+  { id: 'brick', rho: 2.00, color: '#B5523B', pattern: 'brick', menu: true },
+  { id: 'glass', rho: 2.50, color: '#9FD8CF', pattern: 'glass', menu: true },
+  { id: 'aluminum', rho: 2.70, color: '#C9CED6', pattern: 'metal', menu: true },
+  { id: 'iron', rho: 7.87, color: '#7A7F87', pattern: 'metal', menu: true },
+  { id: 'copper', rho: 8.96, color: '#C87533', pattern: 'metal', menu: true },
+  { id: 'silver', rho: 10.5, color: '#D9DCE1', pattern: 'metal', menu: true },
+  { id: 'lead', rho: 11.34, color: '#6F7380', pattern: 'metal', menu: true },
+  { id: 'gold', rho: 19.3, color: '#E5B83B', pattern: 'metal', menu: true },
+  // on the density line and in the table, never in the menu: build a crate to match them
+  { id: 'balsa', rho: 0.16, color: '#EBD9A8', pattern: 'grain', menu: false },
+  { id: 'maple', rho: 0.65, color: '#D9A86A', pattern: 'grain', menu: false },
+  { id: 'bone', rho: 1.85, color: '#EEE6D3', pattern: 'plain', menu: false },
+  { id: 'titanium', rho: 4.50, color: '#A3A8B0', pattern: 'metal', menu: false },
+  { id: 'zinc', rho: 7.14, color: '#B7BEC6', pattern: 'metal', menu: false },
+  { id: 'platinum', rho: 21.45, color: '#E3E4E6', pattern: 'metal', menu: false },
+];
+/** The liquids for the layers column (each poured gently, so they settle in layers). */
+const LIQUIDS = [
+  { id: 'alcohol', rho: 0.79, color: '#E9F1FF' },    // rubbing alcohol (isopropyl) 0.786
+  { id: 'oil', rho: 0.91, color: '#F2C94C' },        // vegetable oil 0.91-0.93
+  { id: 'water', rho: 1.00, color: '#5FB8F0' },
+  { id: 'soap', rho: 1.06, color: '#7BC86C' },       // dish soap about 1.06
+  { id: 'syrup', rho: 1.38, color: '#C97A2B' },      // light corn syrup 1.33-1.38
+  { id: 'honey', rho: 1.42, color: '#E0A526' },      // honey 1.38-1.45
+];
+/** Things to drop in the column (and a rock and an egg for the tank). Each stops at a different layer of the six. */
+const OBJECTS = [
+  { id: 'cork', rho: 0.24, color: '#C8955A' },
+  { id: 'wax', rho: 0.90, color: '#F4E7B8' },        // a candle stub: rests on the oil
+  { id: 'ice', rho: 0.92, color: '#CDEBF7' },        // an ice cube: through the oil, onto the water
+  { id: 'egg', rho: 1.03, color: '#F3E3C7' },        // a fresh hen's egg 1.03
+  { id: 'rubber', rho: 1.10, color: '#4A4A48' },     // a rubber eraser
+  { id: 'bead', rho: 1.40, color: '#7FB6E0' },       // a PVC bead: on the honey, under the syrup
+  { id: 'coin', rho: 8.9, color: '#C87533' },        // a copper-nickel coin 8.9
+  { id: 'rock', rho: 2.6, color: '#8C8C86' },        // granite about 2.6-2.7
+];
+const WATER = 1.0;
+/** Every named thing's density, by id (kg/L). */
+const RHO = Object.fromEntries([...SOLIDS, ...LIQUIDS, ...OBJECTS].map(m => [m.id, m.rho]));
+
+/** The test tank on the pier: inside 6 dm wide, 3 dm deep (18 dm² of floor) and 6.5 dm tall; 50 L of water to start; an
+ *  overflow spout at 72 L. */
+const TANK = { w: 6, d: 3, h: 6.5, area: 18, water: 50, spout: 72 };
+/** The crate sliders' ranges: mass in kg, volume in L. */
+const RANGE = { m: [0.05, 100], V: [0.5, 10] };
+
+const density = (m, V) => (V > 0 ? m / V : 0);
+const massOf = (rho, V) => rho * V;
+const volumeOf = (rho, m) => (rho > 0 ? m / rho : 0);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/**
+ * The crate sliders' rule. A crate { m, V, rho } of a real material (rho given) keeps its density: change the mass and the
+ * volume follows, change the volume and the mass follows (each kept in RANGE). Your own material (rho null) changes
+ * each alone. change: { m } or { V }. -> { m, V }
+ */
+function linked(crate, change) {
+  let m = crate.m, V = crate.V;
+  if ('m' in change) m = clamp(change.m, RANGE.m[0], RANGE.m[1]);
+  if ('V' in change) V = clamp(change.V, RANGE.V[0], RANGE.V[1]);
+  if (crate.rho == null) return { m, V };
+  const rho = crate.rho;
+  if ('m' in change) { V = clamp(m / rho, RANGE.V[0], Math.min(RANGE.V[1], RANGE.m[1] / rho)); m = rho * V; }
+  else { V = clamp(V, Math.max(RANGE.V[0], RANGE.m[0] / rho), Math.min(RANGE.V[1], RANGE.m[1] / rho)); m = rho * V; }
+  return { m, V };
+}
+
+/** Floats, sinks or stays where it is put ('hangs': within half a percent of the liquid's density). */
+function floats(rho, rhoFluid) {
+  const f = rhoFluid || WATER;
+  if (Math.abs(rho - f) <= 0.005 * f) return 'hangs';
+  return rho < f ? 'floats' : 'sinks';
+}
+/** The share of a thing's volume under the surface: all of it when it sinks or stays put. */
+const fractionUnder = (rho, rhoFluid) => Math.min(1, rho / (rhoFluid || WATER));
+/** The volume (L) a thing in the liquid pushes aside: all of it when it sinks, stays put or is held under. */
+function pushedAside(t, rhoFluid) {
+  const f = rhoFluid || WATER, rho = density(t.m, t.V);
+  return t.under || floats(rho, f) !== 'floats' ? t.V : t.m / f;
+}
+/** The tank's reading (L): the water plus what the things in it push aside. A floating thing adds only its own mass of
+ *  water, so the reading is its whole volume only when it is fully under. */
+function tankLevel(water, things, rhoFluid) {
+  return water + (things || []).reduce((s, t) => s + pushedAside(t, rhoFluid), 0);
+}
+/**
+ * The overflow spout: the tank holds water liters with `under` liters pushed aside; anything above the spout pours into
+ * the cup. -> { water (what stays in the tank), spilled (what pours out this time) }.
+ */
+function pour(water, under, spout) {
+  const over = water + under - spout;
+  return over > 0 ? { water: water - over, spilled: over } : { water, spilled: 0 };
+}
+/** Saw a crate in half (along its length): two pieces, each half the mass and half the volume, the same density. */
+function cut(crate) {
+  const dims = crate.dims ? { ...crate.dims, l: crate.dims.l / 2 } : null;
+  const half = { ...crate, m: crate.m / 2, V: crate.V / 2, dims };
+  return [half, { ...half }];
+}
+/** A cube's side (cm) for a volume (L). */
+const cubeSide = V => Math.cbrt(V * 1000);
+/** A box's volume (L) from its sides in cm. */
+const boxVolume = (l, w, h) => (l * w * h) / 1000;
+
+/**
+ * Salt water: the density (kg/L) of water with g grams of table salt stirred into each liter, about 20 °C. A fit to the
+ * CRC Handbook's sodium chloride table (10 % by mass 1.071, 20 % 1.148, 26 % 1.197), capped where no more dissolves
+ * (about 360 g per liter of water, 1.20 kg/L).
+ */
+function saltWater(g) {
+  const c = clamp(g || 0, 0, 360);
+  return Math.min(1.2, 1 + 0.000676 * c - 3.26e-7 * c * c);
+}
+
+/**
+ * The layers column: pours is a list of { id, rho, mL }; the same liquid poured twice is one thicker layer. They settle
+ * densest at the bottom. -> [{ id, rho, mL, bottom, top }] bottom first (heights in mL from the floor).
+ */
+function layers(pours) {
+  const by = new Map();
+  for (const p of pours || []) {
+    const had = by.get(p.id);
+    if (had) had.mL += p.mL; else by.set(p.id, { id: p.id, rho: p.rho, mL: p.mL });
+  }
+  const out = [...by.values()].sort((a, b) => b.rho - a.rho);
+  let at = 0;
+  for (const l of out) { l.bottom = at; at += l.mL; l.top = at; }
+  return out;
+}
+/**
+ * Where a thing of density rho stops in the layers: { at: 'floor' | 'on' | 'top' | 'in', layer (the layer it rests on or
+ * is in, an index into layers, -1 for the floor), y (the height it rests at, mL) }. It sinks through every layer it is
+ * denser than and rests on the first one it is not; it floats on the top layer when it is less dense than it; it stays in a
+ * layer whose density it matches.
+ */
+function restsAt(rho, ls) {
+  if (!ls || !ls.length) return { at: 'floor', layer: -1, y: 0 };
+  for (let i = ls.length - 1; i >= 0; i--) {
+    const l = ls[i], s = floats(rho, l.rho);
+    if (s === 'hangs') return { at: 'in', layer: i, y: (l.bottom + l.top) / 2 };
+    if (s === 'floats') return i === ls.length - 1 ? { at: 'top', layer: i, y: l.top } : { at: 'on', layer: i, y: l.top };
+  }
+  return { at: 'floor', layer: -1, y: 0 };
+}
+
+/** Units: mass kg or g; volume L, dm³, mL or cm³; density kg/L, g/cm³ or kg/m³. */
+const UNITS = {
+  m: { kg: 1, g: 1000 },
+  V: { L: 1, dm3: 1, mL: 1000, cm3: 1000 },
+  rho: { kgL: 1, gcm3: 1, kgm3: 1000 },
+};
+/** A value from kg, L or kg/L into the unit u (of kind 'm', 'V' or 'rho'). */
+const toUnit = (kind, v, u) => v * UNITS[kind][u];
+/** A value in the unit u back into kg, L or kg/L. */
+const fromUnit = (kind, v, u) => v / UNITS[kind][u];
+
+/** A typed number: '2', '2.5', '2,5', '.5', '2 700', '2,700', with or without a unit after it. null if it is not one. */
+function parseNum(s) {
+  let t = String(s == null ? '' : s).trim().replace(/[−–]/g, '-');
+  t = t.replace(/\s*(kg\/l|kg\/m3|kg\/m³|g\/cm3|g\/cm³|g\/ml|kg|g|ml|l|dm3|dm³|cm3|cm³)$/i, '').trim();
+  if (/^\d{1,3}([ ,]\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/[ ,]/g, '');
+  t = t.replace(',', '.');
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
+  return parseFloat(t);
+}
+/** Is a within tol (a share: 0.02 is 2 %) of b? */
+const near = (a, b, tol) => a != null && Math.abs(a - b) <= (tol == null ? 0.02 : tol) * Math.abs(b) + 1e-9;
+
+/** A seeded random number source (mulberry32): rng(seed)() gives 0 <= x < 1, the same run for the same seed. */
+function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** The materials a mystery can be made of (in the table; none of them a liquid). */
+const MYSTERY_POOL = ['cork', 'pine', 'oak', 'wax', 'rubber', 'plastic', 'brick', 'glass', 'aluminum', 'titanium', 'zinc', 'iron', 'copper', 'silver', 'lead', 'gold', 'platinum'];
+const SIDES = [5, 8, 10, 12, 15, 16, 20];
+const SHAPES = ['lump', 'anchor', 'fish'];
+/**
+ * A mystery set: n unknowns, the first n - shapes of them crates (whole-cm sides, 0.5 to 8 L, for the ruler) and the rest
+ * odd shapes (0.5 to 4 L: only the water can measure them). No two materials within 5 % of each other's density.
+ * -> [{ mat, V, dims ({ l, w, h } cm, crates only), shape ('box' or an odd shape) }]
+ */
+function mysterySet(seed, n, shapes) {
+  const rand = rng(seed), pool = MYSTERY_POOL.slice(), out = [];
+  const k = shapes || 0;
+  while (out.length < n && pool.length) {
+    const mat = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    if (out.some(o => Math.abs(RHO[o.mat] - RHO[mat]) <= 0.05 * Math.min(RHO[o.mat], RHO[mat]))) continue;
+    if (out.length < n - k) {
+      let dims, V;
+      do {
+        dims = { l: SIDES[Math.floor(rand() * SIDES.length)], w: SIDES[Math.floor(rand() * SIDES.length)], h: SIDES[Math.floor(rand() * SIDES.length)] };
+        V = boxVolume(dims.l, dims.w, dims.h);
+      } while (V < 0.5 || V > 8 || RHO[mat] * V > 100);
+      out.push({ mat, V, dims, shape: 'box' });
+    } else {
+      const V = Math.round((0.5 + rand() * 3.5) * 20) / 20;
+      out.push({ mat, V: Math.min(V, 100 / RHO[mat]), dims: null, shape: SHAPES[(out.length - (n - k)) % SHAPES.length] });
+    }
+  }
+  return out;
+}
+/** The material in the list (ids) whose density is nearest rho. */
+function nearest(rho, ids) {
+  let best = null, bd = Infinity;
+  for (const id of ids || Object.keys(RHO)) { const d = Math.abs(Math.log(RHO[id] / rho)); if (d < bd) { bd = d; best = id; } }
+  return best;
+}
+/** A point on the mass-volume graph for a crate: { V, m }; a material's line through zero: mass = density × volume. */
+const graphPoint = t => ({ V: t.V, m: t.m });
+const materialLine = rho => V => rho * V;
+/** The slope of the line through zero and a point: the density. */
+const slope = (V, m) => (V > 0 ? m / V : 0);
+/** A round top for a graph's axis: 10, 20, 50, 100, ... at least v. */
+function niceMax(v) {
+  const steps = [1, 2, 2.5, 5, 10];
+  const p = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-9))));
+  for (const s of steps) if (s * p >= v) return s * p;
+  return 10 * p;
+}
+/** Particles in the zoomed picture: the spacing (px) for a density, the same for every piece of one material. Denser
+ *  material, closer particles (a picture: real particles also differ in mass, and are far too small to see). */
+const spacing = (rho, base) => clamp((base || 18) / Math.cbrt(rho), 5, 46);
+
+return { SOLIDS, LIQUIDS, OBJECTS, WATER, RHO, TANK, RANGE, density, massOf, volumeOf, linked, floats, fractionUnder, pushedAside, tankLevel, pour, cut, cubeSide, boxVolume, saltWater, layers, restsAt, UNITS, toUnit, fromUnit, parseNum, near, rng, MYSTERY_POOL, mysterySet, nearest, graphPoint, materialLine, slope, niceMax, spacing };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          pass(r); return;
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      checkBtn.hidden = help === 'guided';
+      actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text, took) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7","about.topic.8","about.topic.9"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"5-8","minutes":35};
+
+// Density Dock (labkit/activities/density-dock): mass, volume and density on Oomba's harbor pier. Floating and sinking
+// here is a density test in water (no forces: those are Buoyancy Bay's).
+// Screens: Pier (one or two crates of sixteen materials or your own, mass and volume sliders that keep a real material's
+// density, the test tank with its water level in liters, the dock scale, a ruler, cut a crate in half, a density line
+// with names to match and water's mark found, not given; units), Matched sets (four crates with the same mass, volume or
+// density, a slider for the shared amount), Graph (every crate a point on a mass-volume graph, each material a line
+// through zero whose steepness is its density, water's line), Layers (pour six liquids that settle by density, drop
+// things in to see where each stops, salt the water to float an egg), Zoom in (the particles inside two crates) and
+// Customs (lettered unknown crates and odd shapes to weigh, measure with a ruler, the tank or the overflow cup, log and
+// name from the density table; fixed sets, a random set and a set code a class shares). Sixteen challenges.
+// Everything the pointer does, the side panel and the keys do too. The science is labkit/models/density.js (Density
+// here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Density, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const M = Density;
+  const T = M.TANK;
+  const SOLID = Object.fromEntries(M.SOLIDS.map(s => [s.id, s]));
+  const MENU = M.SOLIDS.filter(s => s.menu).map(s => s.id);
+  const TABLE = M.SOLIDS.map(s => s.id).concat('water').sort((a, b) => M.RHO[a] - M.RHO[b]);
+  const REFS = M.SOLIDS.filter(s => !s.menu).map(s => s.id);
+  const OWN = { color: '#8E6BD1', pattern: 'checks' };
+  /** The density line's ranges (kg/L). */
+  const RANGES = { low: 3, mid: 5, high: 22 };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const params = (typeof BRB !== 'undefined' && BRB.params) || {};
+
+  // ------------------------------------------------------------------------------------------------ colors
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    const card = v('--card') || '#FFFDF2';
+    const n = parseInt((card.match(/^#([0-9a-f]{6})$/i) || [0, 'FFFDF2'])[1], 16);
+    const dark = ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 128;
+    pal = { card, card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), dark,
+      sky: dark ? ['#1B2538', '#22324A'] : ['#CFEAF7', '#EAF6FB'], sea: dark ? '#123A52' : '#5FA8D3', wood: dark ? '#6B4A2E' : '#B9824F', wood2: dark ? '#4F3622' : '#8F5F36', water: 'rgba(95,184,240,0.42)', waterLine: '#2E86C1' };
+    palAt = now;
+    return pal;
+  }
+
+  // ------------------------------------------------------------------------------------------------ units
+  /** The player's units (kept per player): mass kg or g, volume L, dm³, mL or cm³, density kg/L, g/cm³ or kg/m³. */
+  const U = { m: 'kg', V: 'L', rho: 'kgL' };
+  function loadUnits() { const s = Lab.store.get('dd.units', null); if (s && typeof s === 'object') Object.assign(U, s); }
+  const UNIT_WORD = { kg: 'kg', g: 'g', L: 'L', dm3: 'dm³', mL: 'mL', cm3: 'cm³', kgL: 'kg/L', gcm3: 'g/cm³', kgm3: 'kg/m³' };
+  const fmtM = kg => (U.m === 'g' ? Math.round(kg * 1000) + ' g' : kg.toFixed(2) + ' kg');
+  const fmtV = L => (U.V === 'mL' || U.V === 'cm3' ? Math.round(L * 1000) + ' ' + UNIT_WORD[U.V] : L.toFixed(2) + ' ' + UNIT_WORD[U.V]);
+  const fmtD = r => (U.rho === 'kgm3' ? Math.round(r * 1000) + ' kg/m³' : (r < 0.1 ? r.toFixed(3) : r.toFixed(2)) + ' ' + UNIT_WORD[U.rho]);
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  /** A crate's or a shape's face with its material's look: wood grain, cork dots, foam bubbles, ice, brick, metal. */
+  function fillLook(c, x, y, w, h, look, P) {
+    const g = c.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, Lab.draw.shade(look.color, 0.25)); g.addColorStop(1, Lab.draw.shade(look.color, -0.18));
+    c.fillStyle = g; c.fill();
+    c.save(); c.clip();
+    const ink = 'rgba(0,0,0,0.18)';
+    c.strokeStyle = ink; c.fillStyle = ink; c.lineWidth = 1.5;
+    const p = look.pattern;
+    if (p === 'grain') { for (let i = 1; i < 5; i++) { c.beginPath(); const yy = y + (h * i) / 5; c.moveTo(x, yy); c.bezierCurveTo(x + w * 0.3, yy - 4, x + w * 0.6, yy + 4, x + w, yy - 2); c.stroke(); } }
+    else if (p === 'dots') { for (let i = 0; i < 18; i++) { c.beginPath(); c.arc(x + ((i * 37) % 97) / 97 * w, y + ((i * 53) % 89) / 89 * h, 1.6, 0, 7); c.fill(); } }
+    else if (p === 'bubbles') { c.strokeStyle = 'rgba(0,0,0,0.12)'; for (let i = 0; i < 12; i++) { c.beginPath(); c.arc(x + ((i * 41) % 97) / 97 * w, y + ((i * 29) % 89) / 89 * h, Math.max(2, w * 0.06), 0, 7); c.stroke(); } }
+    else if (p === 'ice' || p === 'glass') { c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + w * 0.15, y + h * 0.75); c.lineTo(x + w * 0.45, y + h * 0.2); c.stroke(); }
+    else if (p === 'brick') { for (let r = 0; r < 4; r++) { const yy = y + (h * r) / 4; c.beginPath(); c.moveTo(x, yy); c.lineTo(x + w, yy); c.stroke(); for (let k = 0; k < 3; k++) { const xx = x + w * ((k + (r % 2 ? 0.5 : 0)) / 3); c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx, yy + h / 4); c.stroke(); } } }
+    else if (p === 'metal') { const s = c.createLinearGradient(x, y, x + w, y); s.addColorStop(0, 'rgba(255,255,255,0)'); s.addColorStop(0.45, 'rgba(255,255,255,0.45)'); s.addColorStop(0.6, 'rgba(255,255,255,0)'); c.fillStyle = s; c.fillRect(x, y, w, h); }
+    else if (p === 'stripes') { for (let i = -h; i < w; i += 9) { c.beginPath(); c.moveTo(x + i, y + h); c.lineTo(x + i + h, y); c.stroke(); } }
+    else if (p === 'checks') { for (let i = 0; i < w; i += 8) for (let j = 0; j < h; j += 8) if (((i + j) / 8) % 2 === 0) c.fillRect(x + i, y + j, 4, 4); }
+    else if (p === 'rings') { c.strokeStyle = 'rgba(0,0,0,0.22)'; for (let i = 1; i < 4; i++) { c.beginPath(); c.arc(x + w / 2, y + h / 2, (Math.min(w, h) * i) / 8, 0, 7); c.stroke(); } }
+    c.restore();
+  }
+  /** An odd shape's outline inside its box. */
+  function shapePath(c, shape, x, y, w, h) {
+    c.beginPath();
+    if (shape === 'anchor') {
+      const cx = x + w / 2;
+      c.moveTo(cx - w * 0.08, y + h * 0.12); c.lineTo(cx + w * 0.08, y + h * 0.12); c.lineTo(cx + w * 0.08, y + h * 0.7);
+      c.quadraticCurveTo(cx + w * 0.38, y + h * 0.66, cx + w * 0.42, y + h * 0.42); c.lineTo(cx + w * 0.5, y + h * 0.5);
+      c.quadraticCurveTo(cx + w * 0.4, y + h, cx, y + h); c.quadraticCurveTo(cx - w * 0.4, y + h, cx - w * 0.5, y + h * 0.5);
+      c.lineTo(cx - w * 0.42, y + h * 0.42); c.quadraticCurveTo(cx - w * 0.38, y + h * 0.66, cx - w * 0.08, y + h * 0.7); c.closePath();
+    } else if (shape === 'fish') {
+      c.moveTo(x, y + h * 0.5); c.quadraticCurveTo(x + w * 0.35, y + h * 0.1, x + w * 0.72, y + h * 0.45);
+      c.lineTo(x + w, y + h * 0.2); c.lineTo(x + w * 0.92, y + h * 0.55); c.lineTo(x + w, y + h * 0.85); c.lineTo(x + w * 0.72, y + h * 0.6);
+      c.quadraticCurveTo(x + w * 0.35, y + h * 0.95, x, y + h * 0.5); c.closePath();
+    } else {
+      const pts = [[0.1, 0.35], [0.35, 0.08], [0.7, 0.12], [0.95, 0.4], [0.88, 0.85], [0.5, 1], [0.12, 0.88]];
+      c.moveTo(x + pts[0][0] * w, y + pts[0][1] * h);
+      for (let i = 1; i <= pts.length; i++) { const a = pts[i % pts.length], b = pts[(i + 1) % pts.length]; c.quadraticCurveTo(x + a[0] * w, y + a[1] * h, x + (a[0] + b[0]) / 2 * w, y + (a[1] + b[1]) / 2 * h); }
+      c.closePath();
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------ the hero
+  function hero(c, w, h, time) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#2B5F8A'); g.addColorStop(0.55, '#5FA8D3'); g.addColorStop(1, '#1F6E99');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const sea = h * 0.62;
+    c.fillStyle = '#1C5C82'; c.fillRect(0, sea, w, h - sea);
+    c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2;
+    for (let r = 0; r < 3; r++) { c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, sea + 14 + r * 22 + Math.sin(x / 30 + time * 1.4 + r) * 3); c.stroke(); }
+    // the pier and the test tank: a light crate floating, a dense one on the floor
+    const cx = w > 560 ? w * 0.7 : w * 0.5, k = Math.min(w / 24, h / 8.5);
+    c.fillStyle = '#8F5F36'; c.fillRect(cx - 9 * k, sea - 0.6 * k, 18 * k, 0.9 * k);
+    for (let i = 0; i < 5; i++) c.fillRect(cx - 8 * k + i * 4 * k, sea, 0.6 * k, 3 * k);
+    const tx = cx - 3 * k, tw = 6 * k, th = 5 * k, floor = sea - 0.6 * k;
+    c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(tx, floor - th, tw, th);
+    const lvl = floor - th * 0.55 + (Lab.reduce ? 0 : Math.sin(time * 1.2) * 1.5);
+    const bob = Lab.reduce ? 0 : Math.sin(time * 1.6) * 2;
+    const draw1 = (x, y, s, look) => { Lab.draw.rr(c, x, y, s, s, 4); fillLook(c, x, y, s, s, look); c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.5; c.stroke(); };
+    draw1(tx + 0.6 * k, lvl - 0.8 * k + bob, 1.8 * k, { color: '#E8C27A', pattern: 'grain' });
+    draw1(tx + 3.4 * k, floor - 1.6 * k, 1.6 * k, { color: '#C9CED6', pattern: 'metal' });
+    c.fillStyle = 'rgba(95,184,240,0.5)'; c.fillRect(tx, lvl, tw, floor - lvl);
+    c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; c.strokeRect(tx, floor - th, tw, th);
+    const shade = c.createLinearGradient(0, h * 0.5, 0, h);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+
+  // ------------------------------------------------------------------------------------------------ answers
+  /** Answer boxes for a challenge, in a panel under the goal. A field: { key, label, num: true } (a box; its value is
+   *  taken when it is left or Enter is pressed, never while still typing), { key, label, choices: [{ id, text }] } or
+   *  { key, label, select: [{ id, text }] }. -> get(key): the number (or null), the chosen id or ''. */
+  function asker(ctx) {
+    const vals = {};
+    let pnl = null;
+    function ask(fields) {
+      pnl = ctx.el('section', { class: 'panel dd-ask' }, [ctx.el('h3', { text: ctx.t('ask.title') })]);
+      fields.forEach(f => {
+        vals[f.key] = f.num ? null : '';
+        if (f.choices) {
+          const wrap = ctx.el('div', { class: 'dd-field', role: 'group', 'aria-label': f.label, 'data-ask': f.key }, [ctx.el('span', { text: f.label })]);
+          pnl.appendChild(wrap);
+          ctx.seg(wrap, { label: f.label, value: null, items: f.choices, change: id => { vals[f.key] = id; } });
+        } else if (f.select) {
+          const id = 'q-' + Math.random().toString(36).slice(2, 7);
+          const s = ctx.el('select', { id, class: 'dd-select', 'data-ask': f.key }, [ctx.el('option', { value: '', text: ctx.t('ask.pick') }), ...f.select.map(o => ctx.el('option', { value: o.id, text: o.text }))]);
+          s.addEventListener('change', () => { vals[f.key] = s.value; });
+          pnl.appendChild(ctx.el('label', { for: id, class: 'dd-field' }, [ctx.el('span', { text: f.label }), s]));
+        } else {
+          const id = 'q-' + Math.random().toString(36).slice(2, 7);
+          const i = ctx.el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', class: 'dd-ans', 'data-ask': f.key });
+          const take = () => { vals[f.key] = M.parseNum(i.value); };
+          i.addEventListener('change', take);
+          i.addEventListener('keydown', e => { if (e.key === 'Enter') take(); });
+          pnl.appendChild(ctx.el('label', { for: id, class: 'dd-field' }, [ctx.el('span', { text: f.label }), i]));
+        }
+      });
+      ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+    }
+    return { ask, get: k => vals[k], all: () => ({ ...vals }) };
+  }
+
+  /** The units panel: mass, volume and density, kept per player; and the equal units said in words. */
+  function unitsPanel(ctx, onChange) {
+    const t = ctx.t;
+    const pu = ctx.panel(t('panel.units'));
+    const segs = [
+      ['m', [['kg', 'kg'], ['g', 'g']]],
+      ['V', [['L', 'L'], ['dm3', 'dm³'], ['mL', 'mL'], ['cm3', 'cm³']]],
+      ['rho', [['kgL', 'kg/L'], ['gcm3', 'g/cm³'], ['kgm3', 'kg/m³']]],
+    ];
+    segs.forEach(([k, items]) => {
+      pu.appendChild(ctx.el('p', { class: 'meta', style: 'margin:0', text: t('units.' + k) }));
+      const s = ctx.seg(pu, { label: t('units.' + k), value: U[k], items: items.map(([id, text]) => ({ id, text })), change: v => { U[k] = v; Lab.store.set('dd.units', { ...U }); onChange(); } });
+      s.kind = k;
+    });
+    pu.appendChild(ctx.el('p', { class: 'meta', style: 'margin:0', text: t('units.same') }));
+    return pu;
+  }
+
+  // ------------------------------------------------------------------------------------------------ the bench
+  /**
+   * The pier's bench, shared by Pier, Matched sets and Customs: crates on the dock's shelves, the test tank with its
+   * water level, the dock scale, a ruler, the overflow spout and cup (Customs) and the density line (opt.line).
+   * A crate: { id, mat (a material id, 'own', or null: unknown), m (kg), V (L), dims ({ l, w, h } cm, or null for a cube),
+   * shape ('box' or an odd shape), look ({ color, pattern }), where ('dock' | 'tank' | 'scale'), slot, x (its middle in
+   * the tank, dm from the left wall), hy (its bottom, dm off the floor, for one that stays where it is put), under }.
+   * opt: { slots, line, labels ('mass' | 'letter'), cup, changed() }.
+   */
+  function bench(ctx, opt) {
+    const t = ctx.t, D = ctx.draw;
+    let crates = [], sel = 0, carry = null, geo = null, time = 0;
+    let W = T.water, spilled = 0, spout = false, ruler = false, range = 'low', rangePinned = false;
+    let found = !!Lab.store.get('dd.water', false);
+    const hide = { mass: false, volume: false, density: false, water: false, names: false };
+    const measured = { weighed: {}, sunk: {}, ruled: {} };
+    const shown = {};          // eased bottoms (dm) of the crates in the tank, and the water level
+    let shownLevel = null;
+    const rho = c => M.density(c.m, c.V);
+    const foot = c => { if (c.dims) return { l: c.dims.l / 10, w: c.dims.w / 10, h: c.dims.h / 10 }; const s = M.cubeSide(c.V) / 10; return { l: s, w: s, h: s }; };
+    const lookOf = c => c.look || (c.mat === 'own' ? OWN : SOLID[c.mat] || M.OBJECTS.find(o => o.id === c.mat) || OWN);
+    const nameOf = c => (c.mat && c.mat !== 'own' && !hide.names ? t('mat.' + c.mat) : c.mat === 'own' ? t('mat.own') : '');
+
+    // ---------------------------------------------------------------------------------- where everything is
+    function solve() {
+      const inTank = crates.filter(c => c.where === 'tank');
+      const sub = inTank.reduce((s, c) => s + M.pushedAside(c), 0);
+      const level = W + sub, lh = level / T.area, pos = {};
+      inTank.forEach(c => {
+        const s = M.floats(rho(c), M.WATER), f = foot(c);
+        let y;
+        if (c.under && s === 'floats') y = Math.max(0, lh - f.h - 0.04);
+        else if (s === 'sinks') y = 0;
+        else if (s === 'floats') y = lh - c.m / (f.l * f.w);
+        else y = clamp(c.hy == null ? (lh - f.h) / 2 : c.hy, 0, Math.max(0, lh - f.h));
+        pos[c.id] = { y, state: c.under && s === 'floats' ? 'under' : s, sub: M.pushedAside(c), full: M.pushedAside(c) >= c.V - 1e-9 && y + f.h <= lh + 1e-9 };
+      });
+      return { level, lh, sub, pos };
+    }
+    /** The overflow spout pours what rises above it into the cup (Customs). */
+    function settle() {
+      if (!spout) return;
+      const r = M.pour(W, solve().sub, T.spout);
+      W = r.water; spilled += r.spilled;
+    }
+    /** Crates in the tank side by side, not on top of each other (squeezed together when they can't all fit). */
+    function spread() {
+      const inTank = crates.filter(c => c.where === 'tank').sort((a, b) => a.x - b.x);
+      const total = inTank.reduce((s, c) => s + foot(c).l, 0);
+      if (total > T.w) { let at = 0; const squeeze = T.w / total; inTank.forEach(c => { const l = foot(c).l * squeeze; c.x = at + l / 2; at += l; }); return; }
+      let edge = 0;
+      inTank.forEach(c => { const l = foot(c).l; c.x = Math.max(c.x, edge + l / 2); edge = c.x + l / 2; });
+      edge = T.w;
+      for (let i = inTank.length - 1; i >= 0; i--) { const c = inTank[i], l = foot(c).l; c.x = Math.min(c.x, edge - l / 2); edge = c.x - l / 2; }
+    }
+    function freeSlot() { for (let s = 0; s < opt.slots; s++) if (!crates.some(c => c.slot === s)) return s; return 0; }
+
+    /** Puts a crate somewhere: 'tank' (at x, dm), 'scale' or 'dock'. Says what happened. */
+    function place(id, where, x, hy) {
+      const c = crates.find(k => k.id === id);
+      if (!c) return;
+      const before = solve().level;
+      if (where === 'scale') crates.forEach(k => { if (k !== c && k.where === 'scale') k.where = 'dock'; });
+      if (where === 'tank') {
+        const f = foot(c);
+        c.x = x == null ? (c.where === 'tank' ? c.x : T.w / 2) : clamp(x, f.l / 2, T.w - f.l / 2);
+        if (hy != null) c.hy = hy;
+        if (c.where !== 'tank') { c.where = 'tank'; spread(); }
+        else spread();
+      } else { c.where = where; c.under = false; }
+      sel = crates.indexOf(c);
+      settle();
+      const s = solve(), after = s.level;
+      ctx.sfx('click');
+      let msg;
+      if (where === 'tank') {
+        const st = s.pos[c.id].state;
+        msg = t('say.tank.' + st, { id: c.id }) + ' ' + (Math.abs(after - before) > 1e-6 ? t('say.rose', { from: fmtV(before), to: fmtV(after) }) : t('say.level', { v: fmtV(after) }));
+        if (spout && spilled) msg += ' ' + t('say.cup', { v: fmtV(spilled) });
+      } else if (where === 'scale') msg = t('say.scale', { id: c.id, m: fmtM(c.m) });
+      else msg = t('say.dock', { id: c.id }) + (Math.abs(after - before) > 1e-6 ? ' ' + t('say.fell', { v: fmtV(after) }) : '');
+      ctx.announce(msg);
+      changed();
+    }
+    function changed() {
+      const s = solve();
+      crates.forEach(c => {
+        if (c.where === 'scale') measured.weighed[c.id] = true;
+        if (c.where === 'tank' && s.pos[c.id].full) measured.sunk[c.id] = true;
+        if (ruler && c.shape === 'box' && crates[sel] === c) measured.ruled[c.id] = true;
+      });
+      // water's density, found: your own crate staying where it is put in the tank
+      if (!found && crates.some(c => c.mat === 'own' && c.where === 'tank' && s.pos[c.id].state === 'hangs')) {
+        found = true; Lab.store.set('dd.water', true); if (!hide.water) ctx.toast(t('found.water'));
+      }
+      if (!rangePinned) { const top = Math.max(0, ...crates.map(rho)); range = top > 5 ? 'high' : top > 3 ? 'mid' : 'low'; }
+      if (opt.changed) opt.changed();
+      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('bench.label') + ' ' + describe());
+    }
+
+    // ---------------------------------------------------------------------------------- layout
+    let goalEl = null, goalAt = 0, goalPad = 0;
+    function topPad() {
+      const now = performance.now();
+      if (now - goalAt > 400) {
+        goalAt = now; goalEl = goalEl || (ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal'));
+        goalPad = goalEl && ctx.stageEl ? Math.max(0, goalEl.getBoundingClientRect().bottom - ctx.stageEl.canvas.getBoundingClientRect().top) : 0;
+      }
+      return goalPad + 8;
+    }
+    function layout(w, h) {
+      const top = topPad(), lineH = opt.line ? 60 : 0;
+      const slotW = 2.5, cupW = opt.cup ? 2 : 0, rig = T.w + 0.4 + 0.4 + cupW + 2.8;
+      const sceneTop = top + lineH, avail = h - sceneTop - 4;
+      // wide: the dock's two shelves, then the tank, the cup and the scale in one row; tall (a phone): the tank and the scale
+      // on the upper deck and the dock's crates on a lower one, whichever gives the bigger crates
+      const cols = Math.ceil(opt.slots / 2), acrossWide = 0.3 + cols * slotW + 0.5 + rig + 0.4;
+      const kWide = Math.min((w - 12) / acrossWide, avail / 8.3, 80);
+      const rows = opt.slots <= 4 ? 1 : 2, perRow = Math.ceil(opt.slots / rows), acrossTall = Math.max(0.6 + rig, perRow * slotW + 0.6);
+      const kTall = Math.min((w - 12) / acrossTall, avail / (7.1 + 2.8 * rows + 0.8), 80);
+      const tall = kTall > kWide * 1.15;
+      const k = Math.max(6, tall ? kTall : kWide), across = tall ? acrossTall : acrossWide;
+      const x0 = (w - across * k) / 2;
+      const deck = tall ? sceneTop + 7.1 * k : sceneTop + avail - 0.75 * k;
+      const rigX = tall ? x0 + ((across - rig) / 2) * k : x0 + (0.3 + cols * slotW + 0.5) * k;
+      const tank = { x: rigX + 0.2 * k, floor: deck - 0.3 * k, w: T.w * k, h: T.h * k };
+      tank.top = tank.floor - tank.h;
+      const cup = opt.cup ? { x: tank.x + tank.w + 0.6 * k, w: 1.5 * k, h: 1.7 * k, floor: deck } : null;
+      const scale = { x: tank.x + tank.w + 0.6 * k + cupW * k, w: 2.6 * k, top: deck - 0.8 * k };
+      const slots = [], planks = [{ x: 0, y: deck, w }];
+      if (tall) {
+        const sx = x0 + ((across - perRow * slotW) / 2) * k;
+        for (let r = 0; r < rows; r++) planks.push({ x: 0, y: deck + 2.8 * k * (r + 1), w, dock: r === rows - 1 });
+        for (let s = 0; s < opt.slots; s++) slots.push({ cx: sx + ((s % perRow) + 0.5) * slotW * k, floor: deck + 2.8 * k * (Math.floor(s / perRow) + 1), row: Math.floor(s / perRow) });
+      } else {
+        for (let s = 0; s < opt.slots; s++) slots.push({ cx: x0 + (0.3 + (Math.floor(s / 2) + 0.5) * slotW) * k, floor: s % 2 ? deck - 3 * k : deck, row: s % 2 });
+      }
+      const sea = planks[planks.length - 1].y + 0.3 * k;
+      return { w, h, k, x0, top, lineH, lineY: top, deck, tank, cup, scale, slots, sceneTop, across, tall, planks, sea, cols };
+    }
+    /** A crate's rectangle on the stage (px). */
+    function rect(c) {
+      const f = foot(c), k = geo.k, w = f.l * k, h = f.h * k;
+      if (carry && carry.id === c.id) return { x: carry.x - w / 2, y: carry.y - h / 2, w, h };
+      if (c.where === 'tank') { const y = shown[c.id] != null ? shown[c.id] : 0; return { x: geo.tank.x + c.x * k - w / 2, y: geo.tank.floor - (y + f.h) * k, w, h }; }
+      if (c.where === 'scale') return { x: geo.scale.x + geo.scale.w / 2 - w / 2, y: geo.scale.top - h, w, h };
+      const s = geo.slots[c.slot] || geo.slots[0];
+      return { x: s.cx - w / 2, y: s.floor - h, w, h };
+    }
+
+    // ---------------------------------------------------------------------------------- drawing
+    function draw(c, w, h, dt) {
+      time += dt;
+      if (w < 120 || h < 120) return;
+      geo = layout(w, h);
+      const P = colors(), k = geo.k, s = solve();
+      // ease the crates in the tank and the water toward where they settle
+      const ease = ctx.reduce ? 1 : Math.min(1, dt * 5);
+      crates.forEach(cr => { if (cr.where === 'tank') { const y = s.pos[cr.id].y; shown[cr.id] = shown[cr.id] == null ? (ctx.reduce ? y : s.lh + 0.4) : shown[cr.id] + (y - shown[cr.id]) * ease; } else delete shown[cr.id]; });
+      shownLevel = shownLevel == null ? s.lh : shownLevel + (s.lh - shownLevel) * ease;
+      // sky, sea and the pier
+      const sky = c.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, P.sky[0]); sky.addColorStop(1, P.sky[1]);
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      c.fillStyle = P.sea; c.fillRect(0, geo.sea, w, h);
+      c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.5;
+      c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, geo.sea + 0.25 * k + Math.sin(x / 26 + (ctx.reduce ? 0 : time * 1.3)) * 2); c.stroke();
+      geo.planks.forEach(pl => {
+        c.fillStyle = P.wood2; for (let x = geo.x0; x < w; x += 4 * k) c.fillRect(x, pl.y + 0.3 * k, 0.35 * k, h);
+        c.fillStyle = P.wood; c.fillRect(pl.x, pl.y, pl.w, 0.3 * k);
+      });
+      if (opt.line) drawLine(c, P);
+      // the shelf for the dock's upper row (wide), and the dock's name
+      const lab = { size: Math.max(10, Math.min(12, k * 0.32)) };
+      if (!geo.tall) {
+        const sx = geo.x0 + 0.1 * k, sw = (geo.cols * 2.5 + 0.4) * k, sy = geo.deck - 3 * k;
+        c.fillStyle = P.wood; c.fillRect(sx, sy, sw, 0.22 * k);
+        c.fillStyle = P.wood2; c.fillRect(sx + 0.1 * k, sy, 0.18 * k, 3 * k); c.fillRect(sx + sw - 0.28 * k, sy, 0.18 * k, 3 * k);
+        D.pill(c, sx + sw / 2, geo.deck + 0.3 * k + 11, t('bench.dock'), null, lab);
+      } else D.pill(c, w / 2, geo.sea + 11, t('bench.dock'), null, lab);
+      // the dock scale
+      drawScale(c, P);
+      // the tank's back, the crates in it, then the water over them and the front glass and marks
+      const tk = geo.tank;
+      c.fillStyle = P.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.55)'; c.fillRect(tk.x, tk.top, tk.w, tk.h);
+      crates.forEach((cr, i) => { if (cr.where === 'tank' && !(carry && carry.id === cr.id)) drawCrate(c, cr, i, P); });
+      const wl = tk.floor - shownLevel * k;
+      c.fillStyle = P.water; c.fillRect(tk.x, wl, tk.w, tk.floor - wl);
+      c.strokeStyle = P.waterLine; c.lineWidth = 2; c.beginPath(); c.moveTo(tk.x, wl); c.lineTo(tk.x + tk.w, wl); c.stroke();
+      c.strokeStyle = P.dark ? '#9FB7C9' : '#3C5A70'; c.lineWidth = 0.2 * k; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(tk.x - 0.1 * k, tk.top); c.lineTo(tk.x - 0.1 * k, tk.floor + 0.1 * k); c.lineTo(tk.x + tk.w + 0.1 * k, tk.floor + 0.1 * k); c.lineTo(tk.x + tk.w + 0.1 * k, tk.top); c.stroke();
+      drawMarks(c, P, s);
+      if (geo.cup) drawCup(c, P);
+      // the crates on the dock and the shelf, then the one being carried
+      crates.forEach((cr, i) => { if (cr.where === 'dock' && !(carry && carry.id === cr.id)) drawCrate(c, cr, i, P); });
+      crates.forEach((cr, i) => { if (cr.where === 'scale' && !(carry && carry.id === cr.id)) drawCrate(c, cr, i, P); });
+      if (carry) { const i = crates.findIndex(cr => cr.id === carry.id); if (i >= 0) drawCrate(c, crates[i], i, P); }
+    }
+    function drawCrate(c, cr, i, P) {
+      const r = rect(cr), look = lookOf(cr);
+      if (cr.shape && cr.shape !== 'box') shapePath(c, cr.shape, r.x, r.y, r.w, r.h);
+      else D.rr(c, r.x, r.y, r.w, r.h, Math.min(5, r.w * 0.12));
+      fillLook(c, r.x, r.y, r.w, r.h, look, P);
+      c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.stroke();
+      if (cr.shape === 'box' || !cr.shape) { c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(r.x + 3, r.y + 4); c.lineTo(r.x + r.w - 3, r.y + 4); c.stroke(); }
+      if (i === sel) { c.save(); c.setLineDash([5, 4]); c.strokeStyle = P.text; c.lineWidth = 2; c.strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8); c.restore(); }
+      // its letter, and (on the pier) its mass
+      const lab = opt.labels === 'mass' && !hide.mass ? cr.id + ' · ' + fmtM(cr.m) : cr.id;
+      D.pill(c, r.x + r.w / 2, r.y - 12, lab, look.color === '#F2F2EC' ? '#999' : look.color, { size: Math.max(10, Math.min(13, geo.k * 0.3)) });
+      if (ruler && i === sel && !carry) drawRuler(c, cr, r, P);
+    }
+    function drawRuler(c, cr, r, P) {
+      const sz = Math.max(10, Math.min(12, geo.k * 0.28));
+      if (cr.shape && cr.shape !== 'box') { D.pill(c, r.x + r.w / 2, r.y + r.h + 14, t('ruler.odd'), '#C99A00', { size: sz }); return; }
+      const f = foot(cr), y = r.y + r.h + 6;
+      c.fillStyle = '#FFD23F'; c.fillRect(r.x, y, r.w, 8); c.fillRect(r.x - 14, r.y, 8, r.h);
+      c.fillStyle = '#141414';
+      const cm = geo.k / 10;
+      for (let i = 0; i <= f.l * 10 + 1e-6; i++) if (cm >= 3 || i % 5 === 0) c.fillRect(r.x + i * cm, y, 1, i % 5 ? 3 : 6);
+      D.pill(c, r.x + r.w / 2, y + 18, t('ruler.cm', { n: (f.l * 10).toFixed(1).replace(/\.0$/, '') }), '#C99A00', { size: sz });
+      D.pill(c, r.x - 10, r.y - 26 + 0, t('ruler.cm', { n: (f.h * 10).toFixed(1).replace(/\.0$/, '') }) + ' ↕', '#C99A00', { size: sz });
+      D.pill(c, r.x + r.w + 4 + 30, r.y + r.h / 2, t('ruler.deep', { n: (f.w * 10).toFixed(1).replace(/\.0$/, '') }), '#C99A00', { size: sz });
+    }
+    function drawScale(c, P) {
+      const s = geo.scale, k = geo.k;
+      c.fillStyle = P.dark ? '#3A3A36' : '#5B584F';
+      D.rr(c, s.x, s.top, s.w, geo.deck - s.top, 6); c.fill();
+      c.fillStyle = P.dark ? '#77756B' : '#B8B3A1'; c.fillRect(s.x - 0.1 * k, s.top - 0.12 * k, s.w + 0.2 * k, 0.16 * k);
+      const on = crates.find(cr => cr.where === 'scale' && !(carry && carry.id === cr.id));
+      const sw = s.w * 0.86, sh = Math.min(0.5 * k, 26);
+      D.rr(c, s.x + (s.w - sw) / 2, s.top + 0.18 * k, sw, sh, 4); c.fillStyle = '#0E2A1E'; c.fill();
+      D.text(c, on ? fmtM(on.m) : fmtM(0), s.x + s.w / 2, s.top + 0.18 * k + sh / 2, { size: Math.max(10, Math.min(16, sh * 0.62)), color: '#7CFFB2', align: 'center', weight: 800 });
+      D.pill(c, s.x + s.w / 2, geo.deck + 0.3 * k + 11, t('bench.scale'), null, { size: Math.max(10, Math.min(12, k * 0.32)) });
+    }
+    function drawMarks(c, P, s) {
+      const tk = geo.tank, k = geo.k, size = Math.max(9, Math.min(12, k * 0.28));
+      for (let L = 0; L <= T.h * T.area; L += 5) {
+        const y = tk.floor - (L / T.area) * k, big = L % 10 === 0;
+        c.fillStyle = P.text; c.fillRect(tk.x + 2, y - 0.5, big ? 12 : 6, 1);
+        if (big && k * 10 / T.area > 9) D.text(c, String(L), tk.x + 16, y, { size: size - 1, color: P.muted });
+      }
+      D.text(c, UNIT_WORD[U.V === 'dm3' ? 'dm3' : 'L'], tk.x + 4, tk.top + 10, { size: size - 1, color: P.muted });
+      const y = tk.floor - shownLevel * k;
+      c.save(); c.font = '700 ' + size + 'px ' + Lab.FONT; const pw = c.measureText(fmtV(s.level)).width + 16; c.restore();
+      D.pill(c, tk.x + tk.w - pw / 2 - 4, y - 14, fmtV(s.level), P.waterLine, { size });
+      if (spout) {
+        const sy = tk.floor - (T.spout / T.area) * k;
+        c.fillStyle = '#3C5A70'; c.fillRect(tk.x + tk.w, sy - 0.12 * k, 0.6 * k, 0.24 * k);
+      }
+    }
+    function drawCup(c, P) {
+      const cp = geo.cup, k = geo.k, top = cp.floor - cp.h;
+      const fillH = Math.min(cp.h - 4, (spilled / 12) * cp.h);
+      c.fillStyle = P.water; c.fillRect(cp.x + 2, cp.floor - fillH, cp.w - 4, fillH);
+      if (spout) { c.strokeStyle = P.waterLine; c.lineWidth = 2; c.setLineDash([3, 4]); c.beginPath(); const sy = geo.tank.floor - (T.spout / T.area) * k; c.moveTo(cp.x + cp.w * 0.3, sy); c.lineTo(cp.x + cp.w * 0.3, top); c.stroke(); c.setLineDash([]); }
+      c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(cp.x, top); c.lineTo(cp.x, cp.floor); c.lineTo(cp.x + cp.w, cp.floor); c.lineTo(cp.x + cp.w, top); c.stroke();
+      D.pill(c, cp.x + cp.w / 2, top - 12, fmtV(spilled), P.waterLine, { size: Math.max(10, Math.min(12, k * 0.3)) });
+      D.pill(c, cp.x + cp.w / 2, geo.deck + 0.3 * k + 11, t('bench.cup'), null, { size: Math.max(10, Math.min(12, k * 0.32)) });
+    }
+    function drawLine(c, P) {
+      const x1 = 26, x2 = geo.w - 26, y = geo.lineY + 26, R = RANGES[range];
+      const X = r => x1 + (Math.min(r, R) / R) * (x2 - x1);
+      c.fillStyle = P.card; c.globalAlpha = 0.85; D.rr(c, 8, geo.lineY - 2, geo.w - 16, geo.lineH - 4, 10); c.fill(); c.globalAlpha = 1;
+      c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y); c.lineTo(x2, y); c.stroke();
+      const step = R === 22 ? 2 : 0.5, sz = 11;
+      for (let v = 0; v <= R + 1e-9; v += step) { c.fillRect(X(v) - 0.5, y - 4, 1, 8); if (R !== 22 || v % 4 === 0) D.text(c, String(+M.toUnit('rho', v, U.rho).toFixed(2)) + (v ? '' : ' ' + UNIT_WORD[U.rho]), X(v) - (v ? 0 : 3), y + 23, { size: sz - 2, color: v ? P.muted : P.text, align: v ? 'center' : 'left' }); }
+      // names to match, and water's mark once it is found
+      REFS.filter(id => (R === 22 ? M.RHO[id] > 2 : M.RHO[id] <= R)).forEach(id => {
+        c.fillStyle = P.muted; c.fillRect(X(M.RHO[id]) - 0.5, y - 9, 1, 9);
+        D.text(c, t('mat.' + id), X(M.RHO[id]), y - 15, { size: sz - 1, color: P.muted, align: 'center' });
+      });
+      if (found && !hide.water) { const wx = X(1); c.fillStyle = P.waterLine; c.beginPath(); c.moveTo(wx, y - 6); c.lineTo(wx + 5, y); c.lineTo(wx, y + 6); c.lineTo(wx - 5, y); c.fill(); if (R !== 22) D.text(c, t('line.water'), wx, y - 15, { size: sz - 1, color: P.waterLine, align: 'center' }); }
+      // each crate's marker; crates close together share one label ("B D")
+      if (!hide.density) {
+        const ms = crates.map(cr => ({ x: X(rho(cr)), cr })).sort((a, b) => a.x - b.x), groups = [];
+        ms.forEach(m => { const g = groups[groups.length - 1]; if (g && m.x - g[g.length - 1].x < 16) g.push(m); else groups.push([m]); });
+        groups.forEach(g => {
+          g.forEach(m => {
+            c.fillStyle = lookOf(m.cr).color; c.strokeStyle = P.text; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(m.x, y + 1); c.lineTo(m.x - 7, y + 13); c.lineTo(m.x + 7, y + 13); c.closePath(); c.fill(); c.stroke();
+          });
+          const last = g[g.length - 1];
+          D.text(c, g.map(m => m.cr.id).join(' ') + (rho(last.cr) > R ? ' →' : ''), last.x + 9, y + 11, { size: sz, color: P.text });
+        });
+      }
+    }
+
+    // ---------------------------------------------------------------------------------- the pointer and keys
+    let downAt = null;
+    function hit(x, y) {
+      for (let i = crates.length - 1; i >= 0; i--) { const r = rect(crates[i]), pad = Math.max(0, (22 - Math.min(r.w, r.h)) / 2); if (x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad) return crates[i]; }
+      return null;
+    }
+    function down(x, y) {
+      if (!geo || opt.locked) return;
+      const c = hit(x, y);
+      if (!c) return;
+      sel = crates.indexOf(c); downAt = { x, y, id: c.id };
+      if (opt.fixed) { changed(); return; }
+      carry = { id: c.id, x, y };
+    }
+    function move(x, y) { if (carry) { carry.x = x; carry.y = y; } }
+    function up(x, y) {
+      if (!carry) { if (downAt) { downAt = null; changed(); } return; }
+      const c = crates.find(k => k.id === carry.id), moved = downAt && Math.hypot(x - downAt.x, y - downAt.y) > 6;
+      const r = rect(c);
+      carry = null; downAt = null;
+      if (!moved) { changed(); return; }
+      const tk = geo.tank, sc = geo.scale, k = geo.k;
+      if (x >= tk.x - 0.4 * k && x <= tk.x + tk.w + 0.4 * k && y >= tk.top - 2.5 * k && y <= tk.floor + 0.3 * k) place(c.id, 'tank', (x - tk.x) / k, (tk.floor - (r.y + r.h)) / k);
+      else if (x >= sc.x - 0.4 * k && x <= sc.x + sc.w + 0.4 * k && y >= sc.top - 3.5 * k && y <= geo.deck + 0.3 * k) place(c.id, 'scale');
+      else place(c.id, 'dock');
+    }
+    function key(e) {
+      const c = crates[sel];
+      if (/^[1-9]$/.test(e.key) && crates[+e.key - 1]) { e.preventDefault(); select(+e.key - 1); return; }
+      if (opt.key && opt.key(e)) return;
+      if (!c || opt.locked) return;
+      const k = e.key.toLowerCase();
+      if (opt.fixed) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); place(c.id, c.where === 'dock' ? 'tank' : c.where === 'tank' ? 'scale' : 'dock'); }
+      else if (k === 't') { e.preventDefault(); place(c.id, 'tank'); }
+      else if (k === 's') { e.preventDefault(); place(c.id, 'scale'); }
+      else if (k === 'd') { e.preventDefault(); place(c.id, 'dock'); }
+      else if (k === 'h') { e.preventDefault(); holdUnder(!c.under); }
+      else if (k === 'r') { e.preventDefault(); setRuler(!ruler); }
+      else if (c.where === 'tank' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); c.x += e.key === 'ArrowLeft' ? -0.25 : 0.25; place(c.id, 'tank', c.x); }
+      else if (c.where === 'tank' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault(); const s = solve(); c.hy = clamp(s.pos[c.id].y + (e.key === 'ArrowUp' ? 0.2 : -0.2), 0, 99); place(c.id, 'tank', c.x, c.hy);
+      }
+    }
+    function select(i) {
+      sel = clamp(i, 0, crates.length - 1);
+      const c = crates[sel];
+      if (c) ctx.announce(t('say.picked', { id: c.id }) + ' ' + crateWords(c, solve()));
+      changed();
+    }
+    function holdUnder(on) {
+      const c = crates[sel]; if (!c) return;
+      c.under = !!on; settle();
+      if (c.where === 'tank') ctx.announce(t(on ? 'say.under' : 'say.letGo', { id: c.id, v: fmtV(solve().level) }));
+      changed();
+    }
+    function setRuler(on) { ruler = !!on; changed(); }
+
+    // ---------------------------------------------------------------------------------- in words
+    function stateWord(c, s) {
+      if (c.where === 'scale') return t('where.scale');
+      if (c.where === 'dock') return t('where.dock');
+      return t('state.' + s.pos[c.id].state);
+    }
+    function crateWords(c, s) {
+      const bits = [nameOf(c)];
+      if (!hide.mass) bits.push(fmtM(c.m));
+      if (!hide.volume) bits.push(fmtV(c.V));
+      if (!hide.density) bits.push(fmtD(rho(c)));
+      bits.push(stateWord(c, s));
+      return t('crate', { id: c.id }) + ': ' + bits.filter(Boolean).join(', ') + '.';
+    }
+    function describe() {
+      const s = solve(), out = crates.map(c => crateWords(c, s));
+      out.push(t('say.level', { v: fmtV(s.level) }));
+      const on = crates.find(c => c.where === 'scale');
+      out.push(on ? t('say.scale', { id: on.id, m: fmtM(on.m) }) : t('say.scaleEmpty'));
+      if (spout) out.push(t('say.cup', { v: fmtV(spilled) }));
+      return out.join(' ');
+    }
+
+    // ---------------------------------------------------------------------------------- side controls
+    /** The place buttons, Hold it under, the ruler and Describe, for the chosen crate. */
+    function controls(into) {
+      const row = ctx.el('div', { class: 'row' }); into.appendChild(row);
+      [['tank', 'ctl.tank'], ['scale', 'ctl.scale'], ['dock', 'ctl.dock']].forEach(([w, k]) => {
+        const b = ctx.button(row, t(k), () => { const c = crates[sel]; if (c) place(c.id, w); });
+        b.setAttribute('data-k', 'to-' + w);
+      });
+      const under = ctx.check(into, t('ctl.under'), false, v => holdUnder(v)); under.dataset.k = 'under';
+      const rl = ctx.check(into, t('ctl.ruler'), ruler, v => setRuler(v)); rl.dataset.k = 'ruler';
+      const say = ctx.button(into, t('ctl.describe'), () => { const s = describe(); ctx.announce(s); ctx.say(s); said.textContent = s; });
+      say.setAttribute('data-k', 'describe');
+      const said = ctx.el('p', { class: 'meta dd-said', style: 'margin:0' }); into.appendChild(said);
+      return { under, ruler: rl };
+    }
+
+    function start() { ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.label') }); changed(); }
+
+    return {
+      start, draw, place, select, holdUnder, setRuler, changed, describe, solve, rho, foot, controls, crateWords, freeSlot, spread, settle,
+      get crates() { return crates; }, set crates(v) { crates = v; sel = clamp(sel, 0, Math.max(0, v.length - 1)); },
+      get sel() { return sel; }, set sel(v) { sel = v; },
+      get ruler() { return ruler; },
+      get found() { return found; },
+      get range() { return range; }, setRange(v) { range = v; rangePinned = true; },
+      hide, measured,
+      /** The tank as a plain one with 50 L of water, or full to the overflow spout. */
+      setSpout(on) { spout = !!on; spilled = 0; W = spout ? T.spout - solve().sub : T.water; changed(); },
+      fillToSpout() { W = T.spout - solve().sub; spilled = 0; changed(); },
+      emptyCup() { spilled = 0; changed(); },
+      get spout() { return spout; }, get spilled() { return spilled; },
+      debug() {
+        const s = solve();
+        return { level: s.level, W, spilled, spout, ruler, found, range, sel, hide: { ...hide },
+          scale: (crates.find(c => c.where === 'scale') || {}).id || null,
+          crates: crates.map(c => ({ id: c.id, mat: c.mat, m: c.m, V: c.V, rho: rho(c), where: c.where, under: !!c.under, shape: c.shape, state: s.pos[c.id] ? s.pos[c.id].state : null, full: s.pos[c.id] ? s.pos[c.id].full : false,
+            rect: geo ? (r => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }))(rect(c)) : null, look: lookOf(c) })),
+          geo: geo && { k: geo.k, tank: geo.tank, scale: geo.scale, cup: geo.cup, slots: geo.slots, deck: geo.deck, lineY: geo.lineY, top: geo.top, w: geo.w, h: geo.h } };
+      },
+    };
+  }
+  /** A crate of a material (or 'own', with its mass) for the bench. */
+  function crate(id, mat, V, o) {
+    o = o || {};
+    const m = mat === 'own' ? o.m : M.RHO[mat] * V;
+    return { id, mat, m, V, dims: o.dims || null, shape: o.shape || 'box', look: o.look || null, where: 'dock', slot: o.slot || 0, x: T.w / 2, hy: null, under: false };
+  }
+
+  // ------------------------------------------------------------------------------------------------ Pier
+  function pier(ctx) {
+    const t = ctx.t, el = ctx.el;
+    loadUnits();
+    const B = bench(ctx, { slots: 4, line: true, labels: 'mass', changed: () => refresh(), key: e => {
+      if (e.key.toLowerCase() === 'x') { e.preventDefault(); cutIt(); return true; }
+      return false;
+    } });
+    const A = asker(ctx);
+    const lock = { mat: false, size: false, count: false };
+    let count = 1;
+    const side = {};
+    B.crates = [crate('A', 'pine', 4, { slot: 0 })];
+    const spare = crate('B', 'aluminum', 2, { slot: 1 });
+    const cur = () => B.crates[B.sel];
+
+    function setCount(n) {
+      if (lock.count) return;
+      count = n;
+      const a = B.crates.find(c => c.id === 'A') || crate('A', 'pine', 4, { slot: 0 });
+      const b = B.crates.find(c => c.id === 'B') || spare;
+      B.crates = n === 2 ? [a, b] : [a];
+      B.crates.forEach((c, i) => { c.slot = i; });
+      B.sel = 0; B.settle(); rebuildChooser(); B.changed();
+    }
+    function setMat(mat) {
+      const c = cur(); if (!c || lock.mat) return;
+      c.mat = mat;
+      if (mat !== 'own') { const r = M.linked({ m: c.m, V: c.V, rho: M.RHO[mat] }, { V: c.V }); c.m = r.m; c.V = r.V; }
+      c.dims = null; B.settle(); B.changed();
+    }
+    function setSize(k, v) {
+      const c = cur(); if (!c || lock.size) return;
+      const r = M.linked({ m: c.m, V: c.V, rho: c.mat === 'own' ? null : M.RHO[c.mat] }, { [k]: v });
+      c.m = r.m; c.V = r.V; c.dims = null;
+      if (c.where === 'tank') B.spread();
+      B.settle(); B.changed();
+    }
+    function cutIt() {
+      const c = cur(); if (!c || lock.size) return;
+      if (B.crates.length >= 4) { ctx.toast(t('cut.full')); return; }
+      if (c.V / 2 < 0.25) { ctx.toast(t('cut.small')); return; }
+      const f = B.foot(c);
+      const [a, b] = M.cut({ m: c.m, V: c.V, dims: { l: f.l * 10, w: f.w * 10, h: f.h * 10 } });
+      c.m = a.m; c.V = a.V; c.dims = a.dims;
+      let n = 2; while (B.crates.some(k => k.id === c.id.replace(/\d+$/, '') + n)) n++;
+      const piece = { ...c, dims: { ...b.dims }, id: c.id.replace(/\d+$/, '') + n, slot: B.freeSlot(), under: false };
+      if (c.where === 'scale') piece.where = 'dock';
+      if (piece.where === 'tank') piece.x = c.x + 0.5;
+      B.crates = B.crates.concat(piece);
+      if (c.where === 'tank') B.spread();
+      B.settle();
+      ctx.sfx('click');
+      ctx.announce(t('say.cut', { id: c.id, other: piece.id, m: fmtM(b.m), V: fmtV(b.V), d: fmtD(M.density(b.m, b.V)) }));
+      rebuildChooser(); B.changed();
+    }
+
+    // the side panel
+    function build() {
+      const pc = ctx.panel(t('panel.crates'));
+      side.count = ctx.seg(pc, { label: t('panel.crates'), value: 1, items: [{ id: 1, text: t('count.one') }, { id: 2, text: t('count.two') }], change: v => setCount(v) });
+      side.chooserBox = el('div', { class: 'dd-chooser' }); pc.appendChild(side.chooserBox);
+      const id = 'mat-' + Math.random().toString(36).slice(2, 7);
+      side.mat = el('select', { id, class: 'dd-select', 'data-k': 'material' }, MENU.map(m => el('option', { value: m, text: t('mat.' + m) })).concat(el('option', { value: 'own', text: t('mat.own') })));
+      side.mat.addEventListener('change', () => setMat(side.mat.value));
+      pc.appendChild(el('label', { for: id, class: 'dd-field' }, [el('span', { text: t('ctl.material') }), side.mat]));
+      side.mass = ctx.slider(pc, { label: t('ctl.mass'), min: M.RANGE.m[0], max: M.RANGE.m[1], step: 0.05, value: cur().m, format: () => (cur() ? fmtM(cur().m) : ''), change: v => { setSize('m', v); } });
+      side.mass.input.dataset.k = 'mass';
+      side.vol = ctx.slider(pc, { label: t('ctl.volume'), min: M.RANGE.V[0], max: M.RANGE.V[1], step: 0.05, value: cur().V, format: () => (cur() ? fmtV(cur().V) : ''), change: v => { setSize('V', v); } });
+      side.vol.input.dataset.k = 'volume';
+      side.rule = el('p', { class: 'meta', style: 'margin:0' }); pc.appendChild(side.rule);
+      side.cut = ctx.button(pc, t('ctl.cut'), cutIt); side.cut.setAttribute('data-k', 'cut');
+      const pp = ctx.panel(t('panel.place'));
+      side.ctl = B.controls(pp);
+      const pr = ctx.panel(t('panel.readouts'));
+      side.read = el('div', { class: 'dd-read' }); pr.appendChild(side.read);
+      side.level = el('p', { class: 'dd-out' }); side.scale = el('p', { class: 'dd-out' }); side.water = el('p', { class: 'meta', style: 'margin:0' });
+      pr.append(side.level, side.scale, side.water);
+      const pl = ctx.panel(t('panel.line'));
+      side.range = ctx.seg(pl, { label: t('panel.line'), value: 'low', items: ['low', 'mid', 'high'].map(id => ({ id, text: t('line.' + id) })), change: v => { B.setRange(v); refresh(); } });
+      pl.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('line.note') }));
+      unitsPanel(ctx, () => { B.changed(); });
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.pier') }));
+      rebuildChooser();
+    }
+    function rebuildChooser() {
+      side.chooserBox.replaceChildren();
+      if (B.crates.length < 2) return;
+      side.chooser = ctx.seg(side.chooserBox, { label: t('ctl.which'), value: cur().id, items: B.crates.map(c => ({ id: c.id, text: t('crate', { id: c.id }) })), change: id => B.select(B.crates.findIndex(c => c.id === id)) });
+    }
+    function refresh() {
+      if (!side.read) return;
+      const c = cur(), s = B.solve();
+      if (side.chooser) side.chooser.set(c.id);
+      side.count.set(count);
+      side.mat.value = c.mat; side.mat.disabled = lock.mat;
+      side.mass.set(c.m); side.vol.set(c.V);
+      side.mass.input.disabled = lock.size; side.vol.input.disabled = lock.size; side.cut.disabled = lock.size;
+      side.mass.input.parentElement.hidden = B.hide.mass; side.vol.input.parentElement.hidden = B.hide.volume;
+      side.rule.textContent = t(c.mat === 'own' ? 'rule.own' : 'rule.real');
+      side.ctl.under.checked = !!c.under; side.ctl.ruler.checked = B.ruler;
+      side.read.replaceChildren(...B.crates.map(k => el('p', { class: 'dd-out', 'data-crate': k.id, text: B.crateWords(k, s) })));
+      side.level.textContent = t('out.level', { v: fmtV(s.level) });
+      const on = B.crates.find(k => k.where === 'scale');
+      side.scale.textContent = on ? t('say.scale', { id: on.id, m: fmtM(on.m) }) : t('say.scaleEmpty');
+      side.water.textContent = B.found && !B.hide.water ? t('found.on') : t('found.not');
+      side.range.set(B.range);
+    }
+
+    build();
+    B.start();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      bench: B,
+      /** Sets the pier up for a challenge: crates [{ mat, V, m }], lock { mat, size, count }, hide { mass, volume, density, water }. */
+      set(o) {
+        if (o.crates) { count = o.crates.length; B.crates = o.crates.map((k, i) => crate(String.fromCharCode(65 + i), k.mat, k.V, { m: k.m, slot: i })); rebuildChooser(); }
+        Object.assign(lock, o.lock || {}); Object.assign(B.hide, o.hide || {});
+        B.changed();
+      },
+      ask: A.ask, answers: A.get,
+      state: () => { const s = B.solve(); return { crates: B.crates.map(c => ({ id: c.id, mat: c.mat, m: c.m, V: c.V, rho: B.rho(c), where: c.where, state: s.pos[c.id] ? s.pos[c.id].state : null })), level: s.level, measured: B.measured, found: B.found }; },
+      debug: () => Object.assign(B.debug(), { screen: 'the-pier', count, lock: { ...lock }, answers: A.all(), units: { ...U } }),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ Matched sets
+  /** The three sets: four crates sharing a mass, a volume or a density (their other values fixed by the densities). */
+  const SETS = {
+    mass: { rho: [2.0, 0.5, 4.0, 1.0], min: 1, max: 5, step: 0.1, value: 4 },
+    volume: { rho: [2.5, 1.5, 0.4, 3.5], min: 1, max: 6, step: 0.1, value: 4 },
+    density: { V: [8, 1, 4, 2], min: 0.2, max: 3, step: 0.05, value: 0.5 },
+  };
+  const LETTER_LOOK = ['stripes', 'dots', 'rings', 'checks'];
+  function sets(ctx) {
+    const t = ctx.t, el = ctx.el;
+    loadUnits();
+    const B = bench(ctx, { slots: 4, line: true, labels: 'mass', changed: () => refresh() });
+    const A = asker(ctx);
+    let which = 'mass', amount = SETS.mass.value;
+    const side = {};
+    function make() {
+      const S = SETS[which], ids = ['A', 'B', 'C', 'D'];
+      const old = B.crates;
+      const list = ids.map((id, i) => {
+        const r = which === 'density' ? amount : S.rho[i];
+        const V = which === 'mass' ? amount / r : which === 'volume' ? amount : S.V[i];
+        const prev = old.find(c => c.id === id);
+        return { id, mat: null, m: r * V, V, dims: null, shape: 'box', where: prev && prevSet === which ? prev.where : 'dock', slot: i, x: prev ? prev.x : T.w / 2, hy: prev ? prev.hy : null, under: prev && prevSet === which ? prev.under : false, look: null };
+      });
+      // darker as the value grows: denser is darker (in the same-density set, heavier is darker); each lettered and patterned
+      const val = c => (which === 'density' ? c.m : c.m / c.V);
+      const order = list.slice().sort((a, b) => val(a) - val(b));
+      list.forEach(c => { const rank = order.indexOf(c); c.look = { color: Lab.draw.shade('#2E9C8F', 0.55 - rank * 0.33).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, b) => '#' + [r, g, b].map(x => (+x).toString(16).padStart(2, '0')).join('')), pattern: LETTER_LOOK[c.slot] }; c.rank = rank; });
+      prevSet = which;
+      B.crates = list; B.spread(); B.settle(); B.changed();
+    }
+    let prevSet = which;
+    function build() {
+      const ps = ctx.panel(t('panel.set'));
+      side.set = ctx.seg(ps, { label: t('panel.set'), value: which, items: ['mass', 'volume', 'density'].map(id => ({ id, text: t('set.' + id) })), change: v => setWhich(v) });
+      side.amountBox = el('div'); ps.appendChild(side.amountBox);
+      side.note = el('p', { class: 'meta', style: 'margin:0' }); ps.appendChild(side.note);
+      const pc = ctx.panel(t('panel.place'));
+      side.chooser = ctx.seg(pc, { label: t('ctl.which'), value: 'A', items: ['A', 'B', 'C', 'D'].map(id => ({ id, text: id })), change: id => B.select(B.crates.findIndex(c => c.id === id)) });
+      B.controls(pc);
+      const all = el('div', { class: 'row' }); pc.appendChild(all);
+      ctx.button(all, t('ctl.allIn'), () => { B.crates.forEach((c, i) => { c.where = 'tank'; c.x = (i + 0.5) * T.w / 4; }); B.spread(); B.settle(); ctx.announce(t('say.allIn', { v: fmtV(B.solve().level) })); B.changed(); }).setAttribute('data-k', 'all-in');
+      ctx.button(all, t('ctl.allOut'), () => { B.crates.forEach(c => { c.where = 'dock'; c.under = false; }); B.changed(); }).setAttribute('data-k', 'all-out');
+      const pr = ctx.panel(t('panel.readouts'));
+      side.read = el('div', { class: 'dd-read' }); pr.appendChild(side.read);
+      side.level = el('p', { class: 'dd-out' }); pr.appendChild(side.level);
+      pr.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('sets.dark') }));
+      unitsPanel(ctx, () => { slider(); B.changed(); });
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.bench') }));
+      slider();
+    }
+    function slider() {
+      const S = SETS[which];
+      side.amountBox.replaceChildren();
+      const fmt = which === 'mass' ? fmtM : which === 'volume' ? fmtV : fmtD;
+      side.amount = ctx.slider(side.amountBox, { label: t('amount.' + which), min: S.min, max: S.max, step: S.step, value: amount, format: v => fmt(v), change: v => { amount = v; make(); } });
+      side.amount.input.dataset.k = 'amount';
+      side.note.textContent = t('set.' + which + '.d');
+    }
+    function setWhich(v) { which = v; amount = SETS[v].value; B.crates.forEach(c => { c.where = 'dock'; }); make(); slider(); }
+    function refresh() {
+      if (!side.read) return;
+      const s = B.solve();
+      side.chooser.set(B.crates[B.sel] && B.crates[B.sel].id);
+      side.read.replaceChildren(...B.crates.map(c => el('p', { class: 'dd-out', 'data-crate': c.id, text: B.crateWords(c, s) })));
+      side.level.textContent = t('out.level', { v: fmtV(s.level) });
+    }
+    build();
+    make();
+    B.start();
+    return {
+      stop() { ctx.stageEl.stop(); }, bench: B,
+      set(o) { if (o.which) { side.set.set(o.which); setWhich(o.which); } },
+      ask: A.ask, answers: A.get,
+      state: () => ({ which, amount, crates: B.crates.map(c => ({ id: c.id, m: c.m, V: c.V, rho: B.rho(c), where: c.where })) }),
+      debug: () => Object.assign(B.debug(), { screen: 'matched-sets', which, amount, ranks: B.crates.map(c => c.rank), answers: A.all() }),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ Graph
+  function graph(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    loadUnits();
+    const A = asker(ctx);
+    let points = [{ mat: 'pine', V: 4 }, { mat: 'pine', V: 8 }, { mat: 'aluminum', V: 2 }];
+    let mat = 'oak', V = 5, lines = true, water = false, mystery = null, geo = null;
+    const side = {};
+    const massOf = p => M.RHO[p.mat] * p.V;
+    let goalEl = null;
+    function topPad() { goalEl = goalEl || (ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal')); return goalEl && ctx.stageEl ? Math.max(0, goalEl.getBoundingClientRect().bottom - ctx.stageEl.canvas.getBoundingClientRect().top) + 8 : 12; }
+    function layout(w, h) {
+      const top = topPad() + 18, left = 58, right = 16, bottom = 46;
+      const maxM = M.niceMax(Math.max(10, ...points.map(p => massOf(p) * 1.1)));
+      return { w, h, x0: left, y0: h - bottom, x1: w - right, y1: top, maxV: 10, maxM };
+    }
+    const X = v => geo.x0 + (v / geo.maxV) * (geo.x1 - geo.x0);
+    const Y = m => geo.y0 - (m / geo.maxM) * (geo.y0 - geo.y1);
+    const label = id => (mystery ? mystery.letter[id] : t('mat.' + id));
+    function draw(c, w, h) {
+      if (w < 120 || h < 120) return;
+      geo = layout(w, h);
+      const P = colors();
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      // floats and sinks, either side of water's line
+      if (water) {
+        c.save(); c.beginPath(); c.rect(geo.x0, geo.y1, geo.x1 - geo.x0, geo.y0 - geo.y1); c.clip();
+        c.fillStyle = 'rgba(95,184,240,0.10)'; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(geo.maxV), Y(geo.maxV)); c.lineTo(X(geo.maxV), Y(0)); c.fill();
+        c.fillStyle = 'rgba(217,80,63,0.07)'; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(geo.maxV), Y(geo.maxV)); c.lineTo(X(geo.maxV), geo.y1 - 1000); c.lineTo(X(0), geo.y1 - 1000); c.fill();
+        c.restore();
+        D.text(c, t('graph.sinks'), X(1.2), Y(Math.min(geo.maxM * 0.8, 9)), { size: 12, color: '#C0392B' });
+        D.text(c, t('graph.floats'), X(8.2), Y(Math.min(geo.maxM * 0.12, 4)), { size: 12, color: '#2E86C1' });
+      }
+      // the grid and axes
+      c.strokeStyle = P.line; c.lineWidth = 1;
+      for (let v = 0; v <= 10; v++) { c.beginPath(); c.moveTo(X(v), geo.y0); c.lineTo(X(v), geo.y1); c.stroke(); D.text(c, String(+M.toUnit('V', v, U.V).toFixed(2)), X(v), geo.y0 + 12, { size: 11, color: P.muted, align: 'center' }); }
+      for (let i = 0; i <= 5; i++) { const m = (geo.maxM * i) / 5; c.beginPath(); c.moveTo(geo.x0, Y(m)); c.lineTo(geo.x1, Y(m)); c.stroke(); D.text(c, String(+M.toUnit('m', m, U.m).toFixed(1)), geo.x0 - 6, Y(m), { size: 11, color: P.muted, align: 'right' }); }
+      c.strokeStyle = P.text; c.lineWidth = 2; c.beginPath(); c.moveTo(geo.x0, geo.y1); c.lineTo(geo.x0, geo.y0); c.lineTo(geo.x1, geo.y0); c.stroke();
+      D.text(c, t('graph.x', { u: UNIT_WORD[U.V] }), (geo.x0 + geo.x1) / 2, h - 12, { size: 12, color: P.text, align: 'center' });
+      D.text(c, t('graph.y', { u: UNIT_WORD[U.m] }), 8, geo.y1 - 12, { size: 12, color: P.text });
+      // each material's line through zero, and water's
+      c.save(); c.beginPath(); c.rect(geo.x0, geo.y1 - 2, geo.x1 - geo.x0 + 2, geo.y0 - geo.y1 + 2); c.clip();
+      const mats = [...new Set(points.map(p => p.mat))];
+      if (lines) mats.forEach(id => { const r = M.RHO[id]; c.strokeStyle = lookOf(id).color; c.lineWidth = 3; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(geo.maxV), Y(r * geo.maxV)); c.stroke(); });
+      if (water) { c.strokeStyle = '#2E86C1'; c.setLineDash([8, 6]); c.lineWidth = 2.5; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(geo.maxV), Y(geo.maxV)); c.stroke(); c.setLineDash([]); }
+      c.restore();
+      if (lines) mats.forEach(id => { const r = M.RHO[id], v = Math.min(geo.maxV, (geo.maxM * 0.94) / r); D.pill(c, Math.min(X(v), geo.x1 - 60), Math.max(Y(r * v), geo.y1 + 10), label(id) + (mystery ? '' : ' · ' + fmtD(r)), lookOf(id).color, { size: 11 }); });
+      if (water) D.pill(c, Math.min(X(geo.maxV * 0.92), geo.x1 - 50), Y(Math.min(geo.maxV * 0.92, geo.maxM * 0.95)), t('graph.water'), '#2E86C1', { size: 11 });
+      points.forEach((p, i) => { Lab.draw.sphere(c, X(p.V), Y(massOf(p)), 7, lookOf(p.mat).color, { shadow: false }); D.text(c, String(i + 1), X(p.V) + 9, Y(massOf(p)) - 9, { size: 11, color: P.text }); });
+    }
+    const lookOf = id => SOLID[id] || OWN;
+    function key(e) {
+      if (mystery) return;
+      if (e.key === 'Enter' || e.key.toLowerCase() === 'a') { e.preventDefault(); add(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); V = clamp(V + (e.key === 'ArrowLeft' ? -0.5 : 0.5), 0.5, 10); side.vol.set(V); ctx.announce(fmtV(V)); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); points.pop(); refresh(); }
+    }
+    function add() {
+      if (points.length >= 12) { ctx.toast(t('graph.full')); return; }
+      points.push({ mat, V });
+      ctx.sfx('click');
+      ctx.announce(t('say.point', { n: points.length, name: t('mat.' + mat), V: fmtV(V), m: fmtM(M.RHO[mat] * V) }));
+      refresh();
+    }
+    function tableText() {
+      return [[t('table.n'), t('table.material'), t('table.volume', { u: UNIT_WORD[U.V] }), t('table.mass', { u: UNIT_WORD[U.m] }), t('table.density', { u: UNIT_WORD[U.rho] })].join('\t')]
+        .concat(points.map((p, i) => [i + 1, label(p.mat), +M.toUnit('V', p.V, U.V).toFixed(2), +M.toUnit('m', massOf(p), U.m).toFixed(2), mystery ? '?' : +M.toUnit('rho', M.RHO[p.mat], U.rho).toFixed(2)].join('\t'))).join('\n');
+    }
+    function build() {
+      const pa = ctx.panel(t('panel.addPoint'));
+      const id = 'gm-' + Math.random().toString(36).slice(2, 7);
+      side.mat = el('select', { id, class: 'dd-select', 'data-k': 'material' }, MENU.map(m => el('option', { value: m, text: t('mat.' + m) })));
+      side.mat.value = mat; side.mat.addEventListener('change', () => { mat = side.mat.value; });
+      pa.appendChild(el('label', { for: id, class: 'dd-field' }, [el('span', { text: t('ctl.material') }), side.mat]));
+      side.vol = ctx.slider(pa, { label: t('ctl.volume'), min: 0.5, max: 10, step: 0.5, value: V, format: v => fmtV(v), change: v => { V = v; } });
+      side.vol.input.dataset.k = 'volume';
+      const row = el('div', { class: 'row' }); pa.appendChild(row);
+      side.add = ctx.button(row, t('ctl.addPoint'), add, 'btn-go'); side.add.setAttribute('data-k', 'add');
+      side.clear = ctx.button(row, t('ctl.clear'), () => { points = []; refresh(); }); side.clear.setAttribute('data-k', 'clear');
+      const ps = ctx.panel(t('panel.show'));
+      side.lines = ctx.check(ps, t('show.lines'), lines, v => { lines = v; refresh(); }); side.lines.dataset.k = 'lines';
+      side.water = ctx.check(ps, t('show.waterLine'), water, v => { water = v; refresh(); }); side.water.dataset.k = 'water';
+      ps.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('graph.steeper') }));
+      side.steep = el('p', { class: 'dd-out' }); ps.appendChild(side.steep);
+      const pt = ctx.panel(t('panel.points'));
+      side.table = el('table', { class: 'dd-table' }); pt.appendChild(side.table);
+      side.copy = ctx.button(pt, t('ctl.copy'), () => copyText(ctx, tableText())); side.copy.setAttribute('data-k', 'copy');
+      unitsPanel(ctx, refresh);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.graph') }));
+    }
+    function refresh() {
+      if (!side.table) return;
+      const rows = tableText().split('\n').map(r => r.split('\t'));
+      side.table.replaceChildren(el('thead', {}, [el('tr', {}, rows[0].map(x => el('th', { text: x })))]), el('tbody', {}, rows.slice(1).map(r => el('tr', {}, r.map(x => el('td', { text: String(x) }))))));
+      const mats = [...new Set(points.map(p => p.mat))].sort((a, b) => M.RHO[b] - M.RHO[a]);
+      side.steep.textContent = mats.length ? t('graph.steepest', { name: label(mats[0]) }) : '';
+      side.steep.hidden = !!mystery;
+      side.add.disabled = !!mystery; side.clear.disabled = !!mystery; side.mat.disabled = !!mystery; side.vol.input.disabled = !!mystery;
+      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('graph.label') + ' ' + points.map((p, i) => t('say.point', { n: i + 1, name: label(p.mat), V: fmtV(p.V), m: fmtM(massOf(p)) })).join(' ') + (water ? ' ' + t('graph.waterSaid') : ''));
+    }
+    build();
+    ctx.stageEl = ctx.stage({ draw, key, label: t('graph.label') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      /** A challenge's lines: materials ids, each lettered, its name hidden; points at the volumes given. */
+      set(o) { if (o.mystery) { mystery = o.mystery; points = o.points; } refresh(); },
+      ask: A.ask, answers: A.get,
+      debug: () => ({ screen: 'graph', points: points.map(p => ({ mat: p.mat, V: p.V, m: massOf(p) })), lines, water, mystery, maxM: geo && geo.maxM, table: tableText(), answers: A.all(),
+        geo: geo && { x0: geo.x0, y0: geo.y0, x1: geo.x1, y1: geo.y1, w: geo.w, h: geo.h } }),
+    };
+  }
+  /** Copies text (the page may not be allowed the clipboard: then it says so). */
+  function copyText(ctx, text) {
+    const done = ok => ctx.toast(ctx.t(ok ? 'copied' : 'copyNo'));
+    try {
+      const ta = ctx.el('textarea', { style: 'position:fixed;left:-9999px;top:0', 'aria-hidden': 'true' }); ta.value = text; document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand && document.execCommand('copy'); ta.remove();
+      if (ok) return done(true);
+    } catch (e) { /* try the clipboard */ }
+    try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+  }
+
+  // ------------------------------------------------------------------------------------------------ Layers
+  const LIQ = Object.fromEntries(M.LIQUIDS.map(l => [l.id, l]));
+  const OBJ = Object.fromEntries(M.OBJECTS.map(o => [o.id, o]));
+  const DROPS = ['cork', 'wax', 'ice', 'egg', 'rubber', 'bead', 'coin'];
+  const CAP = 700, POUR = 100;
+  function layersScreen(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    const A = asker(ctx);
+    let pours = [], salt = 0, dropped = [], pick = 'ice', geo = null, time = 0;
+    const shownL = {}, shownO = {};
+    const side = {};
+    const rhoOf = id => (id === 'water' ? M.saltWater(salt) : LIQ[id].rho);
+    const stack = () => M.layers(pours.map(id => ({ id, rho: rhoOf(id), mL: POUR })));
+    const total = () => pours.length * POUR;
+    function pour(id) {
+      if (total() + POUR > CAP) { ctx.toast(t('layers.full')); return; }
+      pours.push(id); ctx.sfx('click');
+      shownL[id] = shownL[id] == null ? total() : shownL[id];
+      const ls = stack(), i = ls.findIndex(l => l.id === id);
+      ctx.announce(t('say.pour', { name: t('liq.' + id), where: i === ls.length - 1 ? t('say.onTop') : t('say.below', { name: t('liq.' + ls[i + 1].id) }) }));
+      refresh();
+    }
+    function empty() { pours = []; dropped = []; ctx.sfx('click'); refresh(); }
+    function drop(id) {
+      if (dropped.includes(id)) return;
+      dropped.push(id); ctx.sfx('click');
+      ctx.announce(whereWords(id));
+      refresh();
+    }
+    function whereWords(id) {
+      const ls = stack(), r = M.restsAt(OBJ[id].rho, ls), name = t('obj.' + id);
+      if (r.at === 'floor') return t('rest.floor', { name });
+      const l = t('liq.' + ls[r.layer].id);
+      if (r.at === 'top') return t('rest.top', { name, l });
+      if (r.at === 'in') return t('rest.in', { name, l });
+      return t('rest.on', { name, l, above: ls[r.layer + 1] ? t('liq.' + ls[r.layer + 1].id) : '' }) ;
+    }
+    let goalEl = null;
+    function topPad() { goalEl = goalEl || (ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal')); return goalEl && ctx.stageEl ? Math.max(0, goalEl.getBoundingClientRect().bottom - ctx.stageEl.canvas.getBoundingClientRect().top) + 8 : 10; }
+    function layout(w, h) {
+      const top = topPad() + 16, bottom = 24;
+      const ch = h - top - bottom, cw = clamp(Math.min(w * 0.32, ch * 0.5), 70, 200);
+      return { w, h, cx: w * 0.42, x: w * 0.42 - cw / 2, cw, top, floor: h - bottom, ch, mL: ch / (CAP + 40) };
+    }
+    function draw(c, w, h, dt) {
+      time += dt;
+      if (w < 120 || h < 120) return;
+      geo = layout(w, h);
+      const P = colors(), ls = stack(), ease = ctx.reduce ? 1 : Math.min(1, dt * 3);
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      // the bench
+      c.fillStyle = P.wood; c.fillRect(0, geo.floor, w, h - geo.floor);
+      // the layers, settling into their places
+      ls.forEach(l => { shownL[l.id] = shownL[l.id] == null ? l.bottom : shownL[l.id] + (l.bottom - shownL[l.id]) * ease; });
+      Object.keys(shownL).forEach(id => { if (!ls.some(l => l.id === id)) delete shownL[id]; });
+      const Y = mL => geo.floor - mL * geo.mL;
+      ls.slice().sort((a, b) => shownL[a.id] - shownL[b.id]).forEach(l => {
+        const y0 = Y(shownL[l.id]), y1 = Y(shownL[l.id] + l.mL);
+        c.fillStyle = LIQ[l.id].color; c.globalAlpha = l.id === 'alcohol' ? 0.6 : 0.9; c.fillRect(geo.x, y1, geo.cw, y0 - y1); c.globalAlpha = 1;
+        c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(geo.x, y1); c.lineTo(geo.x + geo.cw, y1); c.stroke();
+        const lab = t('liq.' + l.id) + ' · ' + fmtD(l.id === 'water' ? rhoOf('water') : l.rho);
+        D.text(c, lab, geo.x + geo.cw + 12, (y0 + y1) / 2, { size: 12, color: P.text });
+      });
+      // the marks every 100 mL
+      c.fillStyle = P.text;
+      for (let v = 0; v <= CAP; v += 50) { c.fillRect(geo.x, Y(v) - 0.5, v % 100 ? 6 : 12, 1); if (v % 100 === 0 && v) D.text(c, String(v), geo.x - 6, Y(v), { size: 10, color: P.muted, align: 'right' }); }
+      D.text(c, 'mL', geo.x - 6, Y(CAP) - 14, { size: 10, color: P.muted, align: 'right' });
+      // the things dropped in
+      dropped.forEach((id, i) => {
+        const r = M.restsAt(OBJ[id].rho, ls), s = 14, target = r.y * geo.mL + (r.at === 'top' ? -s * 0.4 : r.at === 'in' ? -s / 2 : 0);
+        shownO[id] = shownO[id] == null ? (ctx.reduce ? target : Math.max(target, (CAP + 20) * geo.mL)) : shownO[id] + (target - shownO[id]) * ease;
+        const x = geo.x + geo.cw * (0.15 + ((i * 0.23) % 0.72)), y = geo.floor - shownO[id] - s;
+        if (id === 'egg') { c.beginPath(); c.ellipse(x + s / 2, y + s / 2, s * 0.42, s * 0.55, 0, 0, 7); c.fillStyle = OBJ[id].color; c.fill(); c.strokeStyle = '#7A6A50'; c.lineWidth = 1.5; c.stroke(); }
+        else if (id === 'coin') { c.beginPath(); c.ellipse(x + s / 2, y + s - 3, s * 0.5, 3, 0, 0, 7); c.fillStyle = OBJ[id].color; c.fill(); c.strokeStyle = '#7A4A20'; c.stroke(); }
+        else { Lab.draw.rr(c, x, y, s, s, id === 'bead' || id === 'cork' ? 7 : 3); c.fillStyle = OBJ[id].color; c.fill(); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1.5; c.stroke(); }
+        // its name left of the glass's scale numbers (which end 6 px left of the glass), a line across to it
+        c.save(); c.font = '700 10px ' + Lab.FONT; const pw = c.measureText(t('obj.' + id)).width + 16; c.restore();
+        D.pill(c, geo.x - 38 - pw / 2, y + s / 2, t('obj.' + id), OBJ[id].color, { size: 10 });
+        c.strokeStyle = P.muted; c.lineWidth = 1; c.beginPath(); c.moveTo(geo.x - 38, y + s / 2); c.lineTo(x, y + s / 2); c.stroke();
+      });
+      Object.keys(shownO).forEach(id => { if (!dropped.includes(id)) delete shownO[id]; });
+      // the glass
+      c.strokeStyle = P.dark ? '#9FB7C9' : '#3C5A70'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(geo.x, geo.top); c.lineTo(geo.x, geo.floor); c.lineTo(geo.x + geo.cw, geo.floor); c.lineTo(geo.x + geo.cw, geo.top); c.stroke();
+      if (!pours.length) D.text(c, t('layers.emptyCol'), geo.x + geo.cw + 12, geo.floor - 20, { size: 13, color: P.muted });
+    }
+    function key(e) {
+      const i = +e.key;
+      if (i >= 1 && i <= 6) { e.preventDefault(); pour(M.LIQUIDS[i - 1].id); }
+      else if (e.key === '0') { e.preventDefault(); empty(); }
+      else if (e.key === 'Enter') { e.preventDefault(); drop(pick); }
+      else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); dropped = []; refresh(); }
+    }
+    function build() {
+      const pp = ctx.panel(t('panel.pour'));
+      const grid = el('div', { class: 'dd-grid3' }); pp.appendChild(grid);
+      M.LIQUIDS.forEach(l => { const b = ctx.button(grid, t('liq.' + l.id), () => pour(l.id)); b.setAttribute('data-k', 'pour-' + l.id); b.prepend(el('span', { class: 'dd-dot', style: 'background:' + l.color })); });
+      ctx.button(pp, t('ctl.emptyCol'), empty).setAttribute('data-k', 'empty');
+      const pd = ctx.panel(t('panel.drop'));
+      const id = 'ob-' + Math.random().toString(36).slice(2, 7);
+      side.pick = el('select', { id, class: 'dd-select', 'data-k': 'object' }, DROPS.map(o => el('option', { value: o, text: t('obj.' + o) })));
+      side.pick.value = pick; side.pick.addEventListener('change', () => { pick = side.pick.value; });
+      pd.appendChild(el('label', { for: id, class: 'dd-field' }, [el('span', { text: t('ctl.object') }), side.pick]));
+      const row = el('div', { class: 'row' }); pd.appendChild(row);
+      ctx.button(row, t('ctl.drop'), () => drop(pick), 'btn-go').setAttribute('data-k', 'drop');
+      ctx.button(row, t('ctl.takeOut'), () => { dropped = []; refresh(); }).setAttribute('data-k', 'take-out');
+      side.where = el('div', { class: 'dd-read' }); pd.appendChild(side.where);
+      const pz = ctx.panel(t('panel.salt'));
+      side.salt = ctx.slider(pz, { label: t('ctl.salt'), min: 0, max: 360, step: 5, value: 0, format: v => t('salt.g', { g: v }), change: v => { salt = v; refresh(); } });
+      side.salt.input.dataset.k = 'salt';
+      side.saltOut = el('p', { class: 'dd-out' }); pz.appendChild(side.saltOut);
+      const pl = ctx.panel(t('panel.liquids'));
+      side.list = el('div', { class: 'dd-read' }); pl.appendChild(side.list);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.layers') }));
+    }
+    function refresh() {
+      if (!side.list) return;
+      side.where.replaceChildren(...dropped.map(id => el('p', { class: 'meta', 'data-obj': id, style: 'margin:0', text: whereWords(id) })));
+      side.saltOut.textContent = t('salt.water', { d: fmtD(M.saltWater(salt)) });
+      side.list.replaceChildren(...M.LIQUIDS.map(l => el('p', { class: 'meta', style: 'margin:0', text: t('liq.' + l.id) + ': ' + fmtD(rhoOf(l.id)) })));
+      const ls = stack();
+      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('layers.label') + ' ' + (ls.length ? t('layers.order', { list: ls.slice().reverse().map(l => t('liq.' + l.id)).join(', ') }) : t('layers.emptyCol')) + ' ' + dropped.map(whereWords).join(' '));
+    }
+    loadUnits();
+    build();
+    ctx.stageEl = ctx.stage({ draw, key, label: t('layers.label') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      set(o) { if (o.pours) pours = o.pours.slice(); if (o.dropped) dropped = o.dropped.slice(); if (o.salt != null) { salt = o.salt; side.salt.set(salt); } if (o.pick) { pick = o.pick; side.pick.value = pick; } refresh(); },
+      ask: A.ask, answers: A.get,
+      state: () => { const ls = stack(); return { layers: ls.map(l => ({ id: l.id, rho: l.rho })), salt, water: M.saltWater(salt), dropped: dropped.map(id => { const r = M.restsAt(OBJ[id].rho, ls); return { id, at: r.at, layer: r.layer >= 0 ? ls[r.layer].id : null, above: r.layer >= 0 && ls[r.layer + 1] ? ls[r.layer + 1].id : null }; }) }; },
+      debug() { return Object.assign(this.state(), { screen: 'layers', pours: pours.slice(), geo: geo && { x: geo.x, cw: geo.cw, top: geo.top, floor: geo.floor, w: geo.w, h: geo.h } }); },
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ Zoom in
+  function zoom(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    loadUnits();
+    const A = asker(ctx);
+    const box = [{ id: 'X', mat: 'cork', V: 4 }, { id: 'Y', mat: 'iron', V: 4 }];
+    let same = false, hidden = false, geo = null, time = 0;
+    const side = {};
+    let goalEl = null;
+    function topPad() { goalEl = goalEl || (ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal')); return goalEl && ctx.stageEl ? Math.max(0, goalEl.getBoundingClientRect().bottom - ctx.stageEl.canvas.getBoundingClientRect().top) + 8 : 10; }
+    /** The particles in a crate, in picture units (a 10 L crate is 260 across): a grid at the material's spacing, the same
+     *  spacing for any size, so a bigger crate of one material has more of them, packed the same. */
+    const PU = 260;
+    function particles(b) {
+      const size = PU * Math.cbrt(b.V / 10), sp = M.spacing(M.RHO[b.mat], 16), pts = [];
+      for (let y = sp / 2; y < size; y += sp) for (let x = sp / 2; x < size; x += sp) pts.push([x, y]);
+      return { sp, pts };
+    }
+    function layout(w, h) {
+      const top = topPad() + 30, bottom = 46, half = w / 2;
+      const max = Math.max(60, Math.min(half - 30, h - top - bottom));
+      // the size of a crate in the picture follows its volume (a 10 L crate fills the box)
+      return { w, h, top, bottom, half, max, sizes: box.map(b => max * Math.cbrt(b.V / 10)) };
+    }
+    function draw(c, w, h, dt) {
+      time += dt;
+      if (w < 120 || h < 120) return;
+      geo = layout(w, h);
+      const P = colors();
+      c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+      box.forEach((b, i) => {
+        const s = geo.sizes[i], x = geo.half * i + (geo.half - s) / 2, y = geo.top + (geo.max - s);
+        const look = hidden ? { color: '#9A9A92' } : SOLID[b.mat];
+        Lab.draw.rr(c, x, y, s, s, 8); c.fillStyle = P.dark ? '#26261F' : '#FFFFFF'; c.fill();
+        c.save(); c.clip();
+        const pp = particles(b), f = geo.max / PU, r = clamp(pp.sp * f * 0.3, 1.5, 7);
+        pp.pts.forEach(([px, py], k) => {
+          const j = ctx.reduce ? 0 : Math.sin(time * 9 + k * 1.7) * Math.min(1.5, pp.sp * 0.06);
+          c.beginPath(); c.arc(x + px * f + j, y + py * f - j, r, 0, 7); c.fillStyle = look.color; c.fill(); c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1; c.stroke();
+        });
+        c.restore();
+        c.strokeStyle = P.text; c.lineWidth = 2; Lab.draw.rr(c, x, y, s, s, 8); c.stroke();
+        D.pill(c, geo.half * i + geo.half / 2, y - 16, t('crate', { id: b.id }) + (hidden ? '' : ' · ' + t('mat.' + b.mat)), look.color, { size: 12 });
+        D.text(c, t('zoom.count', { n: pp.pts.length, V: fmtV(b.V) }), geo.half * i + geo.half / 2, h - 24, { size: 12, color: P.muted, align: 'center' });
+      });
+      D.text(c, t('zoom.note'), w / 2, h - 8, { size: 11, color: P.muted, align: 'center' });
+    }
+    function words() {
+      return box.map((b, i) => t('zoom.say', { id: b.id, name: hidden ? '' : t('mat.' + b.mat), n: particles(b).pts.length, V: fmtV(b.V), sp: hidden ? '' : t(M.RHO[b.mat] >= 2 ? 'zoom.tight' : M.RHO[b.mat] >= 0.8 ? 'zoom.mid' : 'zoom.loose') })).join(' ');
+    }
+    function key(e) {
+      const i = e.key.toLowerCase() === 'y' ? 1 : e.key.toLowerCase() === 'x' ? 0 : -1;
+      if (i >= 0) { e.preventDefault(); side.which = i; ctx.announce(words()); }
+      else if (!hidden && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const b = box[side.which || 0]; b.V = clamp(b.V + (e.key === 'ArrowUp' ? 0.5 : -0.5), 0.5, 10); side.vols[side.which || 0].set(b.V); refresh(); }
+    }
+    function build() {
+      side.mats = []; side.vols = [];
+      box.forEach((b, i) => {
+        const p = ctx.panel(t('crate', { id: b.id }));
+        const id = 'zm-' + i + Math.random().toString(36).slice(2, 6);
+        const s = el('select', { id, class: 'dd-select', 'data-k': 'material-' + b.id }, MENU.map(m => el('option', { value: m, text: t('mat.' + m) })));
+        s.value = b.mat; s.addEventListener('change', () => { b.mat = s.value; if (same) box.forEach(o => { o.mat = s.value; }); refresh(); });
+        p.appendChild(el('label', { for: id, class: 'dd-field' }, [el('span', { text: t('ctl.material') }), s]));
+        side.mats.push(s);
+        const v = ctx.slider(p, { label: t('ctl.volume'), min: 0.5, max: 10, step: 0.5, value: b.V, format: x => fmtV(x), change: x => { b.V = x; refresh(); } });
+        v.input.dataset.k = 'volume-' + b.id; side.vols.push(v);
+      });
+      const ps = ctx.panel(t('panel.show'));
+      side.same = ctx.check(ps, t('zoom.same'), same, v => { same = v; if (v) { box[1].mat = box[0].mat; } refresh(); }); side.same.dataset.k = 'same';
+      side.out = el('p', { class: 'meta dd-said', style: 'margin:0' }); ps.appendChild(side.out);
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.zoom') }));
+    }
+    function refresh() {
+      if (!side.mats) return;
+      box.forEach((b, i) => { side.mats[i].value = b.mat; side.mats[i].disabled = hidden || (same && i === 1); side.vols[i].input.disabled = hidden; });
+      side.out.textContent = words();
+      if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('zoom.label') + ' ' + words());
+    }
+    build();
+    ctx.stageEl = ctx.stage({ draw, key, label: t('zoom.label') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      set(o) { if (o.box) o.box.forEach((b, i) => Object.assign(box[i], b)); if (o.hidden != null) hidden = o.hidden; refresh(); },
+      ask: A.ask, answers: A.get,
+      debug: () => ({ screen: 'zoom-in', box: box.map(b => ({ ...b, n: particles(b).pts.length, sp: particles(b).sp })), same, hidden, said: words(), answers: A.all(), geo: geo && { w: geo.w, h: geo.h, max: geo.max, top: geo.top, sizes: geo.sizes } }),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ Customs
+  /** The fixed mystery sets (a class can share these, or a set code for a random one). */
+  const FIXED = {
+    one: [{ mat: 'aluminum', dims: { l: 20, w: 10, h: 10 } }, { mat: 'oak', dims: { l: 20, w: 20, h: 10 } }, { mat: 'copper', dims: { l: 10, w: 10, h: 10 } }],
+    two: [{ mat: 'pine', dims: { l: 20, w: 15, h: 10 } }, { mat: 'brick', dims: { l: 15, w: 10, h: 10 } }, { mat: 'lead', dims: { l: 10, w: 10, h: 5 } }, { mat: 'plastic', dims: { l: 16, w: 10, h: 10 } }],
+    three: [{ mat: 'glass', V: 1.2, shape: 'lump' }, { mat: 'iron', V: 0.8, shape: 'anchor' }, { mat: 'silver', V: 0.6, shape: 'fish' }, { mat: 'wax', V: 2.0, shape: 'lump' }],
+  };
+  const CODE_MAX = 999999;
+  function customs(ctx) {
+    const t = ctx.t, el = ctx.el;
+    loadUnits();
+    const B = bench(ctx, { slots: 6, line: false, labels: 'letter', cup: true, changed: () => refresh() });
+    B.hide.names = true;
+    const A = asker(ctx);
+    // a teacher's set for the whole class: the lesson link's mode=set-<code> (a lesson link carries only the six lesson
+    // keys, server/services/play-params.js; the shell reads mode only when it is guided or own)
+    const given = /^set-(\d{1,6})$/.exec(String(params.mode || ''));
+    const classCode = !!given && +given[1] > 0;
+    let which = 'one', code = classCode ? +given[1] : 1 + Math.floor(Math.random() * CODE_MAX);
+    let rows = [], checked = null;
+    const side = {};
+    function unknowns(list) {
+      B.crates = list.map((u, i) => {
+        const V = u.dims ? M.boxVolume(u.dims.l, u.dims.w, u.dims.h) : u.V;
+        return { id: String.fromCharCode(65 + i), mat: u.mat, m: M.RHO[u.mat] * V, V, dims: u.dims || null, shape: u.shape || 'box', look: { color: '#B9A27E', pattern: u.shape && u.shape !== 'box' ? 'plain' : 'grain' }, where: 'dock', slot: i, x: T.w / 2, hy: null, under: false };
+      });
+      rows = B.crates.map(c => ({ id: c.id, m: '', V: '', d: '', mat: '' }));
+      checked = null; B.sel = 0; B.settle(); buildLog(); B.changed();
+    }
+    function setWhich(v) {
+      which = v;
+      unknowns(v === 'random' ? M.mysterySet(code, 5, 2) : FIXED[v]);
+      side.codeOut.textContent = v === 'random' ? t(classCode ? 'code.class' : 'code.this', { n: code }) : '';
+    }
+    function build() {
+      const ps = ctx.panel(t('panel.mystery'));
+      side.mystery = ps;
+      side.set = ctx.seg(ps, { label: t('panel.mystery'), value: which, items: ['one', 'two', 'three', 'random'].map(id => ({ id, text: t('mset.' + id) })), change: v => setWhich(v) });
+      const row = el('div', { class: 'row' }); ps.appendChild(row);
+      ctx.button(row, t('ctl.newRandom'), () => { code = 1 + Math.floor(Math.random() * CODE_MAX); side.set.set('random'); setWhich('random'); }).setAttribute('data-k', 'new-random');
+      const id = 'cd-' + Math.random().toString(36).slice(2, 7);
+      side.code = el('input', { id, type: 'text', inputmode: 'numeric', class: 'dd-ans', 'data-k': 'code', autocomplete: 'off' });
+      const use = () => { const n = Math.floor(M.parseNum(side.code.value) || 0); if (n > 0 && n <= CODE_MAX) { code = n; side.set.set('random'); setWhich('random'); } else ctx.toast(t('code.bad')); };
+      side.code.addEventListener('keydown', e => { if (e.key === 'Enter') use(); });
+      ps.appendChild(el('label', { for: id, class: 'dd-field' }, [el('span', { text: t('code.label') }), el('span', { class: 'row' }, [side.code])]));
+      ctx.button(ps, t('code.use'), use).setAttribute('data-k', 'use-code');
+      side.codeOut = el('p', { class: 'dd-out' }); ps.appendChild(side.codeOut);
+      const pt = ctx.panel(t('panel.tools'));
+      side.tools = pt;
+      side.chooserBox = el('div'); pt.appendChild(side.chooserBox);
+      side.tool = ctx.seg(pt, { label: t('panel.tools'), value: 'level', items: [{ id: 'level', text: t('tool.level') }, { id: 'cup', text: t('tool.cup') }], change: v => B.setSpout(v === 'cup') });
+      const tr = el('div', { class: 'row' }); pt.appendChild(tr);
+      side.fill = ctx.button(tr, t('ctl.fill'), () => B.fillToSpout()); side.fill.setAttribute('data-k', 'fill');
+      side.emptyCup = ctx.button(tr, t('ctl.emptyCup'), () => B.emptyCup()); side.emptyCup.setAttribute('data-k', 'empty-cup');
+      side.ctl = B.controls(pt);
+      side.read = el('div', { class: 'dd-read' }); pt.appendChild(side.read);
+      const pl = ctx.panel(t('panel.log'));
+      side.logPanel = pl;
+      side.log = el('div', { class: 'dd-log' }); pl.appendChild(side.log);
+      const lr = el('div', { class: 'row' }); pl.appendChild(lr);
+      ctx.button(lr, t('ctl.checkLog'), checkLog).setAttribute('data-k', 'check-log');
+      ctx.button(lr, t('ctl.copy'), () => copyText(ctx, logText())).setAttribute('data-k', 'copy');
+      side.logOut = el('p', { class: 'meta', style: 'margin:0' }); pl.appendChild(side.logOut);
+      const pd = ctx.panel(t('panel.table'));
+      side.showTable = ctx.check(pd, t('show.table'), true, v => { side.table.hidden = !v; }); side.showTable.dataset.k = 'show-table';
+      side.table = el('table', { class: 'dd-table' }); pd.appendChild(side.table);
+      unitsPanel(ctx, () => { buildLog(); B.changed(); });
+      ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('keys.bench') }));
+    }
+    function buildLog() {
+      if (!side.log) return;
+      const head = el('div', { class: 'dd-logrow dd-loghead' }, [el('b', { text: '' }), el('b', { text: UNIT_WORD[U.m] }), el('b', { text: UNIT_WORD[U.V] }), el('b', { text: UNIT_WORD[U.rho] }), el('b', { text: '' })]);
+      side.log.replaceChildren(head);
+      rows.forEach(r => {
+        const mk = (k, lab) => { const i = el('input', { type: 'text', inputmode: 'decimal', class: 'dd-cell', 'aria-label': t('log.' + k, { id: r.id, u: UNIT_WORD[{ m: U.m, V: U.V, d: U.rho }[k]] }), 'data-log': r.id + '-' + k, value: r[k] }); i.addEventListener('change', () => { r[k] = i.value; }); return i; };
+        const mi = mk('m'), vi = mk('V'), di = mk('d');
+        const calc = el('button', { type: 'button', class: 'btn btn-icon dd-calc', 'aria-label': t('log.calc', { id: r.id }), 'data-log': r.id + '-calc', text: '÷', onclick: () => {
+          r.m = mi.value; r.V = vi.value;
+          const m = M.parseNum(mi.value), V = M.parseNum(vi.value);
+          if (m == null || V == null || !V) { ctx.toast(t('log.need')); return; }
+          const d = M.toUnit('rho', M.fromUnit('m', m, U.m) / M.fromUnit('V', V, U.V), U.rho);
+          r.d = String(+d.toFixed(U.rho === 'kgm3' ? 0 : 2)); di.value = r.d; ctx.announce(t('log.calcSaid', { id: r.id, d: r.d + ' ' + UNIT_WORD[U.rho] }));
+        } });
+        const sid = 'lg-' + r.id + Math.random().toString(36).slice(2, 6);
+        const s = el('select', { id: sid, class: 'dd-select', 'data-log': r.id + '-mat', 'aria-label': t('log.mat', { id: r.id }) }, [el('option', { value: '', text: t('ask.pick') }), ...TABLE.filter(x => x !== 'water').map(x => el('option', { value: x, text: t('mat.' + x) }))]);
+        s.value = r.mat; s.addEventListener('change', () => { r.mat = s.value; });
+        side.log.append(el('div', { class: 'dd-logrow' }, [el('b', { text: r.id }), mi, vi, di, calc]), el('div', { class: 'dd-logmat' }, [el('label', { for: sid, text: t('log.is', { id: r.id }) }), s, el('span', { class: 'dd-mark', 'data-mark': r.id })]));
+      });
+      side.table.replaceChildren(el('tbody', {}, TABLE.map(id => el('tr', {}, [el('td', { text: t('mat.' + id) }), el('td', { text: fmtD(M.RHO[id]) })]))));
+    }
+    function checkLog() {
+      checked = rows.map(r => { const c = B.crates.find(k => k.id === r.id); return { id: r.id, ok: !!r.mat && r.mat === c.mat, empty: !r.mat }; });
+      side.log.querySelectorAll('[data-mark]').forEach(m => { const k = checked.find(x => x.id === m.dataset.mark); m.textContent = k.empty ? '' : k.ok ? '✓ ' + t('log.right') : '✗ ' + t('log.wrong'); m.className = 'dd-mark ' + (k.empty ? '' : k.ok ? 'ok' : 'no'); });
+      const n = checked.filter(x => x.ok).length;
+      side.logOut.textContent = t('log.score', { n, of: rows.length });
+      ctx.announce(side.logOut.textContent);
+    }
+    function logText() {
+      return [[t('table.crate'), t('table.mass', { u: UNIT_WORD[U.m] }), t('table.volume', { u: UNIT_WORD[U.V] }), t('table.density', { u: UNIT_WORD[U.rho] }), t('table.material')].join('\t')]
+        .concat(rows.map(r => [r.id, r.m, r.V, r.d, r.mat ? t('mat.' + r.mat) : ''].join('\t'))).join('\n');
+    }
+    let chooser = null;
+    function refresh() {
+      if (!side.read) return;
+      const s = B.solve(), c = B.crates[B.sel];
+      if (!chooser || chooser.n !== B.crates.length) { side.chooserBox.replaceChildren(); chooser = ctx.seg(side.chooserBox, { label: t('ctl.which'), value: c && c.id, items: B.crates.map(k => ({ id: k.id, text: k.id })), change: id => B.select(B.crates.findIndex(k => k.id === id)) }); chooser.n = B.crates.length; }
+      chooser.set(c && c.id);
+      side.ctl.under.checked = !!(c && c.under); side.ctl.ruler.checked = B.ruler;
+      side.tool.set(B.spout ? 'cup' : 'level');
+      side.fill.disabled = !B.spout; side.emptyCup.disabled = !B.spout;
+      const on = B.crates.find(k => k.where === 'scale');
+      const f = c && B.foot(c);
+      side.read.replaceChildren(
+        el('p', { class: 'dd-out', text: t('out.level', { v: fmtV(s.level) }) }),
+        el('p', { class: 'dd-out', text: on ? t('say.scale', { id: on.id, m: fmtM(on.m) }) : t('say.scaleEmpty') }),
+        el('p', { class: 'dd-out', hidden: !B.spout, text: t('out.cup', { v: fmtV(B.spilled) }) }),
+        el('p', { class: 'meta', 'data-k': 'ruler-out', style: 'margin:0', hidden: !B.ruler || !c, text: c ? (c.shape === 'box' ? t('out.ruler', { id: c.id, l: +(f.l * 10).toFixed(1), w: +(f.w * 10).toFixed(1), h: +(f.h * 10).toFixed(1) }) : t('ruler.oddSaid', { id: c.id })) : '' }),
+        ...B.crates.map(k => el('p', { class: 'meta', style: 'margin:0', 'data-crate': k.id, text: t('crate', { id: k.id }) + ': ' + (k.where === 'tank' ? t('state.' + s.pos[k.id].state) : t('where.' + k.where)) })),
+      );
+    }
+    build();
+    B.hide.mass = true; B.hide.volume = true; B.hide.density = true;
+    setWhich(classCode ? 'random' : 'one');
+    if (classCode) side.set.set('random');
+    B.start();
+    return {
+      stop() { ctx.stageEl.stop(); }, bench: B,
+      /** A challenge's unknowns: [{ mat, V, dims, shape }]; tool 'cup' starts full to the spout. */
+      set(o) {
+        // a challenge's own unknowns: no set to change, and the tools and the log first
+        if (o.unknowns) { unknowns(o.unknowns); which = 'challenge'; side.mystery.hidden = true; ctx.side.insertBefore(side.logPanel, ctx.side.children[1] || null); ctx.side.insertBefore(side.tools, side.logPanel); } if (o.tool) { side.tool.set(o.tool); B.setSpout(o.tool === 'cup'); } },
+      ask: A.ask, answers: A.get,
+      rows: () => rows.map(r => ({ ...r })),
+      state: () => ({ crates: B.crates.map(c => ({ id: c.id, mat: c.mat, V: c.V, m: c.m })), rows: rows.map(r => ({ ...r })), spilled: B.spilled }),
+      debug: () => Object.assign(B.debug(), { screen: 'customs', which, code, classCode, rows: rows.map(r => ({ ...r })), checked, answers: A.all(), log: logText() }),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ challenges
+  const num = (i, k) => i.answers(k);
+  const randSeed = () => 1 + Math.floor(Math.random() * 999999);
+  const pickOf = (rand, list) => list[Math.floor(rand() * list.length)];
+  const KGL = 'kg/L';
+  const FLOATSINK = ['ice', 'brick', 'rubber', 'wax', 'oak', 'plastic'];
+  const ORDER = ['first', 'second', 'third', 'fourth'];
+
+  const LEVELS = [
+    // 1. Weigh and measure: the brick crate's density, from the scale and the water (or the ruler)
+    { id: 'weigh', screen: 'the-pier',
+      setup: (ctx, i) => { i.set({ crates: [{ mat: 'brick', V: 3 }], lock: { mat: true, size: true, count: true }, hide: { mass: true, volume: true, density: true } }); i.ask([{ key: 'd', label: ctx.t('ask.density', { u: KGL }), num: true }]); },
+      check: (ctx, i) => {
+        const s = i.state(), d = num(i, 'd');
+        if (!s.measured.weighed.A) return { ok: false, text: ctx.t('check.weigh') };
+        if (!s.measured.sunk.A && !s.measured.ruled.A) return { ok: false, text: ctx.t('check.measureV') };
+        if (d == null) return { ok: false, text: ctx.t('check.typeD') };
+        return M.near(d, 2, 0.03) ? { ok: true, text: ctx.t('ok.weigh') } : { ok: false, text: ctx.t('check.divide') };
+      } },
+    // 2. Same stuff, new size: a pine crate twice as big; its density?
+    { id: 'twice', screen: 'the-pier',
+      setup: (ctx, i) => { i.set({ crates: [{ mat: 'pine', V: 3 }], lock: { mat: true, count: true } }); i.ask([{ key: 'way', label: ctx.t('ask.twice'), choices: [{ id: 'up', text: ctx.t('way.up') }, { id: 'same', text: ctx.t('way.same') }, { id: 'down', text: ctx.t('way.down') }] }]); },
+      check: (ctx, i) => {
+        const c = i.state().crates[0], w = i.answers('way');
+        if (Math.abs(c.V - 6) > 0.06) return { ok: false, text: ctx.t('check.twiceV') };
+        if (!w) return { ok: false, text: ctx.t('check.pickAll') };
+        return w === 'same' ? { ok: true, text: ctx.t('ok.twice') } : { ok: false, text: ctx.t('check.twiceD') };
+      } },
+    // 3. Float or sink? Predict six, then test them
+    { id: 'floatsink', screen: 'the-pier',
+      setup: (ctx, i) => { i.set({ crates: [{ mat: 'ice', V: 3 }], hide: { density: true } }); i.ask(FLOATSINK.map(m => ({ key: m, label: ctx.t('mat.' + m), choices: [{ id: 'floats', text: ctx.t('pred.floats') }, { id: 'sinks', text: ctx.t('pred.sinks') }] }))); },
+      check: (ctx, i) => {
+        if (FLOATSINK.some(m => !i.answers(m))) return { ok: false, text: ctx.t('check.pickAll') };
+        const wrong = FLOATSINK.find(m => i.answers(m) !== M.floats(M.RHO[m]));
+        return wrong ? { ok: false, text: ctx.t('check.floatsink', { name: ctx.t('mat.' + wrong) }) } : { ok: true, text: ctx.t('ok.floatsink') };
+      } },
+    // 4. Same mass, different size: order the four by volume
+    { id: 'samemass', screen: 'matched-sets',
+      setup: (ctx, i) => { i.set({ which: 'mass' }); const opts = ['A', 'B', 'C', 'D'].map(id => ({ id, text: id })); i.ask(ORDER.map(k => ({ key: k, label: ctx.t('ask.order.' + k), select: opts }))); },
+      check: (ctx, i) => {
+        const got = ORDER.map(k => i.answers(k));
+        if (got.some(x => !x)) return { ok: false, text: ctx.t('check.pickAll') };
+        const want = i.state().crates.slice().sort((a, b) => b.V - a.V).map(c => c.id);
+        return got.join() === want.join() ? { ok: true, text: ctx.t('ok.samemass', { list: want.join(', ') }) } : { ok: false, text: ctx.t('check.order') };
+      } },
+    // 5. Odd one out: the same volume; which floats, and why?
+    { id: 'oddone', screen: 'matched-sets',
+      setup: (ctx, i) => { i.set({ which: 'volume' }); i.ask([{ key: 'which', label: ctx.t('ask.which'), choices: ['A', 'B', 'C', 'D'].map(id => ({ id, text: id })) }, { key: 'why', label: ctx.t('ask.why'), choices: [{ id: 'less', text: ctx.t('why.less') }, { id: 'bigger', text: ctx.t('why.bigger') }, { id: 'shape', text: ctx.t('why.shape') }] }]); },
+      check: (ctx, i) => {
+        const w = i.answers('which'), y = i.answers('why');
+        if (!w || !y) return { ok: false, text: ctx.t('check.pickAll') };
+        const floater = i.state().crates.find(c => c.rho < 1);
+        if (w !== floater.id) return { ok: false, text: ctx.t('check.oddWhich') };
+        return y === 'less' ? { ok: true, text: ctx.t('ok.oddone', { id: floater.id }) } : { ok: false, text: ctx.t('check.oddWhy') };
+      } },
+    // 6. Cut in half: predict each half's mass, volume and density
+    { id: 'halves', screen: 'the-pier',
+      setup: (ctx, i) => { i.set({ crates: [{ mat: 'oak', V: 4 }], lock: { mat: true, count: true } }); i.ask([{ key: 'm', label: ctx.t('ask.halfM'), num: true }, { key: 'V', label: ctx.t('ask.halfV'), num: true }, { key: 'd', label: ctx.t('ask.halfD'), num: true }]); },
+      check: (ctx, i) => {
+        const m = num(i, 'm'), V = num(i, 'V'), d = num(i, 'd');
+        if (m == null || V == null || d == null) return { ok: false, text: ctx.t('check.answerAll') };
+        if (!M.near(m, 1.5)) return { ok: false, text: ctx.t('check.halfM') };
+        if (!M.near(V, 2)) return { ok: false, text: ctx.t('check.halfV') };
+        return M.near(d, 0.75) ? { ok: true, text: ctx.t('ok.halves') } : { ok: false, text: ctx.t('check.halfD') };
+      } },
+    // 7. Match the mark: your own crate as dense as titanium
+    { id: 'titanium', screen: 'the-pier',
+      setup: (ctx, i) => { i.set({ crates: [{ mat: 'own', V: 4, m: 2 }], lock: { mat: true, count: true } }); },
+      check: (ctx, i) => {
+        const c = i.state().crates[0];
+        return M.near(c.rho, M.RHO.titanium, 0.02) ? { ok: true, text: ctx.t('ok.titanium', { m: c.m.toFixed(2), V: c.V.toFixed(2) }) } : { ok: false, text: ctx.t(c.rho < M.RHO.titanium ? 'check.tiUp' : 'check.tiDown') };
+      } },
+    // 8. Find water's density: your own crate that stays where it is put under water
+    { id: 'water', screen: 'the-pier',
+      setup: (ctx, i) => { i.set({ crates: [{ mat: 'own', V: 4, m: 2 }], lock: { mat: true, count: true }, hide: { water: true } }); i.ask([{ key: 'd', label: ctx.t('ask.density', { u: KGL }), num: true }]); },
+      check: (ctx, i) => {
+        const c = i.state().crates[0], d = num(i, 'd');
+        if (c.where !== 'tank') return { ok: false, text: ctx.t('check.inTank') };
+        if (c.state !== 'hangs') return { ok: false, text: ctx.t(c.state === 'floats' ? 'check.hangUp' : 'check.hangDown') };
+        if (d == null) return { ok: false, text: ctx.t('check.typeD') };
+        return M.near(d, 1, 0.02) ? { ok: true, text: ctx.t('ok.water') } : { ok: false, text: ctx.t('check.waterD') };
+      } },
+    // 9. Read the line: which line is copper's, and its density from the slope (a new graph each time)
+    (() => {
+      const L = { id: 'readline', screen: 'graph' };
+      L.goal = t => {
+        const rand = M.rng(randSeed()), others = ['pine', 'oak', 'brick', 'aluminum', 'glass'];
+        const a = others.splice(Math.floor(rand() * others.length), 1)[0], b = others.splice(Math.floor(rand() * others.length), 1)[0];
+        const mats = [a, b, 'copper'].sort(() => rand() - 0.5), letters = ['P', 'Q', 'R'], letter = {};
+        mats.forEach((m, k) => { letter[m] = letters[k]; });
+        L.q = { mats, letter, points: mats.flatMap(m => [{ mat: m, V: 1 + Math.floor(rand() * 3) }, { mat: m, V: 4 + Math.floor(rand() * 3) }]) };
+        return t('goal.readline');
+      };
+      L.setup = (ctx, i) => { i.set({ mystery: { letter: L.q.letter }, points: L.q.points }); i.ask([{ key: 'which', label: ctx.t('ask.copper'), choices: ['P', 'Q', 'R'].map(id => ({ id, text: id })) }, { key: 'd', label: ctx.t('ask.slope', { u: KGL }), num: true }]); };
+      L.check = (ctx, i) => {
+        const w = i.answers('which'), d = num(i, 'd');
+        if (!w || d == null) return { ok: false, text: ctx.t('check.answerAll') };
+        if (w !== L.q.letter.copper) return { ok: false, text: ctx.t('check.copper') };
+        return M.near(d, M.RHO.copper, 0.03) ? { ok: true, text: ctx.t('ok.readline', { id: w }) } : { ok: false, text: ctx.t('check.slope') };
+      };
+      return L;
+    })(),
+    // 10. Unit swap: a density in kg/L written in g/cm³ and kg/m³ (a new material each time)
+    (() => {
+      const L = { id: 'units', screen: 'the-pier' };
+      L.goal = t => { const rand = M.rng(randSeed()); L.q = pickOf(rand, ['aluminum', 'oak', 'brick', 'glass', 'iron', 'copper', 'ice', 'plastic']); return t('goal.units', { name: t('mat.' + L.q), d: M.RHO[L.q].toFixed(2) }); };
+      L.setup = (ctx, i) => { i.set({ crates: [{ mat: L.q, V: 2 }], hide: { density: true } }); i.ask([{ key: 'g', label: ctx.t('ask.gcm3'), num: true }, { key: 'k', label: ctx.t('ask.kgm3'), num: true }]); };
+      L.check = (ctx, i) => {
+        const g = num(i, 'g'), k = num(i, 'k'), r = M.RHO[L.q];
+        if (g == null || k == null) return { ok: false, text: ctx.t('check.answerAll') };
+        if (!M.near(g, r, 0.005)) return { ok: false, text: ctx.t('check.gcm3') };
+        return M.near(k, r * 1000, 0.005) ? { ok: true, text: ctx.t('ok.units', { g: r.toFixed(2), k: Math.round(r * 1000) }) } : { ok: false, text: ctx.t('check.kgm3') };
+      };
+      return L;
+    })(),
+    // 11. Rock volume: no straight sides, so the overflow cup (a new rock each time)
+    (() => {
+      const L = { id: 'rock', screen: 'customs' };
+      L.goal = t => { const rand = M.rng(randSeed()); L.V = Math.round((1.2 + rand() * 2.2) * 20) / 20; return t('goal.rock'); };
+      L.setup = (ctx, i) => { i.set({ unknowns: [{ mat: 'rock', V: L.V, shape: 'lump' }], tool: 'cup' }); i.ask([{ key: 'v', label: ctx.t('ask.rockV'), num: true }]); };
+      L.check = (ctx, i) => {
+        const v = num(i, 'v');
+        if (v == null) return { ok: false, text: ctx.t('check.typeV') };
+        if (M.near(v, L.V, 0.02) && v < 20) return { ok: false, text: ctx.t('check.inmL') };
+        return M.near(v, L.V * 1000, 0.02) ? { ok: true, text: ctx.t('ok.rock', { v: Math.round(L.V * 1000) }) } : { ok: false, text: ctx.t('check.rockV') };
+      };
+      return L;
+    })(),
+    // 12. Layer it: an ice cube that stops between the oil and the water
+    { id: 'layerit', screen: 'layers',
+      setup: (ctx, i) => { i.set({ pick: 'ice' }); },
+      check: (ctx, i) => {
+        const s = i.state(), ice = s.dropped.find(d => d.id === 'ice');
+        if (!s.layers.some(l => l.id === 'oil') || !s.layers.some(l => l.id === 'water')) return { ok: false, text: ctx.t('check.layerPour') };
+        if (!ice) return { ok: false, text: ctx.t('check.layerDrop') };
+        return ice.layer === 'water' && ice.above === 'oil' ? { ok: true, text: ctx.t('ok.layerit') } : { ok: false, text: ctx.t('check.layerWhere') };
+      } },
+    // 13. Float the egg: salt the water just enough
+    { id: 'egg', screen: 'layers',
+      setup: (ctx, i) => { i.set({ pours: ['water'], dropped: ['egg'], pick: 'egg', salt: 0 }); },
+      check: (ctx, i) => {
+        const s = i.state(), egg = s.dropped.find(d => d.id === 'egg');
+        if (!egg || !s.layers.some(l => l.id === 'water')) return { ok: false, text: ctx.t('check.eggSetup') };
+        if (egg.at !== 'top') return { ok: false, text: ctx.t('check.eggSinks') };
+        return s.salt <= 120 ? { ok: true, text: ctx.t('ok.egg', { g: s.salt }) } : { ok: false, text: ctx.t('check.eggMuch') };
+      } },
+    // 14. Packed tight: which crate's particles are closer together? (new crates each time)
+    (() => {
+      const L = { id: 'packed', screen: 'zoom-in' };
+      L.goal = t => { const rand = M.rng(randSeed()), pool = ['cork', 'pine', 'ice', 'brick', 'aluminum', 'iron', 'lead', 'gold']; const a = pool.splice(Math.floor(rand() * pool.length), 1)[0]; let b; do { b = pickOf(rand, pool); } while (Math.abs(M.RHO[a] - M.RHO[b]) < 0.4 * Math.min(M.RHO[a], M.RHO[b])); L.q = [a, b]; return t('goal.packed'); };
+      L.setup = (ctx, i) => { i.set({ box: [{ mat: L.q[0], V: 4 }, { mat: L.q[1], V: 4 }], hidden: true }); i.ask([{ key: 'which', label: ctx.t('ask.tighter'), choices: [{ id: 'X', text: 'X' }, { id: 'Y', text: 'Y' }] }]); };
+      L.check = (ctx, i) => {
+        const w = i.answers('which'); if (!w) return { ok: false, text: ctx.t('check.pickAll') };
+        const right = M.RHO[L.q[0]] > M.RHO[L.q[1]] ? 'X' : 'Y';
+        return w === right ? { ok: true, text: ctx.t('ok.packed', { id: right }) } : { ok: false, text: ctx.t('check.packed') };
+      };
+      return L;
+    })(),
+    // 15 and 16. Customs cases: name the unknowns with the log and the table (new ones each time)
+    ...[['case1', 3, 0], ['case2', 2, 2]].map(([id, n, shapes]) => {
+      const L = { id, screen: 'customs' };
+      L.goal = t => { L.set = M.mysterySet(randSeed(), n, shapes); return t('goal.' + id); };
+      L.setup = (ctx, i) => { i.set({ unknowns: L.set, tool: shapes ? 'cup' : 'level' }); };
+      L.check = (ctx, i) => {
+        const rows = i.rows();
+        if (rows.some(r => !r.mat)) return { ok: false, text: ctx.t('check.nameAll') };
+        const wrong = rows.find((r, k) => r.mat !== L.set[k].mat);
+        return wrong ? { ok: false, text: ctx.t('check.case', { id: wrong.id }) } : { ok: true, text: ctx.t('ok.case', { list: rows.map(r => r.id + ' ' + ctx.t('mat.' + r.mat)).join(', ') }) };
+      };
+      return L;
+    }),
+  ];
+
+  Lab.app({
+    id: 'density-dock',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'the-pier', icon: '⚓', mount: pier },
+      { id: 'matched-sets', icon: '📦', mount: sets },
+      { id: 'graph', icon: '📈', mount: graph },
+      { id: 'layers', icon: '🧃', mount: layersScreen },
+      { id: 'zoom-in', icon: '🔬', mount: zoom },
+      { id: 'customs', icon: '🕵️', mount: customs },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

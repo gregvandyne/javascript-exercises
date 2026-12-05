@@ -58,9 +58,9 @@
     },
     {
       "id": "labs",
-      "watch": ["labkit/core/**", "labkit/models/**", "labkit/activities/**", "labkit/build.mjs"],
-      "guidance": ["server/services/companion-games.js (GAMES_META: each lab activity's topics, grades, standards and what it reads aloud)", "server/services/companion.js (searchGames, assign)"],
-      "note": "Science and Math Lab activities (docs/plans/science-and-math-lab.md) are ordinary Oomba activities the chat finds, recommends, assigns and hands out; their topics and goals are the seed about written by labkit/build.mjs. Science: Molecule Workshop (361 molecules, kits, Cut bonds, hold to edit) and Spring Street. Math Lab: Slope Slide (slope, y = mx + b, point-slope)."
+      "watch": ["labkit/core/**", "labkit/models/**", "labkit/activities/**", "labkit/build.mjs", "server/services/lab-starts.js", "labkit/registry.js", "labkit/activities.json"],
+      "guidance": ["server/services/companion-games.js (GAMES_META: each lab activity's entry, from labkit/registry.js)", "server/services/companion.js (searchGames with labAbout: about and every standard; LAB_LINE; assign)", "server/services/companion-help.js (howTo lab-activity)"],
+      "note": "Labs are ordinary activities the chat finds, assigns and hands out; searchGames gives their about and every standard, named only from it (LAB_LINE). Reset everywhere; challenges: Guided or On my own (?mode=), optional Time me (never stars). Progress: challenges passed of all. Start at (lab-starts.js): a screen, all challenges or one."
     },
     {
       "id": "seed-games",
@@ -85,7 +85,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt, tools match chat; routes, labels checked Build card: Play, Studio, Open in Hub; /build/new: new chat, card, v1. Hub: dock, drawer, tools, files, decks, hub-*. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card, grey till saved. Live setup in chat. Held if unsafe. Leads once; flags: fluency; Hub windows, Teacher Area; share: desk, pad; diagrams; slides"
+      "note": "Prompt, tools match chat; routes, labels checked Build card: Play, Studio, Open in Hub; /build/new: new chat, card, v1. Hub: dock, drawer, tools, files, decks, hub-*. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card, grey till saved. Live setup in chat. Held if unsafe. Leads once; flags: fluency; Hub windows, Teacher Area; share: desk, pad; diagrams; slides; labs"
     },
     {
       "id": "chat-acts-on",

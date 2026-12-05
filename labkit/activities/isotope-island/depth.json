@@ -1,0 +1,75 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "isotope",
+      "items": [
+        "pick an element on the periodic table, including a few heavy ones such as gold",
+        "a bucket of neutrons: drag one in or out to make another isotope",
+        "add or take away a neutron with buttons or keys",
+        "the counts of protons, neutrons and electrons",
+        "the isotope's name and mass number (carbon-13)",
+        "the symbol card with mass number and atomic number",
+        "a scale that weighs the atom, showing the mass number or the mass in atomic mass units",
+        "stable or unstable, with a shaking nucleus when unstable (a dashed ring with reduced motion)",
+        "how common this isotope is in nature, as a pie with its percent, or trace for rare natural ones",
+        "the mass in atomic mass units only for isotopes found in nature, and why masses are not whole numbers",
+        "an electron cloud sized for the element",
+        "a strip of every isotope of the element, stable ones marked; tap one to build it",
+        "describe the isotope in words"
+      ]
+    },
+    {
+      "id": "mix",
+      "items": [
+        "pick an element on the periodic table",
+        "a sample jar for up to 100 atoms",
+        "a bucket for each isotope found in nature: drag atoms into the jar or out of it",
+        "or a slider and number box for each isotope",
+        "the sample's makeup as a pie and a table",
+        "the sample's average atomic mass",
+        "a number line of the isotope masses with the average marked",
+        "switch between your sample and a sample from nature, saying when nature's mix is only approximate",
+        "scoop a random sample from nature: 10, 100 or 1000 atoms",
+        "show the math: the weighted average filled in with the sample's numbers",
+        "empty the jar",
+        "describe the sample in words"
+      ]
+    },
+    {
+      "id": "spectrum",
+      "items": [
+        "a mass spectrum of the chosen element: a peak at each isotope's mass, its height the abundance",
+        "read a peak's mass and height",
+        "the average atomic mass worked out from the peaks",
+        "a mystery spectrum to identify"
+      ]
+    }
+  ],
+  "leftOut": [
+    { "item": "isotopes that decay, and how fast", "why": "half-life and decay are Isotope Clock and Nucleus Builder; here an unstable nucleus only shakes" },
+    { "item": "binding energy and mass defect (why an isotope's mass is not a whole number of nucleon masses)", "why": "beyond grade 12 chemistry; the screen says masses are measured against carbon-12 and the Whole or not? challenge names the reason in one line" },
+    { "item": "every element of the periodic table", "why": "elements 1-20 and six heavier ones (copper, bromine, silver, gold, lead, uranium) cover the standards and the common questions; their data is checked by a model test" },
+    { "item": "nature's exact ratio in the sample from nature", "why": "some ratios need millions of atoms (helium-3 is 1 atom in about 750,000); the sample from nature uses the nearest ratio in 100 atoms and says so" },
+    { "item": "a pitch that rises and falls with the average", "why": "the kit's sound goes through the player's named sound effects; the average is spoken by Describe the sample and as it changes instead" },
+    { "item": "university-level depth (isotope ratio analysis, isotopic labelling)", "why": "the activity is for grades 8-12" },
+    { "item": "other languages", "why": "English first in this wave; strings.js holds every word so the translations can follow" },
+    { "item": "the other screens' tabs while a challenge is open", "why": "the shell clears the screen tabs in a challenge so a lesson step stays on its goal" }
+  ],
+  "challenges": [
+    "build hydrogen-1, -2 and -3 and say which is a trace in nature",
+    "a new set each time: sort six nuclei into isotopes of one element and other elements",
+    "find oxygen's three stable isotopes",
+    "predict the most common isotope of carbon, lithium and chlorine",
+    "why carbon-14 is found in nature",
+    "why a mass number is whole and a mass is not",
+    "make a boron sample that averages 10.81 u",
+    "set bromine's sliders to 79.90 u and say which isotope is more common",
+    "work out chlorine's average atomic mass by hand",
+    "predict which way magnesium's average moves, then test it",
+    "make neon in 20 atoms as close to nature as possible",
+    "compare random scoops of 10 and 1000",
+    "a new mystery each time: name an element from its mass spectrum",
+    "a new element each time: work out its average atomic mass from its peaks"
+  ]
+}

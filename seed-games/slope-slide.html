@@ -40,12 +40,18 @@ button, input, select { font: inherit; color: inherit; }
 .lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-body { flex: 1; min-height: 0; position: relative; }
 .lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 @media (max-width: 700px) {
   .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
-  .lab-top > .seg { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
-  .lab-top > .seg button { flex: 1 0 auto; white-space: nowrap; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
 }
 .lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
@@ -120,6 +126,12 @@ button, input, select { font: inherit; color: inherit; }
 .seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
 :root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
 .readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
 
 /* the goal card (Challenge) */
@@ -180,6 +192,13 @@ button, input, select { font: inherit; color: inherit; }
 .ss-kept { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-weight: 700; }
 .ss-kept li { display: flex; align-items: center; gap: 8px; }
 .ss-swatch { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+.ss-edit { font-size: 1.25rem; gap: 2px; }
+.ss-in { width: 3.4em; text-align: center; font-weight: 800; padding: 2px 4px; }
+.ss-in:disabled { opacity: .75; }
+.ss-tools { display: grid; gap: 2px; }
+.ss-table { border-collapse: collapse; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ss-table th, .ss-table td { border: 1px solid var(--line); padding: 2px 10px; text-align: center; }
+.ss-table th { background: var(--card-2); }
 
 </style>
 </head>
@@ -188,7 +207,7 @@ button, input, select { font: inherit; color: inherit; }
 // ==== I18N START ====
 // Slope Slide's words (en is the fallback for a missing key): labkit/activities/slope-slide/strings.js and activity.json.
 var I18N = {
-  "en": {"title":"Slope Slide","lead":"Drag points and lines on a grid, see the rise and the run, and write the equation of any line.","screen.slope":"Slope","screen.slope.d":"Two points make a line. See its rise and run, work out the slope, and let a sled slide down it.","screen.intercept":"Slope and intercept","screen.intercept.d":"Set the slope and where the line crosses the y-axis, and see y = mx + b change.","screen.point":"Point and slope","screen.point.d":"Pick a point and a slope, and write the line as y − y₁ = m(x − x₁).","grid.slope":"A grid from −10 to 10 with a line through two points. Drag a point, or press 1 or 2 to pick one and move it with the arrow keys.","grid.intercept":"A grid with a line. Drag the black point up or down the y-axis to change b, and the white handle to change the slope. Keys: 1 picks the intercept, 2 the slope handle, the arrow keys move it.","grid.point":"A grid with a line through a point. Drag the point, or the white handle to change the slope. Keys: 1 picks the point, 2 the slope handle, the arrow keys move it.","tri.run":"run {n}","tri.rise":"rise {n}","panel.eq":"The line","panel.set.slope":"The two points","panel.set.intercept":"Slope and intercept","panel.set.point":"Point and slope","panel.show":"Show","ctl.rise":"Rise","ctl.run":"Run","ctl.slide":"Let it slide","ctl.keep":"Keep this line","ctl.clearKept":"Clear kept lines","ctl.triangle":"Rise and run","ctl.numbers":"Numbers on the axes","ctl.tool":"Point checker (drag it)","side.keys.slope":"Keys: 1 or 2 picks a point, the arrow keys move it.","side.keys.intercept":"Keys: 1 picks the intercept, 2 the slope handle, the arrow keys move it.","side.keys.point":"Keys: 1 picks the point, 2 the slope handle, the arrow keys move it.","eq.yours":"Your line is hidden in this challenge.","eq.same":"The same line: {eq}","work.formula":"slope = (y₂ − y₁) ÷ (x₂ − x₁)","work.vertical":"The run is 0, so the slope is undefined: the line goes straight up.","work.slope":"slope = {m}","work.m":"m = rise ÷ run = {rise} ÷ {run} = {m}","work.b":"b = {b}: it crosses the y-axis at (0, {b})","work.point":"through ({x}, {y})","dir.up":"it goes up to the right","dir.down":"it goes down to the right","dir.flat":"it is flat","dir.vertical":"it goes straight up","tool.at":"Point checker at ({x}, {y})","say.now":"Now {eq}","say.kept":"Kept {eq}","say.mark":"Mark at ({x}, {y})","say.markOn":"Mark at ({x}, {y}): on the line","say.markOff":"Mark at ({x}, {y}): not on the line","say.unmarked":"Took away the mark at ({x}, {y})","say.toolOn":"The point checker at ({x}, {y}) is on the line","say.toolAt":"The point checker is at ({x}, {y}), not on the line","say.handle0.slope":"The first point","say.handle1.slope":"The second point","say.handle0.intercept":"The intercept","say.handle1.intercept":"The slope handle","say.handle0.point":"The point","say.handle1.point":"The slope handle","say.slide":"The sled slides down the line.","say.slideFast":"A steep line: the sled races down.","say.slideSlow":"A gentle line: the sled creeps down.","say.slideVertical":"Straight down! A vertical line has no slope you can write as a number.","toast.runZero":"The run can’t be 0 here: the slope would be undefined.","toast.flat":"A flat line: slope 0, so the sled doesn’t move.","ask.title":"Your answer","ask.m":"Slope m","ask.b":"Intercept b","ask.help":"Whole numbers, fractions like 3/2, or decimals.","level.slope2":"Slope 2","goal.slope2":"Move the points so the line has a slope of 2.","hint.slope2":"Slope 2 means the line rises 2 for every 1 it runs to the right. Try a rise of 4 and a run of 2.","level.negHalf":"Downhill","goal.negHalf":"Make a line with a slope of −1/2.","hint.negHalf":"A negative slope goes down to the right. Run 2 to the right and go down 1.","level.graph1":"Graph it","goal.graph1":"Make the line y = 2x − 3.","hint.graph1":"b is where the line crosses the y-axis: −3. Then the slope 2 is a rise of 2 over a run of 1.","level.graph2":"A fraction slope","goal.graph2":"Make the line y = −2/3x + 1.","hint.graph2":"Start at (0, 1). A slope of −2/3 is a rise of −2 over a run of 3.","level.write":"Write the equation","goal.write":"Write the equation of the red line as y = mx + b: type its slope and its intercept.","hint.write":"Count from one red point to the other: how far up, how far across? Then see where the line crosses the y-axis.","level.pointSlope":"Through a point","goal.pointSlope":"Make the line through (2, 1) with a slope of 3.","hint.pointSlope":"Drag the point to (2, 1) first, then set the rise to 3 and the run to 1.","level.place":"On the line","goal.place":"The line y = −x + 4 is hidden. Tap the grid to place 3 points that are on it.","hint.place":"Pick an x, then y = −x + 4. When x is 0, y is 4: (0, 4). Tap a point again to take it away.","level.parallel":"Parallel","goal.parallel":"Make a line parallel to the purple one that crosses the y-axis at −3.","hint.parallel":"Parallel lines have the same slope. The purple line is y = 2x + 1.","check.vertical":"That line goes straight up: its slope is undefined.","check.slopeIs":"This slope is {m}.","check.goesUp":"This line goes up to the right, so its slope is positive. You need it to go down.","check.b":"Check where the line crosses the y-axis: it should be {b}.","check.m":"It crosses in the right place. Now the slope: it should be {m}.","check.answer":"Type the slope and the intercept first.","check.writeM":"Not that slope. Count the rise and the run between the two red points.","check.writeB":"The slope is right. Where does the red line cross the y-axis?","check.through":"The line doesn’t go through (2, 1) yet.","check.off":"{n} of your points aren’t on the line. Tap one again to take it away.","check.more":"Good so far. Place {n} more.","check.parallel":"Not parallel yet: the slopes must be the same.","ok.slope2":"Slope 2: up 2 for every 1 across.","ok.negHalf":"Slope −1/2: down 1 for every 2 across.","ok.graph1":"y = 2x − 3: it crosses at −3 and rises 2 for every 1.","ok.graph2":"y = −2/3x + 1: it crosses at 1 and drops 2 for every 3.","ok.write":"y = 3/2x + 2: up 6 over 4 across, crossing at 2.","ok.pointSlope":"y − 1 = 3(x − 2), which is y = 3x − 5.","ok.place":"All three are on y = −x + 4: each y is 4 minus x.","ok.parallel":"y = 2x − 3: the same slope as y = 2x + 1, so they never meet.","about.topic.1":"Slope","about.topic.2":"Rise and run","about.topic.3":"Slope-intercept form","about.topic.4":"Point-slope form","about.topic.5":"Graphing lines","about.topic.6":"Parallel lines","about.goal.1":"Find the slope of a line from two points on it, as rise over run.","about.goal.2":"Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b from its equation.","about.goal.3":"Write the equation of a line from its graph, from two points, or from a point and a slope.","about.goal.4":"Tell whether a point is on a line, and find points that are.","about.goal.5":"Recognise that parallel lines have the same slope."}
+  "en": {"title":"Slope Slide","lead":"Drag points and lines on a grid, see the rise and the run, and write the equation of any line.","screen.slope":"Slope","screen.slope.d":"Two points make a line. See its rise and run, work out the slope, compare similar triangles, and let a sled slide down it.","screen.intercept":"Slope and intercept","screen.intercept.d":"Set the slope and where the line crosses the y-axis, and see y = mx + b change.","screen.point":"Point and slope","screen.point.d":"Pick a point and a slope, and write the line as y − y₁ = m(x − x₁).","screen.rate":"Rate of change","screen.rate.d":"A story on a line: the unit rate is the slope, the start value is the intercept, and a table shows when it is proportional.","grid.slope":"A grid from −10 to 10 with a line through two points. Drag a point, or press 1 or 2 to pick one and move it with the arrow keys; 3 and 4 pick the point checkers.","grid.intercept":"A grid with a line. Drag the black point up or down the y-axis to change b, and the white handle to change the slope. Keys: 1 picks the intercept, 2 the slope handle, 3 and 4 the point checkers; the arrow keys move it.","grid.point":"A grid with a line through a point. Drag the point, or the white handle to change the slope. Keys: 1 picks the point, 2 the slope handle, 3 and 4 the point checkers; the arrow keys move it.","grid.marks":"A grid. Move the cursor with the arrow keys and press Enter to place a point or take it away, or tap the grid.","grid.now":"Now {eq}.","tri.run":"run {n}","tri.rise":"rise {n}","tri.riseQ":"rise ?","ref.yx":"y = x","ref.ynx":"y = −x","panel.eq":"The line","panel.set.slope":"The two points","panel.set.intercept":"Slope and intercept","panel.set.point":"Point and slope","panel.set.rate":"The story","panel.show":"Show","panel.big":"Similar triangles","panel.table":"Table of values","panel.target":"The red line","ctl.rise":"Rise","ctl.run":"Run","ctl.start":"Start b","ctl.slide":"Let it slide","ctl.keep":"Keep this line","ctl.clearKept":"Clear kept lines","ctl.triangle":"Rise and run","ctl.numbers":"Numbers on the axes","ctl.tool":"Point checker 1","ctl.tool2":"Point checker 2","ctl.grid":"Grid lines","ctl.hideLines":"Hide the lines","say.gridOn":"Grid lines on.","say.gridOff":"Grid lines off: the axes keep a tick at each whole number.","say.linesOff":"The lines are hidden; the points stay.","say.linesOn":"The lines are back.","lines.hidden":"Lines hidden","lines.hiddenSay":"The lines are hidden; only the points show.","ctl.refs":"The lines y = x and y = −x","ctl.hideEq":"Hide the equation","ctl.std":"Standard form Ax + By = C","ctl.perp":"The perpendicular line","ctl.table":"Table of values","ctl.typeEq":"Type into the equation","ctl.big":"A second triangle on the line","ctl.size":"Size","ctl.back":"Slide back","ctl.on":"Slide on","side.keys.slope":"Keys: 1 or 2 picks a point, 3 or 4 a point checker, the arrow keys move it.","side.keys.intercept":"Keys: 1 picks the intercept, 2 the slope handle, 3 or 4 a point checker, the arrow keys move it.","side.keys.point":"Keys: 1 picks the point, 2 the slope handle, 3 or 4 a point checker, the arrow keys move it.","side.keys.marks":"Keys: the arrow keys move the cursor, Enter places a point or takes it away.","eq.yours":"Your line is hidden in this challenge.","eq.same":"The same line: {eq}","eq.hidden":"The equation is hidden. Can you work it out from the graph?","eq.in.m":"Slope m","eq.in.b":"Intercept b","eq.in.x1":"x₁","eq.in.y1":"y₁","work.formula":"slope = (y₂ − y₁) ÷ (x₂ − x₁)","work.vertical":"The run is 0, so the slope is undefined: the line goes straight up.","work.slope":"slope = {m}","work.m":"m = rise ÷ run = {rise} ÷ {run} = {m}","work.b":"b = {b}: it crosses the y-axis at (0, {b})","work.point":"through ({x}, {y})","work.std":"Standard form: {eq}","work.perp":"Perpendicular (dashed): slope {p}, because {m} × {p} = −1.","work.perpFlat":"Perpendicular (dashed): straight up, x = {x}. A flat line and a vertical line meet at right angles.","work.big":"Second triangle: rise {r2} ÷ run {u2} = {m}. The small one: rise {r} ÷ run {u} = {m}. Similar triangles, the same slope.","work.bigNone":"A flat or vertical line has no slope triangle.","work.bigOff":"The second triangle doesn’t fit on the grid: make it smaller or move the points.","dir.up":"it goes up to the right","dir.down":"it goes down to the right","dir.flat":"it is flat","dir.vertical":"it goes straight up","tool.at":"Point checker {n} at ({x}, {y})","tool.on":"Point checker {n} at ({x}, {y}): on the line","marks.list":"Your points: {list}","marks.none":"No points placed yet.","target.through":"The red line goes through {list}.","target.dots":"The red points: {list}.","target.table":"Its table: {table}","story.shop":"Pencils","story.shop.d":"x is how many pencils, y is the cost in dollars.","story.shop.x":"pencil","story.walk":"A walk","story.walk.d":"x is minutes walked, y is blocks walked.","story.walk.x":"minute","story.fare":"A taxi","story.fare.d":"x is miles, y is the fare in dollars, with a start fee.","story.fare.x":"mile","rate.unit":"Unit rate (the slope): {m} per {x}.","rate.start":"Start value (the intercept): y = {b} when x = 0.","rate.prop":"Proportional: the line goes through (0, 0), so y ÷ x is {m} at every point.","rate.notProp":"Not proportional: it starts at {b}, not 0, so y ÷ x changes from point to point.","rate.flat":"Not proportional: the line is flat, y doesn’t grow with x.","table.x":"x","table.y":"y","table.ratio":"y ÷ x","say.now":"Now {eq}","say.kept":"Kept {eq}","say.mark":"Mark at ({x}, {y})","say.markOn":"Mark at ({x}, {y}): on the line","say.markOff":"Mark at ({x}, {y}): not on the line","say.unmarked":"Took away the mark at ({x}, {y})","say.cursor":"Cursor at ({x}, {y})","say.cursorMarked":"Cursor at ({x}, {y}), a point is placed here","say.toolOn":"Point checker {n} at ({x}, {y}) is on the line","say.toolAt":"Point checker {n} is at ({x}, {y}), not on the line","say.handle0.slope":"The first point","say.handle1.slope":"The second point","say.handle0.intercept":"The intercept","say.handle1.intercept":"The slope handle","say.handle0.point":"The point","say.handle1.point":"The slope handle","say.bigAt":"The second triangle starts at ({x}, {y})","say.locked":"That one is fixed in this challenge.","say.slide":"The sled slides down the line.","say.slideFast":"A steep line: the sled races down.","say.slideSlow":"A gentle line: the sled creeps down.","say.slideVertical":"Straight down! A vertical line has no slope you can write as a number.","toast.runZero":"The run can’t be 0 here: the slope would be undefined.","toast.flat":"A flat line: slope 0, so the sled doesn’t move.","toast.badM":"Type a slope like 2, −3, 1/2 or 0.5 (top and bottom up to 10).","toast.badB":"Type a whole number from −10 to 10.","ask.title":"Your answer","ask.m":"Slope m","ask.b":"Intercept b","ask.x1":"x₁","ask.y1":"y₁","ask.rise":"Rise of the bigger triangle","ask.help":"Whole numbers, fractions like 3/2, or decimals.","ask.choose":"Choose one","choice.yes":"Yes","choice.no":"No","choice.linear":"Linear","choice.notLinear":"Not linear","choice.a":"A, the red line","choice.b":"B, the table","choice.same":"The same","level.slope2":"Set the slope","goal.slope2":"Move the points so the line has a slope of {m}.","hint.slope2":"Rise ÷ run must make {m}: try a rise of {rise} and a run of {run}.","level.negHalf":"Downhill","goal.negHalf":"Make a line with a slope of {m}.","hint.negHalf":"A negative slope goes down to the right. Run {run} to the right and go down {down}.","level.lift":"Move the line","goal.lift":"The slope is set. Move the line so it crosses the y-axis at {b}.","hint.lift":"Drag the black point on the y-axis, or type b. The intercept is where x is 0: the point (0, {b}).","level.graph1":"Graph it","goal.graph1":"Make the line {eq}.","hint.graph1":"b is where the line crosses the y-axis: {b}. Then the slope {m} is a rise of {rise} over a run of {run}.","level.slopeTyped":"Type the slope","goal.slopeTyped":"Type the slope into the equation so your line lies on the red line.","hint.slopeTyped":"Your line already crosses where the red one does. Count the red line’s rise and run between two of its points, then type rise ÷ run as m.","level.graph2":"A fraction slope","goal.graph2":"Make the line {eq}.","hint.graph2":"Start at (0, {b}). A slope of {m} is a rise of {rise} over a run of {run}.","level.write":"Write the equation","goal.write":"Write the equation of the red line as y = mx + b: type its slope and its intercept.","hint.write":"Count from one red point to the other: how far up, how far across? Then see where the line crosses the y-axis.","level.place":"On the line","goal.place":"The line {eq} is hidden. Place 3 points that are on it.","hint.place":"Pick an x, then work out y = {eq2}. When x is 0, y is {b}: (0, {b}). Tap a point again to take it away.","level.similar":"Similar triangles","goal.similar":"The small triangle on the line has a rise of {rise} and a run of {run}. A bigger triangle on the same line has a run of {big}. What is its rise?","hint.similar":"On one line every slope triangle has the same rise ÷ run. The run is {k} times as long, so the rise is {k} times as tall.","level.setPoint":"Set the point","goal.setPoint":"Make {eq}. The slope is set: move the point.","hint.setPoint":"In y − y₁ = m(x − x₁) the point is (x₁, y₁). Look at the numbers after the minus signs: the point is ({x}, {y}).","level.pointSlope":"Through a point","goal.pointSlope":"Make the line through ({x}, {y}) with a slope of {m}.","hint.pointSlope":"Drag the point to ({x}, {y}) first, then set the rise to {rise} and the run to {run}.","level.graphPS":"From point-slope","goal.graphPS":"Make the line {eq}.","hint.graphPS":"It goes through ({x}, {y}) with a slope of {m}. Put the point there, then set the rise and the run.","level.writePS":"Write point-slope","goal.writePS":"Write the red line as y − y₁ = m(x − x₁): type a point on it and its slope.","hint.writePS":"Any red point will do as (x₁, y₁). For m, count the rise and the run from one red point to the other.","level.table":"From a table","goal.table":"Make the line that fits this table. x: {xs}. y: {ys}.","hint.table":"How much does y change when x goes up by 1? That is the rate, the slope. Then what is y when x is 0? That is the start, b.","level.proportional":"Proportional?","goal.proportional":"Is the red line a proportional relationship? Choose yes or no.","hint.proportional":"A proportional relationship is y = kx: its line goes through (0, 0), so y ÷ x is the same for every point.","level.compare":"Which rate is greater?","goal.compare":"Two walkers. A is the red line. B is this table, x minutes: {xs}, y blocks: {ys}. Whose rate of change is greater?","hint.compare":"Find each unit rate: how many blocks for each minute? For the table, y ÷ x. For the line, its slope.","level.linear":"Linear or not?","goal.linear":"The red points come from this table. x: {xs}. y: {ys}. Is it a linear function?","hint.linear":"A linear function’s points lie on one straight line: y changes by the same amount for each step of 1 in x.","level.parallel":"Parallel","goal.parallel":"Make a line parallel to the purple one that crosses the y-axis at {b}.","hint.parallel":"Parallel lines have the same slope. The purple line is {eq}.","level.perp":"Perpendicular","goal.perp":"Make a line perpendicular to the purple one that crosses the y-axis at {b}.","hint.perp":"Perpendicular slopes multiply to −1: flip the purple slope {m} upside down and change its sign.","check.vertical":"That line goes straight up: its slope is undefined.","check.slopeIs":"This slope is {m}.","check.goesUp":"This line goes up to the right, so its slope is positive. You need it to go down.","check.b":"Check where the line crosses the y-axis: it should be {b}.","check.m":"It crosses in the right place. Now the slope: it should be {m}.","check.answer":"Type every answer first.","check.choose":"Choose an answer first.","check.writeM":"Not that slope. Count the rise and the run between the two red points.","check.writeB":"The slope is right. Where does the red line cross the y-axis?","check.notOn":"({x}, {y}) is not on the red line.","check.through":"The line doesn’t go through ({x}, {y}) yet.","check.samePoint":"({x}, {y}) is on the line, but the equation names the point ({px}, {py}).","check.off":"{n} of your points aren’t on the line. Tap one again to take it away.","check.more":"Good so far. Place {n} more.","check.parallel":"Not parallel yet: the slopes must be the same.","check.perp":"Not perpendicular yet: the two slopes must multiply to −1.","check.rise":"Not that rise. The bigger triangle’s rise ÷ run must still be {m}.","check.prop":"Look where the red line crosses the y-axis. A proportional line starts at (0, 0).","check.compare":"Not that one. Compare the blocks for each minute: y ÷ x for the table, the slope for the line.","check.linear":"Not that one. Do all the red points lie on one straight line?","ok.slope2":"Slope {m}: a rise of {rise} for every run of {run}.","ok.negHalf":"Slope {m}: down {down} for every {run} across.","ok.lift":"It crosses at (0, {b}). The slope stayed the same, so the line slid up or down.","ok.graph1":"{eq}: it crosses at {b} and has a slope of {m}.","ok.slopeTyped":"Slope {m}: your line lies on the red one.","ok.graph2":"{eq}: it crosses at {b} and has a slope of {m}.","ok.write":"Yes: {eq}.","ok.place":"All three are on {eq}.","ok.similar":"Rise {r2}: {r2} ÷ {big} = {rise} ÷ {run}, the same slope.","ok.setPoint":"{eq} goes through ({x}, {y}).","ok.pointSlope":"{ps}, which is {eq}.","ok.graphPS":"{ps}, which is {eq}.","ok.writePS":"Yes: {ps}.","ok.table":"{eq} fits every row of the table.","ok.propYes":"Yes: it goes through (0, 0), so it is {eq}, and y ÷ x is always {m}.","ok.propNo":"Right: it crosses the y-axis at {b}, not at 0, so it isn’t proportional.","ok.compare":"A’s rate is {a} and B’s is {b} blocks per minute.","ok.linear":"Right: the points lie on one straight line.","ok.notLinear":"Right: the points bend, y doesn’t change by the same amount each step.","ok.parallel":"{eq}: the same slope as {eq2}, so they never meet.","ok.perp":"{eq}: slope {p}, and {m} × {p} = −1.","about.topic.1":"Slope","about.topic.2":"Rise and run","about.topic.3":"Slope-intercept form","about.topic.4":"Point-slope form","about.topic.5":"Graphing lines","about.topic.6":"Parallel lines","about.topic.7":"Perpendicular lines","about.topic.8":"Similar slope triangles","about.topic.9":"Unit rate","about.topic.10":"Proportional relationships","about.topic.11":"Linear and non-linear","about.goal.1":"Find the slope of a line from two points on it, as rise over run, and explain with similar triangles why any two points give the same slope.","about.goal.2":"Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b and y - y1 = m(x - x1) from their equations.","about.goal.3":"Write the equation of a line from its graph, from two points, from a table, or from a point and a slope.","about.goal.4":"Tell whether a point is on a line, and find points that are.","about.goal.5":"Read a unit rate as the slope of a proportional relationship, tell whether a relationship is proportional, and compare two rates shown in different ways.","about.goal.6":"Tell a linear function from a non-linear one from its table or its graph.","about.goal.7":"Recognise that parallel lines have the same slope and perpendicular lines have slopes whose product is -1."}
 };
 // ==== I18N END ====
 </script>
@@ -197,7 +216,7 @@ var Line = (function () {
 'use strict';
 // Slope Slide's math (labkit/activities/slope-slide): lines through two grid points, their slope and where they cross
 // the y-axis, written as y = mx + b with whole numbers and fractions. Pure: no page, no drawing.
-// tests/unit/labkit-models.test.js checks it.
+// tests/unit/labkit-models.test.js and tests/unit/labkit-model-line.test.js check it.
 
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a || 1; };
 
@@ -265,7 +284,62 @@ function parseFrac(text) {
   return frac((m[1] ? -1 : 1) * (+m[2] * d + (dec ? +dec : 0)), d);
 }
 
-return { frac, fracValue, fracEq, fracText, lineThrough, yAt, equationText, onLine, direction, parseFrac };
+/** Are the two lines the same line? */
+const sameLine = (a, b) => !!a && !!b && (a.vertical || b.vertical ? !!a.vertical && !!b.vertical && a.x === b.x : fracEq(a.m, b.m) && fracEq(a.b, b.b));
+
+/** The line through point p with slope m (a fraction): { m, b }. */
+const fromPointSlope = (p, m) => ({ m, b: frac(p[1] * m.d - m.n * p[0], m.d) });
+
+/** The slope of a line at right angles to one of slope m: -1/m, or null when m is 0 (that one goes straight up). */
+const perpSlope = m => (m.n === 0 ? null : frac(-m.d, m.n));
+
+/** The line at right angles to L through point p (a vertical one when L is flat, a flat one when L is vertical). */
+function perpThrough(L, p) {
+  if (L.vertical) return { m: frac(0), b: frac(p[1]) };
+  const pm = perpSlope(L.m);
+  return pm ? fromPointSlope(p, pm) : { vertical: true, x: p[0] };
+}
+
+/** A proportional relationship: a line through (0, 0) that is not vertical (y = kx). */
+const isProportional = L => !!L && !L.vertical && L.b.n === 0;
+
+/** The points with whole-number coordinates on L inside -n..n, nearest the y-axis first. */
+function latticePoints(L, n) {
+  const out = [];
+  if (L.vertical) { for (let y = -n; y <= n; y++) out.push([L.x, y]); }
+  else for (let x = -n; x <= n; x++) { const y = yAt(L, x); if (Math.abs(y - Math.round(y)) < 1e-9 && Math.abs(y) <= n && onLine(L, [x, Math.round(y)])) out.push([x, Math.round(y)]); }
+  return out.sort((p, q) => Math.abs(p[0]) - Math.abs(q[0]) || p[0] - q[0]);
+}
+
+/**
+ * Standard form Ax + By = C with whole numbers, no common factor, A positive (or B positive when A is 0):
+ * { A, B, C }. y = 1/2x + 3 -> x - 2y = -6.
+ */
+function standardForm(L) {
+  let A, B, C;
+  if (L.vertical) { A = 1; B = 0; C = L.x; }
+  else { A = L.m.n * L.b.d; B = -L.m.d * L.b.d; C = -L.b.n * L.m.d; }
+  const g = gcd(gcd(A, B), C);
+  A /= g; B /= g; C /= g;
+  if (A < 0 || (A === 0 && B < 0)) { A = -A; B = -B; C = -C; }
+  return { A: A + 0, B: B + 0, C: C + 0 };
+}
+/** Standard form as text: "x - 2y = -6", "3x + y = 4", "y = 2". */
+function standardText(L) {
+  const { A, B, C } = standardForm(L);
+  const term = (k, v, first) => (k === 0 ? '' : `${first ? (k < 0 ? '-' : '') : k < 0 ? ' - ' : ' + '}${Math.abs(k) === 1 ? '' : Math.abs(k)}${v}`);
+  const left = term(A, 'x', true) + term(B, 'y', A === 0);
+  return `${left} = ${C}`;
+}
+
+/** Do the points (two or more) all lie on one straight line? (A table is linear when they do: 8.F.A.3.) */
+function onOneLine(pts) {
+  if (pts.length < 3) return true;
+  const [p, q] = pts;
+  return pts.every(r => (q[0] - p[0]) * (r[1] - p[1]) === (q[1] - p[1]) * (r[0] - p[0]));
+}
+
+return { frac, fracValue, fracEq, fracText, lineThrough, yAt, equationText, onLine, direction, parseFrac, sameLine, fromPointSlope, perpSlope, perpThrough, isProportional, latticePoints, standardForm, standardText, onOneLine };
 })();
 
 // The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
@@ -273,7 +347,8 @@ return { frac, fracValue, fracEq, fracText, lineThrough, yAt, equationText, onLi
 // shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
 // screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
 //
-// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there.
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
 // Saved per player (BRB.storage): stars per level, and the last screen.
 /* global BRB */
 var Lab = (function () {
@@ -300,6 +375,8 @@ var Lab = (function () {
   var store = {
     get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
     set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
   };
   var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
 
@@ -435,6 +512,10 @@ var Lab = (function () {
       try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
     }
     var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
     // the frame
     var root = el('div', { class: 'lab' });
@@ -445,7 +526,11 @@ var Lab = (function () {
       readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
       if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     } }, [icon(readAloud ? 'sound' : 'mute')]);
-    var top = el('header', { class: 'lab-top' }, [back, title, tabs, speaker]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
     var body = el('main', { class: 'lab-body' });
     var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
     var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
@@ -457,6 +542,7 @@ var Lab = (function () {
       clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
     }
     var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
     var current = null;
 
     function ctxFor(screen, level, work) {
@@ -507,7 +593,7 @@ var Lab = (function () {
 
     function clear() {
       if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
-      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true;
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
       if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     }
 
@@ -575,6 +661,7 @@ var Lab = (function () {
       body.appendChild(work);
       store.set('lab.last', s.id);
       current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
       say(t('screen.' + s.id + '.d'));
     }
 
@@ -586,6 +673,7 @@ var Lab = (function () {
         var n = stars[l.id] || 0;
         tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
           el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
         ]));
       });
       body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
@@ -605,7 +693,10 @@ var Lab = (function () {
       body.appendChild(work);
       var screen = def.screens.find(function (x) { return x.id === l.screen; });
       var ctx = ctxFor(screen, l, work);
-      var misses = 0, hinted = false;
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
       var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
       var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
       var goal = el('div', { class: 'goal' }, [
@@ -615,15 +706,39 @@ var Lab = (function () {
       work.querySelector('.stage').appendChild(goal);
       var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
       var row = el('div', { class: 'row' });
-      ctx.button(row, t('lab.check'), function () {
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
         var r = l.check(ctx, inst);
         fb.hidden = false;
         if (r && r.ok) {
-          fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
-          var got = misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
-          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars);
-          report();
-          finish(i, got, r.text);
+          pass(r); return;
         } else {
           misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
           say(fb.textContent);
@@ -633,24 +748,41 @@ var Lab = (function () {
         hinted = true; fb.hidden = false; fb.className = 'feedback hint';
         fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
       });
+      checkBtn.hidden = help === 'guided';
       actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
       ctx.side.appendChild(actions);
       var inst = screen.mount(ctx) || {};
-      current = inst;
       if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
       say(goalText);
     }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
     function report() {
-      var done = def.levels.filter(function (l) { return stars[l.id]; }).length;
-      var score = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
-      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: Math.max(1, done), total: def.levels.length, score: score }); } catch (e) { /* older page */ }
-      try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: score }); } catch (e) { /* older page */ }
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
     }
-    function finish(i, got, text) {
+    function finish(i, got, text, took) {
       if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
-      var next = i + 1 < def.levels.length;
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
       var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
         el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
         el('div', { class: 'row', style: 'justify-content:center' }, [
           next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
           lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
@@ -658,7 +790,7 @@ var Lab = (function () {
       ])]);
       body.appendChild(card);
       var f = card.querySelector('button'); if (f) f.focus();
-      say(t('lab.wellDone') + ' ' + (text || ''));
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
     }
 
     // ---------------------------------------------------------------------------------------------- routing
@@ -670,7 +802,6 @@ var Lab = (function () {
       if (where === 'levels') return levels();
       if (where === 'level') return level(arg);
     }
-    var ch = String(P.chapter || '');
     if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
     else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
     else go('home');
@@ -834,21 +965,29 @@ var Lab = (function () {
   var WORDS = {
     'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
     'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
-    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Level {n}', 'lab.stars': '{n} stars',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
-    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
-    'lab.reset': 'Reset',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
   };
   return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
 })();
 
-var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5"],"grades":"7-8","minutes":30};
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7","about.topic.8","about.topic.9","about.topic.10","about.topic.11"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6","about.goal.7"],"grades":"7-10","minutes":40};
 
 // Slope Slide (labkit/activities/slope-slide): lines on a coordinate grid.
-// Screens: Slope (two points, the rise and run triangle, the slope worked out, and a sled that slides down the line),
-// Slope and intercept (set m and b, y = mx + b, keep lines to compare, a point tool) and Point and slope (a point and
-// a slope, y - y1 = m(x - x1)); eight challenges: graph a line from its equation, write the equation of a line, place
-// points on a line. Everything the pointer does, the side panel does too, and the grid takes keys.
+// Screens: Slope (two points, the rise and run triangle, the slope worked out, a second similar triangle, and a sled
+// that slides down the line), Slope and intercept (set m and b, y = mx + b, typed into the equation or by handle),
+// Point and slope (a point and a slope, y - y1 = m(x - x1)) and Rate of change (a story: the unit rate is the slope, the
+// start value the intercept, a table and whether it is proportional). Every screen keeps lines to compare, has two
+// point checkers, the reference lines y = x and y = -x, and can hide its equation.
+// Nineteen challenges, easiest first. Each draws a fresh setup every time it is played (seeded: a test pins it with
+// window.__brbTest.slopePin; a challenge already passed draws harder numbers), and its Check is the same for the same setup.
+// Everything the pointer does, the keys and the side panel do too: 1 and 2 pick the handles, 3 and 4 the point
+// checkers, the arrow keys move them; in a challenge that places points a cursor moves and Enter places one.
 // The math is labkit/models/line.js (Line here); the shell is labkit/core/lab.js (Lab).
 /* global Lab, Line, I18N, ABOUT, BRB */
 (function () {
@@ -856,7 +995,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
   const L = Line, N = 10;   // the grid: -N..N on both axes
   const MINUS = '−';
   const KEPT = ['#7B4FC9', '#E9813A', '#3C7FC9', '#C0392B'];
-  const MAIN = '#1F9D63', TARGET = '#D9503F';
+  const MAIN = '#1F9D63', TARGET = '#D9503F', PERP = '#0E8C8C', BIG = '#B5479B';
 
   // ------------------------------------------------------------------------------------------------ colors
   let palAt = 0, pal = null;
@@ -869,6 +1008,8 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     return pal;
   }
   const neg = s => String(s).replace(/-/g, MINUS);
+  const ft = f => neg(L.fracText(f));
+  const pt = p => `(${neg(p[0])}, ${neg(p[1])})`;
 
   // ------------------------------------------------------------------------------------------------ the equation
   /** A number or fraction as DOM: 3, −2, or a stacked ½. sign: false leaves the minus off (the caller writes it). */
@@ -913,6 +1054,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     const coef = m.n === m.d ? '' : m.n === -m.d ? '-' : L.fracText(m);
     return neg(`${side('y', p[1])} = ${coef}${p[0] === 0 ? 'x' : `(${side('x', p[0])})`}`);
   };
+  const line = (m, b) => ({ m, b: L.frac(b) });
 
   // ------------------------------------------------------------------------------------------------ the hero
   function hero(c, w, h, time) {
@@ -938,27 +1080,37 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
   }
 
   // ------------------------------------------------------------------------------------------------ a screen
+  const STORIES = { shop: { rise: 2, run: 1, b: 0 }, walk: { rise: 3, run: 2, b: 0 }, fare: { rise: 2, run: 1, b: 3 } };
   function mount(mode) {
     return function (ctx) {
       const t = ctx.t, el = ctx.el;
-      // state: the points (whole numbers), the slope as rise and run, kept lines, the point tool, marks
+      const kind = mode === 'rate' ? 'intercept' : mode;   // the rate screen moves like Slope and intercept
+      // state: the points (whole numbers), the slope as rise and run, kept lines, the point checkers, marks
       let P = [-3, -1], Q = [3, 2];                  // Slope
-      let rise = 1, run = 2, b = 1;                   // Slope and intercept: m = rise/run
+      let rise = 1, run = 2, b = 1;                   // Slope and intercept, Rate of change: m = rise/run
       let A = [-2, 1];                                // Point and slope: the point
-      let kept = [], tool = [5, -6], marks = [], target = null, hideMine = false, lock = false, canMark = false;
-      const show = { triangle: true, numbers: true, tool: mode !== 'slope', line: true };
-      let drag = null, sled = null, focus = 0;
+      let story = 'shop';
+      if (mode === 'rate') ({ rise, run, b } = STORIES.shop);
+      let kept = [], marks = [], target = null, hideMine = false, lock = false, canMark = false;
+      let lockSlope = false, lockB = false, noDrag = false, tableXs = null, answersNow = [];
+      const tools = [[5, -6], [-6, 5]];
+      let cursor = [0, 0];
+      const show = { triangle: true, numbers: true, tools: [kind !== 'slope', false], refs: false, eq: true, std: false, perp: false, table: mode === 'rate', edit: false, big: false, grid: true, lines: true };
+      const big = { k: 2, at: null, hideRise: false };   // at: steps from the first point (null: start at the second point)
+      let drag = null, sled = null, focus = 'h0';
       const geo = { w: 1, h: 1, cx: 0, cy: 0, s: 20, top: 0 };
 
       const m = () => L.frac(rise, run);
       /** The line this screen is showing now (Line's { m, b } or { vertical, x }). */
       function current() {
         if (mode === 'slope') return L.lineThrough(P, Q);
-        if (mode === 'intercept') return { m: m(), b: L.frac(b) };
-        const mm = m();
-        return { m: mm, b: L.frac(A[1] * mm.d - mm.n * A[0], mm.d) };
+        if (kind === 'intercept') return { m: m(), b: L.frac(b) };
+        return L.fromPointSlope(A, m());
       }
-      const handles = () => (mode === 'slope' ? [P, Q] : mode === 'intercept' ? [[0, b], [run, b + rise]] : [A, [A[0] + run, A[1] + rise]]);
+      const handles = () => (mode === 'slope' ? [P, Q] : kind === 'intercept' ? [[0, b], [run, b + rise]] : [A, [A[0] + run, A[1] + rise]]);
+      const canDrag = i => !lock && !hideMine && !noDrag && !(i === 1 && lockSlope && mode !== 'slope') && !(i === 0 && lockB && kind === 'intercept');
+      /** The line marks and point checkers are judged against: a challenge's red line, else this screen's own. */
+      const refLine = () => (target && target.line) || (hideMine ? null : current());
 
       // geometry: square cells, the grid centred in the stage (under a challenge's goal card)
       function layout(w, h) {
@@ -984,21 +1136,28 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         if (kept.length >= 4) kept.shift();
         kept.push(Ln); ctx.announce(t('say.kept', { eq: sayLine(Ln) })); ctx.sfx('click'); refresh();
       }
+      const toolSay = j => { const ref = refLine(), on = ref && L.onLine(ref, tools[j]); return t(on ? 'say.toolOn' : 'say.toolAt', { n: j + 1, x: neg(tools[j][0]), y: neg(tools[j][1]) }); };
+      function toggleMark(p) {
+        const k = marks.findIndex(q => q[0] === p[0] && q[1] === p[1]);
+        if (k >= 0) marks.splice(k, 1); else if (marks.length < 8) marks.push(p);
+        const ref = target && target.line;
+        ctx.announce(t(k >= 0 ? 'say.unmarked' : !ref ? 'say.mark' : L.onLine(ref, p) ? 'say.markOn' : 'say.markOff', { x: neg(p[0]), y: neg(p[1]) }));
+        ctx.sfx('click'); refresh();
+      }
 
       // ---------------------------------------------------------------------------------------------- the pointer
       function down(x, y) {
         drag = null;
-        if (!lock && !hideMine) {
-          const hs = handles();
-          for (let i = hs.length - 1; i >= 0; i--) if (Math.hypot(X(hs[i][0]) - x, Y(hs[i][1]) - y) < Math.max(18, geo.s * 0.8)) { drag = { kind: 'h', i }; focus = i; return; }
-        }
-        if (show.tool && Math.hypot(X(tool[0]) - x, Y(tool[1]) - y) < Math.max(18, geo.s * 0.8)) { drag = { kind: 'tool' }; return; }
+        const hit = p => Math.hypot(X(p[0]) - x, Y(p[1]) - y) < Math.max(18, geo.s * 0.8);
+        const hs = handles();
+        for (let i = hs.length - 1; i >= 0; i--) if (canDrag(i) && hit(hs[i])) { drag = { kind: 'h', i }; focus = 'h' + i; return; }
+        for (let j = 1; j >= 0; j--) if (show.tools[j] && hit(tools[j])) { drag = { kind: 'tool', j }; focus = 't' + j; return; }
         if (canMark) drag = { kind: 'mark', x, y };
       }
       function move(x, y, e, dragging) {
         if (!drag || !dragging) return;
         const p = [clampN(gx(x)), clampN(gy(y))];
-        if (drag.kind === 'tool') { tool = p; side.toolOut.textContent = t('tool.at', { x: neg(tool[0]), y: neg(tool[1]) }); return; }
+        if (drag.kind === 'tool') { tools[drag.j] = p; showTools(); return; }
         if (drag.kind !== 'h') return;
         moveHandle(drag.i, p);
       }
@@ -1007,7 +1166,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           const other = i === 0 ? Q : P;
           if (p[0] === other[0] && p[1] === other[1]) return;
           if (i === 0) P = p; else Q = p;
-        } else if (mode === 'intercept') {
+        } else if (kind === 'intercept') {
           if (i === 0) { b = p[1]; } else if (p[0] !== 0) setRiseRun(p[1] - b, p[0]);
         } else {
           if (i === 0) { A = p; } else if (p[0] !== A[0]) setRiseRun(p[1] - A[1], p[0] - A[0]);
@@ -1017,28 +1176,42 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       function up(x, y) {
         const d = drag; drag = null;
         if (!d) return;
-        if (d.kind === 'mark' && Math.hypot(x - d.x, y - d.y) < 8) {
-          const p = [clampN(gx(x)), clampN(gy(y))], k = marks.findIndex(q => q[0] === p[0] && q[1] === p[1]);
-          if (k >= 0) marks.splice(k, 1); else if (marks.length < 8) marks.push(p);
-          const Ln = target || current();
-          ctx.announce(t(k >= 0 ? 'say.unmarked' : hideMine && !target ? 'say.mark' : (Ln && L.onLine(Ln, p) ? 'say.markOn' : 'say.markOff'), { x: neg(p[0]), y: neg(p[1]) }));
-          ctx.sfx('click'); refresh();
-          return;
-        }
-        if (d.kind === 'tool') { const Ln = current(); ctx.announce(t(Ln && !hideMine && L.onLine(Ln, tool) ? 'say.toolOn' : 'say.toolAt', { x: neg(tool[0]), y: neg(tool[1]) })); return; }
+        if (d.kind === 'mark' && Math.hypot(x - d.x, y - d.y) < 8) { const p = [clampN(gx(x)), clampN(gy(y))]; cursor = p; toggleMark(p); return; }
+        if (d.kind === 'tool') { ctx.announce(toolSay(d.j)); return; }
         if (d.kind === 'h') ctx.announce(t('say.now', { eq: sayLine(current()) }));
       }
       function key(e) {
-        const hs = handles();
         if (e.key === 'Tab') return;
-        if (e.key === '1' || e.key === '2') { focus = +e.key - 1; ctx.announce(t('say.handle' + focus + '.' + mode)); return; }
+        if (/^[1-4]$/.test(e.key)) {
+          e.preventDefault();
+          const k = +e.key;
+          if (k <= 2) {
+            if (canMark) { focus = 'c'; ctx.announce(cursorSay()); return; }
+            focus = 'h' + (k - 1); ctx.announce(t(canDrag(k - 1) ? 'say.handle' + (k - 1) + '.' + kind : 'say.locked'));
+            return;
+          }
+          const j = k - 3;
+          if (!show.tools[j]) { show.tools[j] = true; if (side.toolCk) side.toolCk[j].checked = true; refresh(); }
+          focus = 't' + j; ctx.announce(toolSay(j));
+          return;
+        }
+        if (canMark && focus === 'c' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleMark(cursor.slice()); return; }
         const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-        if (!mv || lock || hideMine) return;
+        if (!mv) return;
         e.preventDefault();
-        const h0 = hs[focus];
-        moveHandle(focus, [clampN(h0[0] + (mode === 'intercept' && focus === 0 ? 0 : mv[0])), clampN(h0[1] + mv[1])]);
+        if (focus[0] === 't') {
+          const j = +focus[1];
+          tools[j] = [clampN(tools[j][0] + mv[0]), clampN(tools[j][1] + mv[1])];
+          showTools(); ctx.announce(toolSay(j)); return;
+        }
+        if (focus === 'c') { cursor = [clampN(cursor[0] + mv[0]), clampN(cursor[1] + mv[1])]; ctx.announce(cursorSay()); return; }
+        const i = +focus[1];
+        if (!canDrag(i)) { ctx.announce(t('say.locked')); return; }
+        const h0 = handles()[i];
+        moveHandle(i, [clampN(h0[0] + (kind === 'intercept' && i === 0 ? 0 : mv[0])), clampN(h0[1] + mv[1])]);
         ctx.announce(sayLine(current()));
       }
+      const cursorSay = () => t(marks.some(q => q[0] === cursor[0] && q[1] === cursor[1]) ? 'say.cursorMarked' : 'say.cursor', { x: neg(cursor[0]), y: neg(cursor[1]) });
 
       // ---------------------------------------------------------------------------------------------- drawing
       /** The line across the grid, clipped to it. */
@@ -1064,6 +1237,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         c.beginPath(); c.arc(X(p[0]), Y(p[1]), r, 0, Math.PI * 2); c.fillStyle = color; c.fill();
         if (ring) { c.lineWidth = 3; c.strokeStyle = ring; c.stroke(); }
       }
+      const focused = () => ctx.stageEl && document.activeElement === ctx.stageEl.canvas;
       function draw(c, w, h, dt) {
         if (w !== geo.w || h !== geo.h) layout(w, h);
         const Pc = colors();
@@ -1072,13 +1246,18 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         const s = geo.s;
         Lab.draw.rr(c, X(-N) - 6, Y(N) - 6, 2 * N * s + 12, 2 * N * s + 12, 10); c.fillStyle = Pc.card; c.fill();
         c.lineWidth = 1; c.strokeStyle = Pc.line;
+        // the grid lines (hidden: the axes alone, with small ticks to count by)
         for (let k = -N; k <= N; k++) {
-          c.beginPath(); c.moveTo(X(k), Y(N)); c.lineTo(X(k), Y(-N)); c.stroke();
-          c.beginPath(); c.moveTo(X(-N), Y(k)); c.lineTo(X(N), Y(k)); c.stroke();
+          if (show.grid) {
+            c.beginPath(); c.moveTo(X(k), Y(N)); c.lineTo(X(k), Y(-N)); c.stroke();
+            c.beginPath(); c.moveTo(X(-N), Y(k)); c.lineTo(X(N), Y(k)); c.stroke();
+          } else if (k) {
+            c.beginPath(); c.moveTo(X(k), Y(0) - 4); c.lineTo(X(k), Y(0) + 4); c.moveTo(X(0) - 4, Y(k)); c.lineTo(X(0) + 4, Y(k)); c.stroke();
+          }
         }
         c.lineWidth = 2; c.strokeStyle = Pc.text;
         c.beginPath(); c.moveTo(X(-N), Y(0)); c.lineTo(X(N), Y(0)); c.moveTo(X(0), Y(N)); c.lineTo(X(0), Y(-N)); c.stroke();
-        Lab.draw.text(c, 'x', X(N) - 4, Y(0) - 10, { size: 13, weight: 800, align: 'right', color: Pc.text, });
+        Lab.draw.text(c, 'x', X(N) - 4, Y(0) - 10, { size: 13, weight: 800, align: 'right', color: Pc.text });
         Lab.draw.text(c, 'y', X(0) + 8, Y(N) + 8, { size: 13, weight: 800, color: Pc.text });
         if (show.numbers) {
           const step = s < 16 ? 5 : s < 24 ? 2 : 1;
@@ -1088,51 +1267,86 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
             Lab.draw.text(c, neg(k), X(0) - 5, Y(k), { size: 10, weight: 700, align: 'right', color: Pc.muted });
           }
         }
+        // the reference lines y = x and y = -x
+        if (show.refs) {
+          drawLine(c, line(L.frac(1), 0), Pc.muted, 2, [3, 5]); drawLine(c, line(L.frac(-1), 0), Pc.muted, 2, [3, 5]);
+          Lab.draw.pill(c, X(N - 1.6), Y(N - 0.6), t('ref.yx'), Pc.muted, { size: 10 });
+          Lab.draw.pill(c, X(N - 1.6), Y(-N + 0.6), t('ref.ynx'), Pc.muted, { size: 10 });
+        }
         // kept lines, a challenge's target, then this screen's line
-        kept.forEach((Ln, i) => drawLine(c, Ln, KEPT[i % KEPT.length], 3, [10, 6]));
-        if (target) { drawLine(c, target, TARGET, 4); if (target.dots) target.dots.forEach(p => dot(c, p, TARGET, 5)); }
+        // (with the lines hidden, the points stay: say where the line will go, then show it)
+        if (show.lines) kept.forEach((Ln, i) => drawLine(c, Ln, KEPT[i % KEPT.length], 3, [10, 6]));
+        if (target) { if (target.line) drawLine(c, target.line, TARGET, 4); (target.dots || []).forEach(p => dot(c, p, TARGET, 6)); }
         const Ln = current();
         if (!hideMine) {
-          drawLine(c, Ln, MAIN, 4);
-          if (show.triangle && Ln && !Ln.vertical) drawTriangle(c, Pc);
+          if (show.lines && show.perp && Ln && kind !== 'slope') drawLine(c, L.perpThrough(Ln, handles()[0]), PERP, 3, [8, 6]);
+          if (show.lines) drawLine(c, Ln, MAIN, 4);
+          if (show.lines && show.triangle && Ln && !Ln.vertical) {
+            const [p, q] = handles();
+            drawTri(c, p, mode === 'slope' ? [q[0] - p[0], q[1] - p[1]] : [run, rise], '#3C7FC9', '#E9813A', false);
+          }
+          const bt = bigTri();
+          if (show.lines && bt && bt.S) drawTri(c, bt.S, [bt.run, bt.rise], BIG, BIG, big.hideRise);
           const hs = handles();
           hs.forEach((p, i) => {
             const isPoint = mode === 'slope' || i === 0;
-            dot(c, p, isPoint ? Pc.text : Pc.card, isPoint ? 8 : 9, isPoint ? (focus === i && document.activeElement === ctx.stageEl.canvas ? '#FFD23F' : null) : MAIN);
+            const ring = focus === 'h' + i && focused() ? '#FFD23F' : null;
+            dot(c, p, isPoint ? Pc.text : Pc.card, isPoint ? 8 : 9, isPoint ? ring : MAIN);
             if (isPoint) {
               // the label sits away from the other handle (and the rise and run labels), inside the grid
               const o = hs[1 - i], sx = o[0] > p[0] || (o[0] === p[0] && p[0] < 0) ? -1 : 1, sy = o[1] > p[1] ? 1 : -1;
               const lx = Math.max(X(-N) + 34, Math.min(X(N) - 34, X(p[0]) + sx * 38)), ly = Math.max(Y(N) + 10, Math.min(Y(-N) - 10, Y(p[1]) + sy * 16));
-              Lab.draw.pill(c, lx, ly, `(${neg(p[0])}, ${neg(p[1])})`, Pc.text, { size: 11 });
+              Lab.draw.pill(c, lx, ly, pt(p), Pc.text, { size: 11 });
             }
-            else if (focus === i && document.activeElement === ctx.stageEl.canvas) dot(c, p, 'transparent', 13, '#FFD23F');
+            else if (ring) dot(c, p, 'transparent', 13, ring);
           });
         }
-        // marks: green on the line, grey off it
-        const ref = target || (hideMine ? null : Ln);
+        // marks: green on the line, grey off it; the keyboard's cursor
+        const ref = refLine();
         marks.forEach(p => dot(c, p, ref && L.onLine(ref, p) ? '#1F9D63' : '#8C8C86', 7, '#fff'));
-        if (show.tool) {
-          const on = ref && L.onLine(ref, tool);
-          c.save(); c.strokeStyle = on ? '#1F9D63' : '#7B4FC9'; c.lineWidth = 2;
-          c.beginPath(); c.arc(X(tool[0]), Y(tool[1]), 11, 0, Math.PI * 2); c.stroke();
-          c.beginPath(); c.moveTo(X(tool[0]) - 16, Y(tool[1])); c.lineTo(X(tool[0]) + 16, Y(tool[1])); c.moveTo(X(tool[0]), Y(tool[1]) - 16); c.lineTo(X(tool[0]), Y(tool[1]) + 16); c.stroke(); c.restore();
-          Lab.draw.pill(c, X(tool[0]), Y(tool[1]) + (tool[1] < -N + 2 ? -28 : 28), `(${neg(tool[0])}, ${neg(tool[1])})` + (on ? ' ✓' : ''), on ? '#1F9D63' : '#7B4FC9', { size: 12 });
+        if (canMark) {
+          c.save(); c.strokeStyle = focused() && focus === 'c' ? '#FFD23F' : Pc.muted; c.lineWidth = 3; c.setLineDash([4, 3]);
+          c.strokeRect(X(cursor[0]) - 11, Y(cursor[1]) - 11, 22, 22); c.restore();
         }
-        if (sled && Ln) drawSled(c, Ln, dt);
+        tools.forEach((tp, j) => {
+          if (!show.tools[j]) return;
+          const on = ref && L.onLine(ref, tp), col = on ? '#1F9D63' : j ? '#C0392B' : '#7B4FC9';
+          c.save(); c.strokeStyle = col; c.lineWidth = focus === 't' + j && focused() ? 4 : 2;
+          c.beginPath(); c.arc(X(tp[0]), Y(tp[1]), 11, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.moveTo(X(tp[0]) - 16, Y(tp[1])); c.lineTo(X(tp[0]) + 16, Y(tp[1])); c.moveTo(X(tp[0]), Y(tp[1]) - 16); c.lineTo(X(tp[0]), Y(tp[1]) + 16); c.stroke(); c.restore();
+          Lab.draw.pill(c, X(tp[0]), Y(tp[1]) + (tp[1] < -N + 2 ? -28 : 28), pt(tp) + (on ? ' ✓' : ''), col, { size: 12 });
+        });
+        if (sled && Ln && show.lines) drawSled(c, Ln, dt);
+        if (!show.lines && !hideMine) Lab.draw.pill(c, X(N) - 52, Y(N) + 16, t('lines.hidden'), Pc.muted, { size: 11 });
       }
-      function drawTriangle(c) {
-        // run along, then rise up or down, from the first handle to the second
-        const [p, q] = handles(), r = mode === 'slope' ? [q[0] - p[0], q[1] - p[1]] : [run, rise];
+      /** A slope triangle: run along from p, then rise up or down. */
+      function drawTri(c, p, r, runCol, riseCol, hideRise) {
         const corner = [p[0] + r[0], p[1]];
         c.save(); c.lineWidth = 3; c.setLineDash([6, 4]);
-        c.strokeStyle = '#3C7FC9'; c.beginPath(); c.moveTo(X(p[0]), Y(p[1])); c.lineTo(X(corner[0]), Y(corner[1])); c.stroke();
-        c.strokeStyle = '#E9813A'; c.beginPath(); c.moveTo(X(corner[0]), Y(corner[1])); c.lineTo(X(corner[0]), Y(corner[1] + r[1])); c.stroke();
+        c.strokeStyle = runCol; c.beginPath(); c.moveTo(X(p[0]), Y(p[1])); c.lineTo(X(corner[0]), Y(corner[1])); c.stroke();
+        c.strokeStyle = riseCol; c.beginPath(); c.moveTo(X(corner[0]), Y(corner[1])); c.lineTo(X(corner[0]), Y(corner[1] + r[1])); c.stroke();
         c.restore();
-        if (r[0]) Lab.draw.pill(c, (X(p[0]) + X(corner[0])) / 2, Y(p[1]) + (r[1] > 0 ? 16 : -16), t('tri.run', { n: neg(r[0]) }), '#3C7FC9', { size: 11 });
-        if (r[1]) Lab.draw.pill(c, X(corner[0]) + (r[0] > 0 ? 34 : -34), (Y(corner[1]) + Y(corner[1] + r[1])) / 2, t('tri.rise', { n: neg(r[1]) }), '#E9813A', { size: 11 });
+        if (r[0]) Lab.draw.pill(c, (X(p[0]) + X(corner[0])) / 2, Y(p[1]) + (r[1] > 0 ? 16 : -16), t('tri.run', { n: neg(r[0]) }), runCol, { size: 11 });
+        if (r[1]) Lab.draw.pill(c, X(corner[0]) + (r[0] > 0 ? 34 : -34), (Y(corner[1]) + Y(corner[1] + r[1])) / 2, hideRise ? t('tri.riseQ') : t('tri.rise', { n: neg(r[1]) }), riseCol, { size: 11 });
+      }
+      /** The second, similar triangle on the Slope screen: k times the line's smallest whole-number step, starting
+       *  `at` steps from the first point, at first from the second point (the nearest start that fits on the grid). */
+      function bigTri() {
+        if (mode !== 'slope' || !show.big) return null;
+        const Ln = current();
+        if (!Ln || Ln.vertical || Ln.m.n === 0) return { none: true };
+        const st = [Ln.m.d, Ln.m.n], k = big.k, at0 = big.at != null ? big.at : Math.round((Q[0] - P[0]) / st[0]);
+        const fits = at => {
+          const S = [P[0] + at * st[0], P[1] + at * st[1]], E = [S[0] + k * st[0], S[1] + k * st[1]];
+          return [S, E].every(p => Math.abs(p[0]) <= N && Math.abs(p[1]) <= N) ? { S, E } : null;
+        };
+        for (let dd = 0; dd <= 2 * N; dd++) for (const at of [at0 + dd, at0 - dd]) { const f = fits(at); if (f) return Object.assign(f, { at, run: k * st[0], rise: k * st[1] }); }
+        return { off: true };
       }
       /** The sled: it starts at the high end of the line and slides down, faster on a steeper line. */
       function drawSled(c, Ln, dt) {
+        // reduced motion: no slide, the sled waits at the bottom end for two seconds
+        if (sled.still) { drawSledAt(c, sled.still[0], sled.still[1], sled.still[2]); sled.t += dt; if (sled.t > 2) sled = null; return; }
         if (Ln.vertical) { sled.y -= dt * 9; if (sled.y < -N) sled = null; else drawSledAt(c, Ln.x, sled.y, -Math.PI / 2); return; }
         const mv = L.fracValue(Ln.m), bv = L.fracValue(Ln.b);
         if (mv === 0) { drawSledAt(c, sled.x, bv, 0); sled.t += dt; if (sled.t > 2) sled = null; return; }
@@ -1152,13 +1366,19 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       function slide() {
         const Ln = current();
         if (!Ln) return;
-        if (Ln.vertical) { sled = { y: N, v: 0 }; ctx.announce(t('say.slideVertical')); return; }
+        if (Ln.vertical) { sled = ctx.reduce ? { still: [Ln.x, -N + 0.5, -Math.PI / 2], t: 0 } : { y: N, v: 0 }; ctx.announce(t('say.slideVertical')); return; }
         const mv = L.fracValue(Ln.m), bv = L.fracValue(Ln.b);
         if (mv === 0) { sled = { x: 0, t: 0 }; ctx.toast(t('toast.flat')); return; }
         // the high end, inside the grid
-        let x = mv > 0 ? N : -N; let y = mv * x + bv;
+        let x = mv > 0 ? N : -N; const y = mv * x + bv;
         if (y > N) x = (N - bv) / mv; else if (y < -N) x = (-N - bv) / mv;
         sled = { x: x - (mv > 0 ? 0.01 : -0.01), v: 0 };
+        if (ctx.reduce) {
+          // the low end, inside the grid
+          let lx = mv > 0 ? -N : N; const ly = mv * lx + bv;
+          if (ly > N) lx = (N - bv) / mv; else if (ly < -N) lx = (-N - bv) / mv;
+          sled = { still: [lx, mv * lx + bv, Math.atan(mv)], t: 0 };
+        }
         ctx.announce(t(Math.abs(mv) >= 2 ? 'say.slideFast' : Math.abs(mv) <= 0.5 ? 'say.slideSlow' : 'say.slide'));
         ctx.sfx('click');
       }
@@ -1171,12 +1391,39 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         i.addEventListener('change', () => { const v = Math.round(+i.value); if (!Number.isFinite(v)) return; if (change(Math.max(min, Math.min(max, v))) === false) refresh(); });
         return { i, w: el('label', { for: id, class: 'ss-field' }, [el('span', { text: label }), i]) };
       };
+      /** A number typed into the equation itself: m (a fraction), b, x1 or y1 (whole numbers). */
+      function typed(k, input) {
+        const f = L.parseFrac(input.value);
+        const undo = msg => { ctx.toast(t(msg)); input.value = { m: ft(m()), b: neg(b), x1: neg(A[0]), y1: neg(A[1]) }[k]; refresh(); };
+        if (k === 'm') {
+          if (!f || Math.abs(f.n) > N || f.d > N) return undo('toast.badM');
+          setRiseRun(f.n, f.d);
+        } else {
+          if (!f || f.d !== 1 || Math.abs(f.n) > N) return undo('toast.badB');
+          if (k === 'b') b = f.n; else if (k === 'x1') A = [f.n, A[1]]; else A = [A[0], f.n];
+        }
+        changed(); ctx.announce(t('say.now', { eq: sayLine(current()) }));
+      }
+      function buildEdit() {
+        side.ins = {};
+        const inp = k => { const i = el('input', { type: 'text', inputmode: 'text', autocomplete: 'off', class: 'ss-num ss-in', 'aria-label': t('eq.in.' + k), 'data-eq': k }); i.addEventListener('change', () => typed(k, i)); side.ins[k] = i; return i; };
+        const op = s => el('span', { class: 'ss-op', text: s }), v = s => el('i', { text: s });
+        if (kind === 'intercept') side.edit.append(v('y'), op('='), inp('m'), v('x'), op('+'), inp('b'));
+        else side.edit.append(v('y'), op(MINUS), inp('y1'), op('='), inp('m'), el('span', { text: '(' }), v('x'), op(MINUS), inp('x1'), el('span', { text: ')' }));
+      }
       function build() {
         side.eq = ctx.panel(t('panel.eq'));
+        if (kind !== 'slope') { side.edit = el('div', { class: 'ss-eq ss-edit', hidden: true }); side.eq.appendChild(side.edit); buildEdit(); }
         side.eqBox = el('div', { class: 'ss-eq', role: 'img' }); side.eq.appendChild(side.eqBox);
         side.work = el('div', { class: 'ss-work' }); side.eq.appendChild(side.work);
-        if (mode === 'point') { side.alt = el('p', { class: 'meta', style: 'margin:0' }); side.eq.appendChild(side.alt); }
+        side.alt = el('p', { class: 'meta', style: 'margin:0' }); side.eq.appendChild(side.alt);
         const p = side.set = ctx.panel(t('panel.set.' + mode));
+        if (mode === 'rate') {
+          ctx.seg(p, { label: t('panel.set.rate'), value: story, items: Object.keys(STORIES).map(id => ({ id, text: t('story.' + id) })), change: id => {
+            story = id; ({ rise, run, b } = STORIES[id]); changed(); ctx.announce(t('story.' + id + '.d'));
+          } });
+          side.story = el('p', { class: 'meta', style: 'margin:0' }); p.appendChild(side.story);
+        }
         const row = el('div', { class: 'ss-row' }); p.appendChild(row);
         side.boxes = [];
         const add = (...a) => { const n = numBox(...a); row.appendChild(n.w); side.boxes.push(n.i); };
@@ -1189,52 +1436,133 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           add(t('ctl.rise'), rise, -N, N, v => { setRiseRun(v, run); changed(); });
           add(t('ctl.run'), run, -N, N, v => { if (!setRiseRun(rise, v)) return false; changed(); });
           if (mode === 'intercept') add('b', b, -N, N, v => { b = v; changed(); });
+          else if (mode === 'rate') add(t('ctl.start'), b, -N, N, v => { b = v; changed(); });
           else { add('x₁', A[0], -N, N, v => { A = [v, A[1]]; changed(); }); add('y₁', A[1], -N, N, v => { A = [A[0], v]; changed(); }); }
         }
         const acts = el('div', { class: 'row' }); p.appendChild(acts);
         if (mode === 'slope') ctx.button(acts, t('ctl.slide'), slide, 'btn-go').setAttribute('data-k', 'slide');
-        else {
-          ctx.button(acts, t('ctl.keep'), keep).setAttribute('data-k', 'keep');
-          ctx.button(acts, t('ctl.clearKept'), () => { kept = []; refresh(); }).setAttribute('data-k', 'clear');
-        }
+        ctx.button(acts, t('ctl.keep'), keep).setAttribute('data-k', 'keep');
+        ctx.button(acts, t('ctl.clearKept'), () => { kept = []; refresh(); }).setAttribute('data-k', 'clear');
         side.keptBox = el('ul', { class: 'ss-kept' }); p.appendChild(side.keptBox);
-        const sh = ctx.panel(t('panel.show'));
+        if (mode === 'slope') {
+          // similar triangles: a second slope triangle on the same line, any size, slid along it
+          const bp = side.bigP = ctx.panel(t('panel.big'));
+          side.bigCk = ctx.check(bp, t('ctl.big'), show.big, v => { show.big = v; refresh(); });
+          const br = el('div', { class: 'ss-row' }); bp.appendChild(br);
+          const sz = numBox(t('ctl.size'), big.k, 1, 4, v => { big.k = v; refresh(); }); br.appendChild(sz.w); side.bigSize = sz.i;
+          const slideBig = d => () => { const bt = bigTri(); if (!bt || !bt.S) return; big.at = bt.at + d; refresh(); const nb = bigTri(); if (nb && nb.S) ctx.announce(t('say.bigAt', { x: neg(nb.S[0]), y: neg(nb.S[1]) })); };
+          side.bigBtns = [ctx.button(br, '◀ ' + t('ctl.back'), slideBig(-1)), ctx.button(br, t('ctl.on') + ' ▶', slideBig(1))];
+          side.bigOut = el('p', { class: 'meta', style: 'margin:0' }); bp.appendChild(side.bigOut);
+        }
+        if (kind !== 'slope' || mode === 'rate') {
+          side.tableP = ctx.panel(t('panel.table'));
+          side.table = el('table', { class: 'ss-table' }); side.tableP.appendChild(side.table);
+        }
+        const sh = side.showP = ctx.panel(t('panel.show'));
+        side.gridCk = ctx.check(sh, t('ctl.grid'), show.grid, v => { show.grid = v; ctx.announce(t(v ? 'say.gridOn' : 'say.gridOff')); refresh(); });
+        side.gridCk.setAttribute('data-k', 'grid');
+        side.hideLinesCk = ctx.check(sh, t('ctl.hideLines'), !show.lines, v => { show.lines = !v; ctx.announce(t(v ? 'say.linesOff' : 'say.linesOn')); refresh(); });
+        side.hideLinesCk.setAttribute('data-k', 'hideLines');
+        ctx.check(sh, t('ctl.hideEq'), !show.eq, v => { show.eq = !v; refresh(); });
+        if (kind !== 'slope') ctx.check(sh, t('ctl.typeEq'), show.edit, v => { show.edit = v; refresh(); });
         ctx.check(sh, t('ctl.triangle'), show.triangle, v => { show.triangle = v; });
         ctx.check(sh, t('ctl.numbers'), show.numbers, v => { show.numbers = v; });
-        ctx.check(sh, t('ctl.tool'), show.tool, v => { show.tool = v; refresh(); });
-        side.toolOut = el('p', { class: 'meta', style: 'margin:0' }); sh.appendChild(side.toolOut);
-        ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keys.' + mode) }));
+        ctx.check(sh, t('ctl.refs'), show.refs, v => { show.refs = v; refresh(); });
+        if (kind !== 'slope') ctx.check(sh, t('ctl.perp'), show.perp, v => { show.perp = v; refresh(); });
+        if (kind !== 'slope' && mode !== 'rate') side.tableCk = ctx.check(sh, t('ctl.table'), show.table, v => { show.table = v; refresh(); });
+        ctx.check(sh, t('ctl.std'), show.std, v => { show.std = v; refresh(); });
+        side.toolCk = [ctx.check(sh, t('ctl.tool'), show.tools[0], v => { show.tools[0] = v; refresh(); }), ctx.check(sh, t('ctl.tool2'), show.tools[1], v => { show.tools[1] = v; refresh(); })];
+        side.toolOut = el('div', { class: 'meta ss-tools' }); sh.appendChild(side.toolOut);
+        side.keys = el('p', { class: 'meta', style: 'margin:0', text: t('side.keys.' + kind) }); ctx.side.appendChild(side.keys);
+      }
+      /** The point checkers' readouts (each a text twin of its place on the grid). */
+      function showTools() {
+        const ref = refLine();
+        side.toolOut.replaceChildren(...tools.map((tp, j) => (show.tools[j] ? el('div', { text: t(ref && L.onLine(ref, tp) ? 'tool.on' : 'tool.at', { n: j + 1, x: neg(tp[0]), y: neg(tp[1]) }) }) : null)).filter(Boolean));
+      }
+      function tableRows(Ln, xs, ratio) {
+        const head = el('tr', {}, [el('th', { text: t('table.x') }), el('th', { text: t('table.y') }), ratio ? el('th', { text: t('table.ratio') }) : null]);
+        const rows = xs.map(x => {
+          const y = L.frac(Ln.m.n * x * Ln.b.d + Ln.b.n * Ln.m.d, Ln.m.d * Ln.b.d);
+          return el('tr', {}, [el('td', { text: neg(x) }), el('td', { text: ft(y) }), ratio ? el('td', { text: x === 0 ? '—' : ft(L.frac(y.n, y.d * x)) }) : null]);
+        });
+        return [head, ...rows];
       }
       function refresh() {
         if (!side.eqBox) return;
         const Ln = current();
+        const vis = !hideMine;
+        // the equation (and, in a challenge that hides the line, nothing that gives it away)
         if (hideMine) { side.eqBox.replaceChildren(el('span', { text: t('eq.yours') })); side.eqBox.setAttribute('aria-label', t('eq.yours')); }
+        else if (!show.eq) { side.eqBox.replaceChildren(el('span', { class: 'meta', text: t('eq.hidden') })); side.eqBox.setAttribute('aria-label', t('eq.hidden')); }
         else {
           side.eqBox.replaceChildren(...(mode === 'point' ? pointSlope(el, A, m()) : slopeIntercept(el, Ln)));
           side.eqBox.setAttribute('aria-label', mode === 'point' ? sayPS(A, m()) : sayLine(Ln));
         }
+        if (side.edit) {
+          side.edit.hidden = !show.edit || hideMine;
+          const vals = { m: ft(m()), b: neg(b), x1: neg(A[0]), y1: neg(A[1]) }, off = { m: lock || lockSlope, b: lock || lockB, x1: lock, y1: lock };
+          for (const k in side.ins) { const i = side.ins[k]; if (document.activeElement !== i) i.value = vals[k]; i.disabled = off[k]; }
+        }
         // the slope worked out
-        if (mode === 'slope') {
-          const r = Q[1] - P[1], u = Q[0] - P[0];
-          const steps = [t('work.formula'), neg(`(${Q[1]} − ${P[1]}) ÷ (${Q[0]} − ${P[0]}) = ${r} ÷ ${u}`)];
-          if (u === 0) steps.push(t('work.vertical'));
-          else steps.push(t('work.slope', { m: neg(L.fracText(L.frac(r, u))) }) + ' · ' + t('dir.' + L.direction(Ln)));
-          side.work.replaceChildren(...steps.map(s => el('div', { text: s })));
-        } else if (!hideMine) {
-          side.work.replaceChildren(el('div', { text: t('work.m', { rise: neg(rise), run, m: neg(L.fracText(m())) }) + ' · ' + t('dir.' + L.direction(Ln)) }),
-            el('div', { text: mode === 'intercept' ? t('work.b', { b: neg(b) }) : t('work.point', { x: neg(A[0]), y: neg(A[1]) }) }));
-        } else side.work.replaceChildren();
-        if (side.alt) side.alt.textContent = hideMine ? '' : t('eq.same', { eq: sayLine(Ln) });
-        const vals = mode === 'slope' ? [P[0], P[1], Q[0], Q[1]] : mode === 'intercept' ? [rise, run, b] : [rise, run, A[0], A[1]];
-        side.boxes.forEach((i, k) => { if (document.activeElement !== i) i.value = vals[k]; i.disabled = lock; });
+        const steps = [];
+        if (vis && show.eq) {
+          if (mode === 'slope') {
+            const r = Q[1] - P[1], u = Q[0] - P[0];
+            steps.push(t('work.formula'), neg(`(${Q[1]} − ${P[1]}) ÷ (${Q[0]} − ${P[0]}) = ${r} ÷ ${u}`));
+            if (u === 0) steps.push(t('work.vertical'));
+            else steps.push(t('work.slope', { m: ft(L.frac(r, u)) }) + ' · ' + t('dir.' + L.direction(Ln)));
+          } else {
+            steps.push(t('work.m', { rise: neg(rise), run, m: ft(m()) }) + ' · ' + t('dir.' + L.direction(Ln)));
+            steps.push(kind === 'intercept' ? t('work.b', { b: neg(b) }) : t('work.point', { x: neg(A[0]), y: neg(A[1]) }));
+          }
+          if (mode === 'rate') {
+            steps.push(t('rate.unit', { m: ft(m()), x: t('story.' + story + '.x') }), t('rate.start', { b: neg(b) }));
+            steps.push(rise === 0 ? t('rate.flat') : b === 0 ? t('rate.prop', { m: ft(m()) }) : t('rate.notProp', { b: neg(b) }));
+          }
+          if (show.std && Ln) steps.push(t('work.std', { eq: neg(L.standardText(Ln)) }));
+          if (show.perp && Ln && kind !== 'slope') {
+            const pm = Ln.vertical ? null : L.perpSlope(Ln.m);
+            steps.push(pm ? t('work.perp', { p: ft(pm), m: ft(Ln.m) }) : t('work.perpFlat', { x: neg(handles()[0][0]) }));
+          }
+        }
+        side.work.replaceChildren(...steps.map(s => el('div', { text: s })));
+        side.alt.textContent = mode === 'point' && vis && show.eq ? t('eq.same', { eq: sayLine(Ln) }) : '';
+        if (side.story) side.story.textContent = t('story.' + story + '.d');
+        const vals = mode === 'slope' ? [P[0], P[1], Q[0], Q[1]] : kind === 'intercept' ? [rise, run, b] : [rise, run, A[0], A[1]];
+        const boxOff = k => lock || noDrag || (mode !== 'slope' && k < 2 && lockSlope) || (kind === 'intercept' && k === 2 && lockB);
+        side.boxes.forEach((i, k) => { if (document.activeElement !== i) i.value = vals[k]; i.disabled = boxOff(k); });
         side.keptBox.replaceChildren(...kept.map((K, i) => el('li', {}, [el('span', { class: 'ss-swatch', style: 'background:' + KEPT[i % KEPT.length] }), el('span', { text: sayLine(K) })])));
-        side.toolOut.textContent = show.tool ? t('tool.at', { x: neg(tool[0]), y: neg(tool[1]) }) : '';
+        // the second triangle
+        if (side.bigP) {
+          const bt = bigTri();
+          side.bigSize.value = big.k; side.bigSize.disabled = lock; side.bigBtns.forEach(x => { x.disabled = lock || !show.big; });
+          side.bigCk.checked = show.big; side.bigCk.disabled = lock;
+          const r = Q[1] - P[1], u = Q[0] - P[0];
+          side.bigOut.textContent = !bt || big.hideRise ? '' : bt.none ? t('work.bigNone') : bt.off ? t('work.bigOff')
+            : t('work.big', { r2: neg(bt.rise), u2: bt.run, m: ft(L.frac(r, u)), r: neg(r), u: neg(u) });
+        }
+        // the table of values
+        if (side.tableP) {
+          side.tableP.hidden = !show.table || hideMine || !Ln;
+          if (!side.tableP.hidden) side.table.replaceChildren(...tableRows(Ln, tableXs || (mode === 'rate' ? [0, 1, 2, 3, 4] : [-2, -1, 0, 1, 2]), mode === 'rate'));
+        }
+        showTools();
+        if (side.marksOut) side.marksOut.textContent = marks.length ? t('marks.list', { list: marks.map(pt).join(', ') }) : t('marks.none');
+        // the grid's words: what it is, how to use it, and the line on it now
+        const lbl = [t(canMark ? 'grid.marks' : 'grid.' + kind)];
+        if (!show.lines) lbl.push(t('lines.hiddenSay'));
+        if (vis && show.eq && Ln) lbl.push(t('grid.now', { eq: mode === 'point' ? sayPS(A, m()) : sayLine(Ln) }));
+        if (side.targetText) lbl.push(side.targetText);
+        if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', lbl.join(' '));
       }
+      /** A panel near the top of the side (under the goal), for a challenge. */
+      const topPanel = (title, kids) => { const p = el('section', { class: 'panel' }, [el('h3', { text: title }), ...kids]); ctx.side.insertBefore(p, ctx.side.children[1] || null); return p; };
       build();
-      ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('grid.' + mode) });
+      ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('grid.' + kind) });
       refresh();
 
-      return {
+      const inst = {
         stop() { ctx.stageEl.stop(); },
         line: () => current(),
         points: () => ({ P, Q, A, rise, run, b }),
@@ -1242,63 +1570,327 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         kept: () => kept.slice(),
         /** Sets the screen up for a challenge. */
         set(o) {
-          if (o.P) P = o.P; if (o.Q) Q = o.Q; if (o.A) A = o.A; if (o.b != null) b = o.b;
+          if (o.P) P = o.P.slice(); if (o.Q) Q = o.Q.slice(); if (o.A) A = o.A.slice(); if (o.b != null) b = o.b;
           if (o.rise != null) setRiseRun(o.rise, o.run);
-          if (o.target) target = o.target;
+          target = o.target || null;
           if (o.kept) kept = o.kept.slice();
-          hideMine = !!o.hideMine; lock = !!o.lock; canMark = !!o.marks;
-          if (o.tool === false) show.tool = false;
-          // a hidden line hides its equation and its settings too
-          side.eq.hidden = side.set.hidden = hideMine;
+          hideMine = !!o.hideMine; lock = !!o.lock; canMark = !!o.marks; lockSlope = !!o.lockSlope; lockB = !!o.lockB; noDrag = !!o.noDrag;
+          if (o.tool === false) show.tools = [false, false];
+          if (o.tool === true) show.tools[0] = true;
+          side.toolCk.forEach((c, j) => { c.checked = show.tools[j]; });
+          if (o.edit) show.edit = true;
+          if (o.big) { Object.assign(big, o.big); show.big = true; }
+          if (o.tableXs) { tableXs = o.tableXs.slice(); show.table = true; if (side.tableCk) side.tableCk.checked = true; }
+          if (canMark) {
+            focus = 'c'; side.keys.textContent = t('side.keys.marks');
+            side.marksOut = el('p', { style: 'margin:0', 'aria-live': 'polite' });
+            topPanel(t('ask.title'), [side.marksOut]);
+          }
+          // a hidden line hides its equation and its settings too; a typed slope leaves only the equation to type in
+          side.eq.hidden = hideMine;
+          side.set.hidden = hideMine || noDrag;
+          // the red line's text twin: the points it goes through (or the red points), never only a picture
+          if (target) {
+            const list = target.line && !target.dots ? L.latticePoints(target.line, 8).slice(0, 3) : target.dots;
+            side.targetText = t(target.line ? 'target.through' : 'target.dots', { list: list.map(pt).join(', ') });
+            topPanel(t('panel.target'), [el('p', { style: 'margin:0', text: side.targetText })]);
+          }
           refresh();
         },
-        /** Number boxes in the side panel for a challenge's answers: [{ label }] -> answers() gives their text. */
+        /** Text boxes for a challenge's answers: [label] -> answers() gives what was typed (taken when a box is left or
+         *  Enter is pressed, so a half-typed answer is never judged). */
         ask(fields) {
-          const p = el('section', { class: 'panel' }, [el('h3', { text: t('ask.title') })]);
-          const ins = fields.map(f => { const id = 'a-' + Math.random().toString(36).slice(2, 7); const i = el('input', { id, type: 'text', inputmode: 'text', autocomplete: 'off', class: 'ss-num', style: 'width:7em' }); p.appendChild(el('label', { for: id, class: 'ss-field' }, [el('span', { text: f }), i])); return i; });
-          p.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ask.help') }));
-          ctx.side.insertBefore(p, ctx.side.children[1] || null);
-          this.answers = () => ins.map(i => i.value);
+          answersNow = fields.map(() => '');
+          const ins = fields.map((f, k) => {
+            const id = 'a-' + Math.random().toString(36).slice(2, 7);
+            const i = el('input', { id, type: 'text', inputmode: 'text', autocomplete: 'off', class: 'ss-num', style: 'width:7em' });
+            i.addEventListener('change', () => { answersNow[k] = i.value; });
+            return el('label', { for: id, class: 'ss-field' }, [el('span', { text: f }), i]);
+          });
+          topPanel(t('ask.title'), [el('div', { class: 'ss-row' }, ins), el('p', { class: 'meta', style: 'margin:0', text: t('ask.help') })]);
         },
-        answers: () => [],
-        debug: () => ({ mode, line: current() && { ...current(), text: L.equationText(current()) }, P, Q, A, rise, run, b, kept: kept.map(K => L.equationText(K)), tool, marks: marks.slice(), sled: !!sled,
+        /** A choice for a challenge's answer: ids (words choice.<id>) -> answers() gives [the id picked]. */
+        choose(ids) {
+          answersNow = [''];
+          const p = topPanel(t('ask.choose'), []);
+          ctx.seg(p, { label: t('ask.choose'), value: null, items: ids.map(id => ({ id, text: t('choice.' + id) })), change: id => { answersNow = [id]; } });
+        },
+        answers: () => answersNow.slice(),
+        debug: () => ({ mode, line: current() && { ...current(), text: L.equationText(current()) }, P, Q, A, rise, run, b, kept: kept.map(K => L.equationText(K)), tools: tools.map(x => x.slice()), tool: tools[0].slice(),
+          marks: marks.slice(), cursor: cursor.slice(), focus, sled: !!sled, show: JSON.parse(JSON.stringify(show)), big: bigTri(), spec: inst.spec || null, answers: answersNow.slice(),
           geo: { cx: geo.cx, cy: geo.cy, s: geo.s }, handles: handles() }),
       };
+      return inst;
     };
   }
 
   // ------------------------------------------------------------------------------------------------ challenges
-  const same = (Ln, mN, mD, bN, bD) => Ln && !Ln.vertical && L.fracEq(Ln.m, L.frac(mN, mD)) && L.fracEq(Ln.b, L.frac(bN, bD || 1));
-  const slopeIs = (Ln, n, d) => Ln && !Ln.vertical && L.fracEq(Ln.m, L.frac(n, d));
-  const mText = Ln => (!Ln ? '' : Ln.vertical ? '∞' : neg(L.fracText(Ln.m)));
-  const LEVELS = [
-    { id: 'slope2', screen: 'slope', setup: (ctx, i) => i.set({ P: [-2, -3], Q: [3, -1] }),
-      check: (ctx, i) => { const Ln = i.line(); return slopeIs(Ln, 2, 1) ? { ok: true, text: ctx.t('ok.slope2') } : { ok: false, text: ctx.t(Ln && Ln.vertical ? 'check.vertical' : 'check.slopeIs', { m: mText(Ln) }) }; } },
-    { id: 'negHalf', screen: 'slope', setup: (ctx, i) => i.set({ P: [-4, 1], Q: [2, 4] }),
-      check: (ctx, i) => { const Ln = i.line(); if (slopeIs(Ln, -1, 2)) return { ok: true, text: ctx.t('ok.negHalf') }; return { ok: false, text: ctx.t(Ln && !Ln.vertical && Ln.m.n > 0 ? 'check.goesUp' : 'check.slopeIs', { m: mText(Ln) }) }; } },
-    { id: 'graph1', screen: 'intercept', setup: (ctx, i) => i.set({ rise: 1, run: 1, b: 0, tool: false }),
-      check: (ctx, i) => { const Ln = i.line(); if (same(Ln, 2, 1, -3)) return { ok: true, text: ctx.t('ok.graph1') }; return { ok: false, text: !L.fracEq(Ln.b, L.frac(-3)) ? ctx.t('check.b', { b: '−3' }) : ctx.t('check.m', { m: '2' }) }; } },
-    { id: 'graph2', screen: 'intercept', setup: (ctx, i) => i.set({ rise: 1, run: 1, b: 0, tool: false }),
-      check: (ctx, i) => { const Ln = i.line(); if (same(Ln, -2, 3, 1)) return { ok: true, text: ctx.t('ok.graph2') }; return { ok: false, text: !L.fracEq(Ln.b, L.frac(1)) ? ctx.t('check.b', { b: '1' }) : ctx.t('check.m', { m: '−2/3' }) }; } },
+  // Each challenge draws its numbers from a seeded generator every time it is played: make(R, tier) -> its setup.
+  // tier rises once the challenge is passed (1 star or 2: tier 1; 3 stars: tier 2), so a replay is harder.
+  function mulberry(a) {
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0; let x = a;
+      x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // the pin: a test sets window.__brbTest.slopePin = { seed, tier } before opening a challenge (the page's params pass
+  // only the platform's own keys); a seed or tier in the params is read too
+  const params = () => (typeof window !== 'undefined' && window.__brbTest && window.__brbTest.slopePin) || (typeof BRB !== 'undefined' && BRB && BRB.params) || {};
+  const ri = (R, a, b) => a + Math.floor(R() * (b - a + 1));
+  const pick = (R, xs) => xs[Math.floor(R() * xs.length)];
+  const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+  const sgn = R => (R() < 0.5 ? -1 : 1);
+  /** A slope for a tier: whole numbers first, then fractions with small tops and bottoms. sign: 1, -1 or 0 (either). */
+  function slopeFor(R, tier, sign) {
+    const s = sign || sgn(R);
+    if (tier <= 0) return L.frac(s * ri(R, 1, 3));
+    const top = tier === 1 ? 3 : 4;
+    let n, d;
+    do { d = ri(R, 2, top); n = ri(R, 1, top); } while (gcd(n, d) !== 1);
+    return L.frac(s * n, d);
+  }
+  let plays = 0;
+  const drawn = {};
+  /** A fresh setup for challenge d (kept in drawn[d.id] until the next play). */
+  function fresh(d) {
+    const prm = params(); plays++;
+    let h = 2166136261;
+    for (const ch of d.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    const pinned = prm.seed != null && prm.seed !== '';
+    const seed = pinned ? (Number(prm.seed) | 0) * 7919 + plays : Math.floor(Math.random() * 4294967296);
+    let tier = 0;
+    if (prm.tier != null && prm.tier !== '') tier = Math.max(0, Math.min(2, Number(prm.tier) | 0));
+    else try { const st = (Lab.store.get('lab.stars', {}) || {})[d.id] || 0; tier = st >= 3 ? 2 : st >= 1 ? 1 : 0; } catch (e) { tier = 0; }
+    return (drawn[d.id] = Object.assign(d.make(mulberry((seed ^ h) >>> 0), tier), { tier }));
+  }
+  const ok = (t, k, v) => ({ ok: true, text: t(k, v) });
+  const no = (t, k, v) => ({ ok: false, text: t(k, v) });
+  const slopeIs = (Ln, f) => !!Ln && !Ln.vertical && L.fracEq(Ln.m, f);
+  const mText = Ln => (!Ln ? '' : Ln.vertical ? '∞' : ft(Ln.m));
+  const rr = m => ({ rise: neg(m.n), run: m.d });
+  const intOf = s => { const f = L.parseFrac(s); return f && f.d === 1 ? f.n : null; };
+  const bOf = Ln => (Ln && !Ln.vertical ? Ln.b : null);
+  /** Two whole-number points on a line, inside -8..8 and a step or more apart (not on the y-axis when avoid0). */
+  function twoPoints(R, Ln, avoid0) {
+    const ps = L.latticePoints(Ln, 8).filter(p => !avoid0 || p[0] !== 0);
+    if (ps.length < 2) return null;
+    const a = pick(R, ps), rest = ps.filter(p => p[0] !== a[0]);
+    return [a, pick(R, rest)].sort((p, q) => p[0] - q[0]);
+  }
+  /** A point on the grid that isn't on Ln. */
+  function offPoint(R, Ln) { let p; do p = [ri(R, -6, 6), ri(R, -6, 6)]; while (L.onLine(Ln, p)); return p; }
+  const nz = (R, a, b) => { let v; do v = ri(R, a, b); while (v === 0); return v; };
+  /** A start for the Slope and intercept screen that isn't already the answer. */
+  const startFor = Ln => (L.sameLine(Ln, line(L.frac(1), 0)) ? { rise: 1, run: 1, b: 2 } : { rise: 1, run: 1, b: 0 });
+
+  const DEFS = [
+    { id: 'slope2', screen: 'slope',
+      make(R, k) { const m = slopeFor(R, k, 1), P = [ri(R, -6, -2), ri(R, -6, -2)]; let Q; do Q = [ri(R, 1, 6), ri(R, -6, 6)]; while (L.fracEq(L.lineThrough(P, Q).m, m)); return { m, P, Q }; },
+      goal: (t, s) => t('goal.slope2', { m: ft(s.m) }),
+      hint: (t, s) => t('hint.slope2', { m: ft(s.m), ...rr(s.m) }),
+      setup: (ctx, i, s) => i.set({ P: s.P, Q: s.Q }),
+      check(ctx, i, s) { const Ln = i.line(); return slopeIs(Ln, s.m) ? ok(ctx.t, 'ok.slope2', { m: ft(s.m), ...rr(s.m) }) : no(ctx.t, Ln && Ln.vertical ? 'check.vertical' : 'check.slopeIs', { m: mText(Ln) }); } },
+    { id: 'negHalf', screen: 'slope',
+      make(R, k) { return { m: slopeFor(R, k === 0 ? 1 : k, -1), P: [-4, 1], Q: [ri(R, 1, 5), ri(R, 2, 8)] }; },
+      goal: (t, s) => t('goal.negHalf', { m: ft(s.m) }),
+      hint: (t, s) => t('hint.negHalf', { run: s.m.d, down: -s.m.n }),
+      setup: (ctx, i, s) => i.set({ P: s.P, Q: s.Q }),
+      check(ctx, i, s) { const Ln = i.line(); if (slopeIs(Ln, s.m)) return ok(ctx.t, 'ok.negHalf', { m: ft(s.m), run: s.m.d, down: -s.m.n }); return no(ctx.t, Ln && !Ln.vertical && Ln.m.n > 0 ? 'check.goesUp' : Ln && Ln.vertical ? 'check.vertical' : 'check.slopeIs', { m: mText(Ln) }); } },
+    { id: 'lift', screen: 'intercept',
+      make(R, k) { const m = slopeFor(R, k, 0), b0 = ri(R, -4, 4); let bT; do bT = ri(R, -5, 5); while (bT === b0); return { m, b0, b: bT }; },
+      goal: (t, s) => t('goal.lift', { b: neg(s.b) }),
+      hint: (t, s) => t('hint.lift', { b: neg(s.b) }),
+      setup: (ctx, i, s) => i.set({ rise: s.m.n, run: s.m.d, b: s.b0, lockSlope: true, tool: false }),
+      check(ctx, i, s) { const Ln = i.line(); return slopeIs(Ln, s.m) && L.fracEq(Ln.b, L.frac(s.b)) ? ok(ctx.t, 'ok.lift', { b: neg(s.b) }) : no(ctx.t, 'check.b', { b: neg(s.b) }); } },
+    { id: 'graph1', screen: 'intercept',
+      make(R, k) { const m = L.frac((k === 0 ? 1 : sgn(R)) * ri(R, 1, k === 2 ? 4 : 3)); return { line: line(m, nz(R, -5, 5)) }; },
+      goal: (t, s) => t('goal.graph1', { eq: sayLine(s.line) }),
+      hint: (t, s) => t('hint.graph1', { b: ft(s.line.b), m: ft(s.line.m), ...rr(s.line.m) }),
+      setup: (ctx, i, s) => i.set({ ...startFor(s.line), tool: false }),
+      check(ctx, i, s) { const Ln = i.line(), T = s.line; if (L.sameLine(Ln, T)) return ok(ctx.t, 'ok.graph1', { eq: sayLine(T), b: ft(T.b), m: ft(T.m) }); return no(ctx.t, !L.fracEq(Ln.b, T.b) ? 'check.b' : 'check.m', { b: ft(T.b), m: ft(T.m) }); } },
+    { id: 'slopeTyped', screen: 'intercept',
+      make(R, k) { const m = slopeFor(R, k, 0); return { line: line(m, ri(R, -4, 4)) }; },
+      goal: t => t('goal.slopeTyped'),
+      hint: t => t('hint.slopeTyped'),
+      setup: (ctx, i, s) => i.set({ rise: L.fracEq(s.line.m, L.frac(1)) ? -1 : 1, run: 1, b: s.line.b.n, target: { line: s.line }, edit: true, noDrag: true, lockB: true, tool: false }),
+      check(ctx, i, s) { const Ln = i.line(); return slopeIs(Ln, s.line.m) ? ok(ctx.t, 'ok.slopeTyped', { m: ft(s.line.m) }) : no(ctx.t, 'check.slopeIs', { m: mText(Ln) }); } },
+    { id: 'graph2', screen: 'intercept',
+      make(R, k) { return { line: line(slopeFor(R, Math.max(1, k), k === 0 ? 1 : 0), ri(R, -4, 4)) }; },
+      goal: (t, s) => t('goal.graph2', { eq: sayLine(s.line) }),
+      hint: (t, s) => t('hint.graph2', { b: ft(s.line.b), m: ft(s.line.m), ...rr(s.line.m) }),
+      setup: (ctx, i, s) => i.set({ ...startFor(s.line), tool: false }),
+      check(ctx, i, s) { const Ln = i.line(), T = s.line; if (L.sameLine(Ln, T)) return ok(ctx.t, 'ok.graph2', { eq: sayLine(T), b: ft(T.b), m: ft(T.m) }); return no(ctx.t, !L.fracEq(Ln.b, T.b) ? 'check.b' : 'check.m', { b: ft(T.b), m: ft(T.m) }); } },
     { id: 'write', screen: 'intercept',
-      setup: (ctx, i) => { i.set({ target: Object.assign(L.lineThrough([-2, -1], [2, 5]), { dots: [[-2, -1], [2, 5]] }), hideMine: true, tool: true }); i.ask([ctx.t('ask.m'), ctx.t('ask.b')]); },
-      check: (ctx, i) => {
+      make(R, k) { let T, dots; do { T = line(slopeFor(R, k, k === 0 ? 1 : 0), ri(R, -4, 4)); dots = twoPoints(R, T, k > 0); } while (!dots); return { line: T, dots }; },
+      goal: t => t('goal.write'),
+      hint: t => t('hint.write'),
+      setup(ctx, i, s) { i.set({ target: { line: s.line, dots: s.dots }, hideMine: true, tool: true }); i.ask([ctx.t('ask.m'), ctx.t('ask.b')]); },
+      check(ctx, i, s) {
         const [ms, bs] = i.answers(), mm = L.parseFrac(ms), bb = L.parseFrac(bs);
-        if (!mm || !bb) return { ok: false, text: ctx.t('check.answer') };
-        if (L.fracEq(mm, L.frac(3, 2)) && L.fracEq(bb, L.frac(2))) return { ok: true, text: ctx.t('ok.write') };
-        return { ok: false, text: !L.fracEq(mm, L.frac(3, 2)) ? ctx.t('check.writeM') : ctx.t('check.writeB') };
+        if (!mm || !bb) return no(ctx.t, 'check.answer');
+        if (L.fracEq(mm, s.line.m) && L.fracEq(bb, s.line.b)) return ok(ctx.t, 'ok.write', { eq: sayLine(s.line) });
+        return no(ctx.t, !L.fracEq(mm, s.line.m) ? 'check.writeM' : 'check.writeB');
       } },
-    { id: 'pointSlope', screen: 'point', setup: (ctx, i) => i.set({ A: [-1, -2], rise: 1, run: 1 }),
-      check: (ctx, i) => { const Ln = i.line(); if (slopeIs(Ln, 3, 1) && L.onLine(Ln, [2, 1])) return { ok: true, text: ctx.t('ok.pointSlope') }; return { ok: false, text: !L.onLine(Ln, [2, 1]) ? ctx.t('check.through') : ctx.t('check.m', { m: '3' }) }; } },
-    { id: 'place', screen: 'intercept', setup: (ctx, i) => i.set({ rise: -1, run: 1, b: 4, lock: true, hideMine: true, marks: true, tool: false }),
-      check: (ctx, i) => {
-        const Ln = i.line(), ms = i.marks(), on = ms.filter(p => L.onLine(Ln, p)), off = ms.length - on.length;
-        if (off) return { ok: false, text: ctx.t('check.off', { n: off }) };
-        return on.length >= 3 ? { ok: true, text: ctx.t('ok.place') } : { ok: false, text: ctx.t('check.more', { n: 3 - on.length }) };
+    { id: 'place', screen: 'intercept',
+      make(R, k) { let T; do T = line(slopeFor(R, k, 0), ri(R, -4, 4)); while (L.latticePoints(T, N).length < 3); return { line: T }; },
+      goal: (t, s) => t('goal.place', { eq: sayLine(s.line) }),
+      hint: (t, s) => t('hint.place', { eq2: sayLine(s.line).replace(/^y = /, ''), b: ft(s.line.b) }),
+      setup: (ctx, i, s) => i.set({ rise: s.line.m.n, run: s.line.m.d, b: s.line.b.n, lock: true, hideMine: true, marks: true, tool: false }),
+      check(ctx, i, s) {
+        const ms = i.marks(), on = ms.filter(p => L.onLine(s.line, p)), off = ms.length - on.length;
+        if (off) return no(ctx.t, 'check.off', { n: off });
+        return on.length >= 3 ? ok(ctx.t, 'ok.place', { eq: sayLine(s.line) }) : no(ctx.t, 'check.more', { n: 3 - on.length });
       } },
-    { id: 'parallel', screen: 'intercept', setup: (ctx, i) => i.set({ kept: [{ m: L.frac(2), b: L.frac(1) }], rise: 1, run: 1, b: 0, tool: false }),
-      check: (ctx, i) => { const Ln = i.line(); if (same(Ln, 2, 1, -3)) return { ok: true, text: ctx.t('ok.parallel') }; return { ok: false, text: !slopeIs(Ln, 2, 1) ? ctx.t('check.parallel') : ctx.t('check.b', { b: '−3' }) }; } },
+    { id: 'similar', screen: 'slope',
+      make(R, k) {
+        const [r, u] = pick(R, k === 0 ? [[1, 2], [2, 1], [1, 3]] : [[1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2]]);
+        const s = k === 2 ? sgn(R) : 1, kk = k === 0 ? 2 : ri(R, 2, 3), P = [-8, s > 0 ? -8 : 8];
+        return { run: r, rise: s * u, k: kk, P, Q: [P[0] + r, P[1] + s * u] };
+      },
+      goal: (t, s) => t('goal.similar', { rise: neg(s.rise), run: s.run, big: s.k * s.run }),
+      hint: (t, s) => t('hint.similar', { k: s.k }),
+      setup(ctx, i, s) { i.set({ P: s.P, Q: s.Q, lock: true, big: { k: s.k, at: 1, hideRise: true }, tool: false }); i.ask([ctx.t('ask.rise')]); },
+      check(ctx, i, s) {
+        const v = L.parseFrac(i.answers()[0] || '');
+        if (!v) return no(ctx.t, 'check.answer');
+        return L.fracEq(v, L.frac(s.k * s.rise)) ? ok(ctx.t, 'ok.similar', { r2: neg(s.k * s.rise), big: s.k * s.run, rise: neg(s.rise), run: s.run }) : no(ctx.t, 'check.rise', { m: ft(L.frac(s.rise, s.run)) });
+      } },
+    { id: 'setPoint', screen: 'point',
+      make(R, k) { const m = slopeFor(R, k, 0), p = [nz(R, -5, 5), nz(R, -5, 5)], T = L.fromPointSlope(p, m); return { m, p, A0: offPoint(R, T) }; },
+      goal: (t, s) => t('goal.setPoint', { eq: sayPS(s.p, s.m) }),
+      hint: (t, s) => t('hint.setPoint', { x: neg(s.p[0]), y: neg(s.p[1]) }),
+      setup: (ctx, i, s) => i.set({ A: s.A0, rise: s.m.n, run: s.m.d, lockSlope: true }),
+      check(ctx, i, s) {
+        const A = i.points().A, T = L.fromPointSlope(s.p, s.m);
+        if (A[0] === s.p[0] && A[1] === s.p[1]) return ok(ctx.t, 'ok.setPoint', { eq: sayPS(s.p, s.m), x: neg(s.p[0]), y: neg(s.p[1]) });
+        return L.onLine(T, A) ? no(ctx.t, 'check.samePoint', { x: neg(A[0]), y: neg(A[1]), px: neg(s.p[0]), py: neg(s.p[1]) }) : no(ctx.t, 'check.through', { x: neg(s.p[0]), y: neg(s.p[1]) });
+      } },
+    { id: 'pointSlope', screen: 'point',
+      make(R, k) { const m = slopeFor(R, k, 0), p = [ri(R, -5, 5), ri(R, -5, 5)]; return { m, p, A0: offPoint(R, L.fromPointSlope(p, m)) }; },
+      goal: (t, s) => t('goal.pointSlope', { x: neg(s.p[0]), y: neg(s.p[1]), m: ft(s.m) }),
+      hint: (t, s) => t('hint.pointSlope', { x: neg(s.p[0]), y: neg(s.p[1]), ...rr(s.m) }),
+      setup: (ctx, i, s) => i.set({ A: s.A0, rise: 1, run: 1 }),
+      check(ctx, i, s) {
+        const Ln = i.line(), T = L.fromPointSlope(s.p, s.m);
+        if (L.sameLine(Ln, T)) return ok(ctx.t, 'ok.pointSlope', { ps: sayPS(s.p, s.m), eq: sayLine(T) });
+        return !L.onLine(Ln, s.p) ? no(ctx.t, 'check.through', { x: neg(s.p[0]), y: neg(s.p[1]) }) : no(ctx.t, 'check.m', { m: ft(s.m) });
+      } },
+    { id: 'graphPS', screen: 'point',
+      make(R, k) { const m = slopeFor(R, Math.max(1, k), 0), p = [nz(R, -5, 5), nz(R, -5, 5)]; return { m, p, A0: offPoint(R, L.fromPointSlope(p, m)) }; },
+      goal: (t, s) => t('goal.graphPS', { eq: sayPS(s.p, s.m) }),
+      hint: (t, s) => t('hint.graphPS', { x: neg(s.p[0]), y: neg(s.p[1]), m: ft(s.m) }),
+      setup: (ctx, i, s) => i.set({ A: s.A0, rise: 1, run: 1 }),
+      check(ctx, i, s) {
+        const Ln = i.line(), T = L.fromPointSlope(s.p, s.m);
+        if (L.sameLine(Ln, T)) return ok(ctx.t, 'ok.graphPS', { ps: sayPS(s.p, s.m), eq: sayLine(T) });
+        return !L.onLine(Ln, s.p) ? no(ctx.t, 'check.through', { x: neg(s.p[0]), y: neg(s.p[1]) }) : no(ctx.t, 'check.m', { m: ft(s.m) });
+      } },
+    { id: 'writePS', screen: 'point',
+      make(R, k) {
+        let T, dots;
+        do { const m = slopeFor(R, k, 0), p = [nz(R, -4, 4), nz(R, -4, 4)]; T = L.fromPointSlope(p, m); dots = twoPoints(R, T, true); } while (!dots);
+        return { line: T, dots };
+      },
+      goal: t => t('goal.writePS'),
+      hint: t => t('hint.writePS'),
+      setup(ctx, i, s) { i.set({ target: { line: s.line, dots: s.dots }, hideMine: true, tool: true }); i.ask([ctx.t('ask.x1'), ctx.t('ask.y1'), ctx.t('ask.m')]); },
+      check(ctx, i, s) {
+        const [xs, ys, ms] = i.answers(), x = intOf(xs), y = intOf(ys), mm = L.parseFrac(ms);
+        if (x == null || y == null || !mm) return no(ctx.t, 'check.answer');
+        if (!L.fracEq(mm, s.line.m)) return no(ctx.t, 'check.writeM');
+        if (!L.onLine(s.line, [x, y])) return no(ctx.t, 'check.notOn', { x: neg(x), y: neg(y) });
+        return ok(ctx.t, 'ok.writePS', { ps: sayPS([x, y], mm) });
+      } },
+    { id: 'table', screen: 'rate',
+      make(R, k) {
+        let m, b0, xs;
+        if (k === 0) { m = L.frac(ri(R, 1, 3)); b0 = 0; xs = [1, 2, 3]; }
+        else if (k === 1) { m = pick(R, [L.frac(1), L.frac(2), L.frac(3), L.frac(1, 2)]); b0 = ri(R, 1, 4); xs = m.d === 2 ? [0, 2, 4] : [0, 1, 2]; }
+        else { m = slopeFor(R, 1, 0); b0 = ri(R, -4, 4); xs = [-m.d, m.d, 2 * m.d]; }
+        const T = line(m, b0);
+        return { line: T, xs, ys: xs.map(x => L.yAt(T, x)) };
+      },
+      goal: (t, s) => t('goal.table', { xs: s.xs.map(neg).join(', '), ys: s.ys.map(neg).join(', ') }),
+      hint: t => t('hint.table'),
+      setup: (ctx, i, s) => i.set({ ...startFor(s.line), tableXs: s.xs, tool: false }),
+      check(ctx, i, s) { const Ln = i.line(), T = s.line; if (L.sameLine(Ln, T)) return ok(ctx.t, 'ok.table', { eq: sayLine(T) }); return no(ctx.t, !L.fracEq(Ln.b, T.b) ? 'check.b' : 'check.m', { b: ft(T.b), m: ft(T.m) }); } },
+    { id: 'proportional', screen: 'rate',
+      make(R, k) {
+        const prop = R() < 0.5, m = k === 0 ? L.frac(ri(R, 1, 3)) : slopeFor(R, k, k === 2 ? 0 : 1);
+        return { prop, line: line(m, prop ? 0 : k === 2 ? sgn(R) : sgn(R) * ri(R, 2, 4)) };
+      },
+      goal: t => t('goal.proportional'),
+      hint: t => t('hint.proportional'),
+      setup(ctx, i, s) { i.set({ target: { line: s.line }, hideMine: true, tool: false }); i.choose(['yes', 'no']); },
+      check(ctx, i, s) {
+        const a = i.answers()[0];
+        if (!a) return no(ctx.t, 'check.choose');
+        if ((a === 'yes') !== L.isProportional(s.line)) return no(ctx.t, 'check.prop');
+        return s.prop ? ok(ctx.t, 'ok.propYes', { eq: sayLine(s.line), m: ft(s.line.m) }) : ok(ctx.t, 'ok.propNo', { b: ft(s.line.b) });
+      } },
+    { id: 'compare', screen: 'rate',
+      make(R, k) {
+        const rate = () => (k === 0 ? L.frac(ri(R, 1, 4)) : pick(R, [L.frac(1), L.frac(2), L.frac(3), L.frac(1, 2), L.frac(3, 2), L.frac(5, 2), L.frac(2, 3)]));
+        const a = rate(); let b2 = rate();
+        if (k < 2) while (L.fracEq(a, b2)) b2 = rate();
+        const xs = [1, 2, 3].map(x => x * b2.d);
+        return { a, b: b2, xs, ys: xs.map(x => x * b2.n / b2.d), line: line(a, 0) };
+      },
+      goal: (t, s) => t('goal.compare', { xs: s.xs.join(', '), ys: s.ys.join(', ') }),
+      hint: t => t('hint.compare'),
+      setup(ctx, i, s) { i.set({ target: { line: s.line }, hideMine: true, tool: false }); i.choose(['a', 'b', 'same']); },
+      check(ctx, i, s) {
+        const a = i.answers()[0], va = L.fracValue(s.a), vb = L.fracValue(s.b);
+        if (!a) return no(ctx.t, 'check.choose');
+        const right = va > vb ? 'a' : va < vb ? 'b' : 'same';
+        return a === right ? ok(ctx.t, 'ok.compare', { a: ft(s.a), b: ft(s.b) }) : no(ctx.t, 'check.compare');
+      } },
+    { id: 'linear', screen: 'intercept',
+      make(R, k) {
+        const lin = R() < 0.5, xs = k === 2 ? [-3, -1, 0, 2, 3] : [-2, -1, 0, 1, 2];
+        let f;
+        if (lin) { const m = sgn(R) * ri(R, 1, 2), b0 = ri(R, -3, 3); f = x => m * x + b0; }
+        else f = pick(R, k === 0 ? [x => x * x - 3, x => 4 - x * x] : [x => x * x - 3, x => 4 - x * x, x => 2 * Math.abs(x) - 2, x => 3 - Math.abs(x)]);
+        const dots = xs.map(x => [x, f(x)]);
+        return { dots, linear: L.onOneLine(dots) };
+      },
+      goal: (t, s) => t('goal.linear', { xs: s.dots.map(p => neg(p[0])).join(', '), ys: s.dots.map(p => neg(p[1])).join(', ') }),
+      hint: t => t('hint.linear'),
+      setup(ctx, i, s) { i.set({ target: { dots: s.dots }, hideMine: true, tool: false }); i.choose(['linear', 'notLinear']); },
+      check(ctx, i, s) {
+        const a = i.answers()[0];
+        if (!a) return no(ctx.t, 'check.choose');
+        if ((a === 'linear') !== s.linear) return no(ctx.t, 'check.linear');
+        return ok(ctx.t, s.linear ? 'ok.linear' : 'ok.notLinear');
+      } },
+    { id: 'parallel', screen: 'intercept',
+      make(R, k) { const m = slopeFor(R, k, 0), b1 = ri(R, -4, 4); let bT; do bT = ri(R, -5, 5); while (bT === b1); return { purple: line(m, b1), line: line(m, bT) }; },
+      goal: (t, s) => t('goal.parallel', { b: ft(s.line.b) }),
+      hint: (t, s) => t('hint.parallel', { eq: sayLine(s.purple) }),
+      setup: (ctx, i, s) => i.set({ kept: [s.purple], ...startFor(s.line), tool: false }),
+      check(ctx, i, s) { const Ln = i.line(); if (L.sameLine(Ln, s.line)) return ok(ctx.t, 'ok.parallel', { eq: sayLine(s.line), eq2: sayLine(s.purple) }); return no(ctx.t, !slopeIs(Ln, s.line.m) ? 'check.parallel' : 'check.b', { b: ft(s.line.b) }); } },
+    { id: 'perp', screen: 'intercept',
+      make(R, k) {
+        const m = k === 0 ? L.frac(sgn(R) * ri(R, 1, 3)) : slopeFor(R, k, 0), b1 = ri(R, -4, 4), bT = ri(R, -5, 5);
+        return { m, purple: line(m, b1), line: line(L.perpSlope(m), bT) };
+      },
+      goal: (t, s) => t('goal.perp', { b: ft(s.line.b) }),
+      hint: (t, s) => t('hint.perp', { m: ft(s.m) }),
+      setup: (ctx, i, s) => i.set({ kept: [s.purple], ...startFor(s.line), tool: false }),
+      check(ctx, i, s) {
+        const Ln = i.line(), T = s.line;
+        if (L.sameLine(Ln, T)) return ok(ctx.t, 'ok.perp', { eq: sayLine(T), p: ft(T.m), m: ft(s.m) });
+        return no(ctx.t, !slopeIs(Ln, T.m) ? 'check.perp' : 'check.b', { b: ft(T.b) });
+      } },
   ];
+  const LEVELS = DEFS.map(d => ({
+    id: d.id, screen: d.screen,
+    goal: t => d.goal(t, fresh(d)),
+    hint: (t, ctx, i) => d.hint(t, (i && i.spec) || drawn[d.id] || fresh(d)),
+    setup: (ctx, i) => { i.spec = drawn[d.id] || fresh(d); d.setup(ctx, i, i.spec); },
+    check: (ctx, i) => d.check(ctx, i, i.spec),
+  }));
 
   Lab.app({
     id: 'slope-slide',
@@ -1310,6 +1902,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       { id: 'slope', icon: '📐', mount: mount('slope') },
       { id: 'intercept', icon: '📈', mount: mount('intercept') },
       { id: 'point', icon: '📍', mount: mount('point') },
+      { id: 'rate', icon: '🚶', mount: mount('rate') },
     ],
     levels: LEVELS,
   });

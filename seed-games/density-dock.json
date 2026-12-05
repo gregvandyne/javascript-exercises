@@ -1,0 +1,132 @@
+{
+  "slug": "density-dock",
+  "title": "Density Dock",
+  "icon": "⚓️",
+  "cover": "ocean",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,physical science,chemistry,density,mass,volume,floating and sinking,float,sink,displacement,properties of matter,identify materials,layered liquids,salt water,units,mass volume graph,proportional relationships,particles,matter,grade 5,grade 6,grade 7,grade 8,5-PS1-1,5-PS1-3,MS-PS1-2,5.MD.C.5,6.G.A.2,6.RP.A.2,6.RP.A.3,6.EE.C.9,7.RP.A.2",
+  "description": "Find out why some things float and others sink on Oomba's harbor pier. Pick a material for a crate, change its mass and volume, weigh it on the dock scale and sink it in the test tank to read its volume from the water. Compare matched sets, plot mass against volume, pour liquids that settle in layers, salt the water to float an egg, zoom into the particles and name mystery crates at customs. Sixteen challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md; docs/plans/lab-parity/density-dock.md), built by labkit/build.mjs from labkit/activities/density-dock with the Lab kit (labkit/core) and the model labkit/models/density.js (22 solids, 6 liquids, things to drop, the tank and its overflow spout, cut in half, layers, salt water, units, seeded mystery sets). Screens: Pier (one or two crates, 16 materials or your own, linked mass and volume sliders, the test tank in liters, the dock scale, a ruler, cut in half, hold under, the density line with names to match and water's mark found by the student, units), Sets (same mass, volume or density, a slider for the shared amount), Graph (points, a line through zero per material, water's line, a table to copy), Layers (six liquids, seven things to drop, salt), Zoom (particles) and Customs (fixed sets, a random set and a teacher's set code in the lesson link, mode=set-N, scale, ruler, water level or overflow cup, a log with ÷, the density table). Floating and sinking here is a density test in water: no force arrows (those are Buoyancy Bay's). Sixteen challenges: weigh and measure, twice the size, float or sink, same-mass order, odd one out, halves, match titanium, find water's density, read copper's line, unit swap, rock volume, layer it, float the egg, packed tight, two customs cases.",
+  "about": {
+    "topics": [
+      "Mass and volume",
+      "Density",
+      "Floating and sinking in water",
+      "Volume by displacement",
+      "Density belongs to the material",
+      "Identifying materials",
+      "Layers of liquids",
+      "Mass and volume graphs",
+      "Units of density"
+    ],
+    "goals": [
+      "Measure an object's mass with a scale and its volume with a ruler or by the water it pushes aside, and work out its density.",
+      "Explain why a big piece and a small piece of the same material have the same density.",
+      "Predict whether an object floats or sinks in water from its density, and test it.",
+      "Show that two objects can have the same mass but different volumes, or the same volume but different masses.",
+      "Identify an unknown material by measuring its density and comparing it with a table.",
+      "Read density as the steepness of a material's line on a mass and volume graph."
+    ],
+    "grades": "5-8",
+    "minutes": 35
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "the-pier",
+        "name": "Pier"
+      },
+      {
+        "id": "matched-sets",
+        "name": "Sets"
+      },
+      {
+        "id": "graph",
+        "name": "Graph"
+      },
+      {
+        "id": "layers",
+        "name": "Layers"
+      },
+      {
+        "id": "zoom-in",
+        "name": "Zoom"
+      },
+      {
+        "id": "customs",
+        "name": "Customs"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "weigh",
+        "name": "Weigh and measure"
+      },
+      {
+        "id": "twice",
+        "name": "Same stuff, new size"
+      },
+      {
+        "id": "floatsink",
+        "name": "Float or sink?"
+      },
+      {
+        "id": "samemass",
+        "name": "Same mass, different size"
+      },
+      {
+        "id": "oddone",
+        "name": "Odd one out"
+      },
+      {
+        "id": "halves",
+        "name": "Cut in half"
+      },
+      {
+        "id": "titanium",
+        "name": "Match the mark"
+      },
+      {
+        "id": "water",
+        "name": "Find water’s density"
+      },
+      {
+        "id": "readline",
+        "name": "Read the line"
+      },
+      {
+        "id": "units",
+        "name": "Unit swap"
+      },
+      {
+        "id": "rock",
+        "name": "Rock volume"
+      },
+      {
+        "id": "layerit",
+        "name": "Layer it"
+      },
+      {
+        "id": "egg",
+        "name": "Float the egg"
+      },
+      {
+        "id": "packed",
+        "name": "Packed tight"
+      },
+      {
+        "id": "case1",
+        "name": "Customs case 1"
+      },
+      {
+        "id": "case2",
+        "name": "Customs case 2"
+      }
+    ]
+  }
+}

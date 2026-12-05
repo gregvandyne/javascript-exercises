@@ -1,0 +1,17 @@
+/* pH Patrol: the pickers, the answer boxes, the order list, the pH paper key and the split bar */
+.pp-select, .pp-ans { min-height: 44px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); width: 100%; min-width: 0; }
+.pp-select:focus-visible, .pp-ans:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.pp-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; }
+.pp-read { margin: 0; font-size: 18px; }
+.pp-hazard { margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); font-weight: 700; font-size: .88rem; }
+.pp-order { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pp-order li { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; font-weight: 700; }
+.pp-order .btn { min-height: 40px; width: 40px; min-width: 40px; }
+.pp-oname { min-width: 0; overflow-wrap: anywhere; }
+.pp-paperkey { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); border: 2px solid var(--text); border-radius: 6px; overflow: hidden; }
+.pp-paperkey span { font-size: 10px; font-weight: 800; text-align: center; color: #141414; padding: 6px 0; }
+.pp-paperkey span:nth-child(n+10) { color: #fff; }
+.pp-eq { font-weight: 800; font-size: 1.05rem; }
+.pp-bar { height: 14px; border-radius: 7px; background: var(--card); border: 2px solid var(--line); overflow: hidden; }
+.pp-bar span { display: block; height: 100%; background: #1E9E95; }
+.pp-spin .btn { flex: 1 1 0; }

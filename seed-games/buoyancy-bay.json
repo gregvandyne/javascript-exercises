@@ -1,0 +1,153 @@
+{
+  "slug": "buoyancy-bay",
+  "title": "Buoyancy Bay",
+  "icon": "🛟",
+  "cover": "sky",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,physics,buoyancy,buoyant force,floating,sinking,Archimedes' principle,apparent weight,density,forces,net force,pressure,fluids,boats,submarine,balloons,grade 6,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS2-2,HS-PS2-1,MS-ETS1-1,MS-ETS1-3,HS-ETS1-2,7.RP.A.2,7.EE.B.4,8.F.B.4,HSA-CED.A.4,HSN-Q.A.1",
+  "description": "Lower crates, bottles, boats and balloons into the harbor's test basin and measure every push. Weigh crates on the quay and in the basin, hang them from a spring scale, catch the liquid they push aside in a cup, change the liquid, the shape and even the gravity, read the pressure deep down, steer a submarine, load a cargo boat until it floods and heat a hot air balloon. Nineteen challenges: predict, build, weigh, read a graph and find a mystery liquid.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md; parity plan docs/plans/lab-parity/buoyancy-bay.md), built by labkit/build.mjs from labkit/activities/buoyancy-bay with the Lab kit (labkit/core) and the model labkit/models/fluids.js (weight, buoyant force, apparent weight, rest depth, nine shapes' volumes and tipping, vertical motion with drag, pressure and face forces, the bottle, the submarine, the cargo boat's most load and load lines, balloons, a seeded mystery liquid and planet). Screens: Pairs, Open water, Overflow, Shapes, Dive, Cargo, Pressure, Sky. Nineteen challenges. Keys on each stage; every drag has a side-panel control.",
+  "about": {
+    "topics": [
+      "Weight, buoyant force and contact force",
+      "Archimedes' principle",
+      "Apparent weight",
+      "Floating, sinking and hovering",
+      "Net force and motion in a liquid",
+      "Shape and volume",
+      "Pressure and depth",
+      "Boats, submarines and balloons"
+    ],
+    "goals": [
+      "Name the forces on an object in a liquid and show that they balance when it floats at rest.",
+      "Predict whether an object floats or sinks from its density and the liquid's, and how much of it sits under the surface.",
+      "Measure the buoyant force as the difference between an object's weight out of the liquid and in it.",
+      "Show that the buoyant force equals the weight of the liquid pushed aside (Archimedes' principle).",
+      "Explain why shape does not change the buoyant force on an object that is fully under, and how a boat of dense metal floats.",
+      "Make an object float, sink or hover by changing what is inside it, as a submarine does.",
+      "Work out the most cargo a boat can carry before it floods.",
+      "Explain the buoyant force from pressure growing with depth (P = ρ g h, grades 9-12)."
+    ],
+    "grades": "6-12",
+    "minutes": 45
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "pairs",
+        "name": "Pairs"
+      },
+      {
+        "id": "open",
+        "name": "Open water"
+      },
+      {
+        "id": "overflow",
+        "name": "Overflow"
+      },
+      {
+        "id": "shapes",
+        "name": "Shapes"
+      },
+      {
+        "id": "dive",
+        "name": "Dive"
+      },
+      {
+        "id": "cargo",
+        "name": "Cargo"
+      },
+      {
+        "id": "pressure",
+        "name": "Pressure"
+      },
+      {
+        "id": "sky",
+        "name": "Sky"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "which",
+        "name": "Which one floats?"
+      },
+      {
+        "id": "samedensity",
+        "name": "Same density, same fate"
+      },
+      {
+        "id": "weigh",
+        "name": "Weight in the water"
+      },
+      {
+        "id": "spring",
+        "name": "Spring scale"
+      },
+      {
+        "id": "threequarter",
+        "name": "Three quarters under"
+      },
+      {
+        "id": "honey",
+        "name": "Honey float"
+      },
+      {
+        "id": "balance",
+        "name": "Balanced"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery liquid"
+      },
+      {
+        "id": "equal",
+        "name": "Equal weights"
+      },
+      {
+        "id": "moon",
+        "name": "Moon test"
+      },
+      {
+        "id": "dunk",
+        "name": "Dunk graph"
+      },
+      {
+        "id": "sameshape",
+        "name": "Shape doesn't matter"
+      },
+      {
+        "id": "afloat",
+        "name": "Most afloat"
+      },
+      {
+        "id": "hover",
+        "name": "Hover"
+      },
+      {
+        "id": "hold",
+        "name": "Hold the depth"
+      },
+      {
+        "id": "maxcargo",
+        "name": "Most cargo"
+      },
+      {
+        "id": "platinum",
+        "name": "Platinum run"
+      },
+      {
+        "id": "pressure",
+        "name": "Pressure push"
+      },
+      {
+        "id": "liftoff",
+        "name": "Lift off"
+      }
+    ]
+  }
+}

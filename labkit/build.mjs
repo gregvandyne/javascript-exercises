@@ -16,6 +16,7 @@
 // code, so this file doesn't carry them), and the platform's safety scanner passes it. The seed .json's "about" is
 // written from activity.json, so the Learn and Hub About panel says what the page says.
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -45,6 +46,19 @@ function inlineModel(name) {
   const body = src.replace(/^export\s+(const|function|let)\s/gm, '$1 ');
   const ns = name[0].toUpperCase() + name.slice(1);
   return `var ${ns} = (function () {\n'use strict';\n${body}\nreturn { ${names.join(', ')} };\n})();\n`;
+}
+
+/** The activity's screens and challenges, read by running activity.js with the models and a stand-in Lab.app (no page,
+ *  no shell): [{ id, name }] each, in order, named by its English words. The seed's "lab" (where a teacher can start a
+ *  student: the Hub's hand-out sheet, Assign and a lesson plan's step; server/services/lab-starts.js). */
+function startsOf(slug, meta, en) {
+  let def = null;
+  const stub = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub(), construct: () => stub() });
+  const ctx = vm.createContext({ console, I18N: { en }, ABOUT: {}, window: {}, document: stub(), navigator: {}, Lab: new Proxy({ app: d => { def = d; } }, { get: (t, k) => (k in t ? t[k] : stub()) }) });
+  vm.runInContext([...(meta.models || []).map(inlineModel), fs.readFileSync(path.join(ACT, slug, 'activity.js'), 'utf8')].join('\n'), ctx);
+  if (!def || !Array.isArray(def.screens) || !Array.isArray(def.levels)) throw new Error(`${slug}: activity.js did not call Lab.app with its screens and levels`);
+  const named = (pre, x) => { const name = en[`${pre}.${x.id}`]; if (!name) throw new Error(`${slug}: no words for ${pre}.${x.id}`); return { id: x.id, name }; };
+  return { screens: def.screens.map(x => named('screen', x)), challenges: def.levels.map(x => named('level', x)) };
 }
 
 export async function buildOne(slug) {
@@ -106,7 +120,7 @@ ${esc(js)}
   const seedPath = path.join(ROOT, 'seed-games', `${slug}.json`);
   const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
   const about = { topics: meta.about.topics, goals: meta.about.goals, grades: meta.about.grades, minutes: meta.about.minutes };
-  const seedText = JSON.stringify({ ...seed, about }, null, 2) + '\n';
+  const seedText = JSON.stringify({ ...seed, about, lab: startsOf(slug, meta, en) }, null, 2) + '\n';
   return { slug, html, out: path.join(ROOT, 'seed-games', `${slug}.html`), seedPath, seedText };
 }
 

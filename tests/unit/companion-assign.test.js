@@ -106,8 +106,8 @@ test('some students; several classes and none named: the app asks which; Cancel 
   await act(x.tc, bot.id, 'assign'); await C.allSettled();
   const cl = (await openAssignments(x.A))[0];
   assert.deepEqual((await q.all('SELECT user_id FROM class_lesson_students WHERE class_lesson_id=?', cl.id)).map(r => r.user_id), [x.maya.id]);
-  // The same game again: refused before any card.
-  const calls = standIn((p, i) => (i === 0 ? toolUse('assign', { kind: 'game', id: 'word-hunt', classRef: x.A.id }) : 'It is already there.'));
+  // The same game for Maya again: refused before any card (for the whole class it widens hers: tests/unit/lab-pilot.test.js).
+  const calls = standIn((p, i) => (i === 0 ? toolUse('assign', { kind: 'game', id: 'word-hunt', students: ['[student 1]'] }) : 'It is already there.'));
   await say(x, 'Assign Word Hunt again', { type: 'dashboard', classId: x.A.id });
   assert.match(resultOf(calls).error, /already has it/);
   // Two classes, none named, not on a class page: a which-class card.

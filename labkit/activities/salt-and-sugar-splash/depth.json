@@ -1,0 +1,145 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "beaker",
+      "items": [
+        "a beaker of water, starting at one liter, marked in liters",
+        "table salt in a shaker: shake to add",
+        "table sugar in a scoop: pour to add",
+        "salt and sugar in the same water",
+        "a tap that pours water in, its flow set by the handle",
+        "a tap at the bottom that drains, its flow set by the handle",
+        "a warm lamp that evaporates water",
+        "dry it out completely, and the solid comes back",
+        "a balance that shows the solute's mass is the same before and after",
+        "crystals left on the bottom past the limit",
+        "take out all the salt, or all the sugar",
+        "a bulb tester with two wires to dip in: dark, dim or bright",
+        "a conductivity meter with a number",
+        "a bar chart of the salt and sugar concentrations in mol/L, values shown or hidden",
+        "a concentration meter for salt and for sugar, in mol/L",
+        "show or hide the amounts in moles and the volume",
+        "the volume as liters of water or liters of solution",
+        "ocean water, sports drink and sweet tea to start from",
+        "100 mL steps for water in, drained and evaporated",
+        "describe the beaker in words",
+        "start over"
+      ]
+    },
+    {
+      "id": "zoom",
+      "items": [
+        "a close look at a tiny drop: particles big enough to see",
+        "sodium chloride, calcium chloride, sodium nitrate, sugar and glucose",
+        "potassium chloride, magnesium sulfate, sodium sulfate, baking soda, alcohol and vinegar's acid",
+        "two compounds in the same drop",
+        "a crystal that comes apart into separate charged particles",
+        "a sugar crystal that comes apart into whole molecules, never into atoms",
+        "a nitrate group that stays together",
+        "plus and minus marks, and charge colors to turn on",
+        "tap a particle to see its partners from the same formula unit",
+        "a bar for each kind of particle in mol/L, numbers shown or hidden",
+        "a count of each kind of particle",
+        "the periodic table with the compound's elements lit, metals and non-metals marked",
+        "the name and formula, and ionic or covalent",
+        "for every one formula unit, how many of each particle",
+        "add water, drain, or evaporate, and watch the bars",
+        "the bulb tester and the conductivity meter, here too",
+        "start over"
+      ]
+    },
+    {
+      "id": "water",
+      "items": [
+        "water molecules that move",
+        "a 3D water molecule to turn",
+        "partial charges on water: slightly plus and slightly minus ends",
+        "partial charges on sugar's oxygen and hydrogen groups",
+        "highlight the sugar molecules",
+        "a 3D sugar molecule, ball and stick or space fill",
+        "drag in a salt crystal or a sugar crystal",
+        "water pulling charged particles off the crystal, each one wrapped in water turned the right way",
+        "sugar molecules pulled apart from each other but staying whole",
+        "warmer water: faster molecules, faster dissolving",
+        "stir faster or slower",
+        "how fast it dissolves, compared with cool still water",
+        "pause and step",
+        "take out the salt or the sugar",
+        "start over"
+      ]
+    },
+    {
+      "id": "mystery",
+      "items": [
+        "four unlabeled white powders, drawn at random",
+        "a dissolve test",
+        "a bulb test",
+        "a dry-it-out test",
+        "a close look at the particles",
+        "a fizz test with vinegar",
+        "a notebook that records each result",
+        "name each powder and give the evidence",
+        "dissolve, melt or react: three short demos"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "the reference's exact saturation limits",
+      "why": "not published for the reference; ours are real solubilities per liter of water at 25 °C (CRC Handbook), each particle on the Particles screen standing for 0.2 mol"
+    },
+    {
+      "item": "the reference's exact layout and controls on its particle and water screens",
+      "why": "the reference could only be checked from its labels and one picture of its first screen; ours has every control those show, in our own layout, plus more"
+    },
+    {
+      "item": "a short-circuit warning when the tester's two electrodes touch",
+      "why": "our electrodes are held apart on one tester, so they cannot touch; the bulb and meter read the water only"
+    },
+    {
+      "item": "a teacher choosing the mystery powders",
+      "why": "the lab shell has no teacher settings; each opening (and New powders) draws four of the five at random"
+    },
+    {
+      "item": "saturation shown on the Water screen",
+      "why": "a few dozen water molecules cannot show a real limit honestly; saturation is on the Beaker and Particles screens, where the numbers are real"
+    },
+    {
+      "item": "a 3D salt crystal lattice",
+      "why": "the crystals are drawn as flat blocks on the Particles and Water screens; the 3D view is the water molecule, the one shape whose bend explains its partial charges"
+    },
+    {
+      "item": "the bulb's brightness as a tone",
+      "why": "the kit's sound goes through the player's named sound effects; the brightness is a word (dark, dim, bright), a number on the meter and read by Describe it"
+    },
+    {
+      "item": "tap water and distilled water side by side",
+      "why": "the beaker always uses pure water (the meter shows its own 0.055 µS/cm); dissolved minerals in tap water vary from town to town"
+    },
+    {
+      "item": "the common-ion effect and real solution volume",
+      "why": "each compound's limit is its own and the solution's volume is the water's, simplifications for grades 6-12 stated in the model"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    }
+  ],
+  "challenges": [
+    "light the bulb with anything from the shelf",
+    "sugar water of at least 1 mol/L with the bulb still dark",
+    "count the free particles from calcium chloride, then predict sodium nitrate's (new numbers each time)",
+    "sort six compounds as ionic or covalent (a new six each time)",
+    "halve the sugar's concentration with water",
+    "double the salt's concentration without adding salt",
+    "get the salt back from ocean water and weigh it",
+    "match salt's meter reading with calcium chloride",
+    "turn six water molecules the right way round two ions (a new start each time)",
+    "make sugar dissolve twice as fast without changing the limit",
+    "read the bars to name a mystery compound (a new one each time)",
+    "strong, weak or non-electrolyte",
+    "mix two chlorides to set the chloride and sodium bars",
+    "name four mystery powders with the evidence (a new set each time)"
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test (tests/unit/labkit-slope-slide.test.js) uses the items.",
+  "screens": [
+    {
+      "id": "slope",
+      "items": [
+        "two points to drag, or move with keys 1 and 2 and the arrows, or set in number boxes",
+        "the rise and run triangle",
+        "the slope worked out from the two points' numbers, undefined for a vertical line",
+        "a second similar slope triangle on the same line, any size, slid along it, with the same rise over run",
+        "keep up to four lines to compare, and clear them",
+        "two point checkers, by pointer or keys 3 and 4, that say when they are on the line",
+        "the reference lines y = x and y = -x",
+        "hide the equation, to predict it from the graph",
+        "standard form Ax + By = C",
+        "a sled that slides faster down steeper lines",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
+      ]
+    },
+    {
+      "id": "intercept",
+      "items": [
+        "set m and b by handle, number box or typed into y = mx + b itself",
+        "the line y = mx + b with stacked fractions",
+        "keep lines to compare",
+        "two point checkers to read coordinates",
+        "the reference lines y = x and y = -x",
+        "the perpendicular line, its slope the negative reciprocal",
+        "a table of values",
+        "hide the equation; standard form",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
+      ]
+    },
+    {
+      "id": "point",
+      "items": [
+        "a point and a slope, by handle, number box or typed into the equation",
+        "the line y - y1 = m(x - x1), and the same line as y = mx + b",
+        "keep lines, two point checkers, y = x and y = -x, the perpendicular, a table of values",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
+      ]
+    },
+    {
+      "id": "rate",
+      "items": [
+        "three stories (cost per item, a walk, a fare with a start fee)",
+        "the unit rate as the slope and the start value as the intercept",
+        "proportional or not: through (0, 0), y divided by x the same at every point",
+        "a table of values with y divided by x",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
+      ]
+    }
+  ],
+  "challenges": [
+    "nineteen, easiest first, each with a fresh seeded setup every play and harder numbers once passed",
+    "set the slope (up and down), set the intercept alone, graph from y = mx + b, type the slope into the equation",
+    "write y = mx + b from a graph, put points on a hidden line (pointer or keyboard cursor)",
+    "similar triangles, set the point of y - y1 = m(x - x1), a line through a point, graph from point-slope, write point-slope from a graph",
+    "a line from a table, proportional or not, compare two rates shown in different ways, linear or not",
+    "parallel, perpendicular",
+    "a timer and best time per challenge: the shell's optional Time me (labkit/core/lab.js), off by default"
+  ],
+  "leftOut": [
+    {
+      "item": "showing the full answer after a number of wrong tries",
+      "why": "The shell's Hint gives the steps for this play's numbers instead (and costs a star); the challenge stays the student's to finish."
+    },
+    {
+      "item": "levels made of several items scored together",
+      "why": "Each of our nineteen challenges is one item with fresh numbers every play, harder once passed, so the shell's honest progress (challenges passed out of all) stays one item per challenge."
+    }
+  ]
+}

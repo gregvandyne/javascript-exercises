@@ -1,0 +1,115 @@
+{
+  "slug": "energy-workshop",
+  "title": "Energy Workshop",
+  "icon": "💡",
+  "cover": "sunset",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,physics,energy,heat,thermal energy,temperature,heat transfer,conduction,forms of energy,energy transfer,energy chains,conservation of energy,efficiency,solar energy,specific heat,insulation,grade 4,grade 5,grade 6,grade 7,grade 8,4-PS3-2,4-PS3-4,4-ESS3-1,5-PS3-1,MS-PS3-3,MS-PS3-4,MS-PS1-4",
+  "description": "Heat things up, cool them down and follow the energy. Stack blocks of metal, stone and wood and pots of water and oil on hot-and-cold plates and watch heat move from hot to cold; build energy chains from the sun, a stream, the wind or a bike rider to a bulb, a fan or a speaker and see how much is wasted as heat; put energy cards in order for everyday stories; and measure joules, graph temperatures and keep water warm in the lab. Fourteen challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md; docs/plans/lab-parity/energy-workshop.md), built by labkit/build.mjs from labkit/activities/energy-workshop with the Lab kit (labkit/core) and the model labkit/models/energy.js (specific heats and densities of iron, brick, pine, water and cooking oil; water boils at 100 °C and never boils away; ice melts at 0 °C; heat between touching objects and to the room; energy kept exactly; chains of a source, a changer and a user with real efficiencies). Screens: Warm up (two hot-and-cold plates, stacks, a block in a pot, four thermometers, energy dots, heat arrows, °C or °F, same size or same mass), Chains (six sources, three changers, six users (an old bulb, a spiral bulb and an LED bulb among them), dots coloured by form, an efficiency meter and where the energy went), Stories (five scenes, seven energy cards, the story read back) and Lab (any material and mass, joules added, a graph with runs kept, m × c worked out, ice, a foam wrap, particles, a stopwatch). Fourteen challenges. Keys on every picture; pause, step and speed on every moving screen.",
+  "about": {
+    "topics": [
+      "Heat moves from hot to cold",
+      "Temperature and heat",
+      "Forms of energy",
+      "Energy changes form",
+      "Energy chains: sources, changers and users",
+      "Saving energy and wasted heat",
+      "Energy for each degree (specific heat)",
+      "Keeping heat in"
+    ],
+    "goals": [
+      "Predict which way heat moves when objects at different temperatures touch, and what temperature they end at.",
+      "Explain why the same size of two materials warms at different rates, using mass and the energy each needs per degree.",
+      "Name the forms of energy in everyday things and put them in the order the energy goes.",
+      "Build a chain from a source, a changer and a user, and explain why some parts don't fit together.",
+      "Compare how much of the energy reaches the job and how much becomes heat, and choose the chain that wastes less.",
+      "Work out the energy to warm an object from its mass, material and temperature change, and design a way to keep it warm."
+    ],
+    "grades": "4-8",
+    "minutes": 35
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "warm",
+        "name": "Warm up"
+      },
+      {
+        "id": "chains",
+        "name": "Chains"
+      },
+      {
+        "id": "story",
+        "name": "Stories"
+      },
+      {
+        "id": "lab",
+        "name": "Lab"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "race",
+        "name": "Which warms first?"
+      },
+      {
+        "id": "boil",
+        "name": "Boil it"
+      },
+      {
+        "id": "middle",
+        "name": "Meet in the middle"
+      },
+      {
+        "id": "cool",
+        "name": "Cool it fast"
+      },
+      {
+        "id": "sunlight",
+        "name": "Light it with the sun"
+      },
+      {
+        "id": "fix",
+        "name": "Fix the chain"
+      },
+      {
+        "id": "waste",
+        "name": "Less waste"
+      },
+      {
+        "id": "rider",
+        "name": "Keep the rider going"
+      },
+      {
+        "id": "toast",
+        "name": "Toast story"
+      },
+      {
+        "id": "bike",
+        "name": "Bike story"
+      },
+      {
+        "id": "samemass",
+        "name": "Same mass, different stuff"
+      },
+      {
+        "id": "joules",
+        "name": "How many joules?"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery block"
+      },
+      {
+        "id": "keepwarm",
+        "name": "Keep it warm"
+      }
+    ]
+  }
+}
