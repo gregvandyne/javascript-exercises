@@ -32,6 +32,7 @@ import { log } from './log.js';
 import { hasProfanity, personalInfo } from './textfilter.js';
 import { STRIP, layoutOf, TOOLS, toolOf, pieceDefs, roomLayout, ROOM_COLORS, instructionNotes, stripHeight, stepsOf, stepStripTexts, TEACHER_STEP_H } from '../../public/js/manip-data.js';
 import * as LIVE from './manip-live.js';
+import { resume as resumeParked } from './manip-handoff.js';
 import { WORLD, OBJECTS, OBJ_MAX, OBJ_MAX_SQUARE, S_FLOOR, S_MAX, kindOf, objSize, migrate, fitInto, newBoard, ANS, textBoxFields } from '../../public/js/manip-board.js';
 import { buildPractice, PRACTICE_TABLE, PRACTICE_HELP, PRACTICE_MAX, STEPS_MAX, answerMatches } from '../../public/js/manip-practice.js';
 import { allow } from './ratelimit.js';
@@ -610,6 +611,7 @@ export function forClassmates(stateText) {
 export async function roomFor(u, id) {
   await prune();
   const s = await getSession(id), who = await roomRole(u, s); if (!who) return null;
+  if (s.status === 'active') await resumeParked(s.id);   // parked by a deploy: back with the first page (services/manip-handoff.js)
   const c = await S.getClass(s.class_id), roster = new Map((await S.roster(s.class_id)).map(p => [p.id, p]));
   const rows = (await q.all('SELECT user_id, state, slot, updated_at FROM manip_work WHERE session_id=? ORDER BY slot', s.id)).filter(w => roster.has(w.user_id));
   const areas = rows.map(w => {

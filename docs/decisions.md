@@ -22328,3 +22328,36 @@ The same check found the student Read shelf (storybook.js sharedBooks) used `SEL
 it didn't select, which Postgres refuses: the student's /read page would fail once a book was shared with their class.
 It groups by book and orders by the latest share now. Tests that matched SQLite's wording (family, plan-asks, and the
 family clash test's trigger) work on both.
+
+## Zero-downtime deploys: the manipulatives room's handoff (5 Dec 2026)
+The manipulatives live room (services/manip-socket.js) now crosses a deploy the way Oomba Live rooms do ("Zero-downtime
+deploys: live handoff (5 Dec 2026)", owner decision 4). Its boards, the students' work and the deck's step were always
+in the database, so the room itself never ended; what a deploy lost was what only memory holds (services/manip-live.js):
+raised hands, the students' last "Check my answers" counts and the last "Bring everyone to me", whose number started
+again at 0, so the pages that had seen a higher one ignored the next.
+- **Its own table**, `manip_handoff` (SQLite migration 0170, server/migrations-pg/0004_manip_handoff.sql, UNLOGGED on
+  Postgres): sid, the parked part, created and expiry times. Not a kind column on `live_handoff`: that table's code,
+  host and the Live job's resume would all need a branch for a room with no code or host of its own, and it would be a
+  change to an existing table on Postgres.
+- **At SIGTERM** (manip-socket.js `drainLive`, from index.js `stop`) each room holding a hand, a check or a bring, of a
+  session still running, is written to one row (manip-live.js `parkable`; live-snapshot.js `pack`) and forgotten by
+  that instance. Never the cursors (they go in 10 seconds anyway), the step (already kept with the session) or who is
+  listening. Every socket then closes with 4503 and no `end`, so the pages reconnect (as they always did, every 3 s); a
+  room that could not be written simply loses that part, as before.
+- **Back on the first reconnect**: the socket's gate or the room page (a reload) takes the row with one
+  `DELETE ... RETURNING` (takers at once in one process share one take); the `manip-handoff` job takes what is left
+  within a minute. It merges into whatever the new instance already has (what is there wins; the higher bring number
+  wins). Only into the same running session (one ended, or ended and opened again, since gets nothing) and only for
+  students still in the room (a student whose work went with leaving the class gets nothing back). A restored hand whose
+  student has no socket a minute later goes, as a closed socket's hand does. A draining instance never takes one.
+- **At most 10 minutes**: a row past `expires_at` is deleted when taken and nothing of it comes back; the room carries
+  on with its boards, as after a deploy before.
+- **The page**: back on the socket after a drop, it reads the room again (what changed meanwhile), and follows a server
+  whose "Bring everyone to me" number is lower than the one it saw (an expired handoff), so the next bring is not missed.
+- **Never kept elsewhere**: not logged (log lines name the session id and counts), deleted from SQLite backup and export
+  copies (live-snapshot.js `scrubSqliteCopy`, now over both parked tables), UNLOGGED on Postgres (PR 8's `pg_dump` must
+  exclude its data too). The earlier "memory only" of hands, checks and the bring holds except for this short-lived row.
+  docs/legal-review.md has the item.
+- Tests: tests/unit/manip-handoff.test.js (park, 4503, restore by socket, page and job, draining, expiry, ended
+  sessions, students who left, logs, the SQLite copy, UNLOGGED). No user-visible strings; no Builder or Oomba chat
+  guidance change (the chat makes boards; it never runs the room).

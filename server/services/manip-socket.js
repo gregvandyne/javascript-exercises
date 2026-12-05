@@ -7,6 +7,8 @@
 // ({ t:'h', up }) and, out, cursor batches every 100 ms, raised hands, "something changed" (the page reads the room again), "Bring everyone to me" and the end. Board
 // changes never travel here: they go through the room's save address, cleaned and checked (services/manipulatives.js).
 // Nothing a socket carries is stored or logged (log lines: a status and a reason only, never a name or a position).
+// At a deploy (drainLive) the room's hands, checks and last "Bring everyone to me" are parked for the next instance and
+// every socket closes with 4503; the first device back brings them (services/manip-handoff.js).
 import { WebSocketServer } from 'ws';
 import { config } from '../config.js';
 import { userFromRequest } from '../auth.js';
@@ -16,11 +18,13 @@ import { lifecycle } from './health.js';
 import { log } from './log.js';
 import * as M from './manipulatives.js';
 import * as LIVE from './manip-live.js';
+import * as H from './manip-handoff.js';
 
 export const PATH = /^\/api\/manipulatives\/ws$/;
 export const LIMITS = { perIp: 600, perSecond: 20, recheckMs: 5000 };
 export const hooks = { log, pingMs: 15000 };
 let wss = null;
+const socks = new Set();   // the open sockets (shutdown)
 
 /** The checks before the upgrade. -> { status, why } | { s, who, u } */
 export async function gate(req) {
@@ -32,6 +36,7 @@ export async function gate(req) {
   let sid = ''; try { sid = new URL(req.url, 'http://x').searchParams.get('s') || ''; } catch { /* no id */ }
   const s = u ? await M.getSession(sid) : null, who = s && s.status === 'active' ? await M.roomRole(u, s) : null;
   if (!who) return { status: 404, why: 'room' };
+  await H.resume(s.id);   // a room parked by a deploy: the first device back brings its hands back (services/manip-handoff.js)
   return { s, who, u };
 }
 
@@ -48,6 +53,7 @@ export const route = {
 
 function connection(ws, { s, who, u }) {
   const sid = s.id, key = who.key;
+  socks.add(ws);
   let alive = true, checked = Date.now();
   const send = msg => { try { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); } catch { /* gone */ } };
   // Raised hands are the teacher's to see: a student's socket only ever carries their own hand.
@@ -77,6 +83,16 @@ function connection(ws, { s, who, u }) {
     if (!Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return;
     LIVE.setCursor(sid, key, { x: m.x, y: m.y, touch: !!m.touch });
   }
-  ws.on('close', () => { clearInterval(ping); off(); LIVE.connected(sid, key, -1); });
+  ws.on('close', () => { socks.delete(ws); clearInterval(ping); off(); LIVE.connected(sid, key, -1); });
   ws.on('error', () => {});
+}
+
+/** Open sockets (tests). */
+export const socketCount = () => socks.size;
+/** Shutdown (index.js stop): each room's memory-only part is parked for the next instance (services/manip-handoff.js),
+ *  then every socket closes with 4503 and no 'end', so the pages reconnect as after a Wi-Fi blip. -> how many rooms */
+export async function drainLive() {
+  const n = await H.park();
+  for (const ws of socks) { try { ws.close(4503); } catch { /* gone */ } }
+  return n;
 }

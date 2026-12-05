@@ -516,6 +516,18 @@ Owner decisions for parent-made accounts (no lawyer needed):
 - To review: whether the privacy policy's description of live games ("kept in memory; only the summary is saved")
   needs a sentence about this short-lived copy during a deploy.
 
+### Manipulatives rooms carried across a deploy (2026-12-05; owner decision 4 of docs/plans/zero-downtime-deploys.md; LAWYER REVIEW PENDING)
+- What: at a deploy, the parts of an open manipulatives live room that were only ever in memory are written to the
+  database for at most 10 minutes (`manip_handoff`) and deleted when the next server instance takes them back
+  (docs/decisions.md "Zero-downtime deploys: the manipulatives room's handoff (5 Dec 2026)"). The room's boards and
+  students' work were already stored, as before.
+- Data: the account ids of students with a raised hand and when it went up, each student's last "Check my answers"
+  count (how many right of how many), and the teacher's last "Bring everyone to me" view (a rectangle on the board). No
+  names, no cursors, no board content. Never logged, never backed up or exported (UNLOGGED on Postgres; scrubbed from
+  SQLite copies).
+- To review: whether the privacy policy's description of the manipulatives room needs a sentence about this
+  short-lived copy during a deploy, together with the live-rooms item above.
+
 ### AI voices for games made in the Builder (2026-11-13; the owner decided; lawyer reviewed 2026-12-05)
 
 44a. **AI voices now read the fixed lines of Builder games, including games children make.** docs/decisions.md "AI

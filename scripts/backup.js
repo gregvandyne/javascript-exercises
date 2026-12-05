@@ -11,7 +11,7 @@ const dest = path.resolve(process.argv[2] || path.join(config.dataDir, 'backups'
 fs.mkdirSync(dest, { recursive: true });
 const file = path.join(dest, `brb-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
 await db.backup(file);
-await scrubSqliteCopy(file);   // live rooms parked by a deploy are never backed up
+await scrubSqliteCopy(file);   // live and manipulatives rooms parked by a deploy are never backed up
 const all = fs.readdirSync(dest).filter(f => /^brb-.*\.db$/.test(f)).sort();
 for (const f of all.slice(0, Math.max(0, all.length - 14))) fs.unlinkSync(path.join(dest, f));
 console.log(`Backed up ${DB_PATH} -> ${file}`);

@@ -107,7 +107,8 @@ const shutdown = makeShutdown({
   server, graceMs: config.shutdownGraceMs, busy: () => busyCount() + manipDrafts.busy() + oombaChat.busy() + oombaJobs.busy(), drain, handOff: async () => (await handOff()) + (await manipDrafts.handOff()) + (await oombaChat.handOff()), log,
   // Open live mic sockets are closed first (their pages upload the clip instead), so they never hold server.close().
   // Live sessions are saved, and their devices told to come back (bye restart), before their sockets close.
-  stop: async () => { drainLive(); const live = classLive.drainLive(); if (storyLoop) storyLoop.stop(); const jobsLetGo = Promise.resolve(stopJobs()).catch(() => {}); stopSweeper(); stopHostCheck(); await live; await jobsLetGo; },
+  // Manipulatives rooms' hands, checks and last "Bring everyone to me" are parked the same way (services/manip-handoff.js).
+  stop: async () => { drainLive(); const live = classLive.drainLive(), manipLive = manipSocket.drainLive(); if (storyLoop) storyLoop.stop(); const jobsLetGo = Promise.resolve(stopJobs()).catch(() => {}); stopSweeper(); stopHostCheck(); await live; await manipLive; await jobsLetGo; },
   close: () => { stopLeases(); closeBrowser(); if (db) db.close(); else _adapter.end().catch(() => {}); },
 });
 process.on('SIGTERM', () => shutdown('SIGTERM'));
