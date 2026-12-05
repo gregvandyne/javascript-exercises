@@ -1,4 +1,4 @@
-# Science and Math Mini-Games: a plan (5 Dec 2026)
+# Science and Math Lab: a plan (5 Dec 2026)
 
 The owner sent a screenshot of a free simulation library's "Build a Molecule" page and asked: "Create a plan for building
 all of these into a science section in oomba. These would all live under Classroom tools under two cards called Science
@@ -39,7 +39,7 @@ TOPICS `tools`; `server/learn.js` CLASS_TOOLS). Two new collection cards go ther
 | Card | Opens | Holds |
 |---|---|---|
 | 🔬 **Science** | `/learn/science` (a new subject hub page, like `/learn/math-games`) | every science activity, in four shelves: Chemistry, Physics, Earth and Space, Life Science |
-| ➗ **Math Mini-Games** | `/learn/math-mini` | the math activities, in shelves: Number and Fractions, Algebra and Functions, Geometry and Measurement, Data and Probability |
+| ➗ **Math Lab** | `/learn/math-lab` | the math activities, in shelves: Number and Fractions, Algebra and Functions, Geometry and Measurement, Data and Probability |
 
 - Each collection page has a search box, a grade filter (K-2, 3-5, 6-8, 9-12) and one card per activity: its art, name,
   grades and Topics.
@@ -47,6 +47,8 @@ TOPICS `tools`; `server/learn.js` CLASS_TOOLS). Two new collection cards go ther
   featured and "popular" rows, as CLASS_TOOLS does for the noise meters.
 - Teachers also see the two cards on Teaching tools (`/tools`, `server/routes/tools-home.js` toolCards), next to Fraction
   Lab, since that is the staff's own way in.
+- **Kids at home too** (Decision 4): the two cards and every activity show on Play and Learn for kids and families,
+  not only for teachers and their classes.
 - A new Learn subject, `science` (🔬), joins `SUBJECTS`. Every science activity gets a `SHELF_INFO` row (subject,
   grades), and every math one is subject `math`. So they show under the Math and Science topics too, and nothing else
   needs a special case.
@@ -54,10 +56,10 @@ TOPICS `tools`; `server/learn.js` CLASS_TOOLS). Two new collection cards go ther
 ### 1b. The Hub: like every other activity
 
 The Hub's Activities drawer lists them in its Teaching tools section as two groups, "🔬 Science" and "➗ Math
-Mini-Games", next to the Manipulatives groups (`server/routes/homeroom.js` catalog).
+Lab", next to the Manipulatives groups (`server/routes/homeroom.js` catalog).
 
 - **Search:** the drawer keeps one search box with no chips (docs/decisions.md "Hub: the Lessons drawer is search only").
-  Each card's search words include its subject, grades, Topics and "science" or "math mini", so "grade 6 density",
+  Each card's search words include its subject, grades, Topics and "science" or "math lab", so "grade 6 density",
   "science" and "atoms" all find them.
 - **They are ordinary seed activities**, so the Hub's existing paths work with no new kinds:
   - hand out to desks (`homeroom-handouts.js`);
@@ -130,12 +132,12 @@ as guides). Not a flat sim panel:
 (Topics, goals, standards) and its art. A build step makes `seed-games/<slug>.html` and `.json`, as Kit 2 does. So a new
 activity is mostly data, and the engine's tests cover the hard parts once.
 
-## 3. Science and Math Mini-Games in numbers
+## 3. Science and Math Lab in numbers
 
 | Collection | Shelves | About how many |
 |---|---|---|
 | Science | Chemistry 16, Physics 28, Earth and Space 6, Life Science 6 | 56 |
-| Math Mini-Games | Number and Fractions 6, Algebra and Functions 8, Geometry and Measurement 3, Data and Probability 4 | 21 |
+| Math Lab | Number and Fractions 6, Algebra and Functions 8, Geometry and Measurement 3, Data and Probability 4 | 21 |
 
 **Every activity is new** (the owner, 5 Dec: "I don't want you to reuse any activities that already exist. These should
 all be new."):
@@ -160,7 +162,7 @@ The chat learns all of them through the same places it learns every activity, wi
 - **The about field (1c) is the source.** The chat's summary of an activity is its Topics and goals. A test walks every
   activity and fails if GAMES_META and the seed's `about` disagree, as `companion-trust.test.js` does for read aloud.
 - **The system prompt** (`companion.js`) gets one line, not a list: science is a subject, and the Science and Math
-  Mini-Games collections are under Classroom tools and in the Hub's Teaching tools. The how-to "Use a science activity
+  Lab collections are under Classroom tools and in the Hub's Teaching tools. The how-to "Use a science activity
   with my class" goes in `companion-help.js`, since a how-to is preferred over growing the prompt.
 - **Vocabulary** (CLAUDE.md): the chat says "activity", never "game" or "sim". The collection is named by its card
   label (see Decision 1).
@@ -199,15 +201,19 @@ Each step is one PR (or a few), with the Builder/chat guidance updated in the sa
 3. **Physics: motion, forces and energy** (about 12).
 4. **Physics: electricity, magnetism, waves, light and sound** (about 14).
 5. **Earth and Space, Life Science, and modern physics** (about 16).
-6. **Math Mini-Games** (the other 20).
+6. **Math Lab** (the other 20).
 7. **The polish pass:** the collection pages' order, featured activities, the chat audit on staging (ask it for an
    activity on every Topic), translations in every language.
+8. **Grades 9-12** (Decision 3): deeper levels for the activities that reach high school, and the activities that
+   only start at grade 9 (in section 7, those whose grades start at 9 or above).
 
 The engine is the long pole. Once the pilot is right, each wave is mostly content and art.
 
 ## 7. Coverage checklist (internal: never shown in the product)
 
-Each row is one Oomba activity. Its name is a working title, to be finalised with its art. "Covers" names the topic
+Each row is one Oomba activity. A row whose grades start at 9 or above is built in step 8 of section 6; the others are
+built for K-8 first, and their 9-12 depth also comes in step 8. Its name is a working title, to be finalised with its
+art. "Covers" names the topic
 area of the free library it replaces, for this checklist only.
 
 ### 7a. Science
@@ -276,7 +282,7 @@ area of the free library it replaces, for this checklist only.
 | Food Web Pond | ecosystems, energy flow (a new topic: NGSS MS-LS2) | 5-8 |
 | Cell City | cell parts and what they do (a new topic: NGSS MS-LS1) | 5-8 |
 
-### 7b. Math Mini-Games
+### 7b. Math Lab
 
 All 21 are new. None reuses or lists an existing Oomba activity.
 
@@ -304,25 +310,19 @@ All 21 are new. None reuses or lists an existing Oomba activity.
 | Shape Builder | quadrilaterals and their properties (Quadrilateral) | 3-8 |
 | Rate of Change Rider | derivatives and integrals as graphs (Calculus Grapher) | 11-12 |
 
-## 8. Decisions for Greg
+## 8. Decisions (Greg, 5 Dec 2026)
 
-1. **The card name "Math Mini-Games".** CLAUDE.md and docs/decisions.md "Teachers say activities (30 Nov 2026)" say a
-   playable thing is never a "game", for anyone. Options:
-   - keep "Math Mini-Games" as a named exception (a decisions entry, and the chat says "the Math Mini-Games
-     collection" but "activity" for each one);
-   - or "Math Mini-Activities" or "Math Labs".
-
-   Recommended: **"Math Labs"**, which matches "Science" and the rule. But it is your call.
-2. **Where the two cards show.**
-   - The plan: the Learn page's Classroom tools section, Teaching tools for staff, and the Hub's Teaching tools section.
-   - If "Classroom tools" means only one of these, it narrows.
-3. **Grades 9-12.** Oomba is K-8 today. About a third of the science list is high-school physics and chemistry.
-   - Options: build them for grades 6-8 depth now, or add a 9-12 band.
-   - Recommended: build to grade 8 first and mark 9-12 for later waves.
-4. **Kids outside a class.** Should the collections also show on Play and Learn for kids at home (as the other
-   activities do), or only for teachers and their classes?
-5. **Live versions.** A few would make good Oomba Live class activities: Reaction Kitchen, Circuit Workshop and Slope
-   Slide as team races. They are not in this plan's scope, unless you want them.
+1. **The card is "Math Lab"**, not "Math Mini-Games": it matches "Science" and the rule that a playable thing is never a
+   "game" (CLAUDE.md; docs/decisions.md "Teachers say activities (30 Nov 2026)"). The chat says "the Math Lab
+   collection", and "activity" for each one. Greg: "Math labs works", then "Math Lab".
+2. **Where the two cards show: all three places in 1a.** That is the Learn page's Classroom tools section, Teaching
+   tools for staff, and the Hub's Teaching tools section. Greg: "Yes this works".
+3. **Grades: to grade 8 first.** Every activity is built for K-8 depth in waves 1-6. The 9-12 depth (and the activities
+   that only start at grade 9) comes after them, in step 8 of section 6. Greg: "Agreed".
+4. **Kids at home too.** Both collections and every activity show on Play and Learn for kids and families, as the other
+   activities do, not only for teachers and their classes (1a). Greg: "Kids at home too".
+5. **Live versions: after the build.** Not in this plan. To revisit once the collections are built. Greg: "Let's
+   revisit the live part after the build".
 
 ## 9. Builder and chat guidance (CLAUDE.md)
 
