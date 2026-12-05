@@ -194,7 +194,7 @@ export const HELP = Object.freeze({
   'lab-activity': { title: 'Use a Science or Math Lab activity with your class', need: 'class', steps: [
     step(`Open {link} for ${labNames('science')}.`, 'science', 'Science'),
     step(`Open {link} for ${labNames('math-lab')}. Each activity on these pages has its About: its topics, learning goals and standards.`, 'mathLab', 'Math Lab'),
-    step('Play it yourself first: it has screens to explore and challenges with stars. Reset (the round arrow at the top) puts a screen or challenge back to its start. In a challenge each student picks the help: Guided moves on by itself as soon as the goal is met, On my own waits for Check.'),
+    step('Play it yourself first: it has screens to explore and challenges with stars. Reset (the round arrow at the top) puts a screen or challenge back to its start. In a challenge each student picks the help: Guided moves on by itself as soon as the goal is met, On my own waits for Check. Time me (off unless the student turns it on) shows the time and their best time; it never changes stars or progress.'),
     step('Hand it out in {link}: tap {b:js.homeroom.hub.rail.lessons} on the rail, type its name, tap it, then a desk, a group or {b:js.homeroom.ho.wholeClass}. From its card in this chat, tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.hand}.', 'hub', 'your class\'s Hub'),
     step('Its progress counts challenges passed out of all of them (3 stars on one challenge is still one). A student is done when every challenge is passed, or after 2 minutes of play. See it on {link}.', 'progress', 'your class\'s Progress'),
   ] },

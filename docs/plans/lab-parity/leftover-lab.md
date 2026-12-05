@@ -218,10 +218,6 @@ Our sample learning goals:
   ],
   "leftOut": [
     {
-      "item": "a countdown timer and best-time records",
-      "why": "Oomba's shared challenge flow gives stars and the help modes and never times a student"
-    },
-    {
       "item": "a separate scored game of three levels with five random questions each",
       "why": "replaced by the shared Challenge flow: its three question kinds (find the starting amounts; find products and leftovers with one product; with two products) and the no-product case are all in the 14 challenges, with generated numbers"
     },
@@ -294,3 +290,6 @@ the test computes these from the weights 1.008 and 15.999, never typed).
 - Top 5 above parity: the run-out graph and have/need bars (the limiting idea as ratio and graph); Watch it react with
   an atom audit; predict-first in Explore; the scale-up screen in moles and grams with percent yield (step 8); an
   original four-part analogy with custom builds of 2-4 parts.
+
+
+Note (5 Dec 2026): the shell now has an optional timer (Time me, a best time per challenge), so the timer is covered, not left out.

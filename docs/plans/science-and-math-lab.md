@@ -221,8 +221,11 @@ What every activity now gets, from the shell (`labkit/core/lab.js`):
   try (at most 2 stars); On my own judges only on Check. The student picks; a lesson step can set `?mode=guided|own`.
 - `leftOut` is never empty while a reference item is missing: each gap is built or given a reason.
 
-Decided with the audit: the challenges never time a student, so the reference's timers and best times are left out (a
-stated reason in each `depth.json`); a reference's separate question screen becomes challenge kinds in our Challenge
+- **An optional timer** (Time me): off unless the student turns it on; the time a challenge took and the best time, per
+  player. It never changes stars or progress, so no one is timed who didn't choose it (Greg: "yes add the optional
+  timer").
+
+Decided with the audit: a reference's separate question screen becomes challenge kinds in our Challenge
 flow; floating and sinking is a density test in Density Dock and a forces topic in Buoyancy Bay.
 
 ## 5. Checks every activity must pass before it ships

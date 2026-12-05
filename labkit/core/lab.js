@@ -168,6 +168,10 @@ var Lab = (function () {
       try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
     }
     var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
     // the frame
     var root = el('div', { class: 'lab' });
@@ -325,6 +329,7 @@ var Lab = (function () {
         var n = stars[l.id] || 0;
         tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
           el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
         ]));
       });
       body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
@@ -363,8 +368,18 @@ var Lab = (function () {
         var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
         stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
         report();
-        finish(i, got, r.text);
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
       }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
       var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
       [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
         helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
@@ -391,11 +406,12 @@ var Lab = (function () {
       });
       checkBtn.hidden = help === 'guided';
       actions.appendChild(row);
-      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote]));
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
       ctx.side.appendChild(actions);
       var inst = screen.mount(ctx) || {};
       if (l.setup) l.setup(ctx, inst);
       var watch = setInterval(function () {
+        if (timerOn) tick();
         if (passed || help !== 'guided' || !root.isConnected) return;
         var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
         if (r && r.ok) pass(r);
@@ -417,11 +433,12 @@ var Lab = (function () {
       try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
       if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
     }
-    function finish(i, got, text) {
+    function finish(i, got, text, took) {
       if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
       var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
       var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
         el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
         el('div', { class: 'row', style: 'justify-content:center' }, [
           next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
           lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
@@ -429,7 +446,7 @@ var Lab = (function () {
       ])]);
       body.appendChild(card);
       var f = card.querySelector('button'); if (f) f.focus();
-      say(t('lab.wellDone') + ' ' + (text || ''));
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
     }
 
     // ---------------------------------------------------------------------------------------------- routing
@@ -608,6 +625,7 @@ var Lab = (function () {
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
     'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
     'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
     'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
     'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
   };

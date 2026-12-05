@@ -45,10 +45,6 @@
       "why": "grade 6-8 needs the first 20; the shell model taught at this grade stops there"
     },
     {
-      "item": "a timer and best time on the challenges",
-      "why": "the shared challenge flow never times a student (labkit/core/lab.js): speed is not what these challenges assess, and a clock works against students who read aloud or use a screen reader"
-    },
-    {
       "item": "several questions in a row inside one challenge, with a score out of five",
       "why": "a challenge in the shared flow is one goal with one Check and stars; instead each question challenge draws a new atom every time it opens, so replaying gives new questions"
     },

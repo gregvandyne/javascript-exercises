@@ -255,10 +255,6 @@ best score and time kept.
   ],
   "leftOut": [
     {
-      "item": "a countdown timer and fastest-time records on challenges",
-      "why": "Oomba's shared challenge flow gives stars and the help modes and never times a student; a teacher who wants pace uses the Hub"
-    },
-    {
       "item": "a separate scored game screen with three levels of five random equations",
       "why": "replaced by the shared Challenge flow: 14 named challenges across the screens, two tries each in On my own, with generated equations of the same three sizes (3 terms; 4 terms; 4 terms with numbers up to 7) inside them"
     },
@@ -339,3 +335,6 @@ Check (shared help modes).
 - Top 5 above parity: weighing both sides (mass, not just atoms); the Watch it rearrangement; Picture it in both
   directions with checking; five reaction kinds plus everyday and (step 8) ionic recipes, any equation typed in and
   solved by the model; the strategy coach and algebra method.
+
+
+Note (5 Dec 2026): the shell now has an optional timer (Time me, a best time per challenge), so the timer is covered, not left out.
