@@ -20,6 +20,7 @@
     "check-promise-uses": "node scripts/check-promise-uses.js",
     "test:unit": "node --test tests/unit/*.test.js",
     "test:safety": "node --test tests/safety/*.test.js",
+    "test:pg": "node scripts/check-awaits.js && node scripts/test-pg.js",
     "pg:baseline": "node scripts/pg-baseline.js",
     "test:e2e": "playwright test",
     "screenshots": "node scripts/screenshots.js",

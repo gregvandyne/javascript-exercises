@@ -11,6 +11,8 @@ import pg from 'pg';
 import { pgMigrations, migratePg } from './pg-migrate.js';
 
 export const SCRATCH_PREFIX = 'oomba_t_';
+// The run a scratch database belongs to (scripts/test-pg.js sets it), so a run drops its own and never another's.
+const runPrefix = (run = process.env.PG_TEST_RUN || 'x') => `${SCRATCH_PREFIX}${String(run).replace(/\W/g, '').slice(0, 12)}_`;
 export const TEMPLATE_PREFIX = 'oomba_tpl_';
 
 const withDb = (url, name) => { const u = new URL(url); u.pathname = `/${name}`; return u.toString(); };
@@ -22,9 +24,10 @@ async function adminClient(url) {
   return c;
 }
 
-// Test databases only (never a migration): the two SQLite catalogue reads the tests use to check a table, an index or
-// a table's columns exist, `sqlite_master` (type, name, tbl_name) and `pragma_table_info(table)` (name), read from
-// Postgres's catalogue (the baseline's stand-in `rowid` column left out, as SQLite's is).
+// Test databases only (never a migration): the SQLite catalogue reads the tests use to check a table, an index, a
+// column or a foreign key exists, read from Postgres's catalogue: `sqlite_master` (type, name, tbl_name),
+// `pragma_table_info(table)` (name, type, dflt_value; the baseline's stand-in `rowid` column left out, as SQLite's
+// is) and `pragma_foreign_key_list(table)` (table, from, to, on_delete).
 const TEST_SHIM = `
 CREATE VIEW sqlite_master AS
   SELECT CASE c.relkind WHEN 'i' THEN 'index' ELSE 'table' END::text AS type, c.relname::text AS name,
@@ -32,9 +35,17 @@ CREATE VIEW sqlite_master AS
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspname='public'
   LEFT JOIN pg_index x ON x.indexrelid=c.oid LEFT JOIN pg_class t ON t.oid=x.indrelid
   WHERE c.relkind IN ('r','i') AND c.relname<>'schema_migrations';
-CREATE FUNCTION pragma_table_info(tbl text) RETURNS TABLE(name text) LANGUAGE sql STABLE AS $$
-  SELECT column_name::text FROM information_schema.columns
+CREATE FUNCTION pragma_table_info(tbl text) RETURNS TABLE(name text, type text, dflt_value text) LANGUAGE sql STABLE AS $$
+  SELECT column_name::text, upper(udt_name::text), regexp_replace(column_default, '::[a-z ]+$', '')
+  FROM information_schema.columns
   WHERE table_schema='public' AND table_name=tbl AND column_name<>'rowid' ORDER BY ordinal_position $$;
+CREATE FUNCTION pragma_foreign_key_list(tbl text) RETURNS TABLE("table" text, "from" text, "to" text, on_delete text)
+LANGUAGE sql STABLE AS $$
+  SELECT t.relname::text, a.attname::text, b.attname::text,
+    CASE k.confdeltype WHEN 'c' THEN 'CASCADE' WHEN 'n' THEN 'SET NULL' WHEN 'd' THEN 'SET DEFAULT' WHEN 'r' THEN 'RESTRICT' ELSE 'NO ACTION' END
+  FROM pg_constraint k JOIN pg_class s ON s.oid=k.conrelid JOIN pg_class t ON t.oid=k.confrelid
+  JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=k.conkey[1] JOIN pg_attribute b ON b.attrelid=k.confrelid AND b.attnum=k.confkey[1]
+  WHERE k.contype='f' AND s.relname=tbl $$;
 `;
 
 /** The template database's name for the current migration files. */
@@ -74,7 +85,7 @@ export async function ensureTemplate(url) {
 /** A fresh database for this process. -> its connection string. Dropped when the process ends. */
 export async function scratchDatabase(url) {
   const tpl = await ensureTemplate(url);
-  const name = `${SCRATCH_PREFIX}${process.pid}_${crypto.randomBytes(4).toString('hex')}`;
+  const name = `${runPrefix()}${process.pid}_${crypto.randomBytes(4).toString('hex')}`;
   const admin = await adminClient(url);
   try {
     for (let i = 0; ; i++) {
@@ -108,11 +119,11 @@ if (process.env.PG_SCRATCH_DROP && process.argv[1] === fileURLToPath(import.meta
 }
 
 /** The database of a data folder, for the tests that start the real server on a folder of their own (a restart keeps
- *  it, like brb.db in the folder): `oomba_t_f_<hash of the folder>`, made from the template the first time.
+ *  it, like brb.db in the folder): `oomba_t_<run>_f_<hash of the folder>`, made from the template the first time.
  *  scripts/test-pg.js turns this on (PG_TEST_FOLDER_DBS=1) and drops them at the end. -> its connection string. */
 export async function folderDatabase(url, dir) {
   const tpl = await ensureTemplate(url);
-  const name = `${SCRATCH_PREFIX}f_${crypto.createHash('sha1').update(String(dir)).digest('hex').slice(0, 16)}`;
+  const name = `${runPrefix()}f_${crypto.createHash('sha1').update(String(dir)).digest('hex').slice(0, 16)}`;
   const admin = await adminClient(url);
   try {
     for (let i = 0; ; i++) {
@@ -128,15 +139,18 @@ export async function folderDatabase(url, dir) {
   return withDb(url, name);
 }
 
-/** Drop every scratch database (and old templates unless keepTemplate). For scripts/test-pg.js. */
-export async function dropScratch(url, { templates = false } = {}) {
+/** Drop one run's scratch databases (scripts/test-pg.js, at the end of its run), or with `all` every scratch database
+ *  and every template but the current one (`node scripts/test-pg.js --clean`: what crashed runs left; never while
+ *  another run is going). */
+export async function dropScratch(url, { run = null, all = false } = {}) {
   const admin = await adminClient(url);
   try {
-    const keep = templateName();
-    const rows = (await admin.query('SELECT datname FROM pg_database WHERE datname LIKE $1 OR datname LIKE $2', [`${SCRATCH_PREFIX}%`, `${TEMPLATE_PREFIX}%`])).rows;
+    const keep = templateName(), mine = runPrefix(run ?? undefined);
+    const rows = (await admin.query("SELECT datname FROM pg_database WHERE datname LIKE 'oomba\\_t%'")).rows;
     for (const { datname } of rows) {
-      if (datname.startsWith(TEMPLATE_PREFIX) && (!templates && datname === keep)) continue;
-      await admin.query(`DROP DATABASE IF EXISTS ${quote(datname)} WITH (FORCE)`);
+      const drop = all ? (datname.startsWith(SCRATCH_PREFIX) || (datname.startsWith(TEMPLATE_PREFIX) && datname !== keep))
+        : datname.startsWith(mine);
+      if (drop) await admin.query(`DROP DATABASE IF EXISTS ${quote(datname)} WITH (FORCE)`);
     }
   } finally { await admin.end(); }
 }
