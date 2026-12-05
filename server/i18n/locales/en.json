@@ -622,7 +622,8 @@
       "math": "Math",
       "reading": "Reading and words",
       "geography": "Geography",
-      "strategy": "Strategy"
+      "strategy": "Strategy",
+      "science": "Science"
     }
   },
   "search": {
@@ -11108,7 +11109,8 @@
       "typingZoo": "Learn to type one key at a time, with colors for each finger: 40 short lessons from the home row to numbers and symbols, timed tests, and an egg to crack with a new pet after every lesson.",
       "flashcards": "Term and definition cards for any subject: make your own, paste a list or let AI draft them, or start from the ready-made library, then study with Flip, Learn, Match and Test.",
       "timeMaster": "Learn to tell time with Time Bot: drag the clock's hands, read o'clock to the minute, work out elapsed time on a timeline, and plan a day that fits.",
-      "fractionLab": "Fractions you can see: split a Petri dish of germs into equal groups to find 3/4 of 24, and multiply fractions with see-through overlays on shaded cards."
+      "fractionLab": "Fractions you can see: split a Petri dish of germs into equal groups to find 3/4 of 24, and multiply fractions with see-through overlays on shaded cards.",
+      "moleculeWorkshop": "Atoms and molecules: snap atoms into more than 360 real molecules, fill order boxes, see their shapes in 3D, and solve challenges from water to isomers."
     },
     "hubs": {
       "math": {
@@ -11303,6 +11305,23 @@
           "q3": "Is there a full program for teachers?",
           "a3": "Yes. CS Quest is a set of 45-minute lessons built around these activities, aligned to the CSTA standards for grades 3-8."
         }
+      },
+      "science": {
+        "name": "Science",
+        "short": "Hands-on science activities: atoms and molecules first, more on the way",
+        "title": "Free science activities for grades 5-8: molecules, atoms and more",
+        "description": "Free hands-on science activities for kids at school and at home: build molecules, turn them in 3D and see why they have their shape. No ads, in any browser.",
+        "h1": "Science activities",
+        "lead": "Hands-on science you can touch: build it, change it, measure it. Each activity has an Explore screen for the classroom board and challenges for students on their own.",
+        "tips": "Put an activity on the board and explore it together first: ask the class what they think will happen, then try it. Then hand it out to desks for the challenges.",
+        "faq": {
+          "q1": "What science is here?",
+          "a1": "Chemistry first: Molecule Workshop, where students snap atoms into more than 360 real molecules and see their shapes in 3D. Physics, earth and space, and life science activities are on the way.",
+          "q2": "Which grades are they for?",
+          "a2": "Grades 5 to 8 first. Each activity says its grades, its topics and sample learning goals.",
+          "q3": "Is it free?",
+          "a3": "Yes. They are free to play, with no ads, at school and at home, and students can start without signing up."
+        }
       }
     },
     "grades": "Grades {from}–{to}",
@@ -11474,7 +11493,8 @@
         "thinking": "Thinking",
         "music": "Music",
         "any": "Any subject",
-        "typing": "Typing"
+        "typing": "Typing",
+        "science": "Science"
       },
       "grade": "Grade",
       "gradeAny": "Any grade",
@@ -20251,7 +20271,7 @@
   "toolsHome": {
     "lead": "Make something for your class, then hand it out in the Hub or assign it.",
     "tabs": {
-      "make": "Make"
+      "make": "Create"
     },
     "build": {
       "title": "Build your own activity or lesson",
@@ -20300,6 +20320,10 @@
         "name": "Slides",
         "desc": "Slides for a lesson, with diagrams. Present them, or download them as PowerPoint.",
         "go": "Make slides"
+      },
+      "science": {
+        "desc": "Hands-on science: build molecules, see them in 3D, and more on the way. Explore one on the board, then hand it out.",
+        "go": "See the science activities"
       }
     },
     "recent": {
@@ -20379,7 +20403,7 @@
   "study": {
     "lead": "Make your own activities, and practice your own way.",
     "tabs": {
-      "make": "Make",
+      "make": "Create",
       "mine": "My activities"
     },
     "build": {
@@ -20641,5 +20665,11 @@
       "notesLong": "Speaker notes are at most {n} characters.",
       "diagram": "The diagram could not be drawn. Check its numbers."
     }
+  },
+  "activityAbout": {
+    "heading": "What students learn",
+    "topics": "Topics",
+    "goals": "Sample learning goals",
+    "minutes": "About {n} minutes"
   }
 }

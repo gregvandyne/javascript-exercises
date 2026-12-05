@@ -99,6 +99,14 @@ export async function gameCard(g, { showVis = false, classPill = true, byName = 
     ${by ? html`<div class="by">${t('cards.by', { name: by })}</div>` : ''}
   </a>`;
 }
+/** A collection card (learn.js COLLECTIONS): like a game card, opening its subject page; meta: "3 activities · Grades 5-8". */
+export function collectionCard({ href, title, emoji, cover, meta }) {
+  return html`<a class="gcard gcard-collection" href="${href}" data-collection="${href}">
+    <div style="position:relative"><div class="coverart cover-${cover}"><div class="art" aria-hidden="true">${emoji}</div></div></div>
+    <div class="t">${title}</div>
+    ${meta ? html`<div class="by gmeta">${meta}</div>` : ''}
+  </a>`;
+}
 /** count: for a 'class' game, how many classes it is shared with ("My class" / "My classes"). */
 export function statusLabel(g, t = current().t, count = 1, grownup = g.owner_type === 'grownup') {
   if (g.hidden_reason) return `⚠️ ${t('status.hidden')}`;
@@ -109,11 +117,12 @@ export function statusLabel(g, t = current().t, count = 1, grownup = g.owner_typ
   return visLabel(g.visibility, t, count, { grownup, official: g.source === 'seed' });
 }
 /** moreLabel: the words of the "more" link (default "See all"). */
-export async function rail({ title, games, more = null, id = null, emoji = '', moreLabel = null }) {
-  if (!games || !games.length) return '';
+/** lead: cards drawn before the games (the Science and Math Lab collection cards under Classroom tools). */
+export async function rail({ title, games, more = null, id = null, emoji = '', moreLabel = null, lead = [] }) {
+  if ((!games || !games.length) && !lead.length) return '';
   const { t } = current();
   const rid = id || `rail${++railN}`;
-  const cards = await Promise.all(games.map(async g => await gameCard(g)));
+  const cards = [...lead, ...(await Promise.all((games || []).map(async g => await gameCard(g))))];
   return html`<section class="rail" aria-labelledby="${rid}-h">
     <div class="rail-head"><h2 id="${rid}-h">${emoji ? html`${ico(emoji, { size: 28, lazy: true })} ` : ''}${title}</h2>
       ${more ? html`<a class="more" href="${more}"${more.startsWith('/search') ? raw(' rel="nofollow"') : ''}>${moreLabel || t('cards.seeAll')}</a>` : ''}

@@ -180,7 +180,7 @@ test('Study tools: Teaching tools\' look; Build an activity and only tools stude
   for (const u of [pupil, kid]) {
     const r = await get('/study', u); assert.equal(r.status, 200, u.username);
     assert.match(r.text, /<h1>Study tools<\/h1>/);
-    assert.match(r.text, /<a href="\/study" data-study-tab="make" aria-current="page">Make<\/a><a href="\/study\/mine" data-study-tab="mine">My activities<\/a>/);
+    assert.match(r.text, /<a href="\/study" data-study-tab="make" aria-current="page">Create<\/a><a href="\/study\/mine" data-study-tab="mine">My activities<\/a>/);
     assert.match(r.text, /<a class="tls-build" href="\/build\/new">[\s\S]*Build an activity/);
     const tools = [...r.text.matchAll(/data-tool="(\w+)"/g)].map(m => m[1]);
     for (const k of ['flashcards', 'crossword', 'mistakeHunt', 'algebra', 'typing']) assert.ok(tools.includes(k), `${u.username}: ${k}`);

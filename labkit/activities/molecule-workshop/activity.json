@@ -1,0 +1,16 @@
+{
+  "title": "Molecule Workshop",
+  "models": ["molecules"],
+  "about": {
+    "topics": ["Atoms and molecules", "Chemical formulas", "Bonds and valence", "Coefficients", "Isomers", "3D molecule shapes"],
+    "goals": [
+      "Build a molecule from its formula, and write the formula of a molecule you built.",
+      "Explain why hydrogen makes one bond, oxygen two, nitrogen three and carbon four.",
+      "Tell the subscript in a formula (atoms in one molecule) from a coefficient (how many molecules).",
+      "Build two different molecules with the same formula, and say how they differ.",
+      "Describe the 3D shape of a small molecule and the angle between its bonds."
+    ],
+    "grades": "5-8",
+    "minutes": 30
+  }
+}

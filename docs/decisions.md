@@ -22373,3 +22373,32 @@ advisory lock still guards against another instance. No user-visible strings; no
 Two tests in builder-followups only depended on SQLite's timing (FU-15 read the user and game five times at once
 before reaching the runner, which shuffled the arrivals on the pool; FU-17 slept 5 ms for a build to reach version 1):
 they now hand the runner its arrivals in order and wait for the hand-off itself.
+
+## Science and Math Lab: Molecule Workshop and where they live (5 Dec 2026)
+
+- **Molecule Workshop is the first Science activity** (docs/plans/science-and-math-lab.md; labkit/activities/
+  molecule-workshop, built by labkit/build.mjs into seed-games/molecule-workshop.html). Original code, grades 5-8:
+  361 molecules told apart by their bonds (isomers included), nine kits on One molecule and Many molecules, Free build,
+  nine challenges, a 3D view with shape, bond angle and lone pairs. To match the depth of the simulations it is
+  measured against, a bond can be cut on its own (Cut bonds, or Cut beside the bond in the side panel), and a molecule
+  goes back out of its box (tap the box, or Take one out). Everything the pointer does, the side panel does too.
+- **Where they live.** A new Learn subject `science` (learn.js SUBJECTS, SHELF_INFO) and a Science topic on Learn
+  (routes/discover.js TOPICS). The collection cards (learn.js COLLECTIONS) lead their own section on Learn (Science under Science: the owner, 5 Dec 2026) and are on
+  Make (/tools); each opens its subject page (/learn/science), shown only once it has an activity (game-focus.js
+  openHubs). Math Lab's card and page join with its first activity, so nothing points at an empty page. In the Hub they
+  are ordinary activities under their subject's group (🔬 Science): hand out, assign, Open in Hub, lesson-plan steps.
+- **About: Topics and Sample learning goals** come from the seed's `about`, written by the build from activity.json,
+  and are drawn by one renderer (server/views/activity-about.js) on the activity's page and the subject page, so the
+  page, the panel and the chat say the same thing.
+- **Builder and chat guidance:** the chat finds them like any activity (companion-games.js GAMES_META, subject
+  science); a new guidance-sync group `labs` watches labkit/. The Builder does not build on the Lab kit.
+
+## Teaching tools and Study tools: Create, not Make (5 Dec 2026)
+
+- The owner asked for "Build or Create" in place of "Make". The first tab of Teaching tools (/tools) and of a student's
+  Study tools (/study) is now **Create**. Not Build: the top bar already has Build (the kids' Builder), and teachers
+  have no Build page (the chat is told never to name one). Most languages already said "create" (Crear, Créer...);
+  German and Hebrew's Study tools tab now match their Teaching tools tab. The addresses and the code's own `make` key
+  stay as they are.
+- Builder and chat guidance: the chat's Teaching tools lines (companion.js TOOLS_NAME, "Where things are", the page
+  line, FLUENCY_LINE) say Create.

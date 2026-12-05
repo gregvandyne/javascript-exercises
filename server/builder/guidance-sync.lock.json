@@ -604,6 +604,17 @@
    "tools/fraction-lab/src/sounds/whoosh.mp3": "d4a26d1d71ca87d9",
    "tools/fraction-lab/src/sounds/wrong.mp3": "8bc7ab6a6ac1a4df"
   },
+  "labs": {
+   "labkit/activities/molecule-workshop/activity.js": "66f7164a1327d78b",
+   "labkit/activities/molecule-workshop/activity.json": "38da5f12e528eb04",
+   "labkit/activities/molecule-workshop/strings.js": "ffd3b3b98d6573dc",
+   "labkit/build.mjs": "a5fd63098603e829",
+   "labkit/core/lab.css": "50728ef12ec0e353",
+   "labkit/core/lab.js": "9de955e50435164e",
+   "labkit/models/line.js": "c4f7c8ffe5f4ccf7",
+   "labkit/models/molecules.js": "ba4747f3f55a674f",
+   "labkit/models/spring.js": "a32e34fd2c840597"
+  },
   "seed-games": {
    "seed-games/algebra-builder.json": "e10f6593f45082fe",
    "seed-games/arithmetic-lab.json": "5b2b45fbee653643",
@@ -669,6 +680,8 @@
    "seed-games/machine-line.json": "5695616cb75e3635",
    "seed-games/mistake-hunt.html": "42f460370e859996",
    "seed-games/mistake-hunt.json": "a0ab6043f94a971d",
+   "seed-games/molecule-workshop.html": "be99f3d200f432d4",
+   "seed-games/molecule-workshop.json": "57f08474988dd0ac",
    "seed-games/munch-maze.html": "7cf2d25f6ab544fd",
    "seed-games/munch-maze.json": "a6b89d1cd640e51a",
    "seed-games/packet-post.html": "d534bdb28e95dc52",
@@ -1052,12 +1065,12 @@
    "server/services/companion-build.js": "3a618a24cf8a9328",
    "server/services/companion-deck.js": "91a042fcb3a96b50",
    "server/services/companion-fluency.js": "31908f58b7aa3ead",
-   "server/services/companion-games.js": "4da55dc8c7098f1d",
-   "server/services/companion-help.js": "e01279e02a2a6582",
+   "server/services/companion-games.js": "d0025550a05195cb",
+   "server/services/companion-help.js": "e9961061ad75fb5d",
    "server/services/companion-make.js": "d16f09cced991da6",
    "server/services/companion-settings.js": "b85a22305575c190",
    "server/services/companion-tools.js": "24ed8aa4353f2b07",
-   "server/services/companion.js": "f29770e029009abb"
+   "server/services/companion.js": "b9a62f91f82317fb"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "f87958135d822b8a",

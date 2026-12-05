@@ -25,7 +25,9 @@ const SAFE = ['class', 'pass', 'grass', 'glass', 'bass', 'mass', 'assist', 'asse
   'en retard', 'nazion', 'fagiol', 'fagian', 'fagott',                        // fr: late; it: nation, beans, pheasant, bassoon
   // more everyday words in the kit's 13 game languages (found in games written in them): fr "pas de retard" (no delay),
   // "du retard", "retarder" (to delay); es/pt "retardar" (to delay); de "Analyse"; nl "analyse"; it "sessanta" is fine
-  'de retard', 'du retard', 'retarder', 'retardar', 'retardo', 'retardataire', 'analys', 'sextant'];
+  'de retard', 'du retard', 'retarder', 'retardar', 'retardo', 'retardataire', 'analys', 'sextant',
+  // chemistry (Molecule Workshop's molecules: methane, methanol, methyl..., methoxy...)
+  'methan', 'methyl', 'methox', 'methion'];
 
 const LEET = { '0': 'o', '1': 'i', '!': 'i', '3': 'e', '4': 'a', '@': 'a', '5': 's', '$': 's', '7': 't', '+': 't', '8': 'b', '9': 'g', '|': 'i' };
 export function normalise(s) {

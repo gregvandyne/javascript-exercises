@@ -62,6 +62,7 @@ import { micGame, MIC_POLICY } from '../services/mic-games.js';
 import { hubPreviewMode } from '../services/hub-preview.js';
 import { fenceLets } from './family.js';
 import * as GLAB from '../services/grammar-lab.js';
+import { aboutHtml } from '../views/activity-about.js';
 import { mayOpenGrammarLab, reachOf, unitInReach } from '../services/grammar-lab-access.js';
 export const router = Router();
 /** Art styles a play page may pass on to its game frame (?style=, the kit's okStyle). */
@@ -167,6 +168,7 @@ router.get('/g/:slug', async (req, res) => {
           ${inClassLine(req)}
           <p class="small muted" style="margin:12px 0 0">${players}${g.orientation === 'landscape' ? `📱↔️ ${t('game.about.sideways')} · ` : ''}${t('game.about.updated', { when: f.ago(g.updated_at) })}</p>
         </section>
+        ${g.source === 'seed' ? aboutHtml(t, g.slug) : ''}
         ${grownup ? '' : html`<section class="panel" aria-labelledby="rate-h"><h2 id="rate-h">${t('game.rate.heading')}</h2>
           ${u ? html`<div class="rate" role="radiogroup" aria-label="${t('game.rate.yourRating')}" id="rate">${[1, 2, 3, 4, 5].map(n => html`<button type="button" role="radio" aria-checked="${myStars === n}" aria-label="${t('game.rate.stars', { count: n })}" data-stars="${n}" class="${n <= myStars ? 'on' : ''}">★</button>`)}</div>
             <p class="small muted" id="ratemsg">${myStars ? t('game.rate.thanks') : t('game.rate.tap')}</p>`
