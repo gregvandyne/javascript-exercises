@@ -54,6 +54,8 @@ export const LEARNING = {
   // Molecule Workshop (labkit, docs/plans/science-and-math-lab.md): atoms into molecules, formulas, coefficients,
   // isomers and 3D shapes; a Science activity.
   'molecule-workshop': { key: 'moleculeWorkshop', teaches: ['Atoms and molecules', 'Chemical formulas', 'Chemical bonds', 'Isomers', 'Molecular geometry'], level: 'Grades 5-8' },
+  // Spring Street (labkit): masses on springs, Hooke's law, forces, energy and the period of a bounce; a Science activity.
+  'spring-street': { key: 'springStreet', teaches: ['Hooke\'s law', 'Forces and balance', 'Gravity and weight', 'Elastic energy', 'Energy conservation'], level: 'Grades 6-8' },
   'sum-spotter': { key: 'sumSpotter', teaches: ['Addition', 'Multiplication', 'Mental math', 'Number sense'], level: 'Grades 1-5' },
 };
 /** The grade band of some launch games, for the visible "Grades 1–5" line: { from, to } ('K' or a number), or null. */
@@ -83,7 +85,7 @@ export const HUBS = [
   { slug: 'computer-science', key: 'cs', emoji: '💻', games: ['robo-route', 'data-detective', 'packet-post', 'inside-the-machine'], extra: 'cs' },
   // The Science and Math Lab collections (docs/plans/science-and-math-lab.md): the cards under Classroom tools
   // (COLLECTIONS below) open these. Math Lab's page (math-lab, key mathLab) joins with its first activity.
-  { slug: 'science', key: 'science', emoji: '🔬', games: ['molecule-workshop'] },
+  { slug: 'science', key: 'science', emoji: '🔬', games: ['molecule-workshop', 'spring-street'] },
   { slug: 'brain-break-games', key: 'brainBreaks', emoji: '⏱️', games: ['beat-lanes', 'swish-flick', 'brick-drop', 'munch-maze', 'word-peek'] },
   { slug: 'make-a-game', key: 'makeAGame', emoji: '🛠️', games: [], extra: 'builder' },
 ];
@@ -171,7 +173,7 @@ const band = s => { const m = /^(K|\d+)-(\d+)$/.exec(s); return { from: m[1] ===
 export const SHELF_INFO = Object.fromEntries(Object.entries({
   'shark-plank': ['words', 'K-3'], 'word-hunt': ['words', '1-5'], 'word-peek': ['words', '3-8'], 'word-trail': ['words', 'K-3'], 'crossword': ['words', '2-8'], 'flashcards': ['words', 'K-8'], 'mistake-hunt': ['words', '1-8'], 'doodle-hoot': ['words', '1-8'],
   'sum-racer': ['math', '1-5'], 'time-master': ['math', 'K-5'], 'fraction-lab': ['math', '3-5'], 'fraction-factory': ['math', '3-6'], 'tug-of-math': ['math', '1-8'], 'garden-count': ['math', 'K-1'], 'lily-hop': ['math', 'K-1'], 'crate-stacker': ['math', '1-2'], 'balance-bridge': ['math', '1-2'], 'rocket-supply': ['math', '2-2'], 'shape-hunt': ['math', 'K-2'], 'kitchen-rush': ['math', 'K-2'], 'lantern-mix': ['math', '6-6'], 'sub-zero': ['math', '6-7'], 'machine-line': ['math', '6-7'], 'scale-scout': ['math', '7-7'], 'sky-lines': ['math', '8-8'], 'keep-builder': ['math', '6-8'], 'launch-lab': ['math', '6-8'],
-  'molecule-workshop': ['science', '5-8'],
+  'molecule-workshop': ['science', '5-8'], 'spring-street': ['science', '6-8'],
   'castle-clash': ['thinking', '2-8'], 'sudoku': ['thinking', 'K-8'], 'sum-spotter': ['math', '1-5'], 'loop-lab': ['music', '2-8'],
   'atlas-quest': ['maps', '3-8'], 'atlas-quest-live': ['maps', '3-8'],
   'code-isle': ['code', '4-8'], 'packet-post': ['code', '3-8'], 'inside-the-machine': ['code', '3-8'], 'data-detective': ['code', '3-8'], 'robo-route': ['code', '3-8'],
@@ -192,6 +194,6 @@ export const COLLECTIONS = [
   { hub: 'math-lab', topic: 'math', emoji: '📐', cover: 'ocean' }, // no page yet: left out until HUBS has math-lab
 ];
 /** Every Science and Math Lab activity (the Hub's two groups, the chat's knowledge). */
-export const LAB_ACTIVITIES = { science: ['molecule-workshop'], 'math-lab': [] };
+export const LAB_ACTIVITIES = { science: ['molecule-workshop', 'spring-street'], 'math-lab': [] };
 /** Grades for display ({ from: 'K' | '1'.., to }) of a Learn game, or null. */
 export const shelfGrades = slug => { const i = SHELF_INFO[slug]; return i ? { from: i.from === 0 ? 'K' : String(i.from), to: String(i.to) } : null; };

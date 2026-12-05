@@ -1,0 +1,34 @@
+{
+  "slug": "spring-street",
+  "title": "Spring Street",
+  "icon": "🪀",
+  "cover": "sunset",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,physics,springs,Hooke's law,forces,weight,gravity,mass,friction,energy,elastic energy,kinetic energy,potential energy,energy conservation,period,oscillation,grade 6,grade 7,grade 8,MS-PS2-2,MS-PS3-1,MS-PS3-2,MS-PS3-5",
+  "description": "Hang masses on springs and watch them bounce. Find how far each mass stretches a spring, solve three mystery crates, try the Moon and Jupiter, see the force arrows and the energy bars move as it bounces, and time the bounce with a stopwatch. Eight challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/spring-street with the Lab kit (labkit/core) and the physics model labkit/models/spring.js (Hooke's law, RK4, friction as heat). Screens: Intro (two springs, a shelf of 50, 100 and 250 g masses and three mystery crates, natural length and rest lines, a ruler, a marker line, stiffness 2-40 N/m, friction, gravity: Earth, Moon, Mars, Jupiter or custom 1-30 N/kg, pause, step, slow motion), Forces (arrows for weight, the spring's pull, friction and the total, with values), Energy (bars for motion, spring, height and heat and their total, a height zero line to drag or move, Clear the heat) and Lab (a mass of 20-300 g by slider, a stopwatch, a trace of the bounce, the measured period). Eight challenges (Lab shell: stars saved in lab.stars; each Check that passes calls BRB.setProgress and BRB.gameOver). Lessons: chapter intro, forces, energy, lab or challenge (with level); lock keeps the student there. Everything the pointer does the side panel does too, and the street takes keys.",
+  "about": {
+    "topics": [
+      "Springs and Hooke's law",
+      "Forces and balance",
+      "Weight and gravity",
+      "Elastic energy",
+      "Energy conservation",
+      "Period of a bounce"
+    ],
+    "goals": [
+      "Explain why a hanging mass comes to rest where the spring's pull equals its weight.",
+      "Use the stretch of a spring to compare masses and find an unknown mass.",
+      "Predict how a stiffer spring, a bigger mass or weaker gravity changes the stretch.",
+      "Describe how energy moves between motion, the spring and height as a mass bounces, and how friction turns it into heat.",
+      "Measure the period of a bounce and say how mass and stiffness change it."
+    ],
+    "grades": "6-8",
+    "minutes": 30
+  }
+}

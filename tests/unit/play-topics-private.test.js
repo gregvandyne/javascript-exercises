@@ -46,7 +46,7 @@ const TOPICS = {
   'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master', 'fraction-lab'],      // Time Master since #720; Sudoku is Strategy since #741
   'sec-reading': ['crossword', 'mistake-hunt', 'word-hunt', 'word-peek', 'flashcards'],  // Flashcards since #652
   'sec-geography': ['atlas-quest'],
-  'sec-science': ['molecule-workshop'],  // the Science collection's activities (docs/plans/science-and-math-lab.md)
+  'sec-science': ['molecule-workshop', 'spring-street'],  // the Science collection's activities (docs/plans/science-and-math-lab.md)
   'sec-live': ['brain-board', 'question-battle', 'tug-of-math', 'doodle-hoot', 'would-you-rather-live', 'atlas-quest-live'],
   'sec-strategy': ['castle-clash', 'sudoku'],
   'sec-tools': ['popcorn-hush', 'quiet-bounce', 'remis-quiet-meadow'],
