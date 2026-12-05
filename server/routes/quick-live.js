@@ -25,7 +25,7 @@ import * as LS from '../services/classlive-sessions.js';
 import * as A from '../services/classlive-access.js';
 import * as funnel from '../services/funnel.js';
 import { cleanText } from '../services/textfilter.js';
-import { rateLimit, allow, count, ipOf, SIGNUP } from '../services/ratelimit.js';
+import { rateLimit, ipOf, SIGNUP, sharedAllow, sharedCount } from '../services/ratelimit.js';
 import { ico } from '../views/icon.js';
 import { quickPlan, openQuick } from '../services/quick-live.js';
 import { signupAllowed, guardFields } from '../services/signup-guard.js';
@@ -81,8 +81,8 @@ router.get(HOST_URL, on, async (req, res) => {
 router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3), async (req, res) => {
   const t = req.t, b = req.body || {}, ip = ipOf(req);
   if (!signedOut(req.user)) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: HOST_URL });
-  if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!(await sharedAllow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3))) return res.status(429).json({ error: t('errors.api.slowDown') });
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
   if (!signupAllowed(req, res, 'host')) return;
   const errors = {};
   const name = clip(b.name, 60);
@@ -108,7 +108,7 @@ router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3
   await audit(u.id, 'user.signup', u.id, { via: 'quick-live' });
   await funnel.bump('quick.signup');
   await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   res.json({ ok: true, redirect: QUICK_URL });
 });
 

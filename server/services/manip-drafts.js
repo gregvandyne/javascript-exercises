@@ -12,6 +12,7 @@
 import { uid, now, q } from '../db.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
+import * as lease from '../db/lease.js';
 import * as M from './manipulatives.js';
 import { AI_CALL } from './ai-call.js';
 
@@ -82,8 +83,8 @@ export async function start(u, body = {}) {
   if (live) return ok({ job: view(live), already: true });
   const id = uid(16), t = now();
   try {
-    await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES (?,?,?,?,'queued',?)", id, u.id, r.tool,
-      JSON.stringify({ brief: r.brief, grade: r.grade, task: r.task }), t);
+    await q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at, owner_instance, lease_until) VALUES (?,?,?,?,'queued',?,?,?)", id, u.id, r.tool,
+      JSON.stringify({ brief: r.brief, grade: r.grade, task: r.task }), t, ...lease.mine(t));
   } catch {   // the unique index: another request of theirs got there first
     const other = await liveFor(u.id); if (other) return ok({ job: view(other), already: true });
     return fail('aiFailed');
@@ -120,7 +121,7 @@ export function run(id) {
     const r0 = await get(id);
     if (!r0 || !['queued', 'interrupted', 'running'].includes(r0.status)) return;
     const attempt = r0.attempt + 1, t0 = now();
-    const begun = (await q.run(`UPDATE manip_drafts SET status='running', attempt=?, step=0, steps='[0]', started_at=COALESCE(started_at, ?) WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, id)).changes;
+    const begun = (await q.run(`UPDATE manip_drafts SET status='running', attempt=?, step=0, steps='[0]', started_at=COALESCE(started_at, ?), owner_instance=?, lease_until=? WHERE id=? AND status IN ${LIVE_SQL}`, attempt, t0, ...lease.mine(t0), id)).changes;
     if (!begun) return;
     const owner = await getUser(r0.owner_id);
     // 1. check: the words again (a student may have joined the class since), and that they may still draft.
@@ -153,15 +154,19 @@ export function run(id) {
 /** Shutdown: drafts still running here are marked interrupted, for recover() at the next boot. -> how many. */
 export async function handOff() {
   let n = 0;
-  for (const id of jobs.keys()) n += (await q.run("UPDATE manip_drafts SET status='interrupted' WHERE id=? AND status='running'", id)).changes;
+  // lease_until 0: handed off, free for the next instance at once (server/db/lease.js).
+  for (const id of jobs.keys()) n += (await q.run("UPDATE manip_drafts SET status='interrupted', lease_until=0 WHERE id=? AND status='running'", id)).changes;
   return n;
 }
 
-/** Boot, before any request: every unfinished draft belongs to the process that stopped. A recent one that may run
- *  again does (from the start: a draft is short); any other ends as failed ('restart'), and the page offers Try again. */
+/** Boot, before any request (and on Postgres every 15 s): every unfinished draft this instance may take (server/db/lease.js:
+ *  on SQLite all, the stopped process's; on Postgres those with no live lease of another instance). A recent one that
+ *  may run again does (from the start: a draft is short); any other ends as failed ('restart'), and the page offers Try
+ *  again. */
 export async function recover(t = now()) {
   const out = { resumed: 0, stopped: 0 };
   for (const r of await q.all(`SELECT * FROM manip_drafts WHERE status IN ${LIVE_SQL} ORDER BY created_at`)) {
+    if (jobs.has(r.id) || !(await lease.take('manip_drafts', r.id, { where: `status IN ${LIVE_SQL}` }, t))) continue;
     if (r.created_at > t - DRAFTS.RESUME_WITHIN_MS && r.attempt < DRAFTS.MAX_ATTEMPTS) { await q.run("UPDATE manip_drafts SET status='interrupted' WHERE id=?", r.id); run(r.id); out.resumed++; }
     else { await q.run("UPDATE manip_drafts SET status='failed', error='restart', ended_at=? WHERE id=?", t, r.id); out.stopped++; }
   }
@@ -174,5 +179,6 @@ export async function prune(t = now()) {
   await q.run(`DELETE FROM manip_drafts WHERE status NOT IN ${LIVE_SQL} AND ended_at<?`, t - DRAFTS.KEEP_DAYS * DAY);
 }
 
+lease.keep('manip_drafts', () => jobs.keys());
 /** Tests: forget the in-memory jobs. */
 export function _reset() { jobs.clear(); }

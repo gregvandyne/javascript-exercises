@@ -22244,3 +22244,38 @@ each fix is for Postgres and the deploy overlap to come.
   still migrates and seeds as before (both idempotent), until the owner moves production (PR 6/7).
 - No user-visible change and no Builder or Oomba chat guidance change.
 
+## Zero-downtime deploys: several instances (5 Dec 2026)
+PR 4b of docs/plans/zero-downtime-deploys.md (section 7, "PR 4: what is built"). During a deploy on Postgres two
+instances share the database for a while; each piece of work that lived in one process now holds across them. SQLite
+production (one process) behaves as before.
+- **One leader for the scheduled jobs** (server/db/leader.js). On Postgres an instance runs services/jobs.js's timers
+  only while it holds `pg_try_advisory_lock` on a connection of its own (outside the pool); the others try every
+  10 s. Shutdown unlocks and closes that connection, so the new instance takes over within 10 s; a dropped
+  connection frees the lock (Postgres ends the session), and the leader pings every 10 s to notice it has lost it.
+  Without Postgres the one process runs the jobs at once, as before.
+- **Recovery leases** (server/db/lease.js; migration 0167): builder_turns, manip_drafts, oomba_turns and oomba_jobs
+  rows carry `owner_instance` and `lease_until`, renewed every 15 s (45 s without renewal ends one). A shutdown hands
+  its rows off (`lease_until` 0). The boot `recover()`s take a row with one conditional UPDATE: on Postgres only one
+  with no owner, an ended lease or a hand-off, so a new instance never takes the old one's live work, and a sweep
+  every 15 s (not while draining) takes what is handed off or stops being renewed. The sweep never takes this
+  instance's own live rows (one may be in the database a moment before it is in memory). On SQLite every unfinished
+  row is the stopped process's, so all are taken at boot, as before, and there is no sweep.
+- **The Builder's start gate** checks for a live build and creates the row in one transaction under
+  `q.lock('builder-start:<game>')`; the unique index on a game's live row stays the backstop (both answer 409
+  builderWorking). A build another instance runs is refused, not doubled. The chat's order across instances was
+  already kept by `q.lock('builder-chat:<game>')` (builder/chat.js).
+- **Stripe syncs** of one subscription run one at a time across instances on Postgres (server/db/claim.js
+  `exclusive`, a polling claim in which every caller runs), so an older fetch never writes over a newer one; the
+  per-process chain stays in front of it.
+- **The security rate limits** move to a `rate_buckets` table (migration 0168; UNLOGGED on Postgres: never in the WAL,
+  a replica or a backup; an ordinary table on SQLite): the sign-in lockout per name, the per-address sign-in limits,
+  wrong current passwords (password change, Google connect, the family step-up and switch), wrong Hub picture
+  passwords, sign-ups and new guests per address. Each count is one atomic upsert with RETURNING. A check-then-count
+  flow (`sharedTry`) counts the try first, in the bucket itself, and gives it back before answering when it was right
+  or never checked, so 100 wrong passwords at once get exactly the allowed number of checks, on any instance. Keys
+  are bucket names only (an address, a lower-case username, an account id); rows go once their window ends (a
+  10-minute job). The other limits (per-route flood limits, sockets, AI spend paces) stay in memory: a deploy
+  forgetting them only lets a little more through.
+- Migrations stay expand-only (two added columns and a table); `npm run pg:baseline` regenerated.
+- No user-visible change and no Builder or Oomba chat guidance change (manip-drafts.js only gained its lease).
+

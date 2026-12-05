@@ -62,6 +62,10 @@ const unquote = s => s.replace(/^["`[]|["`\]]$/g, '');
 /** SQLite expression text (a default, a CHECK, an index's WHERE or expression) as Postgres. */
 const expr = s => s.replace(/\bIFNULL\s*\(/gi, 'COALESCE(');
 
+/** Tables Postgres keeps out of its write-ahead log (not in replicas or point-in-time recovery; emptied after a crash):
+ *  state that is only worth keeping while the app runs (docs/plans/zero-downtime-deploys.md section 3). */
+export const UNLOGGED_TABLES = new Set(['rate_buckets']);
+
 export function baselineSql(db) {
   const tables = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'migrations' ORDER BY name").all();
   const names = new Set(tables.map(t => t.name));
@@ -123,7 +127,7 @@ export function baselineSql(db) {
       lines.push(`UNIQUE (${ic.map(ident).join(', ')})`);
     }
     for (const ch of checks) lines.push(`CHECK (${expr(ch)})`);
-    out.push(`CREATE TABLE ${ident(t.name)} (\n  ${lines.join(',\n  ')}\n);`);
+    out.push(`CREATE ${UNLOGGED_TABLES.has(t.name) ? 'UNLOGGED ' : ''}TABLE ${ident(t.name)} (\n  ${lines.join(',\n  ')}\n);`);
     // Foreign keys, grouped by id. One SQLite accepts but Postgres can't (a missing parent table, a parent column that
     // is neither its key nor unique) is written as a comment: SQLite never checked it either until a row was written.
     const groups = new Map();

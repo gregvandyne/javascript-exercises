@@ -111,11 +111,11 @@ test('wrong codes: refused, limited per address; every code limited per code', a
   assert.equal((await grid('ZZZZZX')).status, 429, 'too many wrong codes from one address');
   const code = await openCode(cls);
   assert.equal((await grid(code)).status, 429, 'even the right code, until the window passes');
-  RL._reset();
+  await RL._reset();
   assert.equal((await grid(code)).status, 200, 'the right code is fine');
   for (let i = 0; i < 3000; i++) RL.allow(`hr-code:${code}`, 3000, 900e3);
   assert.equal((await grid(code)).status, 429, 'one code can only be used so much');
-  RL._reset();
+  await RL._reset();
 });
 
 test('the name grid: only while open, display names only, a token per code (no ids, no roster names)', async () => {
@@ -161,7 +161,7 @@ test('a typed password: right gets a class-device session and the desk; wrong is
   const kb = await keyFor(code, 'Ben H');
   for (let i = 0; i < 10; i++) await call('/api/hr/signin', { body: { code, k: kb, password: `wrong-${i}` } });
   assert.equal((await call('/api/hr/signin', { body: { code, k: kb, password: PW[ben.id] } })).status, 429);
-  assert.equal(RL.count(RL.loginLockKey(ben.username)), 10, 'the same bucket as /login');
+  assert.equal((await RL.sharedCount(RL.loginLockKey(ben.username))), 10, 'the same bucket as /login');
   // An own account signs in with their own password too; Google-only or no password: "ask".
   const kd = await keyFor(code, 'Dana');
   assert.equal((await call('/api/hr/signin', { body: { code, k: kd, password: 'ownpass99' } })).status, 200);

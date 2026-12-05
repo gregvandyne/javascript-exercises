@@ -1109,7 +1109,7 @@
    "public/js/manip-wheel.js": "cc95a5a4b2a23c23",
    "public/js/manip.js": "22b6b1dc21cee5dd",
    "server/services/manip-chat.js": "fa728080269e699e",
-   "server/services/manip-drafts.js": "25024fe0d38cd5c8",
+   "server/services/manip-drafts.js": "928cf5ca8802602f",
    "server/services/manip-live.js": "284deee5474093e6",
    "server/services/manip-socket.js": "c6400804ee9e4c9b",
    "server/services/manip-tasks.js": "c65da68abc217ece",

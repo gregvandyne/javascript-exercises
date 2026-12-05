@@ -7,7 +7,7 @@ import { html, raw } from '../views/html.js';
 import { page } from '../views/layout.js';
 import { config } from '../config.js';
 import * as auth from '../auth.js';
-import { allow, count, ipOf, rateLimit, loginLockKey } from '../services/ratelimit.js';
+import { allow, ipOf, rateLimit, loginLockKey, sharedAllow, sharedCount, sharedTry } from '../services/ratelimit.js';
 import { log } from '../services/log.js';
 import { tHtml, saveUserLang } from '../i18n/index.js';
 import { googleEnabled, newFlow, redirectUri, authorizationUrl, writeFlow, readFlow, clearFlow, useState, safeEqual,
@@ -103,27 +103,27 @@ router.get('/auth/google/callback', on, async (req, res) => {
 
   // The same limits as the password sign-in, so Google can't buy extra tries from one address.
   const ip = ipOf(req); const failKey = `login-ip-fail:${ip}`;
-  if (count(failKey) >= LOGIN.ipFails || !allow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window)) return res.redirect(303, back(flow, 'tooMany'));
+  if ((await sharedCount(failKey)) >= LOGIN.ipFails || !(await sharedAllow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window))) return res.redirect(303, back(flow, 'tooMany'));
 
   let claims;
   try { claims = await verifyIdToken(await exchangeCode({ code, redirect: flow.r, verifier: flow.v }), { nonce: flow.n }); }
   catch (e) {
     const c = e instanceof OidcError ? e.code : 'googleDown';
     if (c === 'googleDown') log('warn', 'google sign-in failed', { reason: e instanceof OidcError ? e.reason : 'error' });
-    if (REFUSED.has(c)) allow(failKey, LOGIN.ipFails, LOGIN.window);
+    if (REFUSED.has(c)) (await sharedAllow(failKey, LOGIN.ipFails, LOGIN.window));
     return res.redirect(303, back(flow, c));
   }
   // A sign-up with Google may make an account only within the sign-up limits (routes/auth.js SIGNUP, the same buckets),
   // and a grown-up's only while parents' accounts are open.
-  const signupAs = flow.i === 'signup' && count(`signup:${ip}`) < SIGNUP.perHour && (flow.a === 'teacher' || (flow.a === 'grownup' && familiesOn(req))) ? flow.a : null;
+  const signupAs = flow.i === 'signup' && (await sharedCount(`signup:${ip}`)) < SIGNUP.perHour && (flow.a === 'teacher' || (flow.a === 'grownup' && familiesOn(req))) ? flow.a : null;
   const r = await G.resolveSignIn({ claims, flow, currentUser: req.user, ip, signupAs });
-  if (!r.ok) { if (REFUSED.has(r.code)) allow(failKey, LOGIN.ipFails, LOGIN.window); return res.redirect(303, back(flow, r.code)); }
+  if (!r.ok) { if (REFUSED.has(r.code)) (await sharedAllow(failKey, LOGIN.ipFails, LOGIN.window)); return res.redirect(303, back(flow, r.code)); }
   if (flow.i === 'link') return res.redirect(303, r.landing);
 
   const user = r.user;
   const made = r.via === 'signup';
   if (made) {
-    allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+    await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
     if (signupAs === 'grownup') { await ensureFamily(user); await funnel.bump('parent.signup'); }
   }
   if (req.user) await auth.endSession(req, res);
@@ -148,13 +148,16 @@ router.post('/api/me/google/connect', on, auth.requireAnyAccount, pwLimit, async
   if (!(await G.canConnect(u)).ok) return res.status(403).json({ error: t('google.errors.schoolOnly') });
   if (await G.identityOf(u.id)) return res.status(400).json({ error: t('google.errors.alreadyLinked') });
   const failKey = `pw-change-fail:${u.id}`, lockKey = loginLockKey(u.username);
-  if (count(failKey) >= PASSWORD_CHANGE.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('auth.api.tooManyTries') });
-  const { current } = b(req);
-  if (!current) return res.status(400).json({ error: t('me.password.needCurrent'), field: 'current' });
-  if (!auth.verifyPassword(u, current)) {
-    allow(failKey, PASSWORD_CHANGE.fails, PASSWORD_CHANGE.window); allow(lockKey, LOGIN.userFails, LOGIN.window);
-    return res.status(400).json({ error: t('me.password.wrongCurrent'), field: 'current' });
-  }
+  const held = await sharedTry([[failKey, PASSWORD_CHANGE.fails, PASSWORD_CHANGE.window], [lockKey, LOGIN.userFails, LOGIN.window]]);   // as /api/me/password
+  try {
+    if (held.over) return res.status(429).json({ error: t('auth.api.tooManyTries') });
+    const { current } = b(req);
+    if (!current) { await held.release(); return res.status(400).json({ error: t('me.password.needCurrent'), field: 'current' }); }
+    if (!auth.verifyPassword(u, current)) {
+      await held.fail();
+      return res.status(400).json({ error: t('me.password.wrongCurrent'), field: 'current' });
+    }
+  } finally { await held.release(); }
   res.json({ ok: true, redirect: `/auth/google/start?intent=link&t=${encodeURIComponent(auth.signToken({ p: 'glink', u: u.id, sh: sha16(req.sessionId) }, 300))}` });
 });
 router.post('/api/me/google/disconnect', on, auth.requireAnyAccount, async (req, res) => {

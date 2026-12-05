@@ -13,7 +13,7 @@ import { coursePage, stepPage, afterSection } from '../views/courses.js';
 import { pathPage } from '../views/number-quest-path.js';
 import { CSS as NQ_CSS } from '../views/number-quest-placement.js';
 import { createGuest, startSession, isGrownup } from '../auth.js';
-import { rateLimit, allow, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
+import { rateLimit, ipOf, GUESTS_PER_IP_HOUR, sharedAllow } from '../services/ratelimit.js';
 import { isStaff } from '../services/schools.js';
 import * as seo from '../seo.js';
 import { current } from '../i18n/index.js';
@@ -27,7 +27,7 @@ const STEP = C.STEP_KEY;
 /** A visitor without a session becomes a guest (like one tap on Play), so their course progress saves. Browsers only. */
 async function ensureUser(req, res) {
   if (req.user) return req.user;
-  if (seo.isBot(req.headers['user-agent']) || !allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return null;
+  if (seo.isBot(req.headers['user-agent']) || !(await sharedAllow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3))) return null;
   const guest = await createGuest(); req.sessionId = await startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   return guest;
 }

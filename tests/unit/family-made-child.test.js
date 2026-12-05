@@ -110,12 +110,12 @@ test('the grown-up resets a made child\'s password: kid rules, step-up, sign-out
   assert.equal((await as(g)(path, { method: 'POST', body: { newPassword: 'abc', newConfirm: 'abc', password: PW } })).json.field, 'newPassword');
   assert.equal((await as(g)(path, { method: 'POST', body: { newPassword: NEW_PW, newConfirm: 'x-other-1', password: PW } })).json.field, 'newConfirm');
   assert.match((await as(g)(path, { method: 'POST', body: { newPassword: PW, newConfirm: PW, password: PW } })).json.error, /different password from yours/);
-  const { allow, count, loginLockKey } = await import('../../server/services/ratelimit.js');
-  allow(loginLockKey(child.username), 10, 900e3);
+  const { sharedAllow, sharedCount, loginLockKey } = await import('../../server/services/ratelimit.js');
+  await sharedAllow(loginLockKey(child.username), 10, 900e3);
   const r = await as(g)(path, { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW, password: PW } });
   assert.equal(r.status, 200, r.text);
   assert.doesNotMatch(r.text, new RegExp(NEW_PW));
-  assert.equal(count(loginLockKey(child.username)), 0, 'the child\'s sign-in lock is cleared');
+  assert.equal(await sharedCount(loginLockKey(child.username)), 0, 'the child\'s sign-in lock is cleared');
   assert.ok(auth.verifyPassword(await auth.getUser(child.id), NEW_PW));
   assert.equal((await call(childSession, '/me')).status, 302, 'signed out everywhere');
   assert.deepEqual(JSON.parse((await audits('family.child.password_reset', child.id)).at(-1).details), { child: child.id });

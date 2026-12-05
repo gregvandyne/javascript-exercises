@@ -1,8 +1,10 @@
 // Builder builds run here, apart from any HTTP request: one Job per game, in this process.
-// SINGLE INSTANCE: the jobs map and the live streams live in memory, and boot recovery treats every queued or running
-// row as left behind by a dead process. Two app processes on one database would resume each other's builds (the
-// unique live-row index stops a double run, not the confusion). Run exactly one instance; never overlap old and new
-// processes on one disk (README "Deploy"). Several instances would need a shared queue, leases and sticky streams.
+// The jobs map and the live streams live in memory. Each build's row carries a lease (server/db/lease.js: this
+// instance, renewed every 15 s while the build is in `jobs`), so on Postgres, where two instances overlap during a
+// deploy, recover() takes only rows whose lease ended or was handed off (the old instance's handOff), at start-up and
+// in the periodic sweep; on SQLite (one process) every unfinished row at start-up was the stopped process's, as before.
+// Across instances the start gate is the unique live-row index plus a named lock on the game (begin): a message on
+// another instance while a game builds is told builderWorking, and the page comes back to the building one.
 //
 // A build: submit() -> builder_turns row (queued) -> Job -> agent.executeTurn (screen, charge + user entry, provider,
 // final entry) -> done -> ended(). Every event leaves through job.emit: it fills the open segment (the reply so far),
@@ -23,7 +25,7 @@ import * as games from '../services/games.js';
 import { getUser } from '../auth.js';
 import { register } from '../services/jobs.js';
 import { log } from '../services/log.js';
-import { audit, today, uid, tx, afterCommit } from '../db.js';
+import { audit, today, uid, tx, q, afterCommit } from '../db.js';
 import { tEn, tFor } from '../i18n/index.js';
 import * as turns from './turns.js';
 import * as eta from './eta.js';
@@ -39,6 +41,7 @@ import { executeTurn, endBuild, refundable, providerName, providerKind, hooks, M
 import { normalisePlan, planSentence } from './plan.js';
 import { scrubPlan, scrub, studentNames } from './lesson.js';
 import { background } from '../db/background.js';
+import * as lease from '../db/lease.js';
 export { registerProvider } from './agent.js';
 
 export const LIMITS = {
@@ -224,13 +227,20 @@ async function begin(
     if (!orig || orig.id !== String(continueOf) || !orig.can_continue || !orig.request.text) return err(409, 'studio.api.cantContinue', 'cantContinue');
   }
   // 5. The row (queued, not charged yet).
+  // Across instances (Postgres, a deploy's overlap) the game's start is one transaction under its named lock: another
+  // instance's unfinished build is seen and answered builderWorking (the unique live-row index is the backstop).
   let row;
   try {
-    row = await turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
+    row = await tx(async () => {
+      await q.lock(`builder-start:${game.id}`);
+      if (await turns.liveFor(game.id)) return null;
+      return await turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
+    });
   } catch (e) {
-    if (/UNIQUE/i.test(e.message)) return err(409, 'studio.api.builderWorking', 'builderWorking');
+    if (/UNIQUE|duplicate key/i.test(e.message)) return err(409, 'studio.api.builderWorking', 'builderWorking');
     throw e;
   }
+  if (!row) return err(409, 'studio.api.builderWorking', 'builderWorking');
   if (orig) await turns.setContinue(orig.id, 0);
   // 6-7. The job; executeTurn starts on the next turn of the event loop, after the caller attached its subscriber.
   const job = await newJob(row);
@@ -723,6 +733,8 @@ export async function handOff() {
         await turns.interrupt(job.id, { durationMs: Date.now() - job.t0, modelCalls: rec ? rec.r : 0, versions: (await turns.versionsSince(job.gameId, job.base)).length });
       }
     } catch (e) { log('error', 'builder hand-off failed', { turn: job.id, error: e.message }); }
+    // Free for the next instance at once (its sweep, or the next boot), not after the lease runs out.
+    try { await lease.handOff('builder_turns', [job.id]); } catch { /* the database is closing */ }
     job.ac.abort('restart');
     if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
     job.resolveScreened(false); wake(job);
@@ -736,15 +748,18 @@ export async function handOff() {
 
 // ---------------------------------------------------------------------------------------------------- boot recovery
 /**
- * At boot, before listen: every unfinished row belongs to the process that stopped. A queued row (never charged) is
- * screened again, once; a running or interrupted row is carried on once, within 6 hours, on the same kind of Builder.
- * Otherwise it stops: the turn is given back when nothing was saved, and the chat offers "Carry on building".
+ * At boot, before listen (and on Postgres every 15 s, server/db/lease.js startLeases): every unfinished row this
+ * instance may take (lease.take: on SQLite every one, the stopped process's; on Postgres one with no live lease of
+ * another instance) is taken. A queued row (never charged) is screened again, once; a running or interrupted row is
+ * carried on once, within 6 hours, on the same kind of Builder. Otherwise it stops: the turn is given back when
+ * nothing was saved, and the chat offers "Carry on building".
  */
 export async function recover() {
   const out = { resumed: 0, rerun: 0, stopped: 0, cancelled: 0 };
   for (const row of await turns.live()) {
     try {
-      if (jobs.has(row.game_id)) continue;
+      if (jobs.has(row.game_id) || carrying.has(row.game_id)) continue;
+      if (!(await lease.take('builder_turns', row.id, { where: "status IN ('queued','running','interrupted')" }))) continue;
       if (row.status === 'queued') {
         if (row.attempt >= 1) { await giveUpQueued(row); out.stopped++; continue; }   // a second boot found it queued
         await turns.bump(row.id);                                                    // counted before it runs
@@ -841,6 +856,7 @@ let started = false;
 /** Registers the retention job (call before services/jobs.startJobs). */
 export function startRunner() {
   if (started) return; started = true;
+  lease.keep('builder_turns', () => [...jobs.values()].map(j => j.id));
   register('builder-turns-retention', 6 * 3600e3, async () => await turns.forget());
 }
 /** Tests: forget every job, stream and setting. */

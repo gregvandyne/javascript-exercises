@@ -317,7 +317,7 @@ Database: `oomba-prod-db`. Production has the R2 keys but still keeps files on t
 | 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route). Built; its synchronous callers and stories moved to the async API in PR 2a |
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit. Split into 2a to 2e below | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
 | 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY. Built (4 Dec 2026): "PR 3: what is built" below |
-| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases. Building in three steps (4a fixes and scripts: built): "PR 4: what is built" below |
+| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases. Building in three steps (4a fixes and scripts, 4b several instances: built): "PR 4: what is built" below |
 | 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation. Built (5 Dec 2026), with `CUTOVER_TASK` to run them inside the web service: "PR 5: what is built" below |
 | 6 | Staging cutover, 2 rehearsals, load test | 2 to 3 | Staging smaller than prod |
 | 7 | Production cutover | 1 | Window overrun |
@@ -611,6 +611,20 @@ production to Postgres and render.yaml is unchanged (its database, disk and preD
   SQLite checks as before; no disk check on Postgres with R2.
 - `scripts/migrate.js` (`npm run migrate`; tests/unit/migrate-script.test.js on both databases) and `scripts/seed.js`
   as the pre-deploy pair for later. Boot still migrates and seeds.
+
+**4b: several instances** (docs/decisions.md "Zero-downtime deploys: several instances (5 Dec 2026)"):
+- Scheduled jobs: one leader on Postgres (server/db/leader.js, `pg_try_advisory_lock` on its own connection, retried
+  every 10 s, unlocked at shutdown); SQLite runs them at once.
+- Recovery leases (server/db/lease.js, migration 0167) on builder_turns, manip_drafts, oomba_turns and oomba_jobs:
+  renewed every 15 s, handed off at shutdown; on Postgres recover() takes only free rows, and a 15 s sweep takes what
+  another instance handed off or stopped renewing.
+- In-process items of docs/plans/db-async-rmw.md "Left for PR 4": the Builder start gate (`q.lock` + the unique
+  index), Stripe syncs (`claim.js exclusive` per subscription on Postgres); the chat order was already locked.
+- Security rate limits in `rate_buckets` (migration 0168, UNLOGGED on Postgres) with an atomic upsert;
+  `sharedTry` for check-then-count flows. The rest stay in memory. `npm run pg:baseline` regenerated
+  (`UNLOGGED_TABLES` in scripts/pg-baseline.js).
+- Tests: tests/unit/multi-instance.test.js (two leaders on Postgres, lease expiry and takeover, 100 parallel bucket
+  calls, `exclusive`), builder-runner RUN-25 (another instance's build).
 
 ## 8. Owner decisions (recommendation first)
 1. Cost: about +$26/mo production and +$6/mo staging. Alternative: Basic-256mb production ($6) if Phase 0 shows under 200 MB.

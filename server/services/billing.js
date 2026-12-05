@@ -13,6 +13,7 @@ import { config } from '../config.js';
 import { audit, now, today, q, tx } from '../db.js';
 import { log } from './log.js';
 import { register } from './jobs.js';
+import { exclusive } from '../db/claim.js';
 import * as S from './stripe.js';
 import { registerPaidBudget } from './ai-budget.js';
 import * as funnel from './funnel.js';
@@ -168,10 +169,14 @@ export function refundWindow(r, t = now()) {
 // ---- The shared sync path ----
 
 const chains = new Map();
-/** Runs fn after every earlier sync of the same subscription (one at a time per subscription id). */
+/** Runs fn after every earlier sync of the same subscription (one at a time per subscription id): in this process by a
+ *  promise chain, and on Postgres, where another instance may sync the same subscription during a deploy's overlap,
+ *  also under a claim row across instances (server/db/claim.js exclusive), so a sync that fetched Stripe earlier never
+ *  writes over one that fetched later (docs/plans/db-async-rmw.md "Left for PR 4"). SQLite: one process, the chain
+ *  alone, as before. */
 export function serialize(subId, fn) {
   const prev = chains.get(subId) || Promise.resolve();
-  const run = prev.then(fn);
+  const run = prev.then(async () => (q.dialect === 'pg' ? await exclusive(`billing-sync:${subId}`, fn, { ttl: 90e3 }) : await fn()));
   const tail = run.catch(() => {});
   chains.set(subId, tail);
   tail.then(() => { if (chains.get(subId) === tail) chains.delete(subId); });

@@ -31,7 +31,7 @@ import { familyMonth, coveredChildren } from '../builder/usage.js';
 import * as B from '../services/billing.js';
 import * as sparks from '../services/sparks.js';
 const { customerOf } = B;
-import { rateLimit, allow, count, clear as clearLimit, ipOf, loginLockKey } from '../services/ratelimit.js';
+import { rateLimit, allow, count, ipOf, loginLockKey, sharedAllow, sharedCount, sharedClear, sharedTry } from '../services/ratelimit.js';
 import { tHtml, saveUserLang } from '../i18n/index.js';
 import { saveUserTheme } from '../theme.js';
 import { PARENT_GUIDES } from '../learn.js';
@@ -338,8 +338,8 @@ router.get('/grown-ups/login', on, (req, res) => {
 const TEACHER_NEXT = /^\/([a-z]{2}(-[A-Za-z]{2,4})?\/)?(live|teachers)(\/|\?|#|$)/;
 router.post('/api/grown-ups/signup', on, async (req, res) => {
   const t = req.t, ip = ipOf(req);
-  if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!(await sharedAllow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3))) return res.status(429).json({ error: t('errors.api.slowDown') });
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
   if (!signupAllowed(req, res, 'grownup')) return;
   if (req.user && !req.user.is_guest) return res.status(409).json({ error: t('family.signup.signOutFirst') });
   const { username, password, confirm, adult } = req.body || {};
@@ -370,7 +370,7 @@ router.post('/api/grown-ups/signup', on, async (req, res) => {
   await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay });
   await audit(u.id, 'user.signup', u.id, { grownup: true });
   await funnel.bump('parent.signup');
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   if (req.localeSource === 'cookie') await saveUserLang(u, req.locale);
   if (req.themeSource === 'cookie') await saveUserTheme(u, req.theme);
   // A plan picked on /plans comes along: /family then asks for it (password again, then Stripe's Checkout), and "Add your
@@ -734,13 +734,16 @@ export const REAUTH_TRIES = { fails: 5, window: 900e3 };
 export async function stepUp(req, res, next) {
   if (await C.reauthFresh(req.sessionId)) return next();
   const t = req.t, key = `reauth-fail:${req.user.id}`, lockKey = loginLockKey(req.user.username);
-  if (count(key) >= REAUTH_TRIES.fails || count(lockKey) >= LOGIN.userFails) return res.status(429).json({ error: t('family.errors.tooMany') });
-  const pw = String((req.body || {}).password ?? '');
-  if (!pw) return res.status(403).json({ error: t('family.billing.password.needed'), field: 'password', needPassword: true });
-  if (!auth.verifyPassword(req.user, pw)) {
-    allow(key, REAUTH_TRIES.fails, REAUTH_TRIES.window); allow(lockKey, LOGIN.userFails, LOGIN.window);
-    return res.status(403).json({ error: t('family.billing.password.wrong'), field: 'password', needPassword: true });
-  }
+  const held = await sharedTry([[key, REAUTH_TRIES.fails, REAUTH_TRIES.window], [lockKey, LOGIN.userFails, LOGIN.window]]);   // as /api/me/password
+  try {
+    if (held.over) return res.status(429).json({ error: t('family.errors.tooMany') });
+    const pw = String((req.body || {}).password ?? '');
+    if (!pw) { await held.release(); return res.status(403).json({ error: t('family.billing.password.needed'), field: 'password', needPassword: true }); }
+    if (!auth.verifyPassword(req.user, pw)) {
+      await held.fail();
+      return res.status(403).json({ error: t('family.billing.password.wrong'), field: 'password', needPassword: true });
+    }
+  } finally { await held.release(); }
   await C.markReauth(req.sessionId);
   next();
 }
@@ -1084,13 +1087,16 @@ router.post('/api/family/children/:token/switch', madeOnly, rateLimit('family-sw
   const t = req.t, g = req.user, { child } = req.made;
   if (child.banned || child.managed_school || (await auth.accountKind(child)) !== 'standard') return await nope(req, res);
   const name = child.display_name, lockKey = loginLockKey(child.username), failKey = `switch-fail:${g.id}`;
-  if (count(lockKey) >= LOGIN.userFails || count(failKey) >= SWITCH_TRIES.fails) return res.status(429).json({ error: t('family.errors.tooMany') });
-  const pw = String((req.body || {}).childPassword ?? '');
-  if (!pw) return res.status(400).json({ error: t('family.switch.errors.need', { name }), field: 'childPassword' });
-  if (!auth.verifyPassword(child, pw)) {
-    allow(lockKey, LOGIN.userFails, LOGIN.window); allow(failKey, SWITCH_TRIES.fails, SWITCH_TRIES.window);
-    return res.status(400).json({ error: t('family.switch.errors.wrong', { name }), field: 'childPassword' });
-  }
+  const held = await sharedTry([[lockKey, LOGIN.userFails, LOGIN.window], [failKey, SWITCH_TRIES.fails, SWITCH_TRIES.window]]);   // as /api/me/password
+  try {
+    if (held.over) return res.status(429).json({ error: t('family.errors.tooMany') });
+    const pw = String((req.body || {}).childPassword ?? '');
+    if (!pw) { await held.release(); return res.status(400).json({ error: t('family.switch.errors.need', { name }), field: 'childPassword' }); }
+    if (!auth.verifyPassword(child, pw)) {
+      await held.fail();
+      return res.status(400).json({ error: t('family.switch.errors.wrong', { name }), field: 'childPassword' });
+    }
+  } finally { await held.release(); }
   await audit(g.id, 'family.switch', child.id, { from: g.id, to: child.id });
   await auth.endSession(req, res);
   // Marked as a Switch sign-in: the child's first-sign-in card and new-password note wait for a sign-in of their own.
@@ -1108,7 +1114,7 @@ router.post('/api/family/children/:token/password', madeOnly, rateLimit('family-
   if (String(newConfirm ?? '') !== String(pw)) return res.status(400).json({ error: t('me.password.mismatch'), field: 'newConfirm' });
   if (auth.verifyPassword(req.user, pw)) return res.status(400).json({ error: t('family.made.errors.sameAsYours'), field: 'newPassword' });
   await F.resetChildPassword(req.user, child, String(pw));
-  clearLimit(loginLockKey(child.username));
+  await sharedClear(loginLockKey(child.username));
   res.json({ ok: true, toast: t('family.childPw.done', { name: child.display_name }) });
 });
 

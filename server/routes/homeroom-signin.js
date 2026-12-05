@@ -22,7 +22,7 @@ import { ico } from '../views/icon.js';
 import { page, VERSION } from '../views/layout.js';
 import { wordmark } from '../views/brand.js';
 import { iconHtml } from '../../public/js/icons.js';
-import { rateLimit, allow, count, ipOf, loginLockKey } from '../services/ratelimit.js';
+import { rateLimit, allow, count, ipOf, loginLockKey, sharedAllow, sharedCount, sharedTry } from '../services/ratelimit.js';
 import * as auth from '../auth.js';
 import * as H from '../services/homeroom.js';
 import * as SI from '../services/homeroom-signin.js';
@@ -239,24 +239,27 @@ router.post('/api/hr/signin', on, async (req, res) => {
   const { c, code } = r, b = body(req), ip = ipOf(req);
   // The sign-in page's own limits, the same buckets, so this door never buys more guesses than /login.
   const failKey = `login-ip-fail:${ip}`;
-  if (count(failKey) >= LOGIN.ipFails || !allow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window)) return tooMany(req, res);
+  if ((await sharedCount(failKey)) >= LOGIN.ipFails || !(await sharedAllow(`login-ip:${ip}`, LOGIN.ipTries, LOGIN.window))) return tooMany(req, res);
   const u = await SI.studentForKey(c, code, b.k);
   if (!u) return fail(req, res, 'notFound');
   const how = await SI.howOf(c, u);
   if (how.mode === 'picture') {
-    if (count(`hr-pic-fail:${code}`) >= PER_CODE.picFails) return tooMany(req, res);
+    if ((await sharedCount(`hr-pic-fail:${code}`)) >= PER_CODE.picFails) return tooMany(req, res);
     const chk = await SI.checkPictures(c, u, b.pics);
     if (!chk.ok) {
-      if (chk.code === 'wrongPictures') { allow(`hr-pic-fail:${code}`, PER_CODE.picFails, PER_CODE.window); allow(failKey, LOGIN.ipFails, LOGIN.window); }
+      if (chk.code === 'wrongPictures') { await sharedAllow(`hr-pic-fail:${code}`, PER_CODE.picFails, PER_CODE.window); await sharedAllow(failKey, LOGIN.ipFails, LOGIN.window); }
       return fail(req, res, chk.code, chk.wait ? { wait: Math.ceil(chk.wait / 1000) } : {});
     }
   } else {
     const lockKey = loginLockKey(u.username);
-    if (count(lockKey) >= LOGIN.userFails) return tooMany(req, res);
-    if (!auth.verifyPassword(u, b.password)) {
-      allow(failKey, LOGIN.ipFails, LOGIN.window); allow(lockKey, LOGIN.userFails, LOGIN.window);
-      return fail(req, res, 'wrongPassword', { field: 'password' });
-    }
+    const held = await sharedTry([[lockKey, LOGIN.userFails, LOGIN.window]]);   // as /login: tries at once never pass the same count
+    try {
+      if (held.over) return tooMany(req, res);
+      if (!auth.verifyPassword(u, b.password)) {
+        await sharedAllow(failKey, LOGIN.ipFails, LOGIN.window); await held.fail();
+        return fail(req, res, 'wrongPassword', { field: 'password' });
+      }
+    } finally { await held.release(); }
   }
   if (u.banned) return fail(req, res, 'notFound');
   if (req.user) await auth.endSession(req, res);
