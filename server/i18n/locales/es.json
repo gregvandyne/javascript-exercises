@@ -7549,7 +7549,8 @@
       "saved": "Guardado",
       "notSaved": "No se guardó. Revisa tu conexión.",
       "badJson": "Todavía no es válido. Revisa las comas y las comillas.",
-      "deleteAsk": "¿Borrar la diapositiva {n}?"
+      "deleteAsk": "¿Borrar la diapositiva {n}?",
+      "deleteOk": "Borrar"
     }
   },
   "favorites": {

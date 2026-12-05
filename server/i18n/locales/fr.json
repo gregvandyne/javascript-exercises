@@ -7549,7 +7549,8 @@
       "saved": "Enregistré",
       "notSaved": "Non enregistré. Vérifiez votre connexion.",
       "badJson": "Ce n’est pas encore valide. Vérifiez les virgules et les guillemets.",
-      "deleteAsk": "Supprimer la diapositive {n} ?"
+      "deleteAsk": "Supprimer la diapositive {n} ?",
+      "deleteOk": "Supprimer"
     }
   },
   "favorites": {

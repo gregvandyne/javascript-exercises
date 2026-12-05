@@ -7550,7 +7550,8 @@
       "saved": "Salvo",
       "notSaved": "Não foi salvo. Confira sua conexão.",
       "badJson": "Ainda não está válido. Confira as vírgulas e as aspas.",
-      "deleteAsk": "Apagar o slide {n}?"
+      "deleteAsk": "Apagar o slide {n}?",
+      "deleteOk": "Apagar"
     }
   },
   "favorites": {

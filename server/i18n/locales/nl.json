@@ -7550,7 +7550,8 @@
       "saved": "Opgeslagen",
       "notSaved": "Niet opgeslagen. Controleer je verbinding.",
       "badJson": "Dit is nog niet geldig. Controleer de komma's en aanhalingstekens.",
-      "deleteAsk": "Dia {n} verwijderen?"
+      "deleteAsk": "Dia {n} verwijderen?",
+      "deleteOk": "Verwijderen"
     }
   },
   "favorites": {

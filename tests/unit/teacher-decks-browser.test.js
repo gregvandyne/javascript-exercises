@@ -131,6 +131,15 @@ test('a teacher\'s slides: they fit at their limits, present, edit, and download
     const slides = Object.keys(zip.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f));
     assert.equal(slides.length, 2);
     assert.equal(download.suggestedFilename(), 'Multiplying fractions.pptx');
+    // Delete slide asks in the site's own box (never the browser's confirm()): Cancel keeps it, Delete removes it
+    await page.click('#tde-del');
+    await page.locator('dialog [data-ob="cancel"]').click();
+    assert.equal(await page.locator('.tde-pick').count(), 2);
+    await page.click('#tde-del');
+    await page.locator('dialog [data-ob="ok"]').click();
+    await page.waitForFunction(() => document.querySelectorAll('.tde-pick').length === 1);
+    await page.waitForFunction(() => document.getElementById('tde-save').textContent === 'Saved');
+    assert.equal((await TD.deckOf(teacher, id)).deck.slides.length, 1);
     await ctx.close();
     assert.deepEqual(problems, [], 'no errors on the page (CSP included)');
   } finally {
