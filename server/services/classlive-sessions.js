@@ -1073,11 +1073,13 @@ async function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
       if (s.quiz) Q.applySettings(s);
       if (s.mode === 'board') { const turns = !!(s.settings && s.settings.turns); B.build(s); B.setTurns(s, turns); s.state = { ...s.state, bb: B.publicState(s) }; }
       if (T.isOn(s)) { for (const seat of s.seats.values()) if (!seat.team) T.place(s, seat); broadcast(s, T.tmsMsg(s)); }
+      // Every seat loads the game again: not ready until it says so. Before any await, so a seat's rdy that arrives while
+      // the defaults are saved (an async database) is not wiped afterwards.
+      for (const seat of s.seats.values()) seat.ready = false;
       // Only the host's own start saves remembered defaults, to their own profile (a co-host's start saves nothing).
       // Tug of Math Live's two teams are the game's own: the host's remembered teams stay as they were.
       if (!who || who.role === 'host') try { await ST.savePrefs(s.host.userId, { settings: ST.view(s.settings), teams: s.tug ? (((await ST.loadPrefs(s.host.userId)) || {}).teams || { on: false }) : T.isOn(s) ? { on: true, ...T.setupOf(s) } : { on: false } }); } catch (e) { hooks.log('warn', 'live prefs not saved', { sid: s.id, error: e.message }); }
       if (s.settings.autoLock) s.settings.locked = true;
-      for (const seat of s.seats.values()) seat.ready = false;
       setPhase(s, 'loading', { at: now(), locked: s.settings.locked });
       setTimer(s, 'loading', hooks.loadingMs, () => countdown(s));
       checkBarrier(s);
