@@ -184,6 +184,7 @@ export const GAMES = {
   // Spring Street (labkit): its screens' descriptions and the challenges' goals, hints and Check's messages. The street's
   // labels, the side panel and the readouts are shown, never read.
   'spring-street': { title: 'Spring Street', role: 'friendly', spoken: /^(?:lead$|screen\.\w+\.d$|goal\.|hint\.|check\.|ok\.)/ },
+  'slope-slide': { title: 'Slope Slide', role: 'friendly', spoken: /^(?:lead$|screen\.\w+\.d$|goal\.|hint\.|check\.|ok\.)/ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },
   // Flashcards: its own lines are the cheers. Its cards are read by reference, never as text (routes/tts.js ctx 'game'

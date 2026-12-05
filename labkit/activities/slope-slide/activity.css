@@ -1,0 +1,14 @@
+/* Slope Slide: the equation with stacked fractions, the number boxes, the kept lines */
+.ss-eq { font-size: 1.6rem; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 0; min-height: 2.4em; }
+.ss-eq i { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
+.ss-op { margin: 0 .3em; }
+.ss-frac-wrap { display: inline-flex; align-items: center; }
+.ss-frac { display: inline-flex; flex-direction: column; align-items: center; font-size: .7em; line-height: 1.1; margin: 0 .08em; }
+.ss-frac > span:first-child { border-bottom: 2px solid currentColor; padding: 0 .15em; }
+.ss-work { font-size: .95rem; display: grid; gap: .2em; color: var(--muted); }
+.ss-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ss-num { width: 4.4em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ss-kept { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-weight: 700; }
+.ss-kept li { display: flex; align-items: center; gap: 8px; }
+.ss-swatch { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
