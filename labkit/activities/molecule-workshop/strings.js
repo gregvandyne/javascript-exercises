@@ -17,6 +17,7 @@ const en = {
   'box.wants': '{name}', 'box.count': '{have} of {need}',
   'box.full': 'Full',
   'box.wrong': 'That box wants {name}.',
+  'box.almost': 'Almost! These are the right atoms for {name}, but some bonds are still open. Tap the bond between two atoms to make it double (or triple).',
   'box.in': '{name} is in its box.',
   'kit.done': 'Every box is full. Try the next kit!',
   'kit.of': 'Kit {n} of {of}',
@@ -31,7 +32,7 @@ const en = {
   'cut.off': '✂ Cut bonds', 'cut.on': '✂ Cutting: tap a bond', 'cut.hint': 'Tap a bond to cut it',
   'cut.onSay': 'Cutting is on: tap a bond to cut it.', 'cut.offSay': 'Cutting is off: a tap on a bond changes it again.',
   'box.out': '{name} is back on the bench.',
-  'box.tapOut': 'tap to take one out',
+  'box.tapOut': 'Tap to take one out', 'box.tapOutShort': 'Tap: take out',
   'noBond': 'Those atoms have no bonds free.',
 
   // the side panel (the keyboard way to do everything)

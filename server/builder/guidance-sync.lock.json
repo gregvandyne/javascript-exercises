@@ -605,9 +605,9 @@
    "tools/fraction-lab/src/sounds/wrong.mp3": "8bc7ab6a6ac1a4df"
   },
   "labs": {
-   "labkit/activities/molecule-workshop/activity.js": "a32d07d20e173cd7",
+   "labkit/activities/molecule-workshop/activity.js": "66f7164a1327d78b",
    "labkit/activities/molecule-workshop/activity.json": "38da5f12e528eb04",
-   "labkit/activities/molecule-workshop/strings.js": "325e81b703f0cfe5",
+   "labkit/activities/molecule-workshop/strings.js": "ffd3b3b98d6573dc",
    "labkit/build.mjs": "a5fd63098603e829",
    "labkit/core/lab.css": "50728ef12ec0e353",
    "labkit/core/lab.js": "9de955e50435164e",
@@ -680,7 +680,7 @@
    "seed-games/machine-line.json": "5695616cb75e3635",
    "seed-games/mistake-hunt.html": "42f460370e859996",
    "seed-games/mistake-hunt.json": "a0ab6043f94a971d",
-   "seed-games/molecule-workshop.html": "ea3199978b3bfa6a",
+   "seed-games/molecule-workshop.html": "be99f3d200f432d4",
    "seed-games/molecule-workshop.json": "57f08474988dd0ac",
    "seed-games/munch-maze.html": "7cf2d25f6ab544fd",
    "seed-games/munch-maze.json": "a6b89d1cd640e51a",

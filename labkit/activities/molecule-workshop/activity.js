@@ -161,7 +161,7 @@
         const els = Object.keys(jars), n = els.length, jw = Math.min(104, (w - 16) / Math.max(1, n) - 6);
         const x0 = (w - (jw + 6) * n + 6) / 2;
         geo.jars = els.map((e, i) => ({ e, x: x0 + i * (jw + 6), y: geo.jarTop, w: jw, h: jh }));
-        const bw = boxes.length ? Math.min(220, (w - 16) / boxes.length - 8) : 0, bh = 62;
+        const bw = boxes.length ? Math.min(220, (w - 16) / boxes.length - 8) : 0, bh = boxes.some(b => b.have > 0) ? 76 : 62;
         const bx0 = (w - (bw + 8) * boxes.length + 8) / 2;
         geo.boxes = boxes.map((b, i) => ({ b, x: bx0 + i * (bw + 8), y: top, w: bw, h: bh }));
         geo.top = top + (boxes.length ? bh + 10 : 0);
@@ -277,6 +277,13 @@
         const mol = M.identify(build, ids);
         if (!box) box = boxes.find(b => mol && b.key === mol.key && b.have < b.need);
         if (!box) return false;
+        // the box's own atoms with bonds still open (O-O with a single bond for O2): say what is missing, not "wrong box"
+        const open = ids.reduce((n, id) => n + M.freeBonds(build, id), 0);
+        if (!mol && open > 0) {
+          const same = M.formulaOf(build, ids) === byKey[box.key].formula;
+          const msg = same ? t('box.almost', { name: molName(byKey[box.key]) }) : t('unfinished', { n: open });
+          ctx.toast(msg); ctx.announce(msg); ctx.sfx('hit'); return false;
+        }
         if (!mol || mol.key !== box.key) { ctx.toast(t('box.wrong', { name: molName(byKey[box.key]) + ' (' + sub(byKey[box.key].shown) + ')' })); ctx.sfx('hit'); return false; }
         if (box.have >= box.need) { ctx.toast(t('box.full')); return false; }
         for (const id of ids) M.removeAtom(build, id);
@@ -345,7 +352,7 @@
         for (const b of build.bonds) {
           const A = atom(b.a), B = atom(b.b), dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy || 1;
           const u = Math.max(0, Math.min(1, ((x - A.x) * dx + (y - A.y) * dy) / l2));
-          if (Math.hypot(A.x + u * dx - x, A.y + u * dy - y) < 9 && u > 0.2 && u < 0.8) return b;
+          if (Math.hypot(A.x + u * dx - x, A.y + u * dy - y) < Math.max(12, geo.base * 0.7) && u > 0.15 && u < 0.85) return b;
         }
         return null;
       }
@@ -405,7 +412,7 @@
 
       // ---------------------------------------------------------------------------------------------- drawing
       function draw(c, w, h, dt, time) {
-        if (w !== geo.w || h !== geo.h || geo.jars.length !== Object.keys(jars).length || geo.boxes.length !== boxes.length || geo.boxes.some((r, i) => r.b !== boxes[i])) { layout(w, h); for (const p of M.pieces(build)) clampPiece(p); }
+        if (w !== geo.w || h !== geo.h || geo.jars.length !== Object.keys(jars).length || geo.boxes.length !== boxes.length || geo.boxes.some((r, i) => r.b !== boxes[i]) || (geo.boxes.length && geo.boxes[0].h !== (boxes.some(b => b.have > 0) ? 76 : 62))) { layout(w, h); for (const p of M.pieces(build)) clampPiece(p); }
         const P = colors();
         // the bench: a soft board with a dotted grid
         c.fillStyle = P.bg; c.fillRect(0, 0, w, h);
@@ -512,7 +519,8 @@
         Lab.draw.text(c, (b.need > 1 ? b.need : '') + sub(m.shown), tx, r.y + 22, { size: roomy ? 16 : 15, weight: 800, color: P.text });
         Lab.draw.text(c, molName(m), tx, r.y + 44, { size: roomy ? 13 : 12, weight: 600, color: P.muted });
         Lab.draw.text(c, full ? '✓' : b.have + '/' + b.need, r.x + r.w - 10, r.y + 22, { size: 15, weight: 800, align: 'right', color: full ? P.ok : P.muted });
-        if (b.have > 0 && roomy) Lab.draw.text(c, t('box.tapOut'), r.x + r.w - 10, r.y + 44, { size: 11, weight: 600, align: 'right', color: P.muted });
+        // under the name, on a line of its own (the box grows to hold it while any box has something in it)
+        if (b.have > 0) Lab.draw.text(c, t(roomy ? 'box.tapOut' : 'box.tapOutShort'), tx, r.y + 64, { size: 11, weight: 700, color: full ? P.ok : P.muted });
         c.restore();
       }
 
