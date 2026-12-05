@@ -1,24 +1,67 @@
 {
   "title": "Molecule Workshop",
-  "models": ["molecules"],
+  "models": [
+    "molecules"
+  ],
   "emoji": "⚛️",
-  "short": "atoms, bonds and molecule shapes",
-  "teaches": ["Atoms and molecules", "Chemical formulas", "Chemical bonds", "Isomers", "Molecular geometry"],
-  "search": ["atoms", "molecules", "chemical formulas", "chemistry", "bonds", "valence", "double bonds", "coefficients", "isomers", "molecule shapes", "3D", "matter"],
-  "standards": ["5-PS1-1", "MS-PS1-1"],
+  "short": "atoms, bonds, names and molecule shapes",
+  "teaches": [
+    "Atoms and molecules",
+    "Chemical formulas",
+    "Chemical bonds",
+    "Isomers",
+    "Molecular geometry",
+    "Naming molecules"
+  ],
+  "search": [
+    "atoms",
+    "molecules",
+    "chemical formulas",
+    "chemistry",
+    "bonds",
+    "valence",
+    "double bonds",
+    "coefficients",
+    "isomers",
+    "molecule shapes",
+    "3D",
+    "matter",
+    "naming molecules",
+    "name patterns",
+    "alkanes",
+    "Lewis structures",
+    "lone pairs",
+    "expanded octet"
+  ],
+  "standards": [
+    "5-PS1-1",
+    "MS-PS1-1",
+    "HS-PS1-1"
+  ],
   "aloud": "each screen's description, each challenge's goal and hint, Check's messages, and the molecule's name when one is made",
   "spoken": "^(?:lead$|screen\\.\\w+\\.d$|goal\\.|hint\\.|check\\.|kit\\.done$|made$)",
   "fills": "^mol\\.",
   "about": {
-    "topics": ["Atoms and molecules", "Chemical formulas", "Bonds and valence", "Coefficients", "Isomers", "3D molecule shapes"],
-    "goals": [
-      "Build a molecule from its formula, and write the formula of a molecule you built.",
-      "Explain why hydrogen makes one bond, oxygen two, nitrogen three and carbon four.",
-      "Tell the subscript in a formula (atoms in one molecule) from a coefficient (how many molecules).",
-      "Build two different molecules with the same formula, and say how they differ.",
-      "Describe the 3D shape of a small molecule and the angle between its bonds."
+    "topics": [
+      "Atoms and molecules",
+      "Chemical formulas",
+      "Bonds and valence",
+      "Coefficients",
+      "Isomers",
+      "Name patterns",
+      "Lone pairs and Lewis dots",
+      "3D molecule shapes"
     ],
-    "grades": "5-8",
-    "minutes": 30
+    "goals": [
+      "Tell an atom from a molecule, and a molecule of an element (O₂) from a molecule of a compound (H₂O).",
+      "Build a molecule from its formula, and write the formula of a molecule from its picture.",
+      "Explain why hydrogen makes one bond, oxygen two, nitrogen three and carbon four, and draw the lone pairs left over.",
+      "Tell the subscript in a formula (atoms in one molecule) from a coefficient (how many molecules).",
+      "Match a molecule's name to its formula and see the patterns in names: methane, ethane, propane, butane; -ane, -ene, -ol, -oic acid.",
+      "Build two different molecules with the same formula, and say how they differ.",
+      "Describe the 3D shape of a molecule and the angle between its bonds, including sulfur and phosphorus sharing more than two or three pairs (SO₂, H₂SO₄, PCl₅)."
+    ],
+    "grades": "5-10",
+    "minutes": 40
   }
 }

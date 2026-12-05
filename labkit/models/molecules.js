@@ -2,18 +2,27 @@
 // bonded atoms is, and a 3D shape to show it in. Pure: no page, no drawing. The build inlines it into the page (the
 // "export" words are taken out); tests/unit/labkit-models.test.js loads it as it is.
 
-/** The atoms on the bench: symbol, how many bonds it makes (its valence), its color and size for drawing. */
+/**
+ * The atoms on the bench: symbol, how many bonds it makes (its valence), its color and size for drawing. `more`: the
+ * larger numbers of bonds an atom of the third row and below can also make (sulfur shares 4 pairs in SO2 and 6 in
+ * H2SO4, phosphorus 5 in PCl5), only when it has no hydrogen on it (see allowed, below). outer: its outer (valence)
+ * electrons, for lone pairs and the Lewis dots.
+ */
 export const ELEMENTS = {
-  H: { valence: 1, color: '#F4F1E6', edge: '#B9B4A3', r: 0.62, name: 'hydrogen' },
-  C: { valence: 4, color: '#3B3A35', edge: '#141414', r: 0.9, name: 'carbon' },
-  N: { valence: 3, color: '#3D7FE0', edge: '#1F4F99', r: 0.86, name: 'nitrogen' },
-  O: { valence: 2, color: '#E5483B', edge: '#A12A20', r: 0.84, name: 'oxygen' },
-  F: { valence: 1, color: '#9FE06A', edge: '#5C9A2C', r: 0.78, name: 'fluorine' },
-  Cl: { valence: 1, color: '#3FC08A', edge: '#1F7A52', r: 0.92, name: 'chlorine' },
-  Br: { valence: 1, color: '#B4432F', edge: '#6E2117', r: 0.98, name: 'bromine' },
-  I: { valence: 1, color: '#8A4FC2', edge: '#552A80', r: 1.04, name: 'iodine' },
-  S: { valence: 2, color: '#FFD23F', edge: '#C99A00', r: 0.95, name: 'sulfur' },
-  P: { valence: 3, color: '#FF9A3C', edge: '#B8641A', r: 0.95, name: 'phosphorus' },
+  H: { valence: 1, outer: 1, color: '#F4F1E6', edge: '#B9B4A3', r: 0.62, name: 'hydrogen' },
+  B: { valence: 3, outer: 3, color: '#F2A7A0', edge: '#B76A62', r: 0.86, name: 'boron' },
+  C: { valence: 4, outer: 4, color: '#3B3A35', edge: '#141414', r: 0.9, name: 'carbon' },
+  N: { valence: 3, outer: 5, color: '#3D7FE0', edge: '#1F4F99', r: 0.86, name: 'nitrogen' },
+  O: { valence: 2, outer: 6, color: '#E5483B', edge: '#A12A20', r: 0.84, name: 'oxygen' },
+  F: { valence: 1, outer: 7, color: '#9FE06A', edge: '#5C9A2C', r: 0.78, name: 'fluorine' },
+  Si: { valence: 4, outer: 4, color: '#C9A66B', edge: '#86683A', r: 1.0, name: 'silicon' },
+  P: { valence: 3, more: [5], outer: 5, color: '#FF9A3C', edge: '#B8641A', r: 0.95, name: 'phosphorus' },
+  S: { valence: 2, more: [4, 6], outer: 6, color: '#FFD23F', edge: '#C99A00', r: 0.95, name: 'sulfur' },
+  Cl: { valence: 1, outer: 7, color: '#3FC08A', edge: '#1F7A52', r: 0.92, name: 'chlorine' },
+  As: { valence: 3, more: [5], outer: 5, color: '#B98AD9', edge: '#7A4F9A', r: 1.0, name: 'arsenic' },
+  Se: { valence: 2, more: [4, 6], outer: 6, color: '#E0A23A', edge: '#9C6A12', r: 1.0, name: 'selenium' },
+  Br: { valence: 1, outer: 7, color: '#B4432F', edge: '#6E2117', r: 0.98, name: 'bromine' },
+  I: { valence: 1, outer: 7, color: '#8A4FC2', edge: '#552A80', r: 1.04, name: 'iodine' },
 };
 export const SYMBOLS = Object.keys(ELEMENTS);
 
@@ -187,7 +196,137 @@ const NAMES = [
   ['glutamine', 'Glutamine', 'C5H10N2O3', 'NC(=O)CCC(N)C(=O)O'], ['phenylalanine', 'Phenylalanine', 'C9H11NO2', 'NC(CC1=CC=CC=C1)C(=O)O'],
   ['tyrosine', 'Tyrosine', 'C9H11NO3', 'NC(CC1=CC=C(O)C=C1)C(=O)O'], ['proline', 'Proline', 'C5H9NO2', 'OC(=O)C1CCCN1'], ['lysine', 'Lysine', 'C6H14N2O2', 'NCCCCC(N)C(=O)O'],
   ['methionine', 'Methionine', 'C5H11NO2S', 'CSCCC(N)C(=O)O'], ['histidine', 'Histidine', 'C6H9N3O2', 'NC(CC1=CN=CN1)C(=O)O'],
+  ['tryptophan', 'Tryptophan', 'C11H12N2O2', 'NC(CC1=CNC2=CC=CC=C12)C(=O)O'], ['arginine', 'Arginine', 'C6H14N4O2', 'NC(CCCNC(N)=N)C(=O)O'],
+  // boron and silicon (boron makes three bonds and keeps no lone pair; silicon four, like carbon)
+  ['borane', 'Borane', 'BH3', 'B'], ['bf3', 'Boron trifluoride', 'BF3', 'FB(F)F'], ['bcl3', 'Boron trichloride', 'BCl3', 'ClB(Cl)Cl'],
+  ['bbr3', 'Boron tribromide', 'BBr3', 'BrB(Br)Br'], ['bi3', 'Boron triiodide', 'BI3', 'IB(I)I'], ['boric', 'Boric acid', 'B(OH)3', 'OB(O)O'],
+  ['trimethylborane', 'Trimethylborane', 'B(CH3)3', 'CB(C)C'], ['trimethylborate', 'Trimethyl borate', 'B(OCH3)3', 'COB(OC)OC'],
+  ['difluoroborane', 'Difluoroborane', 'BHF2', 'FBF'], ['aminoborane', 'Aminoborane', 'BH2NH2', 'BN'], ['borazine', 'Borazine (drawn with single bonds)', 'B3N3H6', 'B1NBNBN1'],
+  ['silane', 'Silane', 'SiH4', '[Si]'], ['disilane', 'Disilane', 'Si2H6', '[Si][Si]'], ['trisilane', 'Trisilane', 'Si3H8', '[Si][Si][Si]'],
+  ['sif4', 'Silicon tetrafluoride', 'SiF4', 'F[Si](F)(F)F'], ['sicl4', 'Silicon tetrachloride', 'SiCl4', 'Cl[Si](Cl)(Cl)Cl'],
+  ['sibr4', 'Silicon tetrabromide', 'SiBr4', 'Br[Si](Br)(Br)Br'], ['sii4', 'Silicon tetraiodide', 'SiI4', 'I[Si](I)(I)I'],
+  ['trichlorosilane', 'Trichlorosilane', 'SiHCl3', 'Cl[Si](Cl)Cl'], ['dichlorosilane', 'Dichlorosilane', 'SiH2Cl2', 'Cl[Si]Cl'],
+  ['chlorosilane', 'Chlorosilane', 'SiH3Cl', '[Si]Cl'], ['silicic', 'Silicic acid', 'Si(OH)4', 'O[Si](O)(O)O'],
+  ['methylsilane', 'Methylsilane', 'CH3SiH3', 'C[Si]'], ['tms', 'Tetramethylsilane', 'Si(CH3)4', 'C[Si](C)(C)C'],
+  ['silanol', 'Silanol', 'SiH3OH', '[Si]O'], ['disiloxane', 'Disiloxane', '(SiH3)2O', '[Si]O[Si]'],
+  ['tmcs', 'Chlorotrimethylsilane', '(CH3)3SiCl', 'C[Si](C)(C)Cl'], ['teos', 'Tetraethyl orthosilicate', 'Si(OC2H5)4', 'CCO[Si](OCC)(OCC)OCC'],
+  ['silanone', 'Silanone', 'H2SiO', '[Si]=O'],
+  // sulfur and selenium sharing 4 or 6 pairs, phosphorus and arsenic 5 (none with a hydrogen on that atom)
+  ['so2', 'Sulfur dioxide', 'SO2', 'O=S=O'], ['so3', 'Sulfur trioxide', 'SO3', 'O=S(=O)=O'], ['sulfuric', 'Sulfuric acid', 'H2SO4', 'OS(=O)(=O)O'],
+  ['sulfurous', 'Sulfurous acid', 'H2SO3', 'OS(O)=O'], ['sf4', 'Sulfur tetrafluoride', 'SF4', 'FS(F)(F)F'], ['sf6', 'Sulfur hexafluoride', 'SF6', 'FS(F)(F)(F)(F)F'],
+  ['thionylchloride', 'Thionyl chloride', 'SOCl2', 'ClS(Cl)=O'], ['sulfurylchloride', 'Sulfuryl chloride', 'SO2Cl2', 'ClS(Cl)(=O)=O'],
+  ['sulfurylfluoride', 'Sulfuryl fluoride', 'SO2F2', 'FS(F)(=O)=O'], ['scl4', 'Sulfur tetrachloride', 'SCl4', 'ClS(Cl)(Cl)Cl'],
+  ['dmso', 'Dimethyl sulfoxide', '(CH3)2SO', 'CS(C)=O'], ['dmso2', 'Dimethyl sulfone', '(CH3)2SO2', 'CS(C)(=O)=O'],
+  ['msa', 'Methanesulfonic acid', 'CH3SO3H', 'CS(=O)(=O)O'], ['sulfamic', 'Sulfamic acid', 'H3NSO3', 'NS(=O)(=O)O'], ['taurine', 'Taurine', 'C2H7NO3S', 'NCCS(=O)(=O)O'],
+  ['sulfolane', 'Sulfolane', 'C4H8O2S', 'C1CCS(=O)(=O)C1'], ['chlorosulfonic', 'Chlorosulfonic acid', 'HSO3Cl', 'OS(=O)(=O)Cl'],
+  ['fluorosulfonic', 'Fluorosulfonic acid', 'HSO3F', 'OS(=O)(=O)F'], ['thiosulfuric', 'Thiosulfuric acid', 'H2S2O3', 'OS(O)(=O)=S'],
+  ['dimethylsulfate', 'Dimethyl sulfate', '(CH3O)2SO2', 'COS(=O)(=O)OC'], ['sulfanilamide', 'Sulfanilamide', 'C6H8N2O2S', 'NC1=CC=C(C=C1)S(N)(=O)=O'],
+  ['pcl5', 'Phosphorus pentachloride', 'PCl5', 'ClP(Cl)(Cl)(Cl)Cl'], ['pf5', 'Phosphorus pentafluoride', 'PF5', 'FP(F)(F)(F)F'],
+  ['pbr5', 'Phosphorus pentabromide', 'PBr5', 'BrP(Br)(Br)(Br)Br'], ['pocl3', 'Phosphoryl chloride', 'POCl3', 'ClP(Cl)(Cl)=O'],
+  ['pof3', 'Phosphoryl fluoride', 'POF3', 'FP(F)(F)=O'], ['pscl3', 'Thiophosphoryl chloride', 'PSCl3', 'ClP(Cl)(Cl)=S'],
+  ['phosphoric', 'Phosphoric acid', 'H3PO4', 'OP(O)(O)=O'], ['phosphorous', 'Phosphorous acid (P(OH)₃ form)', 'P(OH)3', 'OP(O)O'],
+  ['tmp', 'Trimethyl phosphate', '(CH3O)3PO', 'COP(=O)(OC)OC'], ['pyrophosphoric', 'Pyrophosphoric acid', 'H4P2O7', 'OP(O)(=O)OP(O)(O)=O'],
+  ['methylphosphonic', 'Methylphosphonic acid', 'CH3PO(OH)2', 'CP(O)(O)=O'], ['glyphosate', 'Glyphosate', 'C3H8NO5P', 'OC(=O)CNCP(O)(O)=O'],
+  ['p4', 'White phosphorus', 'P4', 'P12P3P1P23'], ['s8', 'Sulfur (S₈ ring)', 'S8', 'S1SSSSSSS1'],
+  ['h2se', 'Hydrogen selenide', 'H2Se', '[Se]'], ['seo2', 'Selenium dioxide', 'SeO2', 'O=[Se]=O'], ['seo3', 'Selenium trioxide', 'SeO3', 'O=[Se](=O)=O'],
+  ['selenic', 'Selenic acid', 'H2SeO4', 'O[Se](=O)(=O)O'], ['selenous', 'Selenous acid', 'H2SeO3', 'O[Se](O)=O'], ['sef6', 'Selenium hexafluoride', 'SeF6', 'F[Se](F)(F)(F)(F)F'],
+  ['sef4', 'Selenium tetrafluoride', 'SeF4', 'F[Se](F)(F)F'], ['secl2', 'Selenium dichloride', 'SeCl2', 'Cl[Se]Cl'], ['cse2', 'Carbon diselenide', 'CSe2', '[Se]=C=[Se]'],
+  ['dimethylselenide', 'Dimethyl selenide', '(CH3)2Se', 'C[Se]C'],
+  ['arsine', 'Arsine', 'AsH3', '[As]'], ['ascl3', 'Arsenic trichloride', 'AsCl3', 'Cl[As](Cl)Cl'], ['asf3', 'Arsenic trifluoride', 'AsF3', 'F[As](F)F'],
+  ['asf5', 'Arsenic pentafluoride', 'AsF5', 'F[As](F)(F)(F)F'], ['arsenic', 'Arsenic acid', 'H3AsO4', 'O[As](O)(O)=O'], ['arsenous', 'Arsenous acid', 'As(OH)3', 'O[As](O)O'],
+  ['trimethylarsine', 'Trimethylarsine', '(CH3)3As', 'C[As](C)C'],
+  // more without carbon
+  ['ozonelike', 'Hydrogen trioxide', 'H2O3', 'OOO'], ['triazene', 'Triazene', 'N3H3', 'N=NN'], ['nh2f', 'Fluoroamine', 'NH2F', 'NF'],
+  ['nbr3', 'Nitrogen tribromide', 'NBr3', 'BrN(Br)Br'], ['ni3', 'Nitrogen triiodide', 'NI3', 'IN(I)I'], ['hono2like', 'Peroxynitrous acid', 'HOONO', 'OON=O'],
+  ['nitrosamine', 'Nitrosamine', 'H2NNO', 'NN=O'], ['nocl', 'Nitrosyl chloride', 'NOCl', 'ClN=O'], ['nof', 'Nitrosyl fluoride', 'NOF', 'FN=O'],
+  ['nobr', 'Nitrosyl bromide', 'NOBr', 'BrN=O'], ['sbr2', 'Sulfur dibromide', 'SBr2', 'BrSBr'],
+  ['s2f2', 'Disulfur difluoride', 'S2F2', 'FSSF'], ['h2s3', 'Trisulfane', 'H2S3', 'SSS'], ['hosh', 'Sulfenic acid', 'HSOH', 'SO'],
+  ['pcl2f', 'Phosphorus dichloride fluoride', 'PCl2F', 'FP(Cl)Cl'], ['ph2cl', 'Chlorophosphine', 'PH2Cl', 'PCl'], ['p2i4', 'Diphosphorus tetraiodide', 'P2I4', 'IP(I)P(I)I'],
+  ['br2o', 'Dibromine monoxide', 'Br2O', 'BrOBr'], ['o2f2', 'Dioxygen difluoride', 'O2F2', 'FOOF'], ['cl2o2', 'Chlorine peroxide', 'Cl2O2', 'ClOOCl'],
+  // more with carbon
+  ['nitromethanelike', 'Methyl nitrite', 'CH3ONO', 'CON=O'], ['methylazide', 'Methyldiazene', 'CH3N=NH', 'CN=N'],
+  ['oxamide', 'Oxamide', '(CONH2)2', 'NC(=O)C(N)=O'], ['acetylchloride', 'Acetyl chloride', 'CH3COCl', 'CC(Cl)=O'], ['acetylbromide', 'Acetyl bromide', 'CH3COBr', 'CC(Br)=O'],
+  ['formylfluoride', 'Formyl fluoride', 'HCOF', 'FC=O'], ['chloroacetic', 'Chloroacetic acid', 'ClCH2COOH', 'OC(=O)CCl'], ['tca2', 'Trichloroacetic acid', 'CCl3COOH', 'OC(=O)C(Cl)(Cl)Cl'],
+  ['tfa', 'Trifluoroacetic acid', 'CF3COOH', 'OC(=O)C(F)(F)F'], ['glyoxylicethyl', 'Ethyl glyoxylate', 'C4H6O3', 'CCOC(=O)C=O'], ['dimethylcarbonate', 'Dimethyl carbonate', '(CH3O)2CO', 'COC(=O)OC'],
+  ['ethylenecarbonate', 'Ethylene carbonate', 'C3H4O3', 'O=C1OCCO1'], ['propiolic', 'Propiolic acid', 'HC2COOH', 'C#CC(=O)O'], ['maleicanhydride', 'Maleic anhydride', 'C4H2O3', 'O=C1OC(=O)C=C1'],
+  ['acetylene_dicarb', 'Acetylenedicarboxylic acid', 'C4H2O4', 'OC(=O)C#CC(=O)O'], ['crotonic', 'Crotonic acid', 'C4H6O2', 'CC=CC(=O)O'], ['mpacid', '2-Methylpropenoic acid', 'C4H6O2', 'C=C(C)C(=O)O'],
+  ['mmpenoate', 'Methyl 2-methylpropenoate', 'C5H8O2', 'COC(=O)C(C)=C'], ['sorbic', 'Sorbic acid', 'C6H8O2', 'CC=CC=CC(=O)O'], ['levulinic', 'Levulinic acid', 'C5H8O3', 'CC(=O)CCC(=O)O'],
+  ['gammabutyrolactone', 'gamma-Butyrolactone', 'C4H6O2', 'O=C1CCCO1'], ['caprolactam', 'Caprolactam', 'C6H11NO', 'O=C1CCCCCN1'], ['pyrrolidone', '2-Pyrrolidone', 'C4H7NO', 'O=C1CCCN1'],
+  ['cyclohexanone', 'Cyclohexanone', 'C6H10O', 'O=C1CCCCC1'], ['cyclopentanone', 'Cyclopentanone', 'C5H8O', 'O=C1CCCC1'], ['cyclohexanol', 'Cyclohexanol', 'C6H11OH', 'OC1CCCCC1'],
+  ['cyclohexylamine', 'Cyclohexylamine', 'C6H11NH2', 'NC1CCCCC1'], ['chlorocyclohexane', 'Chlorocyclohexane', 'C6H11Cl', 'ClC1CCCCC1'], ['cyclopentadiene', 'Cyclopentadiene', 'C5H6', 'C1=CC=CC1'],
+  ['isopropylbenzene', 'Isopropylbenzene', 'C9H12', 'CC(C)C1=CC=CC=C1'], ['mesitylene', 'Mesitylene', 'C9H12', 'CC1=CC(C)=CC(C)=C1'], ['nitrobenzenelike', 'Nitrosobenzene', 'C6H5NO', 'O=NC1=CC=CC=C1'],
+  ['phenylhydrazine', 'Phenylhydrazine', 'C6H5NHNH2', 'NNC1=CC=CC=C1'], ['thiophenol', 'Thiophenol', 'C6H5SH', 'SC1=CC=CC=C1'], ['benzylamine', 'Benzylamine', 'C6H5CH2NH2', 'NCC1=CC=CC=C1'],
+  ['phenylaceticacid', 'Phenylacetic acid', 'C8H8O2', 'OC(=O)CC1=CC=CC=C1'], ['cinnamic', 'Cinnamic acid', 'C9H8O2', 'OC(=O)C=CC1=CC=CC=C1'], ['benzophenone', 'Benzophenone', 'C13H10O', 'O=C(C1=CC=CC=C1)C1=CC=CC=C1'],
+  ['diphenylether', 'Diphenyl ether', '(C6H5)2O', 'O(C1=CC=CC=C1)C1=CC=CC=C1'], ['ethylbenzoate', 'Ethyl benzoate', 'C9H10O2', 'CCOC(=O)C1=CC=CC=C1'], ['methylbenzoate', 'Methyl benzoate', 'C8H8O2', 'COC(=O)C1=CC=CC=C1'],
+  ['phthalic', 'Phthalic acid', 'C8H6O4', 'OC(=O)C1=CC=CC=C1C(=O)O'], ['anthracene', 'Anthracene', 'C14H10', 'C1=CC=C2C=C3C=CC=CC3=CC2=C1'], ['quinoline', 'Quinoline', 'C9H7N', 'C1=CC=C2N=CC=CC2=C1'],
+  ['purine', 'Purine', 'C5H4N4', 'C1=NC=C2NC=NC2=N1'], ['eugenol', 'Eugenol', 'C10H12O2', 'COC1=CC(CC=C)=CC=C1O'], ['thymol', 'Thymol', 'C10H14O', 'CC1=CC(O)=C(C=C1)C(C)C'],
+  ['capsaicinlike', 'Guaiacol', 'C7H8O2', 'COC1=CC=CC=C1O'], ['adrenaline', 'Adrenaline', 'C9H13NO3', 'CNCC(O)C1=CC=C(O)C(O)=C1'], ['melatonin', 'Melatonin', 'C13H16N2O2', 'CC(=O)NCCC1=CNC2=C1C=C(OC)C=C2'],
+  ['benzocaine', 'Benzocaine', 'C9H11NO2', 'CCOC(=O)C1=CC=C(N)C=C1'], ['saccharinlike', 'Phenyl acetate', 'C8H8O2', 'CC(=O)OC1=CC=CC=C1'], ['coumarin', 'Coumarin', 'C9H6O2', 'O=C1C=CC2=CC=CC=C2O1'],
+  ['citral', 'Citral', 'C10H16O', 'CC(C)=CCCC(C)=CC=O'], ['geraniol', 'Geraniol', 'C10H18O', 'CC(C)=CCCC(C)=CCO'], ['carvone', 'Carvone', 'C10H14O', 'CC1=CCC(CC1=O)C(C)=C'],
+  ['camphorlike', 'Linalool', 'C10H18O', 'CC(C)=CCCC(C)(O)C=C'], ['myrcene', 'Myrcene', 'C10H16', 'CC(C)=CCCC(=C)C=C'], ['ethylvanillin', 'Ethyl vanillin', 'C9H10O3', 'CCOC1=CC(C=O)=CC=C1O'],
+  ['urethane', 'Ethyl carbamate', 'C3H7NO2', 'CCOC(N)=O'], ['guanidine', 'Guanidine', 'CH5N3', 'NC(N)=N'], ['biuret', 'Biuret', 'C2H5N3O2', 'NC(=O)NC(N)=O'],
+  ['creatine', 'Creatine', 'C4H9N3O2', 'CN(CC(=O)O)C(N)=N'], ['cyanuric', 'Cyanuric acid', 'C3H3N3O3', 'OC1=NC(O)=NC(O)=N1'], ['melamine', 'Melamine', 'C3H6N6', 'NC1=NC(N)=NC(N)=N1'],
+  ['ethyleneoxidelike', 'Acetaldoxime', 'C2H5NO', 'CC=NO'], ['formaldoxime', 'Formaldoxime', 'CH3NO', 'C=NO'], ['glycolaldehyde', 'Glycolaldehyde', 'C2H4O2', 'OCC=O'],
+  ['erythritol', 'Erythritol', 'C4H10O4', 'OCC(O)C(O)CO'], ['xylitol', 'Xylitol', 'C5H12O5', 'OCC(O)C(O)C(O)CO'], ['sorbitol', 'Sorbitol', 'C6H14O6', 'OCC(O)C(O)C(O)C(O)CO'],
+  ['malic', 'Malic acid', 'C4H6O5', 'OC(CC(=O)O)C(=O)O'], ['ascorbiclike', 'Oxaloacetic acid', 'C4H4O5', 'OC(=O)CC(=O)C(=O)O'], ['ketoglutaric', 'alpha-Ketoglutaric acid', 'C5H6O5', 'OC(=O)CCC(=O)C(=O)O'],
+  ['acetoacetic', 'Acetoacetic acid', 'C4H6O3', 'CC(=O)CC(=O)O'], ['butyricethyl', 'Butyramide', 'C4H9NO', 'CCCC(N)=O'], ['putrescinelike', 'Spermidine', 'C7H19N3', 'NCCCCNCCCN'],
 ];
+
+/**
+ * The name families, worked out from the naming rules so every member of a family is there: a straight chain of
+ * 1 to 10 carbons takes the stem (the start of methane, ethane, propane ...) and the family its ending (-ane, -ene, -yne, -ol, -al, -one,
+ * -oic acid ...). A generated molecule that is already in NAMES keeps the name there (its common name: acetic acid, not
+ * ethanoic acid); LIBRARY drops the copy.
+ */
+/** The straight-chain alkanes' names, 1 to 10 carbons: each one's stem is the name without -ane. */
+export const ALKANES = ['methane', 'ethane', 'propane', 'butane', 'pentane', 'hexane', 'heptane', 'octane', 'nonane', 'decane'];
+export const STEMS = ALKANES.map(w => w.slice(0, -3));
+const cap = w => w[0].toUpperCase() + w.slice(1);
+const chain = n => 'C'.repeat(n);
+const alkyl = n => (n === 1 ? 'CH3' : `C${n}H${2 * n + 1}`);
+const ALKYL = ['methyl', 'ethyl', 'propyl', 'butyl', 'pentyl', 'hexyl'];
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const HALO = [['F', 'fluoro'], ['Cl', 'chloro'], ['Br', 'bromo'], ['I', 'iodo']];
+function generated() {
+  const out = [], add = (key, name, shown, line) => out.push([key, name, shown, line]);
+  const st = n => STEMS[n - 1], loc = (n, k, name) => (n <= 2 ? cap(name) : `${k}-${cap(name)}`);
+  for (const n of range(1, 10)) add(`alkane${n}`, cap(st(n) + 'ane'), n === 1 ? 'CH4' : `C${n}H${2 * n + 2}`, chain(n));
+  for (const n of range(2, 10)) add(`alkene1_${n}`, n <= 3 ? cap(st(n) + 'ene') : `1-${cap(st(n))}ene`, `C${n}H${2 * n}`, 'C=C' + chain(n - 2));
+  for (const n of range(4, 8)) add(`alkene2_${n}`, `2-${cap(st(n))}ene`, `C${n}H${2 * n}`, 'CC=C' + chain(n - 3));
+  for (const n of range(6, 8)) add(`alkene3_${n}`, `3-${cap(st(n))}ene`, `C${n}H${2 * n}`, 'CCC=C' + chain(n - 4));
+  for (const n of range(2, 10)) add(`alkyne1_${n}`, n <= 3 ? cap(st(n) + 'yne') : `1-${cap(st(n))}yne`, `C${n}H${2 * n - 2}`, 'C#C' + chain(n - 2));
+  for (const n of range(4, 8)) add(`alkyne2_${n}`, `2-${cap(st(n))}yne`, `C${n}H${2 * n - 2}`, 'CC#C' + chain(n - 3));
+  for (const n of range(1, 10)) add(`alcohol1_${n}`, loc(n, 1, st(n) + 'anol'), alkyl(n) + 'OH', chain(n) + 'O');
+  for (const n of range(3, 8)) add(`alcohol2_${n}`, `2-${cap(st(n))}anol`, alkyl(n) + 'OH', 'CC(O)' + chain(n - 2));
+  for (const n of range(5, 8)) add(`alcohol3_${n}`, `3-${cap(st(n))}anol`, alkyl(n) + 'OH', 'CCC(O)' + chain(n - 3));
+  for (const n of range(1, 10)) add(`aldehyde${n}`, cap(st(n) + 'ane').slice(0, -1) + 'al', n === 1 ? 'HCHO' : alkyl(n - 1) + 'CHO', chain(n - 1) + 'C=O');
+  for (const n of range(3, 10)) add(`ketone2_${n}`, n === 3 ? 'Propanone' : `2-${cap(st(n))}anone`, `C${n}H${2 * n}O`, 'CC(=O)' + chain(n - 2));
+  for (const n of range(5, 9)) add(`ketone3_${n}`, `3-${cap(st(n))}anone`, `C${n}H${2 * n}O`, 'CCC(=O)' + chain(n - 3));
+  for (const n of range(1, 10)) add(`acid${n}`, cap(st(n) + 'anoic acid'), n === 1 ? 'HCOOH' : alkyl(n - 1) + 'COOH', chain(n - 1) + 'C(=O)O');
+  for (const n of range(1, 10)) add(`amine${n}`, cap(st(n) + (n <= 6 ? 'ylamine' : 'anamine')).replace(/anamine$/, 'an-1-amine'), alkyl(n) + 'NH2', chain(n) + 'N');
+  for (const [x, w] of HALO) {
+    for (const n of range(1, 8)) add(`halo${x}1_${n}`, loc(n, 1, w + st(n) + 'ane'), alkyl(n) + x, chain(n) + x);
+    for (const n of range(3, 6)) add(`halo${x}2_${n}`, `2-${cap(w + st(n))}ane`, alkyl(n) + x, `CC(${x})` + chain(n - 2));
+  }
+  for (const n of range(1, 8)) add(`thiol${n}`, loc(n, 1, st(n) + 'anethiol'), alkyl(n) + 'SH', chain(n) + 'S');
+  for (const n of range(2, 10)) add(`nitrile${n}`, cap(st(n) + 'anenitrile'), alkyl(n - 1) + 'CN', chain(n - 1) + 'C#N');
+  for (const n of range(1, 8)) add(`amide${n}`, cap(st(n) + 'anamide'), n === 1 ? 'HCONH2' : alkyl(n - 1) + 'CONH2', chain(n - 1) + 'C(N)=O');
+  for (const a of range(1, 6)) for (const r of range(1, 4))
+    add(`ester${a}_${r}`, `${cap(ALKYL[r - 1])} ${st(a)}anoate`, (a === 1 ? 'HCOO' : alkyl(a - 1) + 'COO') + alkyl(r), chain(a - 1) + 'C(=O)O' + chain(r));
+  for (const r1 of range(1, 4)) for (const r2 of range(r1, 4)) {
+    const name = r1 === r2 ? `Di${ALKYL[r1 - 1]} ether` : cap(STEMS[r1 - 1] + 'oxy' + STEMS[r2 - 1] + 'ane');
+    add(`ether${r1}_${r2}`, name, r1 === r2 ? `(${alkyl(r1)})2O` : alkyl(r1) + 'O' + alkyl(r2), chain(r1) + 'O' + chain(r2));
+  }
+  for (const n of range(3, 10)) add(`cyclo${n}`, cap('cyclo' + st(n) + 'ane'), `C${n}H${2 * n}`, 'C1' + chain(n - 1) + '1');
+  for (const n of range(2, 6)) add(`diol${n}`, `1,${n}-${cap(st(n))}anediol`, `C${n}H${2 * n}(OH)2`, 'O' + chain(n) + 'O');
+  ['Oxalic acid', 'Malonic acid', 'Succinic acid', 'Glutaric acid', 'Adipic acid', 'Pimelic acid', 'Suberic acid'].forEach((name, i) => {
+    const n = i + 2;
+    add(`diacid${n}`, name, `C${n}H${2 * n - 2}O4`, 'OC(=O)' + chain(n - 2) + 'C(=O)O');
+  });
+  for (const n of range(2, 6)) add(`diamine${n}`, `1,${n}-Diamino${st(n)}ane`, `C${n}H${2 * n}(NH2)2`, 'N' + chain(n) + 'N');
+  for (const n of range(1, 4)) add(`alkylbenzene${n}`, n === 1 ? 'Toluene' : cap(ALKYL[n - 1] + 'benzene'), `C${n + 6}H${2 * n + 6}`, chain(n) + 'C1=CC=CC=C1');
+  return out;
+}
 
 /** A fresh, empty build: atoms [{ id, el, x, y }] and bonds [{ a, b, order }] (a, b: atom ids; order 1-3). */
 export function newBuild() { return { atoms: [], bonds: [], next: 1 }; }
@@ -208,16 +347,42 @@ export function removeAtom(build, id) {
 export function bondsUsed(build, id) {
   return build.bonds.reduce((n, b) => n + (b.a === id || b.b === id ? b.order : 0), 0);
 }
-/** How many more bonds it can make. */
+const elOf = (build, id) => { const a = build.atoms.find(x => x.id === id); return a ? a.el : null; };
+const hasH = (build, id) => build.bonds.some(b => (b.a === id && elOf(build, b.b) === 'H') || (b.b === id && elOf(build, b.a) === 'H'));
+/**
+ * The numbers of bonds this atom may finish with: its valence, and for sulfur, phosphorus and their family the larger
+ * ones too, unless a hydrogen is on it (H2S stays at two: SH4 and PH5 are not real molecules).
+ */
+export function allowed(build, id) {
+  const e = ELEMENTS[elOf(build, id)];
+  if (!e) return [0];
+  return e.more && !hasH(build, id) ? [e.valence, ...e.more] : [e.valence];
+}
+/** How many more bonds it needs to be finished: up to the next number it may finish with (0 when finished). */
 export function freeBonds(build, id) {
-  const a = build.atoms.find(x => x.id === id);
-  return a ? ELEMENTS[a.el].valence - bondsUsed(build, id) : 0;
+  if (!build.atoms.some(x => x.id === id)) return 0;
+  const used = bondsUsed(build, id), next = allowed(build, id).find(v => v >= used);
+  return next == null ? 0 : next - used;
+}
+/** How many more bonds it can take at all (sulfur in H2SO4's way: up to 6). */
+export function room(build, id) {
+  if (!build.atoms.some(x => x.id === id)) return 0;
+  return Math.max(...allowed(build, id)) - bondsUsed(build, id);
 }
 export const bondBetween = (build, a, b) => build.bonds.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a)) || null;
+/** Could a and b be joined by a new single bond? (Each has room, and a hydrogen doesn't land on an atom already past
+ *  its plain valence.) */
+export function canBond(build, a, b) {
+  if (a === b || bondBetween(build, a, b) || room(build, a) < 1 || room(build, b) < 1) return false;
+  build.bonds.push({ a, b, order: 1 });
+  const ok = room(build, a) >= 0 && room(build, b) >= 0;
+  build.bonds.pop();
+  return ok;
+}
 
 /** Joins two atoms with a single bond, if both have a bond free and they are not joined yet. -> the bond or null. */
 export function bond(build, a, b) {
-  if (a === b || bondBetween(build, a, b) || freeBonds(build, a) < 1 || freeBonds(build, b) < 1) return null;
+  if (!canBond(build, a, b)) return null;
   const x = { a, b, order: 1 };
   build.bonds.push(x);
   return x;
@@ -230,8 +395,8 @@ export function bond(build, a, b) {
 export function cycleBond(build, a, b) {
   const x = bondBetween(build, a, b);
   if (!x) return 0;
-  const room = Math.min(freeBonds(build, a), freeBonds(build, b));
-  if (x.order < 3 && room >= 1) x.order += 1;
+  const space = Math.min(room(build, a), room(build, b));
+  if (x.order < 3 && space >= 1) x.order += 1;
   else x.order = 1;
   return x.order;
 }
@@ -332,7 +497,7 @@ export function parseLine(line) {
   let prev = null, order = 1, i = 0;
   const link = (x, y, o) => {
     b.bonds.push({ a: x, b: y, order: o });
-    if (freeBonds(b, x) < 0 || freeBonds(b, y) < 0) throw new Error(`${line}: too many bonds at ${i}`);
+    if (room(b, x) < 0 || room(b, y) < 0) throw new Error(`${line}: too many bonds at ${i}`);
   };
   while (i < line.length) {
     const ch = line[i];
@@ -345,7 +510,11 @@ export function parseLine(line) {
       order = 1; i++; continue;
     }
     let el;
-    if (line.startsWith('[H]', i)) { el = 'H'; i += 3; }
+    if (ch === '[') {
+      const j = line.indexOf(']', i), sym = line.slice(i + 1, j);
+      if (j < 0 || !ELEMENTS[sym]) throw new Error(`${line}: what is "${line.slice(i, j + 1)}"?`);
+      el = sym; i = j + 1;
+    }
     else if (ELEMENTS[line.slice(i, i + 2)] && /[a-z]/.test(line[i + 1] || '')) { el = line.slice(i, i + 2); i += 2; }
     else if (ELEMENTS[ch]) { el = ch; i++; }
     else throw new Error(`${line}: what is "${ch}"?`);
@@ -358,13 +527,14 @@ export function parseLine(line) {
   for (const a of b.atoms.filter(x => x.explicit)) {
     if (a.el === 'H') continue;
     for (let n = freeBonds(b, a.id); n > 0; n--) b.bonds.push({ a: a.id, b: addAtom(b, 'H').id, order: 1 });
+    if (freeBonds(b, a.id) !== 0 || room(b, a.id) < 0) throw new Error(`${line}: ${a.el} can't be finished with hydrogens`);
   }
   for (const a of b.atoms) delete a.explicit;
   return b;
 }
 
-/** The line notation for each LIBRARY key. */
-export const RECIPES = Object.fromEntries(NAMES.map(([key, , , line]) => [key, line]));
+/** The line notation for each LIBRARY key (filled in as LIBRARY is made). */
+export const RECIPES = {};
 
 /** A ready-made build of a LIBRARY molecule (the guide's examples, the tests). key: LIBRARY key. */
 export function buildOf(key) {
@@ -372,17 +542,161 @@ export function buildOf(key) {
   return parseLine(RECIPES[key]);
 }
 
-/** Every molecule the workshop knows: { key, name, shown, formula (Hill order), sig, size (atoms) }. */
-export const LIBRARY = NAMES.map(([key, name, shown]) => {
-  const b = buildOf(key);
-  return { key, name, shown, formula: formulaOf(b), sig: signatureOf(b), size: b.atoms.length };
-});
+/**
+ * Every molecule the workshop knows: { key, name, shown, formula (Hill order), sig, size (atoms), family, carbons,
+ * straight (a straight chain of carbons with no ring: its name follows the stems) }. A generated molecule that is
+ * already in NAMES is left out (DUPLICATES lists them, for the tests).
+ */
+export const DUPLICATES = [];
+export const LIBRARY = (() => {
+  const out = [], seen = new Map();
+  const put = ([key, name, shown, line], gen) => {
+    const b = parseLine(line), formula = formulaOf(b), sig = signatureOf(b), id = formula + '|' + sig;
+    if (seen.has(id)) { if (gen) { DUPLICATES.push([key, seen.get(id)]); return; } throw new Error(`${key} is ${seen.get(id)} again`); }
+    seen.set(id, key);
+    RECIPES[key] = line;
+    const f = familyOf(b);
+    out.push({ key, name, shown, formula, sig, size: b.atoms.length, family: f.family, carbons: f.carbons, straight: f.straight });
+  };
+  for (const n of NAMES) put(n, false);
+  for (const n of generated()) put(n, true);
+  return out;
+})();
+
+/**
+ * The family a molecule belongs to, from how its atoms are joined (the name patterns: -ane, -ene, -ol ...). With carbon
+ * joined to something other than oxygen or sulfur it is organic, and takes the first family it fits in FAMILIES' order
+ * (an amino acid before an acid, an acid before an alcohol); without, it is an element, a hydride (hydrogen and one
+ * other element), an oxide, a halide, an acid (an O-H) or "other". -> { family, carbons, straight }
+ */
+export const FAMILIES = ['alkane', 'cycloalkane', 'alkene', 'alkyne', 'aromatic', 'alcohol', 'thiol', 'ether', 'aldehyde', 'ketone', 'acid', 'ester',
+  'amine', 'amide', 'nitrile', 'halide', 'aminoacid', 'element', 'hydride', 'oxide', 'halideX', 'oxyacid', 'other'];
+export function familyOf(build, ids) {
+  const HALOGEN = new Set(['F', 'Cl', 'Br', 'I']);
+  const set = new Set(ids || build.atoms.map(a => a.id));
+  const atoms = build.atoms.filter(a => set.has(a.id)), el = id => atoms.find(a => a.id === id).el;
+  const bonds = build.bonds.filter(b => set.has(b.a) && set.has(b.b));
+  const nb = id => bonds.filter(b => b.a === id || b.b === id).map(b => ({ id: b.a === id ? b.b : b.a, order: b.order, el: el(b.a === id ? b.b : b.a) }));
+  const carbons = atoms.filter(a => a.el === 'C');
+  const els = new Set(atoms.map(a => a.el));
+  // a straight chain: every carbon joined to at most two carbons, no ring among them
+  const cc = bonds.filter(b => el(b.a) === 'C' && el(b.b) === 'C');
+  const straight = carbons.length > 0 && carbons.every(c => nb(c.id).filter(n => n.el === 'C').length <= 2) && cc.length === carbons.length - 1 && carbons.length === new Set(cc.flatMap(b => [b.a, b.b])).size + (carbons.length === 1 ? 1 : 0);
+  const organic = carbons.some(c => nb(c.id).some(n => n.el !== 'O' && n.el !== 'S'));
+  const r = family => ({ family, carbons: carbons.length, straight: straight && organic });
+  if (!organic) {
+    if (els.size === 1) return r('element');
+    const has = e => els.has(e);
+    if (has('O') && has('H') && atoms.some(a => a.el === 'O' && nb(a.id).some(n => n.el === 'H')) && els.size >= 3) return r('oxyacid');
+    if (has('H') && els.size === 2) return r('hydride');
+    if (has('O') && els.size === 2) return r('oxide');
+    if ([...els].some(e => HALOGEN.has(e)) && els.size === 2) return r('halideX');
+    return r('other');
+  }
+  const C = id => el(id) === 'C';
+  const carbonyl = c => nb(c).find(n => n.el === 'O' && n.order === 2);
+  const oh = o => nb(o).some(n => n.el === 'H');
+  let fam = new Set();
+  for (const c of carbons) {
+    const n = nb(c.id);
+    if (carbonyl(c.id)) {
+      const others = n.filter(x => !(x.el === 'O' && x.order === 2));
+      const singleO = others.find(x => x.el === 'O');
+      if (singleO && oh(singleO.id)) {
+        fam.add('acid');
+        // an amino acid: a nitrogen on the carbon next to the acid's carbon
+        if (others.some(x => x.el === 'C' && nb(x.id).some(y => y.el === 'N' && nb(y.id).every(z => z.order === 1)))) fam.add('aminoacid');
+      } else if (singleO) fam.add('ester');
+      else if (others.some(x => x.el === 'N')) fam.add('amide');
+      else if (others.some(x => x.el === 'H')) fam.add('aldehyde');
+      else if (others.filter(x => x.el === 'C').length === 2) fam.add('ketone');
+    }
+    for (const x of n) {
+      if (x.el === 'N' && x.order === 3) fam.add('nitrile');
+      if (x.el === 'O' && x.order === 1 && !carbonyl(c.id)) { if (oh(x.id)) fam.add('alcohol'); else if (nb(x.id).every(y => y.el === 'C' && !carbonyl(y.id))) fam.add('ether'); }
+      if (x.el === 'S' && x.order === 1 && nb(x.id).some(y => y.el === 'H')) fam.add('thiol');
+      if (x.el === 'N' && x.order === 1 && nb(x.id).every(y => y.order === 1 && (y.el === 'H' || (y.el === 'C' && !carbonyl(y.id))))) fam.add('amine');
+      if (HALOGEN.has(x.el)) fam.add('halide');
+      if (x.el === 'C' && x.order === 2) fam.add('alkene');
+      if (x.el === 'C' && x.order === 3) fam.add('alkyne');
+    }
+  }
+  // a benzene-like ring: six carbons in a ring, each with a double bond in it
+  const ring6 = carbons.some(c => {
+    const walk = (at, prev, path) => {
+      if (path.length === 6) return nb(at).some(x => x.id === c.id) && path.every(p => nb(p).some(x => x.order === 2 && path.includes(x.id)));
+      return nb(at).filter(x => x.el === 'C' && x.id !== prev && !path.includes(x.id)).some(x => walk(x.id, at, [...path, x.id]));
+    };
+    return walk(c.id, null, [c.id]);
+  });
+  if (ring6) fam.add('aromatic');
+  const ring = bonds.length >= atoms.length;
+  const order = ['aminoacid', 'acid', 'ester', 'amide', 'aldehyde', 'ketone', 'nitrile', 'aromatic', 'alcohol', 'thiol', 'amine', 'ether', 'halide', 'alkyne', 'alkene'];
+  const f = order.find(x => fam.has(x));
+  if (f) return r(f);
+  if ([...els].every(e => e === 'C' || e === 'H')) return r(ring ? 'cycloalkane' : 'alkane');
+  return r('other');
+}
+
+/**
+ * Reads a formula a student typed (H2O, C2H5OH, CH3COOH, (CH3)2O; subscript digits too) into atom counts
+ * { H: 2, O: 1 }, or null when it isn't one (an unknown symbol, a stray character). Case matters: Co is not CO.
+ */
+export function readFormula(text) {
+  const s = String(text || '').replace(/\s+/g, '').replace(/[₀-₉]/g, d => String(d.charCodeAt(0) - 0x2080));
+  if (!s || !/^[A-Za-z0-9()]+$/.test(s)) return null;
+  let depth = 0;
+  for (const ch of s) { if (ch === '(') depth++; if (ch === ')' && --depth < 0) return null; }
+  if (depth) return null;
+  const parts = formulaParts(s);
+  const rebuilt = s.replace(/\(([^()]*)\)\d*/g, '$1').replace(/\d/g, '');
+  const syms = rebuilt.match(/[A-Z][a-z]?/g) || [];
+  if (syms.join('') !== rebuilt || syms.some(e => !ELEMENTS[e]) || !parts.length) return null;
+  if (/^\d|\(\d|\(\)|(^|\D)0/.test(s)) return null;   // a number first or after "(", an empty bracket, a count of 0
+  const count = {};
+  for (const [e, n] of parts) { if (!(n > 0)) return null; count[e] = (count[e] || 0) + n; }
+  return count;
+}
+/** The atom counts of a LIBRARY molecule's formula. */
+export const countsOf = f => { const c = {}; for (const [e, n] of formulaParts(f)) c[e] = (c[e] || 0) + n; return c; };
+export const sameCounts = (a, b) => !!a && !!b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(e => a[e] === b[e]);
+
+/** A small steady random number maker (mulberry32), so a kit or a question made from a number is the same each time. */
+export function rng(seed) {
+  let t = seed >>> 0;
+  return () => { t = (t + 0x6D2B79F5) >>> 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+/**
+ * A fresh kit for a screen after its fixed ones: 'one' (three boxes of one molecule each, small molecules) or 'many'
+ * (two boxes wanting 2 or 3 of a very small molecule); the same seed gives the same kit. The jars hold exactly the
+ * atoms the boxes need, and a spare hydrogen. -> { atoms: { H: 5, ... }, boxes: [[key, need]] }
+ */
+const KIT_POOL = {
+  one: ['water', 'ammonia', 'methane', 'co2', 'hcl', 'hf', 'h2s', 'oxygen', 'nitrogen', 'hydrogen', 'chlorine', 'methanol', 'ethane', 'ethene', 'ethyne', 'hcn', 'formaldehyde',
+    'peroxide', 'chloromethane', 'phosphine', 'ethanol', 'ether', 'acetic', 'formic', 'propane', 'cyclopropane', 'hydrazine', 'methylamine', 'borane', 'silane', 'bf3', 'so2', 'dcm', 'urea'],
+  many: ['water', 'hydrogen', 'oxygen', 'nitrogen', 'chlorine', 'hcl', 'hf', 'ammonia', 'methane', 'co2', 'h2s', 'hbr', 'fluorine'],
+};
+export function makeKit(mode, seed) {
+  const R = rng(seed * 7919 + (mode === 'many' ? 13 : 1)), pool = KIT_POOL[mode].slice(), boxes = [];
+  const n = mode === 'many' ? 2 : 3;
+  while (boxes.length < n) {
+    const key = pool.splice(Math.floor(R() * pool.length), 1)[0];
+    boxes.push([key, mode === 'many' ? 2 + Math.floor(R() * 2) : 1]);
+  }
+  const atoms = {};
+  for (const [key, need] of boxes) for (const [e, k] of Object.entries(countsOf(LIBRARY.find(m => m.key === key).formula))) atoms[e] = (atoms[e] || 0) + k * need;
+  atoms.H = (atoms.H || 0) + 1;
+  return { atoms, boxes };
+}
 
 /** Lone pairs an atom keeps (for the shape): its outer electrons minus those it shares, in pairs. */
-const OUTER = { H: 1, C: 4, N: 5, O: 6, F: 7, Cl: 7, Br: 7, I: 7, S: 6, P: 5 };
 export function lonePairs(build, id) {
   const a = build.atoms.find(x => x.id === id);
-  return Math.max(0, Math.floor((OUTER[a.el] - bondsUsed(build, id)) / 2));
+  return Math.max(0, Math.floor((ELEMENTS[a.el].outer - bondsUsed(build, id) - freeBonds(build, id)) / 2));
+}
+/** An atom's outer electrons for a Lewis drawing: lone pairs (dot pairs) and single electrons (its open bonds). */
+export function lewis(build, id) {
+  return { pairs: lonePairs(build, id), single: freeBonds(build, id) };
 }
 
 // Ideal directions around an atom by how many things surround it (bonded atoms plus lone pairs) and how many of those
@@ -397,6 +711,19 @@ function pyramid(angle, n) {
 }
 export function directions(total, lone) {
   if (total <= 1) return [[1, 0, 0]];
+  if (total >= 6) {
+    // an octahedron: the bonds first in a square (90 degrees apart), lone pairs last, opposite each other
+    const oct = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    return oct;
+  }
+  if (total === 5) {
+    // a triangle round the middle (120 degrees) and two straight up and down: lone pairs take the middle first
+    const eq = [[1, 0, 0], [-0.5, 0.866025, 0], [-0.5, -0.866025, 0]], ax = [[0, 0, 1], [0, 0, -1]];
+    if (lone === 0) return [...eq, ...ax];
+    if (lone === 1) return [eq[0], eq[1], ...ax, eq[2]];
+    if (lone === 2) return [ax[0], eq[0], ax[1], eq[1], eq[2]];
+    return [...ax, ...eq];
+  }
   if (total === 2) return [[1, 0, 0], [-1, 0, 0]];
   if (total === 3) {
     const tri = [[1, 0, 0], [-0.5, 0.866025, 0], [-0.5, -0.866025, 0]];

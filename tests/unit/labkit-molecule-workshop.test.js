@@ -24,7 +24,7 @@ test('home: the screens, Challenges and About (Topics, Sample learning goals)', 
   const g = await open(SLUG);
   assert.equal((await g.state()).view, 'home');
   const text = await g.frame.evaluate(() => document.body.innerText);
-  for (const s of ['One molecule', 'Many molecules', 'Free build', 'Challenges', 'Topics', 'Sample learning goals', 'Isomers', 'Grades 5-8'])
+  for (const s of ['One molecule', 'Many molecules', 'Free build', 'Challenges', 'Topics', 'Sample learning goals', 'Isomers', 'Name patterns', 'Grades 5-10'])
     assert.ok(text.includes(s), s);
   assert.equal(await g.frame.evaluate(() => document.querySelector('.lab-top .btn-icon').hidden), true, 'no Home button on the home page');
   assert.deepEqual(g.errors, []);
@@ -312,4 +312,244 @@ test('a lesson that locks a screen: no Home, no tabs; a phone has no sideways sc
   assert.equal(await g.noSideScroll(), true);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
+});
+
+
+// ------------------------------------------------------------------------------------------------ the parity work
+const check = async g => { await g.frame.click('.side button:text-is("Check")'); return g.frame.evaluate(() => document.querySelector('.feedback').className + ' | ' + document.querySelector('.feedback').textContent); };
+const quiz = g => g.frame.evaluate(() => window.__brbTest.labInst().quizState());
+
+test('every screen opens clean on a phone and a Chromebook; every atom fits (two rows of jars on a phone)', { skip, timeout: 150_000 }, async () => {
+  for (const [width, height] of [[390, 844], [1366, 671]]) for (const sc of ['one', 'many', 'free']) {
+    const g = await open(SLUG, { width, height, params: { chapter: sc } });
+    const d = await g.inst(), s = await g.frame.evaluate(() => { const r = document.querySelector('.stage canvas').getBoundingClientRect(); return { w: r.width, h: r.height }; });
+    for (const j of d.jars) assert.ok(j.x >= 0 && j.x + j.w <= s.w + 1 && j.y + j.h <= s.h + 1 && j.w >= 40, `${sc} ${width}: jar ${j.e} on the bench`);
+    if (sc === 'free') {
+      assert.equal(d.jars.length, 14, 'every element');
+      for (const e of ['B', 'Si', 'Se', 'As']) assert.ok(d.jars.some(j => j.e === e), e);
+      assert.equal(new Set(d.jars.map(j => j.y)).size, width < 700 ? 2 : 1, 'rows of jars');
+    }
+    assert.equal(await g.noSideScroll(), true);
+    assert.equal(await g.frame.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), true, `${sc} ${width}: no page scroll`);
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
+});
+
+test('a finished molecule that fits an open box is pointed to; a full kit offers the next; kits never run out', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG);
+  await g.frame.click('[data-screen="one"]');
+  await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  let d = await g.inst();
+  assert.deepEqual(d.fits, ['water']);
+  assert.match(await g.frame.evaluate(() => document.querySelector('.live').textContent), /fits an open box/);
+  assert.match(await g.frame.innerText('.side'), /fits a box/);
+  await g.frame.click('[data-k^="pb"]');
+  // the on-bench Take apart button under the selected molecule
+  await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  await g.until(() => window.__brbTest.labInst().debug().btns.length > 0);
+  d = await g.inst();
+  assert.deepEqual(d.made, ['hydrogen']);
+  const b = d.btns[0];
+  await g.click(b.x + b.w / 2, b.y + b.h / 2);
+  d = await g.inst();
+  assert.equal(d.bonds.length, 0, 'taken apart');
+  // fill the rest by the instance's own boxes, then the bench's Next kit button
+  await g.frame.evaluate(() => { const i = window.__brbTest.labInst(); i.debugFill(0); i.debugFill(1); i.debugFill(2); });
+  await g.until(() => window.__brbTest.labInst().debug().btns.length > 0);
+  d = await g.inst();
+  assert.ok(await g.frame.$('[data-k="kx"]'), 'Next kit in the side panel');
+  const nb = d.btns[d.btns.length - 1];
+  await g.click(nb.x + nb.w / 2, nb.y + nb.h / 2);
+  assert.equal((await g.inst()).kit, 1);
+  // past the nine fixed kits: a new kit each time, the same for its number
+  await g.frame.evaluate(() => window.__brbTest.labInst().setKit(9));
+  const k9 = (await g.inst()).boxes.map(x => x.key);
+  assert.match(await g.frame.innerText('.side'), /Kit 10 \(new\)/);
+  await g.frame.click('[data-k="kn"]'); await g.frame.click('[data-k="kp"]');
+  assert.deepEqual((await g.inst()).boxes.map(x => x.key), k9);
+  await g.frame.click('[data-k="ks"]');
+  assert.ok((await g.inst()).kit > 9, 'New kit');
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('Free build: atom sets, sulfur sharing four pairs (SO₂), Lewis dots, and the name patterns', { skip, timeout: 150_000 }, async () => {
+  const g = await open(SLUG);
+  await g.frame.click('[data-screen="free"]');
+  await g.frame.click('.side .seg button:text-is("Fuels")');
+  assert.deepEqual((await g.inst()).jars.map(j => j.e), ['C', 'H', 'O']);
+  await g.frame.click('.side .seg button:text-is("All")');
+  // SO2 from the side panel: S, O, O, then both bonds double
+  await g.frame.click('[data-k="addS"]'); await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addO"]');
+  let d = await g.inst();
+  assert.deepEqual(d.made, []);
+  const sAtom = d.atoms.find(a => a.el === 'S');
+  await g.click(sAtom.x, sAtom.y);
+  assert.match(await g.frame.innerText('.side'), /Sulfur can make 2, 4, 6 bonds/);
+  for (const k of await g.frame.$$eval('[data-k^="cy"]', els => els.map(e => e.getAttribute('data-k')))) await g.frame.click(`[data-k="${k}"]`);
+  d = await g.inst();
+  assert.deepEqual(d.made, ['so2']);
+  assert.match(await g.frame.innerText('.side'), /Lone pairs: 1/);
+  // Lewis dots on and off
+  await g.frame.click('[data-k="lewis"]');
+  assert.equal((await g.inst()).lewis, true);
+  await g.frame.click('[data-k="lewis"]');
+  assert.equal((await g.inst()).lewis, false);
+  // the 3D view names the shape
+  await g.frame.click('[data-k^="p3"]');
+  assert.match(await g.frame.innerText('[role=dialog]'), /bent/);
+  await g.p.keyboard.press('Escape');
+  // methane, ethane: the names view groups them and says what to find next
+  await g.frame.click('[data-k="clear"]');
+  await g.frame.click('[data-k="addC"]'); for (let k = 0; k < 4; k++) await g.frame.click('[data-k="addH"]');
+  assert.deepEqual((await g.inst()).made, ['methane']);
+  await g.frame.click('[data-k="names"]');
+  const text = await g.frame.innerText('[role=dialog]');
+  assert.match(text, /Alkanes: 1 of \d+ found/);
+  assert.match(text, /Methane · CH₄ · 1 carbons/);
+  assert.match(text, /Next to find: C₂H₆/);
+  assert.match(text, /propane 3/);
+  await g.p.keyboard.press('Escape');
+  assert.equal(await g.frame.evaluate(() => !!document.querySelector('[role=dialog]')), false);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('the question challenges: a wrong or half-typed answer fails, the right one passes', { skip, timeout: 240_000 }, async () => {
+  const lv = async n => open(SLUG, { width: 1366, height: 671, params: { chapter: 'challenge', level: n } });
+  const done = g => g.until(() => !!document.querySelector('.done'));
+  // write the formula from the picture (the keypad and the keyboard)
+  let g = await lv(10), q = await quiz(g);
+  assert.equal(q.kind, 'formula');
+  const M = await import('../../labkit/models/molecules.js'), mol = M.LIBRARY.find(m => m.key === q.key);
+  const parts = M.formulaParts(mol.formula);
+  await g.frame.fill('[data-k="answer"]', parts.slice(0, -1).map(([e, n]) => e + (n > 1 ? n : '')).join('') || 'Xx');
+  assert.match(await check(g), /no \|/);
+  await g.frame.fill('[data-k="answer"]', '');
+  for (const [e, n] of parts) { await g.frame.click(`[data-k="key${e}"]`); if (n > 1) for (const dgt of String(n)) await g.frame.click(`[data-k="key${dgt}"]`); }
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // pick the name
+  g = await lv(11); q = await quiz(g);
+  assert.ok(q.choices.length >= 3 && q.choices.includes(q.key));
+  assert.match(await check(g), /Pick a name/);
+  await g.frame.click(`[data-k="pick-${q.choices.find(k => k !== q.key)}"]`);
+  assert.match(await check(g), /Not that one/);
+  await g.frame.click(`[data-k="pick-${q.key}"]`);
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // count the atoms: one molecule's worth is caught
+  g = await lv(12); q = await quiz(g);
+  const per = M.countsOf(M.LIBRARY.find(m => m.key === q.key).formula)[q.el];
+  await g.frame.fill('[data-k="answer"]', String(per));
+  assert.match(await check(g), /big number in front/);
+  await g.frame.fill('[data-k="answer"]', String(per * q.coef));
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // sort atoms and molecules
+  g = await lv(13); q = await quiz(g);
+  const label = { atom: 'Atom', element: 'Element molecule', compound: 'Compound' };
+  const segs = (await g.frame.$$('.side .seg')).slice(-6);
+  assert.equal(segs.length, 6);
+  assert.match(await check(g), /Sort every card/);
+  for (let k = 0; k < 6; k++) await segs[k].$(`button:text-is("${label[q.cards[k].is === 'atom' ? 'element' : q.cards[k].is]}")`).then(b => b.click());
+  assert.match(await check(g), /not right yet/);
+  for (let k = 0; k < 6; k++) await segs[k].$(`button:text-is("${label[q.cards[k].is]}")`).then(b => b.click());
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // lone pairs, with the Lewis dots drawn
+  g = await lv(17); q = await quiz(g);
+  await g.until(() => window.__brbTest.labInst().debug().atoms.length > 0);
+  assert.equal((await g.inst()).lewis, true);
+  const b = M.buildOf(q.key), want = M.lonePairs(b, b.atoms.find(a => a.el === q.el).id);
+  await g.frame.fill('[data-k="answer"]', String(want + 1));
+  assert.match(await check(g), /no \|/);
+  await g.frame.fill('[data-k="answer"]', String(want));
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+});
+
+test('the build challenges: the name pattern, filling kits, and sulfur and phosphorus with more bonds', { skip, timeout: 240_000 }, async () => {
+  const lv = async n => open(SLUG, { params: { chapter: 'challenge', level: n } });
+  const done = g => g.until(() => !!document.querySelector('.done'));
+  const chain = async (g, n) => {
+    await g.frame.click('[data-k="addC"]');
+    for (let k = 1; k < n; k++) { const last = (await g.inst()).atoms.slice(-1)[0]; await pick(g, last.id); await g.frame.click('[data-k="addC"]'); }
+    const d = await g.inst();
+    for (const a of d.atoms) await fillById(g, a.id);
+  };
+  /** Selects atom id by the side panel (Next atom in it), then adds hydrogens until it has no bond open. */
+  const pick = async (g, id) => { for (let k = 0; k < 40 && (await g.inst()).sel !== id; k++) await g.frame.click('[data-k="nextAtom"]'); };
+  const fillById = async (g, id) => {
+    for (let k = 0; k < 4; k++) {
+      await pick(g, id);
+      const m = await g.frame.evaluate(() => /bonds used: (\d) of (\d)/.exec(document.querySelector('.side').innerText));
+      if (!m || +m[1] >= +m[2]) return;
+      await g.frame.click('[data-k="addH"]');
+    }
+  };
+  // butane: isobutane (three carbons on one) is caught, butane passes
+  let g = await lv(14);
+  await g.frame.click('[data-k="addC"]'); for (let k = 0; k < 3; k++) await g.frame.click('[data-k="addC"]');
+  for (const a of (await g.inst()).atoms) await fillById(g, a.id);
+  assert.deepEqual((await g.inst()).made, ['isobutane']);
+  assert.match(await check(g), /a branch/);
+  await g.frame.click('[data-k="clear"]');
+  await chain(g, 4);
+  assert.deepEqual((await g.inst()).made, ['butane']);
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // fill a kit (kit 3: methane, CO2, H2S) and a kit with coefficients (2H2O, 3H2)
+  g = await lv(15);
+  assert.match(await check(g), /Boxes still open: 3/);
+  await g.frame.evaluate(() => { const i = window.__brbTest.labInst(); i.debugFill(0); i.debugFill(1); });
+  assert.match(await check(g), /Boxes still open: 1/);
+  await g.frame.click('[data-k="addS"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  await g.frame.click('[data-k^="pb"]');
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  g = await lv(16);
+  assert.deepEqual((await g.inst()).boxes.map(b => [b.key, b.need]), [['water', 2], ['hydrogen', 3]]);
+  await g.frame.evaluate(() => window.__brbTest.labInst().debugFill(1));
+  for (let k = 0; k < 2; k++) { await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k^="pb"]'); }
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // PCl5: five chlorines on phosphorus (it stops at three without them all)
+  g = await lv(19);
+  await g.frame.click('[data-k="addP"]');
+  for (let k = 0; k < 3; k++) await g.frame.click('[data-k="addCl"]');
+  assert.deepEqual((await g.inst()).made, ['pcl3']);
+  assert.match(await check(g), /no \|/);
+  const p = (await g.inst()).atoms.find(a => a.el === 'P');
+  await g.click(p.x, p.y);
+  await g.frame.click('[data-k="addCl"]'); await g.click(p.x, p.y); await g.frame.click('[data-k="addCl"]');
+  assert.deepEqual((await g.inst()).made, ['pcl5']);
+  assert.match(await check(g), /ok \|/);
+  await done(g); assert.deepEqual(g.errors, []); await g.ctx.close();
+  // H2SO4 by the instance's bench API is in the model test; here SO2 shows its hint
+  g = await lv(18);
+  await g.frame.click('.side button:text-is("Hint")');
+  assert.match(await g.frame.innerText('.feedback'), /double/);
+  assert.deepEqual(g.errors, []); await g.ctx.close();
+});
+
+test('every build challenge: Check fails on an empty or wrong bench and passes with its molecules', { skip, timeout: 240_000 }, async () => {
+  const want = { 1: ['water'], 2: ['ammonia'], 3: ['co2'], 4: ['water', 'water'], 5: ['hydrogen', 'hydrogen', 'hydrogen'], 6: ['ethyne'], 7: ['ethanol', 'ether'],
+    8: ['co2', 'water', 'water'], 9: ['cyclopropane'], 14: ['butane'], 18: ['so2'], 19: ['pcl5'], 20: ['sulfuric'] };
+  for (const [n, keys] of Object.entries(want)) {
+    const g = await open(SLUG, { params: { chapter: 'challenge', level: +n } });
+    assert.match(await check(g), /no \|/, `challenge ${n}: an empty bench fails`);
+    if (keys.length > 1) {
+      await g.frame.evaluate(k => window.__brbTest.labInst().debugPlace(k), keys[0]);
+      assert.match(await check(g), /no \|/, `challenge ${n}: half done fails`);
+      await g.frame.evaluate(() => window.__brbTest.labInst().setAtoms({}));
+    }
+    await g.frame.evaluate(() => window.__brbTest.labInst().setAtoms({}));
+    for (const k of keys) await g.frame.evaluate(x => window.__brbTest.labInst().debugPlace(x), k);
+    assert.match(await check(g), /ok \|/, `challenge ${n} passes`);
+    await g.until(() => !!document.querySelector('.done'));
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
 });

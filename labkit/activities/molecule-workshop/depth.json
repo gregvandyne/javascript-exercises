@@ -6,10 +6,13 @@
       "items": [
         "kits of atoms to build from",
         "goal boxes that each take one molecule",
+        "a box glows and an arrow points when a finished molecule fits it",
         "the molecule's name and formula",
         "a 3D view to turn",
-        "take a molecule apart",
-        "reset a kit"
+        "take a molecule apart (a button on the bench, the menu or the side panel)",
+        "reset a kit",
+        "nine fixed kits, then a new kit every time (Next kit, New kit)",
+        "lone pairs as Lewis dots"
       ]
     },
     {
@@ -17,22 +20,59 @@
       "items": [
         "goal boxes that need two or three of the same molecule",
         "coefficients and subscripts kept apart",
+        "a box glows and an arrow points when a finished molecule fits it",
         "the molecule's name and formula",
         "a 3D view to turn",
         "take a molecule apart",
-        "reset a kit"
+        "reset a kit",
+        "nine fixed kits, then a new kit every time",
+        "lone pairs as Lewis dots"
       ]
     },
     {
       "id": "free",
       "items": [
-        "every atom, unlimited",
-        "more than 100 named molecules recognised",
-        "the molecule's name and formula",
-        "a 3D view to turn",
+        "every atom, unlimited: 14 elements including boron, silicon, selenium and arsenic",
+        "atom sets to step through (all, fuels, life, halogens, past carbon)",
+        "about 700 named molecules recognised, isomers told apart",
+        "sulfur and phosphorus sharing more pairs where chemistry allows (SO₂, H₂SO₄, PCl₅, SF₆)",
+        "the molecule's name, formula and family",
+        "name patterns: the molecules found grouped by family, with the stems and endings and the next one to find",
+        "a 3D view to turn, with shape names up to six bonds",
+        "lone pairs as Lewis dots",
         "take a molecule apart"
       ]
     }
   ],
-  "leftOut": []
+  "leftOut": [
+    {
+      "item": "thousands of names (the reference names almost any structure it can build)",
+      "why": "about 700 molecules with checked names; any other finished structure is recognised as finished and shown by its formula, never with a made-up name."
+    },
+    {
+      "item": "only substructures of real molecules can be built",
+      "why": "a different choice on purpose: any structure the bonding rules allow can be built, and an unknown one is flagged, which teaches valence better."
+    },
+    {
+      "item": "molecules that need formal charges or odd electrons (CO, O₃, NO₂, HNO₃, ions, radicals)",
+      "why": "every atom here keeps its usual number of bonds (or, for S, Se, P and As, a larger one with no hydrogen on it); charges would need a separate charge tool and are taught in Shape Shifters and Atom Forge."
+    },
+    {
+      "item": "expanded bonding for chlorine, bromine, iodine and xenon (ClF₃, IF₅, HClO₄, XeF₄)",
+      "why": "halogens stay at one bond so the beginner bench never snaps a second atom onto a finished Cl; sulfur, selenium, phosphorus and arsenic cover the idea for grades 9-10."
+    },
+    {
+      "item": "phosphorous acid with its P–H bond (HPO(OH)₂)",
+      "why": "the rule that an atom only shares extra pairs with no hydrogen on it keeps SH₄ and PH₅ out; it also leaves out this one real exception (its P(OH)₃ form is in)."
+    },
+    {
+      "item": "languages other than English",
+      "why": "strings.js is ready for more languages; the translations come with the lab-wide translation pass."
+    },
+    {
+      "item": "a sound effects switch separate from read aloud",
+      "why": "a shell control for every activity (labkit/core/lab.js), asked of the lead."
+    }
+  ],
+  "challenges": "19 challenges: build from a formula (water, ammonia, CO₂, ethyne, a ring, butane by the name pattern, SO₂, PCl₅, H₂SO₄), coefficients (2H₂O, 3H₂), isomers, use every atom, write the formula from a 3D picture, pick the name for a formula, count atoms with a coefficient, sort atoms and molecules, count lone pairs, fill a kit, fill a kit with coefficients."
 }
