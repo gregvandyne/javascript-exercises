@@ -9,12 +9,14 @@
         "three mystery masses",
         "the natural length line",
         "the rest line",
-        "a ruler",
-        "a marker line",
+        "a ruler to drag beside any spring (or by a button and the R key)",
+        "a marker line, by drag or by buttons",
         "a stiffness dial",
+        "a natural length dial (same wire: a longer spring is softer)",
         "friction",
-        "gravity: planets and a custom value",
-        "pause and step"
+        "gravity: planets, Planet X and a custom value down to zero",
+        "pause, step 0.01 s or 0.1 s, slow motion",
+        "describe it now, in words"
       ]
     },
     {
@@ -24,7 +26,12 @@
         "an arrow for the spring's pull",
         "an arrow for friction",
         "an arrow for the total force",
-        "each force's value"
+        "each force's value",
+        "a velocity arrow",
+        "an acceleration arrow",
+        "a stretch arrow from the natural length",
+        "the centre line of the bounce",
+        "a second spring to compare"
       ]
     },
     {
@@ -36,18 +43,65 @@
         "a bar for heat",
         "the total",
         "a height zero line to move",
-        "clear the heat"
+        "clear the heat",
+        "zoom the bars in and out",
+        "any mass by a slider"
       ]
     },
     {
       "id": "lab",
       "items": [
         "any mass by a slider",
+        "three mystery crates whose size misleads",
+        "Planet X",
         "a stopwatch",
         "a trace of the bounce",
-        "the period"
+        "the period, said when it is first measured",
+        "velocity and acceleration arrows and the centre line",
+        "energy bars",
+        "a second spring to compare"
+      ]
+    },
+    {
+      "id": "stretch",
+      "items": [
+        "a hand that pulls or pushes the spring",
+        "the hand's force by a slider",
+        "the stretch by a slider",
+        "keep the force or the stretch when the stiffness changes",
+        "an arrow for the hand's force",
+        "an arrow for the spring's pull",
+        "a stretch arrow",
+        "a force-stretch graph with the stored energy shaded",
+        "an energy-stretch graph",
+        "zoom the graphs"
+      ]
+    },
+    {
+      "id": "teams",
+      "items": [
+        "two springs in a row",
+        "two springs side by side",
+        "each spring's stiffness",
+        "the team's stiffness",
+        "the force in each spring",
+        "each spring's stretch",
+        "a force-stretch graph for each spring and the team"
       ]
     }
   ],
-  "leftOut": []
+  "leftOut": [
+    {
+      "item": "a table of measurements with a fitted line (mass against stretch or period)",
+      "why": "Beyond the reference simulations; the force-stretch graph on Stretch shows the slope, and the challenges ask for the numbers by hand. Worth adding with a shared kit table later."
+    },
+    {
+      "item": "a period trace of exactly one bounce about the centre line",
+      "why": "The Lab's trace shows six seconds of the bounce against a seconds scale, with the period measured for you; one cut-out bounce would show less."
+    },
+    {
+      "item": "grades 3-5 (a bounce-pattern lesson for younger students)",
+      "why": "The words, numbers and graphs are pitched at grades 6-12; younger students can use Intro with a teacher, but we do not claim it for them."
+    }
+  ]
 }

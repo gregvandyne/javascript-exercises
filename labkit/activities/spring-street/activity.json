@@ -1,22 +1,80 @@
 {
   "title": "Spring Street",
-  "models": ["spring"],
+  "models": [
+    "spring"
+  ],
   "emoji": "🪀",
-  "short": "springs, forces and energy",
-  "teaches": ["Hooke's law", "Forces and balance", "Gravity and weight", "Elastic energy", "Energy conservation"],
-  "search": ["springs", "Hooke's law", "forces", "net force", "balanced forces", "weight", "gravity", "mass", "friction", "energy", "kinetic energy", "potential energy", "elastic energy", "energy conservation", "period", "oscillation", "physics"],
-  "standards": ["MS-PS2-2", "MS-PS3-1", "MS-PS3-2", "MS-PS3-5"],
+  "short": "springs, forces, motion and energy",
+  "teaches": [
+    "Hooke's law",
+    "Forces and balance",
+    "Gravity and weight",
+    "Velocity and acceleration",
+    "Elastic energy",
+    "Energy conservation",
+    "Springs in series and parallel"
+  ],
+  "search": [
+    "springs",
+    "Hooke's law",
+    "forces",
+    "net force",
+    "balanced forces",
+    "weight",
+    "gravity",
+    "mass",
+    "friction",
+    "energy",
+    "kinetic energy",
+    "potential energy",
+    "elastic energy",
+    "energy conservation",
+    "period",
+    "oscillation",
+    "physics",
+    "spring constant",
+    "stiffness",
+    "velocity",
+    "acceleration",
+    "Newton's second law",
+    "series and parallel springs",
+    "effective spring constant",
+    "Planet X",
+    "mystery mass",
+    "free-body diagram"
+  ],
+  "standards": [
+    "MS-PS2-2",
+    "MS-PS3-1",
+    "MS-PS3-2",
+    "MS-PS3-5",
+    "HS-PS2-1",
+    "HS-PS3-1",
+    "HS-PS3-2"
+  ],
   "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
   "about": {
-    "topics": ["Springs and Hooke's law", "Forces and balance", "Weight and gravity", "Elastic energy", "Energy conservation", "Period of a bounce"],
+    "topics": [
+      "Springs and Hooke's law",
+      "Forces and balance",
+      "Weight and gravity",
+      "Velocity and acceleration",
+      "Elastic energy",
+      "Energy conservation",
+      "Period of a bounce",
+      "Springs in a row and side by side"
+    ],
     "goals": [
       "Explain why a hanging mass comes to rest where the spring's pull equals its weight.",
-      "Use the stretch of a spring to compare masses and find an unknown mass.",
+      "Use the stretch or the bounce of a spring to find an unknown mass, and the gravity of an unknown planet.",
       "Predict how a stiffer spring, a bigger mass or weaker gravity changes the stretch.",
+      "Describe how the velocity, acceleration and forces change through a bounce, and where each is largest or zero.",
       "Describe how energy moves between motion, the spring and height as a mass bounces, and how friction turns it into heat.",
-      "Measure the period of a bounce and say how mass and stiffness change it."
+      "Measure the period of a bounce and show by a fair test that mass and stiffness change it, but the pull and gravity do not.",
+      "Use the force-stretch graph to find a spring's stiffness, and the area under it for the energy it stores.",
+      "Work out the stiffness of two springs in a row and side by side, and the force in each."
     ],
-    "grades": "6-8",
-    "minutes": 30
+    "grades": "6-12",
+    "minutes": 45
   }
 }
