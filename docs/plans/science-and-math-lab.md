@@ -197,6 +197,34 @@ layout.
 - **The cost.** Parity roughly doubles the work per activity. The engine (2a) carries most of it once: a screen switcher,
   the instruments, arrows, graphs and bar charts, used by every activity.
 
+### 2e. Above parity: the audit (5 Dec 2026)
+
+Greg: "Make sure you go through each course first before building and ensure we are above parity for our plans and
+builds." Every built and planned activity was walked against the teacher guide and page of the library's simulation on
+its topic. One report per activity is in `docs/plans/lab-parity/<slug>.md`: each reference screen as a checklist marked
+have / partial / missing, the reference's goals and grades, what we add beyond it, and (for planned ones) a proposed
+`depth.json`, model outline and challenge ideas.
+
+| Activity | State | Short of parity | First fixes |
+| --- | --- | --- | --- |
+| Molecule Workshop | built | 4 missing, 10 partial | more elements and names, name families, formula questions, lone pairs |
+| Atom Forge | built | 6 missing, 10 partial | challenge answers were on screen (bug); random question sets; fill in a symbol |
+| Phase Station | built | 16 missing, 14 partial | phase-diagram marker and pressure bugs; real substances; pause and step |
+| Spring Street | built | 26 missing, 15 partial | motion arrows, mystery planet, a Hooke's-law screen, springs in series and parallel |
+| Slope Slide | built | 11 missing, 11 partial | keyboard and screen-reader gaps; random setups; more question types |
+| Isotope Island, Reaction Kitchen, Leftover Lab, Density Dock, Buoyancy Bay, Gas Garage, Dissolve Diner, Salt and Sugar Splash, pH Patrol, Energy Workshop | planned | everything to plan | built from their reports, above parity from the start |
+
+What every activity now gets, from the shell (`labkit/core/lab.js`):
+
+- **Reset** on every screen and challenge: the screen as it opened.
+- **The help modes** in every challenge: Guided moves on by itself the moment the goal is met and never counts a wrong
+  try (at most 2 stars); On my own judges only on Check. The student picks; a lesson step can set `?mode=guided|own`.
+- `leftOut` is never empty while a reference item is missing: each gap is built or given a reason.
+
+Decided with the audit: the challenges never time a student, so the reference's timers and best times are left out (a
+stated reason in each `depth.json`); a reference's separate question screen becomes challenge kinds in our Challenge
+flow; floating and sinking is a density test in Density Dock and a forces topic in Buoyancy Bay.
+
 ## 5. Checks every activity must pass before it ships
 
 - An in-frame playthrough test, like the other seed activities: Explore loads clean, one Challenge level is won, one

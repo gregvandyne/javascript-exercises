@@ -3,7 +3,8 @@
 // shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
 // screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
 //
-// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there.
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
 // Saved per player (BRB.storage): stars per level, and the last screen.
 /* global BRB */
 var Lab = (function () {
@@ -177,7 +178,11 @@ var Lab = (function () {
       readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
       if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     } }, [icon(readAloud ? 'sound' : 'mute')]);
-    var top = el('header', { class: 'lab-top' }, [back, title, tabs, speaker]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
     var body = el('main', { class: 'lab-body' });
     var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
     var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
@@ -240,7 +245,7 @@ var Lab = (function () {
 
     function clear() {
       if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
-      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true;
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
       if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
     }
 
@@ -308,6 +313,7 @@ var Lab = (function () {
       body.appendChild(work);
       store.set('lab.last', s.id);
       current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
       say(t('screen.' + s.id + '.d'));
     }
 
@@ -338,7 +344,10 @@ var Lab = (function () {
       body.appendChild(work);
       var screen = def.screens.find(function (x) { return x.id === l.screen; });
       var ctx = ctxFor(screen, l, work);
-      var misses = 0, hinted = false;
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
       var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
       var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
       var goal = el('div', { class: 'goal' }, [
@@ -348,15 +357,29 @@ var Lab = (function () {
       work.querySelector('.stage').appendChild(goal);
       var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
       var row = el('div', { class: 'row' });
-      ctx.button(row, t('lab.check'), function () {
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        finish(i, got, r.text);
+      }
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
         var r = l.check(ctx, inst);
         fb.hidden = false;
         if (r && r.ok) {
-          fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
-          var got = misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
-          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
-          report();
-          finish(i, got, r.text);
+          pass(r); return;
         } else {
           misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
           say(fb.textContent);
@@ -366,11 +389,20 @@ var Lab = (function () {
         hinted = true; fb.hidden = false; fb.className = 'feedback hint';
         fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
       });
+      checkBtn.hidden = help === 'guided';
       actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote]));
       ctx.side.appendChild(actions);
       var inst = screen.mount(ctx) || {};
-      current = inst;
       if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
       say(goalText);
     }
     // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
@@ -575,7 +607,9 @@ var Lab = (function () {
     'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
     'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
-    'lab.reset': 'Reset',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
   };
   return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
 })();
