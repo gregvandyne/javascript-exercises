@@ -43,4 +43,6 @@ onggl obl
 cbbsgre
 =fynt
 =fyntf
+# nl "aan de slag" (get started, a button on the teachers' pages)
+!qr fynt
 =ovag

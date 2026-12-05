@@ -4,7 +4,7 @@
 // limit. Every change saves after a moment (POST /api/decks/:id); the server checks the deck, draws the slides again
 // and lists what is still wrong (too long, empty, too many), which shows above the slides and on the slide's number.
 // Work in progress always saves. Nothing here goes to an AI.
-import { api, t } from '/js/app.js';
+import { api, ask, t } from '/js/app.js';
 
 const D = JSON.parse(document.getElementById('deck-data').textContent);
 const deck = D.deck;
@@ -133,8 +133,8 @@ $('tde-dup').addEventListener('click', () => {
   deck.slides.splice(cur + 1, 0, JSON.parse(JSON.stringify(deck.slides[cur]))); D.thumbs.splice(cur + 1, 0, D.thumbs[cur]);
   cur += 1; all(); save();
 });
-$('tde-del').addEventListener('click', () => {
-  if (deck.slides.length < 2 || !confirm(tw('deleteAsk', { n: cur + 1 }))) return;
+$('tde-del').addEventListener('click', async () => {
+  if (deck.slides.length < 2 || !(await ask({ text: tw('deleteAsk', { n: cur + 1 }), ok: tw('deleteOk'), danger: true }))) return;
   deck.slides.splice(cur, 1); D.thumbs.splice(cur, 1);
   cur = Math.min(cur, deck.slides.length - 1); all(); save();
 });

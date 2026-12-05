@@ -7549,7 +7549,8 @@
       "saved": "已儲存",
       "notSaved": "沒有儲存。請檢查網路連線。",
       "badJson": "格式還不正確。請檢查逗號和引號。",
-      "deleteAsk": "要刪除第 {n} 張投影片嗎？"
+      "deleteAsk": "要刪除第 {n} 張投影片嗎？",
+      "deleteOk": "刪除"
     }
   },
   "favorites": {

@@ -8521,7 +8521,8 @@
       "saved": "Saved",
       "notSaved": "Not saved. Check your connection.",
       "badJson": "That isn't valid yet. Check the commas and quotes.",
-      "deleteAsk": "Delete slide {n}?"
+      "deleteAsk": "Delete slide {n}?",
+      "deleteOk": "Delete"
     }
   },
   "favorites": {

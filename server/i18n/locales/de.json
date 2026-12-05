@@ -7550,7 +7550,8 @@
       "saved": "Gespeichert",
       "notSaved": "Nicht gespeichert. Prüfe deine Verbindung.",
       "badJson": "Das ist noch nicht gültig. Prüfe die Kommas und Anführungszeichen.",
-      "deleteAsk": "Folie {n} löschen?"
+      "deleteAsk": "Folie {n} löschen?",
+      "deleteOk": "Löschen"
     }
   },
   "favorites": {

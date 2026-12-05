@@ -307,7 +307,7 @@ test('8.12: class Progress with nothing assigned, or no students, shows a faded,
   await L.addStep(teacher, lesson.id, { kind: 'game', gameId: LAB.id, body: 'Play it' });
   await L.addStep(teacher, lesson.id, { kind: 'question', body: 'Why?' });
   await L.assign(teacher, noKids.id, lesson.id, {});
-  for (const [cls, cols, title] of [[empty, ['Sample lesson plan', 'Sample game'], 'No lessons assigned yet'], [noKids, ['Regrouping'], 'No students yet']]) {
+  for (const [cls, cols, title] of [[empty, ['Sample lesson plan', 'Sample activity'], 'No activities assigned yet'], [noKids, ['Regrouping'], 'No students yet']]) {
     for (const scheme of ['light', 'dark']) {
       for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
         const { ctx, page, errors } = await open(teacher, viewport, { colorScheme: scheme });

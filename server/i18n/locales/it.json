@@ -7550,7 +7550,8 @@
       "saved": "Salvato",
       "notSaved": "Non salvato. Controlla la connessione.",
       "badJson": "Non è ancora valido. Controlla virgole e virgolette.",
-      "deleteAsk": "Eliminare la diapositiva {n}?"
+      "deleteAsk": "Eliminare la diapositiva {n}?",
+      "deleteOk": "Elimina"
     }
   },
   "favorites": {
