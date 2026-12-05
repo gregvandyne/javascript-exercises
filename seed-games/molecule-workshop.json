@@ -1,0 +1,34 @@
+{
+  "slug": "molecule-workshop",
+  "title": "Molecule Workshop",
+  "icon": "⚛️",
+  "cover": "mint",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,atoms,molecules,chemical formulas,bonds,valence,double bonds,triple bonds,coefficients,isomers,molecule shapes,3D,grade 5,grade 6,grade 7,grade 8,5-PS1-1,MS-PS1-1",
+  "description": "Snap atoms together into real molecules on a workbench. Fill order boxes from a kit of atoms, make two or three of a molecule to see what the big number in front of a formula means, and free-build with ten kinds of atoms to discover more than 120 molecules, from water and ammonia to benzene and caffeine. Tap a bond to make it double or triple, take molecules apart, and turn any finished one in 3D to see its shape and the angle between its bonds. Nine challenges, from your first water molecule to isomers and a ring.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/molecule-workshop with the Lab kit (labkit/core) and the chemistry model labkit/models/molecules.js: do not edit the page by hand. Screens: One molecule (six kits, a box per molecule), Many molecules (six kits, boxes wanting 2 or 3), Free build (all ten elements, a saved log of molecules found, BRB.storage mw.found). Nine challenges (Lab shell: stars saved in lab.stars; each Check that passes calls BRB.setProgress and BRB.gameOver). Lessons: chapter one, many, free or challenge (with level); lock keeps the student there. Everything the pointer does the side panel does too.",
+  "about": {
+    "topics": [
+      "Atoms and molecules",
+      "Chemical formulas",
+      "Bonds and valence",
+      "Coefficients",
+      "Isomers",
+      "3D molecule shapes"
+    ],
+    "goals": [
+      "Build a molecule from its formula, and write the formula of a molecule you built.",
+      "Explain why hydrogen makes one bond, oxygen two, nitrogen three and carbon four.",
+      "Tell the subscript in a formula (atoms in one molecule) from a coefficient (how many molecules).",
+      "Build two different molecules with the same formula, and say how they differ.",
+      "Describe the 3D shape of a small molecule and the angle between its bonds."
+    ],
+    "grades": "5-8",
+    "minutes": 30
+  }
+}

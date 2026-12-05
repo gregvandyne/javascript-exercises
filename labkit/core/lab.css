@@ -23,6 +23,7 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
 body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
 button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
 .big-text { font-size: 125%; }
 
 /* the shell */
@@ -31,6 +32,11 @@ button, input, select { font: inherit; color: inherit; }
 .lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-body { flex: 1; min-height: 0; position: relative; }
 .lab-screen { position: absolute; inset: 0; overflow: auto; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  .lab-top > .seg { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+  .lab-top > .seg button { flex: 1 0 auto; white-space: nowrap; }
+}
 .lab-screen[hidden] { display: none; }
 
 /* buttons */

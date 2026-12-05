@@ -142,7 +142,7 @@ var Lab = (function () {
 
   // ------------------------------------------------------------------------------------------------ the app
   /**
-   * def: { id, title, strings: { en: {...} }, about: { topics, goals, grades, minutes }, hero(c, w, h, time),
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
    *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
    * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
    * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
@@ -151,7 +151,7 @@ var Lab = (function () {
     var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
     var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
     var EN = def.strings.en;
-    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : k, vars); }
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
     document.documentElement.lang = lang;
     var theme = SDK && SDK.theme;
     if (theme) document.documentElement.setAttribute('data-theme', theme);
@@ -264,9 +264,9 @@ var Lab = (function () {
         el('h2', { id: 'about-h', text: t('lab.about') }),
         el('div', { class: 'about-cols' }, [
           el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
-            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: x }); }))]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
           el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
-            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: x }); }))]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
         ]),
         el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
       ]);
@@ -390,7 +390,9 @@ var Lab = (function () {
     }
 
     // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
     function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
       if (where === 'home') return lock ? null : home();
       if (where === 'screen') return showScreen(arg);
       if (where === 'levels') return levels();
@@ -401,6 +403,11 @@ var Lab = (function () {
     else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
     else go('home');
     if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
     return { go: go, t: t };
   }
 
