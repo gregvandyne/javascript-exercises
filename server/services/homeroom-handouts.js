@@ -51,6 +51,7 @@ import { taskOf } from '../../public/js/manip-tasks.js';
 import { unitOf } from '../../public/js/homeroom-lesson-make.js';
 import * as GLA from './grammar-lab-assign.js';
 import * as GL from './grammar-lab.js';
+import * as LS from './lab-starts.js';
 import * as SA from './set-assign.js';
 import { tEn } from '../i18n/index.js';
 
@@ -206,7 +207,9 @@ const previewOf = (r, g, cid) => (!r.page && !['story', 'manip', 'grammar'].incl
   : r.step_kind !== 'story' && cid ? { view: `/class/${encodeURIComponent(cid)}/lessons/${encodeURIComponent(r.id)}` } : {});
 /** Title as students see it: an Oomba game in their language, a teacher's own game by its name, a lesson by its own. */
 // (an official game opening at one of the teacher's activities, chapter=<set>: the activity's own name, as Classroom names it)
-const titleOf = (r, g) => (r.hl || r.step_kind === 'story' || (r.title && /(^|&)chapter=s-/.test(r.options || '')) ? r.title : g && g.source === 'seed' ? g.title : r.title || (g ? g.title : ''));
+/** A Science or Math Lab activity's part (a screen or a challenge: services/lab-starts.js), handed out on its own. */
+const labPart = (r, g) => !!(g && g.source === 'seed' && r.title && /(^|&)chapter=/.test(r.options || '') && LS.labOf(g.slug));
+const titleOf = (r, g) => (r.hl || r.step_kind === 'story' || (r.title && /(^|&)chapter=s-/.test(r.options || '')) || labPart(r, g) ? r.title : g && g.source === 'seed' ? g.title : r.title || (g ? g.title : ''));
 /** A lesson's card: how many of what ('words' for Crossword, 'cards' for Flashcards, else 'problems'). */
 const lessonOf = (r, g) => (r.hl ? { lesson: true, n: r.problems || 0, unit: unitOf(g && g.slug) } : {});
 /** step_progress for these handouts: Map 'clId:userId' -> row. */
@@ -313,7 +316,7 @@ export async function deskView(c, u, locale = 'en', { assigned = true } = {}) {
     }
     const g = await gameInfo(cache, r.game_id, locale), s = steps.get(r.step_id);
     const ready = !!s && !!s.game_slug && (await L.playableBy(s, c.school_id, c.id));
-    return { id: r.id, title: titleOf(r, g), icon: (g && g.icon) || '🎮', instructions: r.body || '', inOrder: !!r.in_order, ...(await dueFields(c, r)), ready, ...lessonOf(r, g),
+    return { id: r.id, title: titleOf(r, g), icon: (g && g.icon) || '🎮', instructions: r.body || '', inOrder: !!r.in_order, ...(await dueFields(c, r)), ready, ...lessonOf(r, g), ...(labPart(r, g) ? { part: true } : {}),
       href: ready ? `/play/${s.game_slug}?lesson=${encodeURIComponent(r.id)}&step=${encodeURIComponent(s.id)}${s.options ? `&${s.options}` : ''}` : null,
       done: !!p && p.status === 'done', pct: pctOf(p), ...(p && p.status === 'done' && fb.get(`${r.id}:${u.id}`) ? { fb: fb.get(`${r.id}:${u.id}`) } : {}) };
   })))), await HT.deskCards(c, u));
@@ -420,11 +423,12 @@ export async function studentsFor(c, to) {
 export const openCount = async classId => (await q.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=?', classId)).n;
 /** Students of the class who already have this game open in the class as free play (a handout, or one made in
  *  Classroom; a Homeroom lesson of the game is its own thing: services/homeroom-lessons.js checks those), among ids. */
-async function alreadyHave(c, gameId, ids, setId = null) {
-  // (setId: one activity of a set game, which is its own thing beside the game's free play and its other activities)
+async function alreadyHave(c, gameId, ids, setId = null, opts = null) {
+  // (setId: one activity of a set game, which is its own thing beside the game's free play and its other activities;
+  // opts: a Lab activity's part, its step options exactly, '' the whole activity: each part is its own thing too)
   const open = await q.all(`SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='game' JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game'
     LEFT JOIN homeroom_handouts h ON h.class_lesson_id=cl.id
-    WHERE cl.class_id=? AND cl.removed_at IS NULL AND s.game_id=? AND h.hr_lesson IS NULL${setId ? ' AND s.options LIKE ?' : ''}`, c.id, gameId, ...(setId ? [`%chapter=${setId}%`] : []));
+    WHERE cl.class_id=? AND cl.removed_at IS NULL AND s.game_id=? AND h.hr_lesson IS NULL${setId ? ' AND s.options LIKE ?' : opts !== null ? " AND COALESCE(s.options, '')=?" : ''}`, c.id, gameId, ...(setId ? [`%chapter=${setId}%`] : opts !== null ? [opts] : []));
   if (!open.length) return [];
   const picks = await L.picksIn(c.id);
   return ids.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
@@ -449,7 +453,7 @@ export async function putHandout(clId, classId, v) {
 export async function handOut(
   u,
   c,
-  { gameId, setId = '', to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '', t = tEn } = {}
+  { gameId, setId = '', to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '', t = tEn, start = '' } = {}
 ) {
   if (!(await H.canUseClass(u, c))) return fail('notFound');
   const due = dueOf({ dueAt, dueTime, tz }); if (!due.ok) return due;
@@ -466,14 +470,18 @@ export async function handOut(
   if (!(await handable(u, g))) return fail('pickGame');
   const sa = set ? await SA.setAssign(t, g, SA.setOptions(set.id)) : null;
   if (set && !(sa && sa.what)) return fail('pickGame');
+  // A Science or Math Lab activity's screen or challenge (services/lab-starts.js): its own assignment, named after it.
+  const st = !set && start ? LS.startOf(t, g, start) : null;
+  if (!set && start && !st) return fail('pickGame');
+  const part = st && st.opts ? st : null;
   const who = await studentsFor(c, to); if (!who.ok) return who;
   if ((await openCount(c.id)) >= HANDOUTS_MAX) return fail('tooManyHandouts');
-  const have = await alreadyHave(c, g.id, who.all, set ? set.id : null);
+  const have = await alreadyHave(c, g.id, who.all, set ? set.id : null, LS.labOf(g.slug) && g.source === 'seed' ? (part ? part.opts : '') : null);
   if (have.length) return fail('alreadyOnDesk', { count: have.length });
   // The same game or set taken back (or removed from the class) before comes back with its students' work (restored),
   // never a Homeroom lesson's version (services/homeroom-lessons.js brings those back itself).
   const r = await F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true, restore: async id => !(await hrLessonOf(id)),
-    ...(sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : {}) });
+    ...(sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : part ? { options: part.opts, title: part.title } : {}) });
   if (!r.ok) return r;
   await putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id });
   await setDue([r.classLesson.id], due);

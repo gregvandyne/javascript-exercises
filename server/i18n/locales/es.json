@@ -16722,6 +16722,7 @@
       "tooMany": "Tienes el máximo de carpetas. Borra una primero.",
       "full": "Esta carpeta está llena.",
       "publishFirst": "Publica esta actividad primero, para tu clase o tu escuela, para que los alumnos puedan jugarla.",
+      "alreadyAssigned": "Todos los que elegiste en {class} ya tienen esta actividad. Cambia sus fechas desde el menú ⋯ en el Resumen de la clase.",
       "publishFirstForTeachers": "Publica primero esta actividad, para tu clase o tu escuela, para que los alumnos puedan jugarla."
     },
     "sharedTitle": "Compartidas por colegas",
@@ -18960,5 +18961,12 @@
       "notesLong": "Las notas del orador tienen como máximo {n} caracteres.",
       "diagram": "No se pudo dibujar el diagrama. Revisa sus números."
     }
+  },
+  "labStart": {
+    "label": "Empezar en",
+    "whole": "Toda la actividad",
+    "screen": "Pantalla {name}",
+    "challenges": "Todos los retos",
+    "challenge": "Reto {n}: {name}"
   }
 }

@@ -28,13 +28,14 @@ import { setGameOf, setAssign } from '../services/set-assign.js';
 import { zoneNote, assignToField, studentsFrom } from './lessons.js';
 import { unlisted } from '../services/game-focus.js';
 import * as CB from '../services/companion-build.js';
+import * as LS from '../services/lab-starts.js';
 
 import { filterAsync } from '../db/each.js';
 
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
 const b = req => req.body || {};
-const ERR = { folderName: 'folders.errors.name', tooManyFolders: 'folders.errors.tooMany', folderFull: 'folders.errors.full', publishFirst: 'folders.errors.publishFirst' };
+const ERR = { folderName: 'folders.errors.name', tooManyFolders: 'folders.errors.tooMany', folderFull: 'folders.errors.full', publishFirst: 'folders.errors.publishFirst', alreadyAssigned: 'folders.errors.alreadyAssigned' };
 const errText = (req, code, vars) => req.t(ERR[code] || `lessons.errors.${code}`, vars);
 const fail = (req, res, r) => res.status(r.code === 'notFound' ? 404 : 400).json({ error: errText(req, r.code, { class: r.className || '' }) });
 /** A game by id, or an Oomba game by its slug (?game=fraction-factory). */
@@ -169,6 +170,7 @@ router.get('/teach/assign', requireUser, async (req, res) => {
   const practiceForm = pick.length ? html`<form class="formgrid assigngrid" data-api="/api/teach/assign-game" novalidate><input type="hidden" name="gameId" value="${g0.id}">${sa && sa.opts ? html`<input type="hidden" name="opts" value="${sa.opts}">` : ''}
       <div class="field"><label for="ag-c">${t('teach.assign.pickClass')}</label><select class="input" id="ag-c" name="classId">${pick.map(c => html`<option value="${c.id}"${c.id === pre ? raw(' selected') : ''}>${c.name}</option>`)}</select></div>
       ${g0.slug === TY.SLUG && g0.source === 'seed' && !(sa && sa.opts) ? html`<div class="field"><label for="ag-o">${t('progress.typing.assignPick')}</label><select class="input" id="ag-o" name="opts"><option value="">${t('progress.typing.assignFree')}</option>${TY.assignChoices(t).map(o => html`<option value="${o.value}">${o.label}</option>`)}</select></div>` : ''}
+      ${LS.startChoices(t, g0).length && !(sa && sa.opts) ? html`<div class="field"><label for="ag-s">${t('labStart.label')}</label><select class="input" id="ag-s" name="start">${LS.startChoices(t, g0).map(o => html`<option value="${o.value}">${o.label}</option>`)}</select></div>` : ''}
       ${g0.slug === TY.SLUG && g0.source === 'seed' ? html`<fieldset class="field wide ty-pass"><legend>${t('progress.typing.passH')}</legend>
         <label>${t('progress.typing.goalAcc')} <input class="input" type="number" name="passAcc" min="${TY.PASS.acc[0]}" max="${TY.PASS.acc[1]}" inputmode="numeric" placeholder="90"></label>
         <label>${t('progress.typing.goalWpm')} <input class="input" type="number" name="passWpm" min="${TY.PASS.wpm[0]}" max="${TY.PASS.wpm[1]}" inputmode="numeric" placeholder="20"></label>
@@ -223,7 +225,10 @@ router.post('/api/teach/assign-game', requireUser, rateLimit('lesson-new', 120, 
   // Typing Zoo: one lesson or test (services/typing.js assignChoices), or the whole game when none is picked.
   const typing = !!g && g.slug === TY.SLUG && g.source === 'seed';
   const tc = typing && !sa ? TY.assignChoice(req.t, b(req).opts) : null;
-  let extra = sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : tc ? { options: tc.value, title: `${g.title}: ${tc.label}` } : {};
+  // A Science or Math Lab activity's screen or challenge (services/lab-starts.js): that part, named after it.
+  const st = !sa && !typing && b(req).start ? LS.startOf(req.t, g, b(req).start) : null;
+  if (!sa && !typing && b(req).start && !st) return res.status(400).json({ error: req.t('teach.assign.pickFirst') });
+  let extra = sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : tc ? { options: tc.value, title: `${g.title}: ${tc.label}` } : st && st.opts ? { options: st.opts, title: st.title } : {};
   // A pass mark (mode=a90-w20): the game reports the step done only for a run that reaches it.
   const pass = typing ? TY.passMode(b(req).passAcc, b(req).passWpm) : null;
   if (pass) extra = { options: `${extra.options ? `${extra.options}&` : ''}mode=${pass.mode}`, title: `${extra.title || g.title} (${TY.passLabel(req.t, pass)})`.slice(0, 100) };

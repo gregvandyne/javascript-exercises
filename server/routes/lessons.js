@@ -25,7 +25,8 @@ import * as P from '../services/progress.js';
 import { audit, q } from '../db.js';
 import { canHost as liveCanHost } from '../services/classlive-access.js';
 import { liveOn } from '../services/classlive-sessions.js';
-import { HUBS, SUBJECTS, SHELF_INFO } from '../learn.js';
+import { HUBS, SUBJECTS, SHELF_INFO, LAB_ACTIVITIES } from '../learn.js';
+import * as LS from '../services/lab-starts.js';
 import * as R from '../services/rubrics.js';
 import { libraryTabs } from './rubrics.js';
 /** The site's games for a step's Game picker: the Learn shelf first, grouped by subject (Math, Words, CS, Music,
@@ -243,6 +244,19 @@ async function rubricField(t, rubrics, current, idp, kinds, forKind) {
     <select class="input" id="${idp}-r" name="rubricId"><option value="">${t('rubrics.attach.none')}</option>${cur ? html`<option value="${cur.id}" selected>📏 ${cur.title}</option>` : ''}${rubrics.map(r => html`<option value="${r.id}" ${r.id === current ? raw('selected') : ''}>📏 ${r.title}</option>`)}</select>
     <span class="hint">${rubrics.length ? t('rubrics.attach.hint') : t('rubrics.attach.noneYet')} <a href="/teach/rubrics">${t('rubrics.attach.library')}</a></span></div>`;
 }
+/** A Science or Math Lab activity step's Start at (services/lab-starts.js): shown, and sent, only while the step's
+ *  activity is one (public/js/schools.js syncStepStart), so another game's options are never touched. data-starts: each
+ *  lab activity's choices by game id. */
+async function startField(t, s, idp) {
+  const by = {};
+  for (const slug of Object.values(LAB_ACTIVITIES).flat()) {
+    const g = await games.getGameBySlug(slug); const c = g ? LS.startChoices(t, g) : [];
+    if (c.length) by[g.id] = c.map(x => ({ value: x.opts, label: x.label }));
+  }
+  if (!Object.keys(by).length) return '';
+  const mine = by[s.game_id] || null, on = s.kind === 'game' && !!mine;
+  return html`<div class="field f-start" data-for-kind="game"${on ? '' : raw(' hidden')}><label for="${idp}-s">${t('labStart.label')}</label><select class="input" id="${idp}-s" name="options" data-labstart="${JSON.stringify(by)}"${on ? '' : raw(' disabled')}>${(mine || []).map(x => html`<option value="${x.value}"${x.value === (s.options || '') ? raw(' selected') : ''}>${x.label}</option>`)}</select></div>`;
+}
 async function stepFields(
   t,
   pick,
@@ -263,6 +277,7 @@ async function stepFields(
       ${pick.classes && pick.classes.length ? html`<optgroup label="${t('lessons.step.classGames')}">${pick.classes.map(opt)}</optgroup>` : ''}
       ${siteGroups(t, pick.site).map(gr => html`<optgroup label="${gr.label}">${gr.games.map(opt)}</optgroup>`)}</select><span class="err" id="${idp}-g-err"></span>
       ${newGameLink ? html`<a class="small f-glink" href="#ng-i">${ico('➕', { size: 18 })} ${t('lessons.step.newGameLink')}</a>` : ''}</div>
+    ${await startField(t, s, idp)}
     <div class="field f-m"><label for="${idp}-m">${t('lessons.step.minutes')}</label><input class="input" id="${idp}-m" name="minutes" type="number" min="0" max="240" value="${s.minutes || ''}"></div>
     <div class="field f-b"><label for="${idp}-b">${kinds.map(k => html`<span data-for-kind="${k}" ${forKind(k)}>${t(BODY_LABEL[k])}</span>`)}</label><textarea class="input" id="${idp}-b" name="body" rows="3" maxlength="4000">${s.body || ''}</textarea><span class="hint" data-for-kind="build" ${forKind('build')}>${t('lessons.step.buildHint')}</span>${figures ? html`<span class="hint" data-for-kind="figures" ${forKind('figures')}>${ico('📐', { size: 18 })} ${t('lessons.step.figuresHint')}</span>` : ''}<span class="err" id="${idp}-b-err"></span>
       ${await rubricField(t, rubrics, s.rubric_id || null, idp, R.STEP_KINDS, R.STEP_KINDS.includes(kind) ? '' : raw('hidden'))}</div>`;

@@ -46,6 +46,9 @@ export const PAGES = Object.freeze({
   tools: '/tools',
   myLibrary: '/tools?view=library',
   findOomba: '/tools?view=oomba',
+  // Science and Math Lab (docs/plans/science-and-math-lab.md): each collection's page, with every activity's About
+  science: '/learn/science',
+  mathLab: '/learn/math-lab',
   library: '/read',
   makeSchool: '/signup/teacher/school',
   grammarLab: '/courses/grammar-lab',
@@ -182,6 +185,15 @@ export const HELP = Object.freeze({
     step('Tap the game\'s own Start to let it listen: the browser asks for the microphone once. It hears only how loud the room is, on this screen; nothing is recorded or sent.'),
     step('From an Oomba chat card for one of them: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.screen}.'),
     step('Your aide (in the Hub) and a sub with your sub link (on their page) can open them too: {b:homeroom.catalog.quiet} at the top of their page, then a game.'),
+  ] },
+  // Science and Math Lab activities (docs/plans/science-and-math-lab.md section 4; the pilot playthrough, 5 Dec 2026):
+  // where they are, using one with the class, and how their progress counts (labkit/core/lab.js report).
+  'lab-activity': { title: 'Use a Science or Math Lab activity with your class', need: 'class', steps: [
+    step('Open {link} for Molecule Workshop and Spring Street.', 'science', 'Science'),
+    step('Open {link} for Slope Slide. Each activity on these pages has its About: its topics, learning goals and standards.', 'mathLab', 'Math Lab'),
+    step('Play it yourself first: it has screens to explore and challenges with stars.'),
+    step('Hand it out in {link}: tap {b:js.homeroom.hub.rail.lessons} on the rail, type its name, tap it, then a desk, a group or {b:js.homeroom.ho.wholeClass}. From its card in this chat, tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.hand}.', 'hub', 'your class\'s Hub'),
+    step('Its progress counts challenges passed out of all of them (3 stars on one challenge is still one). A student is done when every challenge is passed, or after 2 minutes of play. See it on {link}.', 'progress', 'your class\'s Progress'),
   ] },
   'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),

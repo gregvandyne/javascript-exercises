@@ -23,6 +23,7 @@ import * as S from '../services/schools.js';
 import * as P from '../services/progress.js';
 import * as D from '../services/dash.js';
 import * as H from '../services/homeroom.js';
+import * as games from '../services/games.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { REASON_ICON } from '../../public/js/dash-class5.js';
 import { dueChip } from './lessons.js';
@@ -71,9 +72,13 @@ router.get('/home', requireUser, async (req, res) => {
 
   // ---- To do
   const todo = await todoAcross(u, classes);
+  // an activity's own icon (Spring Street's yo-yo, not a generic game pad: the pilot playthrough, 5 Dec 2026)
+  const gameIcons = new Map(await Promise.all([...new Set(todo.filter(x => x.cl.kind === 'game' && x.cl.first_game).map(x => x.cl.first_game))]
+    .map(async id => [id, ((await games.getGame(id)) || {}).icon || ''])));
+  const iconOf = x => { const e = x.cl.kind === 'game' && gameIcons.get(x.cl.first_game); return e ? html`<span class="kh-emoji">${e}</span>` : ico(KIND_ICON[x.cl.kind] || '📚', { size: 30 }); };
   const todoRow = x => {
     const total = x.cl.steps, doneN = total - x.left, pct = Math.round((doneN / Math.max(1, total)) * 100);
-    return html`<li class="kh-item"><span class="kh-ico" aria-hidden="true">${ico(KIND_ICON[x.cl.kind] || '📚', { size: 30 })}</span>
+    return html`<li class="kh-item"><span class="kh-ico" aria-hidden="true">${iconOf(x)}</span>
       <div class="kh-t"><b dir="auto">${x.title}</b><span class="kh-sub">${tag(x.c)}${dueChip(t, f, x.cl)}<span>${t('progress.student.doneOf', { done: doneN, total })}</span></span>
         ${doneN ? html`<div class="kh-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${doneN}" aria-label="${t('progress.student.doneOf', { done: doneN, total })}"><span style="width:${pct}%"></span></div>` : ''}</div>
       <a class="btn btn-primary kh-start" href="/class/${x.c.id}/lessons/${x.id}">▶ ${doneN ? t('kidHome.todo.keepGoing') : t('kidHome.todo.start')}<span class="sr-only">: ${x.title}</span></a></li>`;

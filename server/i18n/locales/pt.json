@@ -16724,6 +16724,7 @@
       "tooMany": "Tens o número máximo de pastas. Apaga uma primeiro.",
       "full": "Esta pasta está cheia.",
       "publishFirst": "Publica primeiro esta atividade, para a tua turma ou escola, para os alunos o poderem jogar.",
+      "alreadyAssigned": "Todos os que escolheste em {class} já têm esta atividade. Muda as datas no menu ⋯ na Visão geral da turma.",
       "publishFirstForTeachers": "Publique esta atividade primeiro, para sua turma ou sua escola, para os alunos poderem jogar."
     },
     "sharedTitle": "Partilhadas por colegas",
@@ -18962,5 +18963,12 @@
       "notesLong": "As anotações do apresentador têm no máximo {n} caracteres.",
       "diagram": "Não foi possível desenhar o diagrama. Confira os números."
     }
+  },
+  "labStart": {
+    "label": "Começar em",
+    "whole": "A atividade toda",
+    "screen": "Ecrã {name}",
+    "challenges": "Todos os desafios",
+    "challenge": "Desafio {n}: {name}"
   }
 }

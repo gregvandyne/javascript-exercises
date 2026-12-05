@@ -295,8 +295,14 @@ export async function searchBuilders(user, text, limit = 8) {
     FROM users u JOIN games g ON g.owner_id=u.id WHERE ${v.sql}${NOT_COURSE()} AND u.account_type!='grownup' AND (u.username LIKE ? OR u.display_name LIKE ?) GROUP BY u.id ORDER BY plays DESC LIMIT ?`, ...v.params, like, like, limit);
 }
 /** official: only launch games (an indexed page shown signed out carries no text a child wrote). */
+const tagsOf = g => String(g.tags || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+/** How alike two games are by their tags (a subject or topic tag 2, a grade 1): "More like this" puts the closest first
+ *  (the pilot playthrough, 5 Dec 2026: Slope Slide's were whatever learning games were most played). */
+const alike = (a, b) => { const mine = new Set(tagsOf(a)); return tagsOf(b).reduce((n, x) => n + (mine.has(x) ? (/^grade /.test(x) ? 1 : 2) : 0), 0); };
 export async function similar(user, game, limit = 6, { official = false } = {}) {
-  const rows = (await listVisible(user, { category: game.category, limit: limit + 1, official })).filter(g => g.id !== game.id);
+  // (with tags, every kind of game is weighed, Algebra Builder for Slope Slide; its own kind first when they tie)
+  const pool = (await listVisible(user, { ...(tagsOf(game).length ? {} : { category: game.category }), limit: tagsOf(game).length ? 120 : limit + 1, official })).filter(g => g.id !== game.id);
+  const rows = tagsOf(game).length ? pool.map((g, i) => ({ g, i, n: alike(game, g) + (g.category === game.category ? 0.5 : 0) })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.g).slice(0, limit) : pool;
   if (rows.length < limit) (await listVisible(user, { limit: limit * 2, official })).forEach(g => { if (g.id !== game.id && !rows.find(r => r.id === g.id) && rows.length < limit) rows.push(g); });
   return rows.slice(0, limit);
 }

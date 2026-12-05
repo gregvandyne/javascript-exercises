@@ -5,7 +5,7 @@
   "cover": "ocean",
   "category": "learning",
   "shelf": "learn",
-  "tags": "math,slope,rise and run,linear equations,slope-intercept form,point-slope form,graphing lines,coordinate plane,parallel lines,rate of change,grade 7,grade 8,8.EE.B.5,8.EE.B.6,8.F.A.3,8.F.B.4,7.RP.A.2",
+  "tags": "math,algebra,slope,lines,rise and run,linear equations,linear functions,functions,slope-intercept form,point-slope form,graphing lines,coordinate plane,parallel lines,rate of change,grade 7,grade 8,8.EE.B.5,8.EE.B.6,8.F.A.3,8.F.B.4,7.RP.A.2",
   "description": "Drag two points and watch the rise and the run make the slope, then let a sled slide down the line. Set the slope and the intercept to build y = mx + b, write a line through a point, keep lines to compare, and check points with the point checker. Eight challenges.",
   "orientation": "any",
   "players_max": 1,
@@ -30,5 +30,55 @@
     ],
     "grades": "7-8",
     "minutes": 30
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "slope",
+        "name": "Slope"
+      },
+      {
+        "id": "intercept",
+        "name": "Slope and intercept"
+      },
+      {
+        "id": "point",
+        "name": "Point and slope"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "slope2",
+        "name": "Slope 2"
+      },
+      {
+        "id": "negHalf",
+        "name": "Downhill"
+      },
+      {
+        "id": "graph1",
+        "name": "Graph it"
+      },
+      {
+        "id": "graph2",
+        "name": "A fraction slope"
+      },
+      {
+        "id": "write",
+        "name": "Write the equation"
+      },
+      {
+        "id": "pointSlope",
+        "name": "Through a point"
+      },
+      {
+        "id": "place",
+        "name": "On the line"
+      },
+      {
+        "id": "parallel",
+        "name": "Parallel"
+      }
+    ]
   }
 }

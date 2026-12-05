@@ -20,6 +20,7 @@ if (ua) setInterval(() => { if (ua.isActive) lastInput = Date.now(); }, 1000);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
 // Inside Homeroom's layer (?in=hr, public/js/homeroom-player.js): Escape on this page (not in full screen, and not inside
 // the game, which keeps its own keys) closes the layer, as it does from the layer's own bar.
+if (d.embed) document.body.classList.add('in-hr');
 if (d.embed && parent !== window) addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement) parent.postMessage({ type: 'hr:close' }, location.origin); });
 const playing = () => Date.now() - lastInput < ACTIVE_FOR;
 // A game that points its own frame somewhere else: this page's CSP (frame-src 'self') refuses any other website before

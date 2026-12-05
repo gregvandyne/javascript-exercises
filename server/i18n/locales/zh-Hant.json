@@ -16722,6 +16722,7 @@
       "tooMany": "資料夾數量已達上限，請先刪除一個。",
       "full": "這個資料夾已滿。",
       "publishFirst": "請先為你的班級或學校發布這個活動，學生才能玩。",
+      "alreadyAssigned": "你在{class}選的每個人都已經有這個活動了。可以在班級總覽的⋯選單中更改日期。",
       "publishFirstForTeachers": "請先把這個活動發布給你的班級或學校，學生才能玩。"
     },
     "sharedTitle": "同事分享的資料夾",
@@ -18960,5 +18961,12 @@
       "notesLong": "講者備忘稿最多 {n} 個字元。",
       "diagram": "無法畫出圖示。請檢查它的數字。"
     }
+  },
+  "labStart": {
+    "label": "從哪裡開始",
+    "whole": "整個活動",
+    "screen": "{name}畫面",
+    "challenges": "所有挑戰",
+    "challenge": "挑戰 {n}：{name}"
   }
 }

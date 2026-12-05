@@ -11310,9 +11310,9 @@
       },
       "science": {
         "name": "Science",
-        "short": "Hands-on science activities: atoms and molecules first, more on the way",
-        "title": "Free science activities for grades 5-8: molecules, atoms and more",
-        "description": "Free hands-on science activities for kids at school and at home: build molecules, turn them in 3D and see why they have their shape. No ads, in any browser.",
+        "short": "Hands-on science activities: molecules, springs and forces first, more on the way",
+        "title": "Free science activities for grades 5-8: molecules, springs, forces and energy",
+        "description": "Free hands-on science activities for kids at school and at home: build molecules and turn them in 3D, hang masses on springs and see the forces and energy. No ads, in any browser.",
         "h1": "Science activities",
         "lead": "Hands-on science you can touch: build it, change it, measure it. Each activity has an Explore screen for the classroom board and challenges for students on their own.",
         "tips": "Put an activity on the board and explore it together first: ask the class what they think will happen, then try it. Then hand it out to desks for the challenges.",
@@ -18150,6 +18150,7 @@
       "tooMany": "You have the most folders allowed. Delete one first.",
       "full": "This folder is full.",
       "publishFirst": "Publish this activity first, for your class or your school, so students can play it.",
+      "alreadyAssigned": "Everyone you picked in {class} already has this activity. Change its dates from the ⋯ menu on the class's Overview.",
       "publishFirstForTeachers": "Publish this activity first, for your class or your school, so students can play it."
     },
     "sharedTitle": "Shared by colleagues",
@@ -20694,5 +20695,12 @@
     "topics": "Topics",
     "goals": "Sample learning goals",
     "minutes": "About {n} minutes"
+  },
+  "labStart": {
+    "label": "Start at",
+    "whole": "The whole activity",
+    "screen": "{name} screen",
+    "challenges": "All the challenges",
+    "challenge": "Challenge {n}: {name}"
   }
 }

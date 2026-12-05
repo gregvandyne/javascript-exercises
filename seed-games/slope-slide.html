@@ -300,6 +300,8 @@ var Lab = (function () {
   var store = {
     get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
     set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
   };
   var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
 
@@ -457,6 +459,7 @@ var Lab = (function () {
       clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
     }
     var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
     var current = null;
 
     function ctxFor(screen, level, work) {
@@ -621,7 +624,7 @@ var Lab = (function () {
         if (r && r.ok) {
           fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
           var got = misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
-          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars);
+          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
           report();
           finish(i, got, r.text);
         } else {
@@ -640,15 +643,21 @@ var Lab = (function () {
       if (l.setup) l.setup(ctx, inst);
       say(goalText);
     }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
     function report() {
-      var done = def.levels.filter(function (l) { return stars[l.id]; }).length;
-      var score = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
-      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: Math.max(1, done), total: def.levels.length, score: score }); } catch (e) { /* older page */ }
-      try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: score }); } catch (e) { /* older page */ }
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
     }
     function finish(i, got, text) {
       if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
-      var next = i + 1 < def.levels.length;
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
       var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
         el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
         el('div', { class: 'row', style: 'justify-content:center' }, [
@@ -670,7 +679,6 @@ var Lab = (function () {
       if (where === 'levels') return levels();
       if (where === 'level') return level(arg);
     }
-    var ch = String(P.chapter || '');
     if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
     else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
     else go('home');
@@ -834,7 +842,7 @@ var Lab = (function () {
   var WORDS = {
     'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
     'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
-    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Level {n}', 'lab.stars': '{n} stars',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
     'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
     'lab.reset': 'Reset',

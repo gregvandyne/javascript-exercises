@@ -933,7 +933,9 @@ const mineOnly = p => !!p && p.id.startsWith('T:') && !p.id.startsWith('T:manip:
 /** A pick from the catalog's My library that only goes on students' desks: an activity ('A:<set>') or a Classroom lesson
  *  plan ('P:<lesson>'); a game of theirs is a game id, as everywhere. */
 const libPick = p => !!p && (p.id.startsWith('A:') || p.id.startsWith('P:'));
-const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '', ...(b.dataset.full ? { full: b.dataset.full } : {}), ...(b.dataset.tool ? { tool: b.dataset.tool } : {}) });
+const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '', ...(b.dataset.full ? { full: b.dataset.full } : {}), ...(b.dataset.tool ? { tool: b.dataset.tool } : {}), ...(b.dataset.starts ? { starts: startsFrom(b) } : {}) });
+/** A Science or Math Lab activity's parts (server: services/lab-starts.js): { label, choices: [{ value, label }] }. */
+const startsFrom = b => { try { const c = JSON.parse(b.dataset.starts); return Array.isArray(c) && c.length ? { label: b.dataset.startl || '', choices: c } : null; } catch { return null; } };
 // ---------------------------------------------------------------- lessons (step 2b)
 const lessonOfPick = p => (p && p.id.startsWith('L:') ? H.lessons.find(l => l.id === p.id.slice(2)) || null : null);
 const lessonCtx = {
@@ -1028,6 +1030,7 @@ function giveSheet(to) {
     title: `${p.icon} ${th('ho.title', { game: p.title, who: who.label })}`,
     onClose: () => { H.giving = false; renderGivebar(); },
     content: `<form class="hr-giveform" novalidate><p class="hr-eyebrow">${esc(tool ? tw('toolEyebrow') : task ? th('task.eyebrow') : gl ? th('gl.eyebrow') : plan ? th('lib.planEyebrow') : th(reading ? 'rd.eyebrow' : 'ho.eyebrow'))}</p><p class="small muted">${esc(tool ? tw('toolLead') : task ? th('task.lead') : gl ? th('gl.lead') : plan ? th('lib.planLead') : th(reading ? (p.id === 'R:' ? 'rd.leadAny' : 'rd.leadBook') : 'ho.lead'))}</p>${emptyNote(to, who)}<div class="hr-onetoolbox">${busyHtml()}</div>
+      ${p.starts && !setId && !tool && !task && !gl && !plan && !reading ? `<label class="hr-label" for="hr-start">${esc(p.starts.label)}</label><select class="input hr-start" id="hr-start">${p.starts.choices.map(c => `<option value="${esc(c.value)}">${esc(c.label)}</option>`).join('')}</select>` : ''}
       ${task ? `<label class="hr-label" for="hr-tcount">${esc(th('task.count'))}</label><input class="input hr-tcount" id="hr-tcount" type="number" min="1" max="10" value="5" inputmode="numeric">
       <p class="small muted hr-seghint">${esc(th('task.countHint'))} <a href="/manipulatives#practice/${esc(task)}" target="_blank" rel="noopener">${esc(th('task.preview'))}</a></p>` : ''}
       ${plan ? `${dueField('hrg')}${gcField(to)}` : `<label class="hr-label" for="hr-ins">${esc(th('ho.instructions'))}</label>
@@ -1077,7 +1080,7 @@ function giveSheet(to) {
     const ok = f.querySelector('.hr-giveok'); ok.disabled = true;
     try {
       const common = tool ? { to, instructions: ins.value } : { to, instructions: ins.value, order: val.order, grade: val.grade, ...dueOf(), gcPost: gcPicked(f) };
-      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...(fromBoard ? { fromBoard } : {}), ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
+      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...(fromBoard ? { fromBoard } : {}), ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...(f.querySelector('#hr-start') && f.querySelector('#hr-start').value ? { start: f.querySelector('#hr-start').value } : {}), ...common } });
       noteRecent(p.id); usedMade(fromBoard ? 'board' : 'game', fromBoard || p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); handed(to, r);
     } catch (err) { f.querySelector('#hr-giveerr').textContent = err.message; ok.disabled = false; }
   });

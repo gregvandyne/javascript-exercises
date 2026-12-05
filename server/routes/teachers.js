@@ -860,7 +860,7 @@ export async function learnPage(req, res, { landing = false } = {}) {
       : l && !l.play ? '' : html`<a class="btn btn-sm btn-primary" href="/teach/assign?game=${g.slug}">${ico('📌', { size: 18 })} ${t('learn.tab.assign')}</a>`;
     return html`${codesOf(g.slug).map(([fw, c]) => codeChips(t, fw, c, { fold: 3 }))}<div class="lcard-acts">${main}${l ? '' : html`<a class="lcard-try" href="${keepLang(req, `/play/${l ? l.solo : g.slug}`)}">▶ ${t('learn.tab.try')}</a>`}<a class="lcard-try" href="/build/save?id=${g.id}">${ico('📁', { size: 18 })} ${t('folders.save')}</a></div>`;
   };
-  const cards = async list => html`<ul class="cardgrid lcards">${await Promise.all(
+  const cards = async (list, lead = []) => html`<ul class="cardgrid lcards">${lead.map(c => html`<li class="lcard">${c}</li>`)}${await Promise.all(
     list.map(async g => html`<li class="lcard">${await gameCard(g, { meta: meta(g) })}${acts(g)}</li>`)
   )}</ul>`;
   // Courses (not in the "two players" or "live" views): progress for players, Assign for staff.
@@ -991,11 +991,15 @@ export async function learnPage(req, res, { landing = false } = {}) {
       ${el(t, 'h1', 'learn.index.h1', {}, ' id="lp-h1"')}
       ${el(t, 'p', 'learn.index.lead', {}, ' class="lead"')}
     </section>` : html`<div class="pagehead learn-head"><h1 id="lp-h1">${ico('💡', { size: 36 })} ${t('learn.tab.h1')}</h1><p class="muted">${staff ? t('learn.tab.leadStaff') : t(focus.coursesHidden() ? 'learn.tab.leadGames' : 'learn.tab.lead')}</p></div>${await classStrip(req)}`;
+  // The grid (a teacher's Learn, or a subject or a way to play picked) leads with the Science and Math Lab cards too
+  // (the pilot playthrough, 5 Dec 2026: a teacher's Learn had no way to the collections), its subject's alone when one is
+  // picked, none for a way to play or a standard.
+  const gridLead = f.how || std ? [] : collections.filter(c => !f.subject || c.topic === f.subject).map(c => collectionCard({ href: lp(req, `/learn/${c.hub.slug}`), title: t(`learn.hubs.${c.hub.key}.name`), emoji: c.emoji, cover: c.cover, meta: t(`learn.hubs.${c.hub.key}.short`) }));
   const gridMarkup = html`${learnCoursesMarkup}${subj && subj.hub ? html`<p class="learn-more"><a href="${lp(req, `/learn/${subj.hub}`)}">${t('learn.tab.moreAbout', { subject: subjName(subj.key) })} <span class="flip" aria-hidden="true">→</span></a></p>` : ''}
     ${courseMarkup}
     ${liveFirst ? liveSec : ''}
     ${grid.length || !liveList.length ? html`<section class="lp-sec" id="learn-games" aria-labelledby="learn-games-h"><h2 id="learn-games-h">${ico('🎓', { size: 28 })} ${t('learn.tab.games')}</h2>
-      ${grid.length ? await cards(grid) : html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}#filters">${t('learn.tab.clear')}</a></p>`}
+      ${grid.length ? await cards(grid, gridLead) : html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}#filters">${t('learn.tab.clear')}</a></p>`}
       ${staff && [...grid, ...liveList].some(g => codesOf(g.slug).length) ? stdNotice(t) : ''}</section>` : ''}
     ${liveFirst ? '' : liveSec}`;
   const topicMarkup = html`${learnCoursesMarkup}${favs.length ? await rail({ title: t('home.rails.favorites'), emoji: '❤️', games: favs, user: u, id: 'favorites', more: '/favorites' }) : ''}
