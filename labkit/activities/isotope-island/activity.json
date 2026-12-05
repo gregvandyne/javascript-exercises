@@ -1,0 +1,67 @@
+{
+  "title": "Isotope Island",
+  "models": [
+    "isotopes"
+  ],
+  "emoji": "🏝️",
+  "short": "isotopes, atomic mass, natural abundance and average atomic mass",
+  "teaches": [
+    "Isotopes",
+    "Mass number and atomic mass",
+    "Natural abundance",
+    "Average atomic mass",
+    "Stable and unstable nuclei",
+    "Mass spectra"
+  ],
+  "search": [
+    "isotopes",
+    "isotope",
+    "atomic mass",
+    "atomic weight",
+    "average atomic mass",
+    "mass number",
+    "neutrons",
+    "protons",
+    "nucleus",
+    "abundance",
+    "natural abundance",
+    "percent composition",
+    "weighted average",
+    "stable",
+    "unstable",
+    "periodic table",
+    "mass spectrometer",
+    "mass spectrum",
+    "carbon-14",
+    "atomic mass units",
+    "chemistry"
+  ],
+  "standards": [
+    "MS-PS1-1",
+    "HS-PS1-1",
+    "HS-PS1-8",
+    "7.RP.A.3"
+  ],
+  "aloud": "each screen's description, the descriptions of the isotope and the sample, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Isotopes",
+      "Mass number and atomic mass",
+      "Natural abundance",
+      "Average atomic mass",
+      "Stable and unstable nuclei",
+      "Weighted averages",
+      "Mass spectra"
+    ],
+    "goals": [
+      "Explain what makes two atoms isotopes of the same element.",
+      "Name an isotope, such as carbon-13, and find its mass number from its protons and neutrons.",
+      "Use abundance data to show that some isotopes of an element are far more common than others.",
+      "Calculate an element's average atomic mass from its isotopes' masses and abundances.",
+      "Predict what changes when an atom gains a neutron or a proton, and tell stable nuclei from unstable ones.",
+      "Predict which way the average atomic mass moves when one isotope becomes more common, and read a mass spectrum."
+    ],
+    "grades": "8-12",
+    "minutes": 35
+  }
+}
