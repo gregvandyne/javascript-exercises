@@ -22361,3 +22361,15 @@ again at 0, so the pages that had seen a higher one ignored the next.
 - Tests: tests/unit/manip-handoff.test.js (park, 4503, restore by socket, page and job, draining, expiry, ended
   sessions, students who left, logs, the SQLite copy, UNLOGGED). No user-visible strings; no Builder or Oomba chat
   guidance change (the chat makes boards; it never runs the room).
+
+### Builder chat writes keep their call order on Postgres (5 Dec 2026)
+On SQLite every transaction waits on one FIFO lock, so the Builder's transcript writes (`appendChat`, `updateChat`,
+server/builder/chat.js) landed in the order the runner started them: the reply so far (saved in the background) above
+a follow-up sent after it. On Postgres each transaction checks out its own pool client and the game's advisory lock
+goes to whichever asks first, so a follow-up could be saved above the sentence it came after: live the chat showed
+"Your game is ready!" then "make it harder", after a reload the other way round. chat.js now queues a game's writes in
+this process in call order (`inOrder`; a write inside a transaction still runs at once, as a savepoint of it); the
+advisory lock still guards against another instance. No user-visible strings; no Builder or Oomba chat guidance change.
+Two tests in builder-followups only depended on SQLite's timing (FU-15 read the user and game five times at once
+before reaching the runner, which shuffled the arrivals on the pool; FU-17 slept 5 ms for a build to reach version 1):
+they now hand the runner its arrivals in order and wait for the hand-off itself.
