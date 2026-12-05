@@ -152,6 +152,77 @@ test('cutting: one bond cut by tap and by the side panel; a filled box gives its
   await g.ctx.close();
 });
 
+test('hold to edit: hold a molecule for its wheel (copy, turn, flip, back in the jars with Undo); right-click and Enter open it too', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG);
+  await g.frame.click('[data-screen="free"]');
+  await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  let d = await g.inst();
+  assert.deepEqual(d.made, ['water']);
+  const o = d.atoms.find(a => a.el === 'O'), s = await g.frame.evaluate(() => { const r = document.querySelector('.stage canvas').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  // a hold: the wheel opens, nothing moved, and lifting the finger does not close it
+  await g.p.mouse.move(s.x + o.x, s.y + o.y); await g.p.mouse.down(); await g.p.waitForTimeout(650); await g.p.mouse.up();
+  const keys = await g.frame.$$eval('.lab-wheel .lab-wbtn', b => b.map(x => x.dataset.wk));
+  assert.deepEqual(keys, ['view3d', 'copy', 'rotate', 'flip', 'apart', 'delete']);
+  assert.equal(await g.frame.getAttribute('.lab-wheel', 'role'), 'menu');
+  assert.deepEqual((await g.inst()).atoms, d.atoms);
+  // Turn keeps the wheel open and keeps the molecule; Copy makes a second water and closes it
+  await g.frame.click('.lab-wbtn[data-wk="rotate"]');
+  assert.equal(await g.frame.$$eval('.lab-wheel', w => w.length), 1);
+  const turned = await g.inst();
+  assert.deepEqual(turned.made, ['water']);
+  assert.notDeepEqual(turned.atoms.map(a => [a.x, a.y]), d.atoms.map(a => [a.x, a.y]));
+  await g.frame.click('.lab-wbtn[data-wk="flip"]');
+  await g.frame.click('.lab-wbtn[data-wk="copy"]');
+  d = await g.inst();
+  assert.deepEqual(d.made, ['water', 'water']);
+  assert.equal(await g.frame.$$eval('.lab-wheel', w => w.length), 0);
+  // a tap outside a wheel only closes it
+  await g.p.mouse.click(s.x + o.x, s.y + o.y, { button: 'right' });
+  assert.equal(await g.frame.$$eval('.lab-wheel', w => w.length), 1);
+  await g.click(20, 200);
+  assert.equal(await g.frame.$$eval('.lab-wheel', w => w.length), 0);
+  assert.equal((await g.inst()).atoms.length, 6);
+  // Back in the jars, then Undo
+  await g.p.mouse.click(s.x + o.x, s.y + o.y, { button: 'right' });
+  await g.frame.click('.lab-wbtn[data-wk="delete"]');
+  d = await g.inst();
+  assert.deepEqual(d.made, ['water']);
+  await g.frame.click('.lab-undobtn');
+  d = await g.inst();
+  assert.deepEqual(d.made, ['water', 'water']);
+  // the keyboard: Enter on the bench opens the selected molecule's wheel, focus on its first button; Escape closes it
+  await g.frame.click('[data-k="ps0"]');
+  await g.p.keyboard.press('Enter');
+  assert.equal(await g.frame.evaluate(() => document.activeElement && document.activeElement.dataset.wk), 'view3d');
+  await g.p.keyboard.press('Escape');
+  assert.equal(await g.frame.$$eval('.lab-wheel', w => w.length), 0);
+  assert.equal(await g.frame.evaluate(() => document.activeElement && document.activeElement.tagName), 'CANVAS');
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('hold to edit in a kit: Copy needs atoms left in the jars; Put in box from the wheel', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG);
+  await g.frame.click('[data-screen="one"]');
+  await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  let d = await g.inst();
+  const o = d.atoms.find(a => a.el === 'O'), s = await g.frame.evaluate(() => { const r = document.querySelector('.stage canvas').getBoundingClientRect(); return { x: r.left, y: r.top }; });
+  await g.p.mouse.click(s.x + o.x, s.y + o.y, { button: 'right' });
+  const keys = await g.frame.$$eval('.lab-wheel .lab-wbtn', b => b.map(x => x.dataset.wk));
+  assert.ok(keys.includes('box'), keys.join());
+  const jarsBefore = d.jars.map(j => j.n);
+  await g.frame.click('.lab-wbtn[data-wk="copy"]');
+  d = await g.inst();
+  if (d.made.length === 1) assert.match(await g.frame.innerText('.toast'), /Not enough atoms/);
+  else assert.notDeepEqual(d.jars.map(j => j.n), jarsBefore);
+  await g.p.mouse.click(s.x + o.x, s.y + o.y, { button: 'right' });
+  await g.frame.click('.lab-wbtn[data-wk="box"]');
+  d = await g.inst();
+  assert.equal(d.boxes.find(x => x.key === 'water').have, 1);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
 test('the new kits: a benzene ring goes in and comes back out whole', { skip, timeout: 120_000 }, async () => {
   const g = await open(SLUG);
   await g.frame.click('[data-screen="one"]');
