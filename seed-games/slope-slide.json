@@ -5,13 +5,13 @@
   "cover": "ocean",
   "category": "learning",
   "shelf": "learn",
-  "tags": "math,algebra,slope,lines,rise and run,linear equations,linear functions,functions,slope-intercept form,point-slope form,graphing lines,coordinate plane,parallel lines,rate of change,grade 7,grade 8,8.EE.B.5,8.EE.B.6,8.F.A.3,8.F.B.4,7.RP.A.2",
-  "description": "Drag two points and watch the rise and the run make the slope, then let a sled slide down the line. Set the slope and the intercept to build y = mx + b, write a line through a point, keep lines to compare, and check points with the point checker. Eight challenges.",
+  "tags": "math,algebra,slope,lines,rise and run,linear equations,linear functions,functions,slope-intercept form,point-slope form,graphing lines,coordinate plane,parallel lines,perpendicular lines,similar triangles,unit rate,proportional relationships,rate of change,grade 7,grade 8,grade 9,grade 10,8.EE.B.5,8.EE.B.6,8.F.A.3,8.F.B.4,7.RP.A.2,HSF-IF.C.7,HSF-LE.A.2,HSG-GPE.B.5",
+  "description": "Drag two points and watch the rise and the run make the slope, compare similar slope triangles, then let a sled slide down the line. Build y = mx + b and y - y1 = m(x - x1) by dragging or typing into the equation, turn a story into a line with a unit rate and a table, and check points with two point checkers. Nineteen challenges with fresh numbers every play.",
   "orientation": "any",
   "players_max": 1,
   "age_rating": "everyone",
   "featured": false,
-  "notes": "A Math Lab activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/slope-slide with the Lab kit (labkit/core) and the model labkit/models/line.js (exact fractions). Screens: Slope (two points that snap to the grid, the rise and run triangle, the slope worked out, undefined for a vertical line, a sled that slides faster on steeper lines), Slope and intercept (rise, run and b by handle or number box, y = mx + b with stacked fractions, keep up to 4 lines, a point checker) and Point and slope (a point and a slope, y - y1 = m(x - x1) and the same line as y = mx + b). Eight challenges (Lab shell: stars saved in lab.stars; each Check that passes calls BRB.setProgress and BRB.gameOver). Lessons: chapter slope, intercept, point or challenge (with level); lock keeps the student there. Everything the pointer does the side panel does too, and the grid takes keys.",
+  "notes": "A Math Lab activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/slope-slide with the Lab kit (labkit/core) and the model labkit/models/line.js (exact fractions). Screens: Slope (two points that snap to the grid, the rise and run triangle, the slope worked out, undefined for a vertical line, a second similar triangle of any size slid along the line, a sled), Slope and intercept (rise, run and b by handle, number box or typed into y = mx + b; the perpendicular line; a table of values), Point and slope (y - y1 = m(x - x1), typed or dragged, and the same line as y = mx + b) and Rate of change (a story: unit rate as slope, start value, proportional or not, a table with y / x). Every screen: keep up to 4 lines, two point checkers, y = x and y = -x, hide the equation, standard form. Nineteen challenges, easiest first, each with a fresh seeded setup every play (harder once passed): set the slope, set the intercept, graph from y = mx + b or point-slope, type the slope into the equation, write y = mx + b or point-slope from a graph, place points on a hidden line, similar triangles, set the point, a line from a table, proportional or not, compare two rates, linear or not, parallel, perpendicular (Lab shell: stars in lab.stars; BRB.setProgress and BRB.gameOver). Lessons: chapter slope, intercept, point, rate or challenge (with level); lock keeps the student there. Keyboard: 1 and 2 pick the handles, 3 and 4 the point checkers, the arrow keys move them; placing points uses a cursor and Enter.",
   "about": {
     "topics": [
       "Slope",
@@ -19,17 +19,24 @@
       "Slope-intercept form",
       "Point-slope form",
       "Graphing lines",
-      "Parallel lines"
+      "Parallel lines",
+      "Perpendicular lines",
+      "Similar slope triangles",
+      "Unit rate",
+      "Proportional relationships",
+      "Linear and non-linear"
     ],
     "goals": [
-      "Find the slope of a line from two points on it, as rise over run.",
-      "Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b from its equation.",
-      "Write the equation of a line from its graph, from two points, or from a point and a slope.",
+      "Find the slope of a line from two points on it, as rise over run, and explain with similar triangles why any two points give the same slope.",
+      "Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b and y - y1 = m(x - x1) from their equations.",
+      "Write the equation of a line from its graph, from two points, from a table, or from a point and a slope.",
       "Tell whether a point is on a line, and find points that are.",
-      "Recognise that parallel lines have the same slope."
+      "Read a unit rate as the slope of a proportional relationship, tell whether a relationship is proportional, and compare two rates shown in different ways.",
+      "Tell a linear function from a non-linear one from its table or its graph.",
+      "Recognise that parallel lines have the same slope and perpendicular lines have slopes whose product is -1."
     ],
-    "grades": "7-8",
-    "minutes": 30
+    "grades": "7-10",
+    "minutes": 40
   },
   "lab": {
     "screens": [
@@ -44,20 +51,32 @@
       {
         "id": "point",
         "name": "Point and slope"
+      },
+      {
+        "id": "rate",
+        "name": "Rate of change"
       }
     ],
     "challenges": [
       {
         "id": "slope2",
-        "name": "Slope 2"
+        "name": "Set the slope"
       },
       {
         "id": "negHalf",
         "name": "Downhill"
       },
       {
+        "id": "lift",
+        "name": "Move the line"
+      },
+      {
         "id": "graph1",
         "name": "Graph it"
+      },
+      {
+        "id": "slopeTyped",
+        "name": "Type the slope"
       },
       {
         "id": "graph2",
@@ -68,16 +87,52 @@
         "name": "Write the equation"
       },
       {
-        "id": "pointSlope",
-        "name": "Through a point"
-      },
-      {
         "id": "place",
         "name": "On the line"
       },
       {
+        "id": "similar",
+        "name": "Similar triangles"
+      },
+      {
+        "id": "setPoint",
+        "name": "Set the point"
+      },
+      {
+        "id": "pointSlope",
+        "name": "Through a point"
+      },
+      {
+        "id": "graphPS",
+        "name": "From point-slope"
+      },
+      {
+        "id": "writePS",
+        "name": "Write point-slope"
+      },
+      {
+        "id": "table",
+        "name": "From a table"
+      },
+      {
+        "id": "proportional",
+        "name": "Proportional?"
+      },
+      {
+        "id": "compare",
+        "name": "Which rate is greater?"
+      },
+      {
+        "id": "linear",
+        "name": "Linear or not?"
+      },
+      {
         "id": "parallel",
         "name": "Parallel"
+      },
+      {
+        "id": "perp",
+        "name": "Perpendicular"
       }
     ]
   }
