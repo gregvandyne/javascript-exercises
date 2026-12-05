@@ -177,6 +177,10 @@ export const GAMES = {
   // Fraction Lab reads nothing aloud: its problems, steps and hints are shown on the screen (its marked I18N block holds
   // its words in the 13 languages, none of them spoken).
   'fraction-lab': { title: 'Fraction Lab', role: 'friendly', spoken: /(?!)/ },
+  // Molecule Workshop (labkit, docs/plans/science-and-math-lab.md): its screens' descriptions, the challenges' goals,
+  // hints and Check's messages, "Every box is full", and "You made {name}!" with a molecule's name (its mol.* words)
+  // in the place. The bench's labels, the side panel and the 3D facts are shown, never read.
+  'molecule-workshop': { title: 'Molecule Workshop', role: 'friendly', spoken: /^(?:lead$|screen\.\w+\.d$|goal\.|hint\.|check\.|kit\.done$|made$)/, fills: /^mol\./ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },
   // Flashcards: its own lines are the cheers. Its cards are read by reference, never as text (routes/tts.js ctx 'game'

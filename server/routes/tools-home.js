@@ -23,7 +23,8 @@ import * as M from '../services/manipulatives.js';
 import { freeToolAccess } from '../services/teacher-tools.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { canHost as liveCanHost } from '../services/classlive-access.js';
-import { slugHidden } from '../services/game-focus.js';
+import { slugHidden, openHubs } from '../services/game-focus.js';
+import { HUBS, COLLECTIONS, hubBySlug } from '../learn.js';
 import { config } from '../config.js';
 import { buildShelfCtx } from './studio.js';
 import { shelf, shelfRedirect, shelfReply } from './game-shelf.js';
@@ -51,6 +52,8 @@ const SVG = {
   typing: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   flashcards: '<rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 012 2v9"/>',
   fractionLab: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12H3"/>',
+  science: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+  mathLab: '<path d="M4 20h16M4 20V4M4 16l5-5 4 3 6-7"/>',
   liveQuestions: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><path d="M12 17h.01"/>',
   readingFluency: '<path d="M3 5h6a3 3 0 013 3v12a2 2 0 00-2-2H3z"/><path d="M21 5h-6a3 3 0 00-3 3v12a2 2 0 012-2h7z"/>',
   slides: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/>',
@@ -69,6 +72,7 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
  *                  start in a class's Hub, so their questions are made here (docs/decisions.md "Live games start in the
  *                  Hub"). Only while Oomba Live is on.
  *   Slides         /decks/new (a blank deck's editor: routes/teacher-decks.js; docs/decisions.md "Teacher decks (4 Dec 2026)")
+ *   Science, Math Lab  /learn/science, /learn/math-lab (learn.js COLLECTIONS: the hands-on activities' subject pages)
  *   Reading fluency  /teach/reading-fluency (routes/reading-fluency.js): only while READING_FLUENCY is on, for the staff
  *                  the tool lets in (services/reading-fluency.js fluencyFor).
  * A tool is left out where its switch is off (FIGURES=0, MANIPULATIVES=0) or the game is hidden (services/game-focus.js).
@@ -84,6 +88,8 @@ async function toolCards(req) {
       [['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft'], ['fractionLab', 'fraction-lab', 'mint']]
         .map(async ([key, slug, tile]) => { const name = await game(slug); return name && { key, name, href: `/play/${slug}`, tile }; })
     )),
+    // Science and Math Lab (learn.js COLLECTIONS): each opens its subject page, once it has an activity to show.
+    ...COLLECTIONS.map(c => hubBySlug(c.hub)).filter(h => h && openHubs(HUBS).includes(h)).map(h => ({ key: h.key, name: t(`learn.hubs.${h.key}.name`), href: `/learn/${h.slug}`, tile: 'mint' })),
     (await fluencyFor(u)) && { key: 'readingFluency', name: t('toolsHome.cards.readingFluency.name'), href: '/teach/reading-fluency', tile: 'mint' },
     liveOn() && (await liveCanHost(u)) && { key: 'liveQuestions', name: t('toolsHome.cards.liveQuestions.name'), href: '/live/sets', tile: 'spark', more: { href: '/teach/make', label: t('live.make.title') } },
   ].filter(Boolean);

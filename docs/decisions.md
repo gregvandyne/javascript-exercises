@@ -22197,3 +22197,22 @@ PR 5 of docs/plans/zero-downtime-deploys.md. Nothing here changes what productio
   `--i-mean-production`; it has been run only against a local server, never a Render service.
 - No user-visible change and no Builder or Oomba chat guidance change (how data moves between databases, not what
   anything does).
+
+## Science and Math Lab: Molecule Workshop and where they live (5 Dec 2026)
+
+- **Molecule Workshop is the first Science activity** (docs/plans/science-and-math-lab.md; labkit/activities/
+  molecule-workshop, built by labkit/build.mjs into seed-games/molecule-workshop.html). Original code, grades 5-8:
+  361 molecules told apart by their bonds (isomers included), nine kits on One molecule and Many molecules, Free build,
+  nine challenges, a 3D view with shape, bond angle and lone pairs. To match the depth of the simulations it is
+  measured against, a bond can be cut on its own (Cut bonds, or Cut beside the bond in the side panel), and a molecule
+  goes back out of its box (tap the box, or Take one out). Everything the pointer does, the side panel does too.
+- **Where they live.** A new Learn subject `science` (learn.js SUBJECTS, SHELF_INFO) and a Science topic on Learn
+  (routes/discover.js TOPICS). The collection cards (learn.js COLLECTIONS) lead Classroom tools on Learn and are on
+  Make (/tools); each opens its subject page (/learn/science), shown only once it has an activity (game-focus.js
+  openHubs). Math Lab's card and page join with its first activity, so nothing points at an empty page. In the Hub they
+  are ordinary activities under their subject's group (🔬 Science): hand out, assign, Open in Hub, lesson-plan steps.
+- **About: Topics and Sample learning goals** come from the seed's `about`, written by the build from activity.json,
+  and are drawn by one renderer (server/views/activity-about.js) on the activity's page and the subject page, so the
+  page, the panel and the chat say the same thing.
+- **Builder and chat guidance:** the chat finds them like any activity (companion-games.js GAMES_META, subject
+  science); a new guidance-sync group `labs` watches labkit/. The Builder does not build on the Lab kit.

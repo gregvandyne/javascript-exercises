@@ -57,6 +57,12 @@
       "note": "Fraction Lab is an Oomba game the chat finds, recommends and assigns; while it is hidden, search never returns it. Its problems can be drafted with AI in the game's own editor (BRB.draftFractions)."
     },
     {
+      "id": "labs",
+      "watch": ["labkit/core/**", "labkit/models/**", "labkit/activities/**", "labkit/build.mjs"],
+      "guidance": ["server/services/companion-games.js (GAMES_META: each lab activity's topics, grades, standards and what it reads aloud)", "server/services/companion.js (searchGames, assign)"],
+      "note": "Science and Math Lab activities (docs/plans/science-and-math-lab.md) are ordinary Oomba activities the chat finds, recommends, assigns and hands out; their topics and goals are the seed about written by labkit/build.mjs. Molecule Workshop: 361 molecules, nine kits a screen, Cut bonds, taking a molecule back out of its box, nine challenges."
+    },
+    {
       "id": "seed-games",
       "watch": ["seed-games/*.html", "seed-games/*.json"],
       "skip": ["seed-games/arithmetic-lab.html", "seed-games/algebra-builder.html", "seed-games/time-master.html", "seed-games/jungle-cup.html", "seed-games/fraction-lab.html"],

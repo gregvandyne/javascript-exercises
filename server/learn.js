@@ -81,10 +81,9 @@ export const HUBS = [
   { slug: 'music-games', key: 'music', emoji: '🎵', games: ['loop-lab', 'beat-lanes'] },
   // The four CS Quest games; the page also points teachers at the program (/teachers/cs-quest).
   { slug: 'computer-science', key: 'cs', emoji: '💻', games: ['robo-route', 'data-detective', 'packet-post', 'inside-the-machine'], extra: 'cs' },
-  // The Science and Math Lab collections (docs/plans/science-and-math-lab.md): the two cards under Classroom tools
-  // (COLLECTIONS below) open these. Math Lab shows once its first activity is published (game-focus.js openHubs).
+  // The Science and Math Lab collections (docs/plans/science-and-math-lab.md): the cards under Classroom tools
+  // (COLLECTIONS below) open these. Math Lab's page (math-lab, key mathLab) joins with its first activity.
   { slug: 'science', key: 'science', emoji: '🔬', games: ['molecule-workshop'] },
-  { slug: 'math-lab', key: 'mathLab', emoji: '📐', games: [] },
   { slug: 'brain-break-games', key: 'brainBreaks', emoji: '⏱️', games: ['beat-lanes', 'swish-flick', 'brick-drop', 'munch-maze', 'word-peek'] },
   { slug: 'make-a-game', key: 'makeAGame', emoji: '🛠️', games: [], extra: 'builder' },
 ];
@@ -92,7 +91,7 @@ export const hubBySlug = slug => HUBS.find(h => h.slug === slug) || null;
 /** The teacher page's "Play to learn" cards, in order. */
 export const TEACHER_GAMES = ['sum-racer', 'word-hunt', 'shark-plank', 'word-peek', 'castle-clash', 'connect-four', 'loop-lab', 'beat-lanes', 'remis-quiet-meadow', 'quiet-bounce', 'popcorn-hush', 'doodle-hoot', 'word-trail'];
 /** Questions on each page (learn.hubs.<key>.faq.q<n> / a<n>, teachers.faq.q<n> / a<n>). */
-export const HUB_FAQ = { science: 3, mathLab: 3, math: 4, words: 4, strategy: 5, music: 3, cs: 3, brainBreaks: 2, makeAGame: 7 };
+export const HUB_FAQ = { science: 3, math: 4, words: 4, strategy: 5, music: 3, cs: 3, brainBreaks: 2, makeAGame: 7 };
 /** Subject pages with an "At home" paragraph for parents (learn.hubs.<key>.home). */
 export const HOME_TIPS = ['math', 'words', 'strategy', 'music'];
 export const TEACHER_FAQ = 9;
@@ -190,7 +189,7 @@ export const CLASS_TOOLS = ['remis-quiet-meadow', 'quiet-bounce', 'popcorn-hush'
  *  hero, featured or popular rows. A collection with no visible activity is left out (game-focus.js openHubs). */
 export const COLLECTIONS = [
   { hub: 'science', emoji: '🔬', cover: 'mint' },
-  { hub: 'math-lab', emoji: '📐', cover: 'ocean' },
+  { hub: 'math-lab', emoji: '📐', cover: 'ocean' }, // no page yet: left out until HUBS has math-lab
 ];
 /** Every Science and Math Lab activity (the Hub's two groups, the chat's knowledge). */
 export const LAB_ACTIVITIES = { science: ['molecule-workshop'], 'math-lab': [] };
