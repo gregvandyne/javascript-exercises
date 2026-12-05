@@ -62,8 +62,8 @@ export function check(files, { read = f => fs.readFileSync(f, 'utf8'), exists = 
     for (const st of a.program.body) {
       const exported = st.type === 'ExportNamedDeclaration';
       const d = exported ? st.declaration : st.type === 'ExportDefaultDeclaration' ? null : st;
-      if (d && d.type === 'FunctionDeclaration' && d.id && d.async) { m.local.add(d.id.name); if (exported) m.exp.add(d.id.name); }
-      if (d && d.type === 'VariableDeclaration') for (const v of d.declarations) if (v.id.type === 'Identifier' && isFn(v.init) && v.init.async) { m.local.add(v.id.name); if (exported) m.exp.add(v.id.name); }
+      if (d && d.type === 'FunctionDeclaration' && d.id && d.async && !d.generator) { m.local.add(d.id.name); if (exported) m.exp.add(d.id.name); }
+      if (d && d.type === 'VariableDeclaration') for (const v of d.declarations) if (v.id.type === 'Identifier' && isFn(v.init) && v.init.async && !v.init.generator) { m.local.add(v.id.name); if (exported) m.exp.add(v.id.name); }
       if (exported && !st.declaration) for (const s of st.specifiers) if (s.local && s.exported) m.re.push({ local: s.local.name, as: s.exported.name || s.exported.value, from: st.source ? st.source.value : null });
     }
     for (const r of m.re) if (!r.from && m.local.has(r.local)) m.exp.add(r.as);
