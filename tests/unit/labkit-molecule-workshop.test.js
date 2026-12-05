@@ -95,6 +95,78 @@ test('the side panel builds too: O₂ with a double bond, into its box; a kit wi
   await g.ctx.close();
 });
 
+test('cutting: one bond cut by tap and by the side panel; a filled box gives its molecule back', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG);
+  await g.frame.click('[data-screen="one"]');
+  // water by the side panel, into its box
+  await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  let d = await g.inst();
+  assert.deepEqual(d.made, ['water']);
+  // Cut bonds on: a tap on one O-H bond leaves OH and a lone H, nothing else changes
+  await g.frame.click('[data-k="cut"]');
+  d = await g.inst();
+  assert.equal(d.cutting, true);
+  assert.equal(await g.frame.getAttribute('[data-k="cut"]', 'aria-pressed'), 'true');
+  const b = d.bonds[0], A = d.atoms.find(a => a.id === b.a), B = d.atoms.find(a => a.id === b.b);
+  await g.click((A.x + B.x) / 2, (A.y + B.y) / 2);
+  d = await g.inst();
+  assert.equal(d.bonds.length, 1);
+  assert.equal(d.atoms.length, 3);
+  await g.frame.click('[data-k="cut"]');
+  assert.equal((await g.inst()).cutting, false);
+  // bond it back by the side panel: select the lone H's piece, then put the O-H piece next to it
+  const lone = d.atoms.find(a => a.el === 'H' && !d.bonds.some(x => x.a === a.id || x.b === a.id));
+  const o = d.atoms.find(a => a.el === 'O');
+  await g.drag(lone.x, lone.y, o.x + 40, o.y + 30);
+  d = await g.inst();
+  assert.deepEqual(d.made, ['water']);
+  // the side panel's Cut beside a bond
+  await g.click(o.x, o.y);
+  await g.frame.click('[data-k^="ct"]');
+  d = await g.inst();
+  assert.equal(d.bonds.length, 1);
+  assert.deepEqual(d.made, []);
+  // into the box, and back out again: a tap on the box, then Take one out in the panel
+  await g.frame.click('[data-k^="ct"]');
+  for (const a of (await g.inst()).atoms) await g.drag(a.x, a.y, ...centre((await g.inst()).jars[0]));
+  await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
+  await g.frame.click('[data-k^="pb"]');
+  d = await g.inst();
+  const box = d.boxes.find(x => x.key === 'water');
+  assert.equal(box.have, 1);
+  assert.equal(d.atoms.length, 0);
+  await g.click(box.x + box.w / 2, box.y + box.h / 2);
+  d = await g.inst();
+  assert.equal(d.boxes.find(x => x.key === 'water').have, 0);
+  assert.deepEqual(d.made, ['water']);
+  await g.frame.click('[data-k^="pb"]');
+  await g.frame.click('[data-k="bo2"]');
+  d = await g.inst();
+  assert.deepEqual(d.made, ['water']);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('the new kits: a benzene ring goes in and comes back out whole', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG);
+  await g.frame.click('[data-screen="one"]');
+  for (let k = 0; k < 8; k++) await g.frame.click('[data-k="kn"]');
+  let d = await g.inst();
+  assert.equal(d.kit, 8);
+  assert.deepEqual(d.boxes.map(b => b.key), ['benzene', 'hcl']);
+  await g.frame.evaluate(() => window.__brbTest.labInst().debugFill(0));
+  const box = (await g.inst()).boxes[0];
+  await g.click(box.x + box.w / 2, box.y + box.h / 2);
+  d = await g.inst();
+  assert.deepEqual(d.made, ['benzene']);
+  assert.equal(d.atoms.length, 12);
+  assert.equal(d.bonds.reduce((n, b) => n + b.order, 0), 15, 'three double bonds and the ring closed');
+  // no two atoms on top of each other
+  for (const a of d.atoms) for (const b of d.atoms) if (a.id < b.id) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 12, `${a.el}${a.id} on ${b.el}${b.id}`);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
 test('the 3D view: shape and bond angle, closed with Escape; Free build keeps the molecules found', { skip, timeout: 120_000 }, async () => {
   const g = await open(SLUG, { reduce: true });
   await g.frame.click('[data-screen="free"]');

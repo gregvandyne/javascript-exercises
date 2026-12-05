@@ -23,7 +23,7 @@ test('molecules: every molecule in the list is told apart from every other, isom
   }
   const isomers = M.LIBRARY.filter(m => m.formula === 'C2H6O').map(m => m.key).sort();
   assert.deepEqual(isomers, ['ethanol', 'ether']);
-  assert.ok(M.LIBRARY.length >= 100, `${M.LIBRARY.length} molecules`);
+  assert.ok(M.LIBRARY.length >= 300, `${M.LIBRARY.length} molecules`);
   const hexanes = M.LIBRARY.filter(m => m.formula === 'C6H14');
   assert.equal(hexanes.length, 5, 'all five hexanes');
   assert.equal(new Set(hexanes.map(m => m.sig)).size, 5, 'each hexane its own');

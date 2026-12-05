@@ -27,7 +27,7 @@ const SAFE = ['class', 'pass', 'grass', 'glass', 'bass', 'mass', 'assist', 'asse
   // "du retard", "retarder" (to delay); es/pt "retardar" (to delay); de "Analyse"; nl "analyse"; it "sessanta" is fine
   'de retard', 'du retard', 'retarder', 'retardar', 'retardo', 'retardataire', 'analys', 'sextant',
   // chemistry (Molecule Workshop's molecules: methane, methanol, methyl..., methoxy...)
-  'methan', 'methyl', 'methox'];
+  'methan', 'methyl', 'methox', 'methion'];
 
 const LEET = { '0': 'o', '1': 'i', '!': 'i', '3': 'e', '4': 'a', '@': 'a', '5': 's', '$': 's', '7': 't', '+': 't', '8': 'b', '9': 'g', '|': 'i' };
 export function normalise(s) {

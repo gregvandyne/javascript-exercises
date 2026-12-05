@@ -22,6 +22,9 @@
       { atoms: { C: 2, H: 4, N: 1, O: 1, F: 2 }, boxes: [['hcn', 1], ['formaldehyde', 1], ['fluorine', 1]] },
       { atoms: { C: 3, H: 11, O: 3 }, boxes: [['ethene', 1], ['methanol', 1], ['peroxide', 1]] },
       { atoms: { C: 3, H: 11, O: 1, Cl: 1, Br: 1 }, boxes: [['ethanol', 1], ['chloromethane', 1], ['hbr', 1]] },
+      { atoms: { C: 4, H: 4, N: 1, O: 2 }, boxes: [['ethyne', 1], ['hcn', 1], ['co2', 1]] },
+      { atoms: { C: 2, H: 10, O: 2, N: 1, S: 1 }, boxes: [['acetic', 1], ['ammonia', 1], ['h2s', 1]] },
+      { atoms: { C: 6, H: 8, Cl: 1 }, boxes: [['benzene', 1], ['hcl', 1]] },
     ],
     many: [
       { atoms: { H: 11, O: 2 }, boxes: [['water', 2], ['hydrogen', 3]] },
@@ -30,6 +33,9 @@
       { atoms: { H: 4, Cl: 7 }, boxes: [['hcl', 3], ['chlorine', 2]] },
       { atoms: { C: 2, H: 9, O: 8 }, boxes: [['methanol', 2], ['oxygen', 3]] },
       { atoms: { N: 4, H: 9, O: 1 }, boxes: [['nitrogen', 1], ['ammonia', 2], ['water', 1]] },
+      { atoms: { C: 4, H: 13 }, boxes: [['ethene', 2], ['hydrogen', 2]] },
+      { atoms: { C: 3, O: 9, H: 7 }, boxes: [['co2', 3], ['water', 3]] },
+      { atoms: { C: 4, H: 9, O: 6 }, boxes: [['methanol', 2], ['co2', 2]] },
     ],
   };
 
@@ -125,7 +131,7 @@
       const molName = m => t('mol.' + m.key);
       const elName = e => t('el.' + e);
       let build = M.newBuild();
-      let jars = {}, boxes = [], kit = 0, sel = null, drag = null, tap = null, flash = {};
+      let jars = {}, boxes = [], kit = 0, sel = null, drag = null, tap = null, flash = {}, cutting = false;
       const found = new Set(ctx.store.get('mw.found', []) || []);
       let announced = new Set();
       const L = () => geo.L;
@@ -291,6 +297,47 @@
         ctx.sfx('click');
         refresh();
       }
+      /** Cuts the bond between a and b (all of it: a double bond goes too); the two pieces move a little apart. */
+      function cut(a, b) {
+        if (!M.bondBetween(build, a, b)) return;
+        M.unbond(build, a, b);
+        const pa = pieceOf(a), pb = pieceOf(b);
+        if (!pa.includes(b)) {
+          const A = atom(a), B = atom(b), dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1, push = L() * 0.35;
+          for (const id of pa) { atom(id).x -= dx / l * push; atom(id).y -= dy / l * push; }
+          for (const id of pb) { atom(id).x += dx / l * push; atom(id).y += dy / l * push; }
+          clampPiece(pa); clampPiece(pb);
+        }
+        ctx.announce(t('bond.cut', { a: elName(atom(a).el), b: elName(atom(b).el) })); ctx.sfx('hit');
+        refresh();
+      }
+      function setCutting(on) {
+        cutting = !!on;
+        if (cutBtn) { cutBtn.setAttribute('aria-pressed', String(cutting)); cutBtn.classList.toggle('btn-ghost', !cutting); cutBtn.classList.toggle('btn-warn', cutting); cutBtn.textContent = cutting ? t('cut.on') : t('cut.off'); }
+        ctx.announce(t(cutting ? 'cut.onSay' : 'cut.offSay'));
+      }
+      /** Takes one molecule back out of its box: it comes back onto the bench, built as it was, laid flat the way its
+       *  3D shape is seen best (the view where its atoms are furthest apart: a ring face on). */
+      function takeOut(box) {
+        if (!box || box.have < 1) return;
+        const src = M.buildOf(box.key), S = M.shape3d(src), ids0 = src.atoms.map(a => a.id);
+        let best = null;
+        for (let i = 0; i < 12; i++) for (let k = 0; k < 12; k++) {
+          const yaw = (i / 12) * Math.PI, pitch = (k / 12) * Math.PI, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+          const xy = ids0.map(id => { const [x, y, z] = S[id], x1 = x * cy + z * sy, z1 = -x * sy + z * cy; return [x1, y * cp - z1 * sp]; });
+          let m = Infinity;
+          for (let a = 0; a < xy.length; a++) for (let b = a + 1; b < xy.length; b++) m = Math.min(m, Math.hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1]));
+          if (!best || m > best.m + 1e-6) best = { m, xy };
+        }
+        const [x0, y0] = freeSpot(), f = L() / 1.3, map = {};
+        let mx = 0, my = 0; for (const [x, y] of best.xy) { mx += x; my += y; } mx /= ids0.length; my /= ids0.length;
+        src.atoms.forEach((a, n) => { map[a.id] = M.addAtom(build, a.el, x0 + (best.xy[n][0] - mx) * f, y0 + (best.xy[n][1] - my) * f).id; });
+        for (const sb of src.bonds) { const nb = M.bond(build, map[sb.a], map[sb.b]); if (nb) nb.order = sb.order; }
+        clampPiece(Object.values(map));
+        box.have--; sel = null;
+        ctx.announce(t('box.out', { name: molName(byKey[box.key]) })); ctx.sfx('click');
+        refresh();
+      }
 
       // ---------------------------------------------------------------------------------------------- the pointer
       const hitAtom = (x, y) => { for (let i = build.atoms.length - 1; i >= 0; i--) { const a = build.atoms[i]; if (Math.hypot(a.x - x, a.y - y) <= R(a.el) + 4) return a.id; } return null; };
@@ -314,6 +361,7 @@
           return;
         }
         const id = hitAtom(x, y);
+        if (id == null) { const r = geo.boxes.find(q => inRect(x, y, q)); if (r) { tap.box = r.b; return; } }
         if (id != null) { drag = { ids: pieceOf(id), lx: x, ly: y }; sel = id; return; }
         const b = hitBond(x, y);
         tap.bond = b;
@@ -328,7 +376,8 @@
       function up(x, y) {
         const d = drag; drag = null;
         if (!d) {
-          if (tap && !tap.moved && tap.bond) cycle(tap.bond.a, tap.bond.b);
+          if (tap && !tap.moved && tap.bond) (cutting ? cut : cycle)(tap.bond.a, tap.bond.b);
+          else if (tap && !tap.moved && tap.box) { if (tap.box.have > 0) takeOut(tap.box); else ctx.toast(t('box.wants', { name: molName(byKey[tap.box.key]) + ' (' + sub(byKey[tap.box.key].shown) + ')' })); }
           else if (tap && !tap.moved) { sel = null; refresh(); }
           tap = null; return;
         }
@@ -379,6 +428,12 @@
             Lab.draw.rod(c, A.x + nx * off, A.y + ny * off, B.x + nx * off, B.y + ny * off, wd, '#9A968A');
           }
         }
+        // cutting: the bond under the pointer turns red
+        if (cutting && hover && !drag) {
+          const hb = hitBond(hover.x, hover.y);
+          if (hb) { const A = atom(hb.a), B = atom(hb.b); c.save(); c.strokeStyle = '#E0483E'; c.lineWidth = geo.base * 0.5; c.lineCap = 'round'; c.globalAlpha = 0.7; c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.stroke(); c.restore(); Lab.draw.text(c, '✂', (A.x + B.x) / 2, (A.y + B.y) / 2 - geo.base * 0.9, { size: 20, align: 'center', color: '#E0483E' }); }
+        }
+        if (cutting) Lab.draw.pill(c, w / 2, geo.top + 14, t('cut.hint'), '#E0483E', { size: 13 });
         // open bonds: little stubs where a bond could go
         for (const a of build.atoms) {
           const free = M.freeBonds(build, a.id);
@@ -457,11 +512,13 @@
         Lab.draw.text(c, (b.need > 1 ? b.need : '') + sub(m.shown), tx, r.y + 22, { size: roomy ? 16 : 15, weight: 800, color: P.text });
         Lab.draw.text(c, molName(m), tx, r.y + 44, { size: roomy ? 13 : 12, weight: 600, color: P.muted });
         Lab.draw.text(c, full ? '✓' : b.have + '/' + b.need, r.x + r.w - 10, r.y + 22, { size: 15, weight: 800, align: 'right', color: full ? P.ok : P.muted });
+        if (b.have > 0 && roomy) Lab.draw.text(c, t('box.tapOut'), r.x + r.w - 10, r.y + 44, { size: 11, weight: 600, align: 'right', color: P.muted });
         c.restore();
       }
 
       // ---------------------------------------------------------------------------------------------- the side panel
       const side = {};
+      let cutBtn = null;
       if (mode !== 'free') {
         side.kit = ctx.panel(t('side.kit'));
         side.boxes = ctx.panel(t('side.boxes'));
@@ -471,6 +528,8 @@
       side.sel = ctx.panel(t('side.selected'));
       side.bench = ctx.panel(t('side.bench'));
       const tools = ctx.panel(null);
+      cutBtn = ctx.button(tools, t('cut.off'), () => setCutting(!cutting), 'btn-ghost');
+      cutBtn.setAttribute('aria-pressed', 'false'); cutBtn.setAttribute('data-k', 'cut');
       ctx.button(tools, t('side.clear'), () => { toJar(build.atoms.map(a => a.id)); }, 'btn-ghost');
       tools.appendChild(ctx.el('p', { class: 'meta', style: 'margin:0', text: t('side.keys') }));
 
@@ -506,7 +565,10 @@
             const m = byKey[b.key], match = done.find(f => f.mol && f.mol.key === b.key);
             return ctx.el('div', { class: 'row', style: 'justify-content:space-between' }, [
               ctx.el('span', { text: (b.need > 1 ? b.need : '') + sub(m.shown) + ' · ' + molName(m) + ' · ' + t('box.count', { have: b.have, need: b.need }) }),
-              b.have < b.need ? btn(t('side.intoBox'), 'bx' + i, () => match && intoBox(match.ids, b), 'btn-go', !match) : ctx.el('b', { text: '✓' }),
+              ctx.el('div', { class: 'row' }, [
+                b.have < b.need ? btn(t('side.intoBox'), 'bx' + i, () => match && intoBox(match.ids, b), 'btn-go', !match) : ctx.el('b', { text: '✓' }),
+                b.have > 0 ? btn(t('side.takeOut'), 'bo' + i, () => takeOut(b)) : null,
+              ]),
             ]);
           }));
         }
@@ -528,7 +590,7 @@
           ctx.el('p', { style: 'margin:0;font-weight:700', text: t('side.atom', { name: elName(a.el), v: E[a.el].valence, used: M.bondsUsed(build, a.id) }) }),
           ...build.bonds.filter(b => b.a === a.id || b.b === a.id).map(b => {
             const o = atom(b.a === a.id ? b.b : b.a);
-            return ctx.el('div', { class: 'row' }, [ctx.el('span', { text: t('side.bondTo', { el: o.el, kind: t('bond.order.' + b.order) }) }), btn(t('side.cycle'), 'cy' + o.id, () => cycle(a.id, o.id))]);
+            return ctx.el('div', { class: 'row' }, [ctx.el('span', { text: t('side.bondTo', { el: o.el, kind: t('bond.order.' + b.order) }) }), btn(t('side.cycle'), 'cy' + o.id, () => cycle(a.id, o.id)), btn(t('side.cut'), 'ct' + o.id, () => cut(a.id, o.id))]);
           }),
           btn(t('side.remove'), 'rm', () => toJar([a.id])),
         ]);
@@ -610,8 +672,9 @@
         mols: () => M.finished(build),
         loose: () => build.atoms.length - M.finished(build).reduce((n, f) => n + f.ids.length, 0),
         inJars: () => Object.values(jars).reduce((n, v) => n + (v === Infinity ? 0 : v), 0),
-        // for the tests: the bench as the pointer sees it
-        debug: () => ({ atoms: build.atoms.map(a => ({ id: a.id, el: a.el, x: a.x, y: a.y })), bonds: build.bonds.map(b => ({ ...b })), jars: geo.jars.map(j => ({ e: j.e, x: j.x, y: j.y, w: j.w, h: j.h, n: jars[j.e] === Infinity ? -1 : jars[j.e] })), boxes: geo.boxes.map(r => ({ key: r.b.key, have: r.b.have, need: r.b.need, x: r.x, y: r.y, w: r.w, h: r.h })), made: M.finished(build).map(f => (f.mol ? f.mol.key : f.formula)), sel, kit }),
+        // for the tests: fill a box without building (to take things back out), and the bench as the pointer sees it
+        debugFill: i => { boxes[i].have = boxes[i].need; refresh(); },
+        debug: () => ({ atoms: build.atoms.map(a => ({ id: a.id, el: a.el, x: a.x, y: a.y })), bonds: build.bonds.map(b => ({ ...b })), jars: geo.jars.map(j => ({ e: j.e, x: j.x, y: j.y, w: j.w, h: j.h, n: jars[j.e] === Infinity ? -1 : jars[j.e] })), boxes: geo.boxes.map(r => ({ key: r.b.key, have: r.b.have, need: r.b.need, x: r.x, y: r.y, w: r.w, h: r.h })), made: M.finished(build).map(f => (f.mol ? f.mol.key : f.formula)), sel, kit, cutting }),
       };
     };
   }

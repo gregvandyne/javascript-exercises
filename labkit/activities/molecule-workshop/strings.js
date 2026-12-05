@@ -10,7 +10,7 @@ const en = {
   'screen.free': 'Free build', 'screen.free.d': 'Every atom, as many as you like. Discover all the molecules the workshop knows.',
 
   // the bench
-  'bench.label': 'The workbench. Drag atoms from the jars, and drop one next to another to bond them. Tap a bond to make it double or triple.',
+  'bench.label': 'The workbench. Drag atoms from the jars, and drop one next to another to bond them. Tap a bond to make it double or triple, or turn on Cut bonds and tap one to cut it. Tap a filled box to take a molecule back out.',
   'bench.drag': 'Drag an atom out of a jar',
   'bench.dropHere': 'Drop it next to an atom to join them',
   'jar.left': '{n} left', 'jar.none': 'none left',
@@ -27,6 +27,11 @@ const en = {
   'bond.order.1': 'single bond', 'bond.order.2': 'double bond', 'bond.order.3': 'triple bond',
   'bond.now': 'Now a {kind}.',
   'bond.noRoom': 'No room for another bond between these atoms.',
+  'bond.cut': 'Cut the bond between {a} and {b}.',
+  'cut.off': '✂ Cut bonds', 'cut.on': '✂ Cutting: tap a bond', 'cut.hint': 'Tap a bond to cut it',
+  'cut.onSay': 'Cutting is on: tap a bond to cut it.', 'cut.offSay': 'Cutting is off: a tap on a bond changes it again.',
+  'box.out': '{name} is back on the bench.',
+  'box.tapOut': 'tap to take one out',
   'noBond': 'Those atoms have no bonds free.',
 
   // the side panel (the keyboard way to do everything)
@@ -44,6 +49,8 @@ const en = {
   'side.atom': '{name} · bonds used: {used} of {v}',
   'side.bondTo': 'Bond to {el}: {kind}',
   'side.cycle': 'Change',
+  'side.cut': 'Cut',
+  'side.takeOut': 'Take one out',
   'side.remove': 'Put back in its jar',
   'side.boxes': 'Order boxes',
   'side.kit': 'The kit',

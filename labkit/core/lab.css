@@ -47,6 +47,7 @@ button, input, select { font: inherit; color: inherit; }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
 .btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
 .btn-spark { background: var(--spark); color: var(--ink); }
 .btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
 .btn-icon { padding: 0; width: 48px; }
