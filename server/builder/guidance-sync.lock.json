@@ -605,7 +605,7 @@
    "tools/fraction-lab/src/sounds/wrong.mp3": "8bc7ab6a6ac1a4df"
   },
   "labs": {
-   "labkit/activities.json": "a15cc2eb5e0ab575",
+   "labkit/activities.json": "f249a8e30ca08bda",
    "labkit/activities/atom-forge/activity.css": "8c031cbeebb17ece",
    "labkit/activities/atom-forge/activity.js": "e0ff69aead6c9f46",
    "labkit/activities/atom-forge/activity.json": "77cd1cfbcf9190ed",
@@ -615,6 +615,11 @@
    "labkit/activities/molecule-workshop/activity.json": "b04862ee1609d649",
    "labkit/activities/molecule-workshop/depth.json": "0058b5b8aa2a2687",
    "labkit/activities/molecule-workshop/strings.js": "5504268ada36f773",
+   "labkit/activities/phase-station/activity.css": "f39e4389e8475b39",
+   "labkit/activities/phase-station/activity.js": "f67e215aea4a5e4c",
+   "labkit/activities/phase-station/activity.json": "bbf40909cf54bc92",
+   "labkit/activities/phase-station/depth.json": "e2a11183dcf51974",
+   "labkit/activities/phase-station/strings.js": "f0d871179d6c2800",
    "labkit/activities/slope-slide/activity.css": "b17f3dd0a3eed0fb",
    "labkit/activities/slope-slide/activity.js": "74e3e3f274fbb299",
    "labkit/activities/slope-slide/activity.json": "fec3a8e4105e5fc0",
@@ -631,6 +636,7 @@
    "labkit/models/atoms.js": "fffcd17dbff118e3",
    "labkit/models/line.js": "c4f7c8ffe5f4ccf7",
    "labkit/models/molecules.js": "ba4747f3f55a674f",
+   "labkit/models/phases.js": "18d7c45890940c19",
    "labkit/models/spring.js": "a32e34fd2c840597",
    "labkit/registry.js": "ccb97d4f67e05d7c",
    "server/services/lab-starts.js": "e1a4d76ed4c079f6"
@@ -708,6 +714,8 @@
    "seed-games/munch-maze.json": "a6b89d1cd640e51a",
    "seed-games/packet-post.html": "d534bdb28e95dc52",
    "seed-games/packet-post.json": "fd8acd3b12752bdc",
+   "seed-games/phase-station.html": "d0c160be64c14207",
+   "seed-games/phase-station.json": "548c7a7eaceca6c9",
    "seed-games/popcorn-hush.html": "eac6285c66acd5b6",
    "seed-games/popcorn-hush.json": "5f397aad040e8aff",
    "seed-games/quest-race.html": "234b7c08e55f1729",

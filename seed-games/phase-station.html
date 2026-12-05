@@ -1,0 +1,1222 @@
+<!doctype html>
+<!-- Phase Station. Built by labkit/build.mjs from labkit/activities/phase-station: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phase Station</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  .lab-top > .seg { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
+  .lab-top > .seg button { flex: 1 0 auto; white-space: nowrap; }
+}
+.lab-screen[hidden] { display: none; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Phase Station: the readouts, the jump buttons and the answer boxes */
+.ps-out { margin: 0; font-weight: 800; }
+.ps-jump .btn { flex: 1 1 0; }
+.ps-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ps-ans { width: 10em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Phase Station's words (en is the fallback for a missing key): labkit/activities/phase-station/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Phase Station","lead":"Heat and cool water, oxygen and iron, watch their particles, and see solids melt, liquids boil and gases condense.","screen.states":"States","screen.states.d":"Heat or cool a sample and watch its particles: packed and shaking in a solid, sliding in a liquid, flying apart in a gas. The scale shows its mass the whole time.","screen.curve":"Heating curve","screen.curve.d":"Heat the sample and watch its heating curve grow: the temperature climbs, then stays flat while it melts and while it boils.","bench.states":"A closed box of particles on a scale, over a heater and cooler, with a thermometer. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.","bench.curve":"A closed box of particles with a thermometer, and the heating curve: temperature against energy added. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.","sub.water":"Water","sub.oxygen":"Oxygen","sub.iron":"Iron","phase.solid":"Solid","phase.liquid":"Liquid","phase.gas":"Gas","phase.melting":"Melting","phase.boiling":"Boiling","heat.off":"Off","heat.on":"Heating ×{n}","heat.cool":"Cooling ×{n}","scale.mass":"{m} g","axis.energy":"Energy added (kJ)","axis.temp":"Temperature (°C)","curve.melt":"melting","curve.boil":"boiling","hidden":"?","panel.substance":"Substance","panel.heat":"Heater and cooler","panel.now":"The sample","panel.jump":"Jump to","ctl.heat":"Heat or cool","ctl.off":"Turn it off","out.temp":"Temperature: {T} °C","out.state":"State: {s}","out.melting":"Melting: {n}% liquid","out.boiling":"Boiling: {n}% gas","out.mass":"Mass: {m} g","out.energy":"Energy added: {e} kJ","out.hidden":"hidden in this challenge","about.solid":"Particles packed close together, shaking in place.","about.liquid":"Particles close together, sliding past each other.","about.gas":"Particles far apart, flying fast in every direction.","about.melting":"The temperature stays at {T} °C: the energy goes into breaking the solid apart.","about.boiling":"The temperature stays at {T} °C: the energy goes into pulling the particles apart into a gas.","side.keys":"Keys on the box: Up or Right heats more, Down or Left cools more, 0 turns it off.","limit.hot":"That is as hot as this sample goes here.","limit.cold":"That is as cold as this sample goes here.","say.phase":"{s}","level.melt":"Melt the ice","goal.melt":"Heat the ice until all of it has melted into liquid water.","hint.melt":"Turn the heat up and watch the particles. While it melts, the thermometer stays at 0 °C; keep heating until no solid is left.","ok.melt":"All liquid. The particles broke out of their places and now slide past each other.","level.boil":"Boil the water","goal.boil":"Heat the water until all of it is water vapor, a gas.","hint.boil":"Turn the heat up. Boiling takes a long time: it needs far more energy than melting.","ok.boil":"All gas. The particles are far apart and moving fast.","level.meltTemp":"Melting point","goal.meltTemp":"Heat the ice and watch the thermometer while it melts. What temperature does it stay at while it melts? Type it in °C.","hint.meltTemp":"Look for the first flat part of the heating curve. The temperature stops rising until all the ice has melted.","ok.meltTemp":"Ice melts at 0 °C, and stays at 0 °C until it has all melted.","level.mass":"Mass stays the same","goal.mass":"This ice has a mass of 100 g. Heat it until it is all gas, then type the mass of the gas in grams.","hint.mass":"Watch the scale under the box while it melts and boils. The box is closed, so no particles get in or out.","ok.mass":"Still 100 g. Changing state never changes the mass: the same particles, only moving differently.","level.oxygen":"Liquid oxygen","goal.oxygen":"Cool the oxygen gas until all of it is liquid oxygen.","hint.oxygen":"Turn the cooler on. Oxygen turns liquid at −183 °C; keep cooling until no gas is left, but not so far that it freezes.","ok.oxygen":"Liquid oxygen, at under −183 °C. Cooling takes energy away and the particles come back together.","level.boilPoint":"Read the curve","goal.boilPoint":"Use the heating curve: at what temperature does oxygen boil? Type it in °C.","hint.boilPoint":"The boiling point is the second flat part of the curve. Heat the oxygen until it boils and read the thermometer.","ok.boilPoint":"Oxygen boils at −183 °C, far colder than water.","level.condense":"Condense the vapor","goal.condense":"Cool the water vapor until it is liquid water between 20 °C and 40 °C.","hint.condense":"Cool it: it condenses at 100 °C and stays there until it is all liquid. Then keep cooling, and stop between 20 and 40 °C.","ok.condense":"Liquid water, between 20 °C and 40 °C. Condensing is boiling backwards.","level.which":"Which state?","goal.which":"The state and temperature are hidden. Watch the particles: is this iron a solid, a liquid or a gas? Type your answer.","hint.which":"In a solid the particles stay in rows and shake. In a liquid they touch but slide around. In a gas they fly apart.","ok.which":"Liquid: molten iron, hotter than 1538 °C. The particles touch but slide past each other.","check.substance":"Choose {name} first.","check.solid":"There is still solid. Heat it some more.","check.melting":"Still melting: some solid is left. Keep heating.","check.boiling":"Still boiling: some liquid is left. Keep heating.","check.tooHot":"Too far: it has started to boil. Cool it back down a little.","check.tooCold":"Too cold: it has started to freeze. Warm it up a little.","check.notLiquid":"Not all liquid yet.","check.notGas":"Not all gas yet. Keep heating.","check.range":"Liquid, but at {T} °C. Stop between 20 °C and 40 °C.","check.answer":"Type a number.","check.meltTemp":"Not quite. Watch the thermometer while the ice melts: it stays at one temperature.","check.mass":"Not quite. Look at the scale: the box is closed, so no particles were added or lost.","check.boilPoint":"Not quite. Find the second flat part of the curve, where it boils.","check.whichEmpty":"Type solid, liquid or gas.","check.which":"Not that one. Do the particles stay in rows, slide past each other, or fly apart?","ask.title":"Your answer","ask.temp":"Temperature (°C)","ask.mass":"Mass (g)","ask.state":"Solid, liquid or gas","about.topic.1":"Solids, liquids and gases","about.topic.2":"How particles move in each state","about.topic.3":"Melting, boiling, condensing and freezing","about.topic.4":"Heating and cooling","about.topic.5":"Heating curves","about.topic.6":"Mass stays the same","about.goal.1":"Describe how the particles are arranged and move in a solid, a liquid and a gas.","about.goal.2":"Heat and cool a substance to melt, boil, condense and freeze it.","about.goal.3":"Explain why the temperature stays the same while a substance melts or boils.","about.goal.4":"Read melting and boiling points from a heating curve.","about.goal.5":"Show that the mass stays the same when matter changes state."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Phases = (function () {
+'use strict';
+// Phase Station's model (labkit/activities/phase-station): a 100 g sample heated or cooled through solid, liquid and gas.
+// Pure: no page, no drawing. tests/unit/labkit-models.test.js checks it.
+//
+// The sample's state is the energy added to it, per gram, since it was a solid at the substance's lowest temperature
+// (`low`). Heating a solid, liquid or gas raises its temperature by energy / specific heat; at the melting and boiling
+// points the temperature stays put while the energy goes into changing the state (the latent heat), which is the flat
+// part of a heating curve. The mass never changes (the container is closed): matter is conserved through every change
+// of state. Values are rounded, at one atmosphere.
+
+/** The substances: temperatures in °C; specific heats (cs solid, cl liquid, cg gas) in J/(g·°C); latent heats in J/g. */
+const SUBSTANCES = {
+  water: { low: -40, melt: 0, boil: 100, high: 140, cs: 2.1, cl: 4.2, cg: 2.0, Lf: 334, Lv: 2260 },
+  oxygen: { low: -240, melt: -218, boil: -183, high: -140, cs: 1.4, cl: 1.7, cg: 0.92, Lf: 14, Lv: 213 },
+  iron: { low: 1300, melt: 1538, boil: 2862, high: 3000, cs: 0.7, cl: 0.82, cg: 0.45, Lf: 247, Lv: 6090 },
+};
+const SUBSTANCE_IDS = Object.keys(SUBSTANCES);
+/** The sample's mass in grams: it never changes. */
+const MASS = 100;
+
+/** Where each stretch of the heating curve ends, in J/g added: [solid warms, melts, liquid warms, boils, gas warms]. */
+function marks(id) {
+  const s = SUBSTANCES[id];
+  const a = s.cs * (s.melt - s.low), b = a + s.Lf, c = b + s.cl * (s.boil - s.melt), d = c + s.Lv, e = d + s.cg * (s.high - s.boil);
+  return [a, b, c, d, e];
+}
+/** The most energy the sample can have (a gas at `high`). */
+const maxHeat = id => marks(id)[4];
+
+/**
+ * The sample with q J/g added: { T, phase, liquid, gas } where phase is 'solid', 'melting', 'liquid', 'boiling' or 'gas'
+ * and liquid and gas are the fractions of the sample in each state (the rest is solid).
+ */
+function stateAt(id, q) {
+  const s = SUBSTANCES[id], [a, b, c, d, e] = marks(id);
+  q = Math.max(0, Math.min(e, q));
+  if (q <= a) return { T: s.low + q / s.cs, phase: 'solid', liquid: 0, gas: 0 };
+  if (q < b) return { T: s.melt, phase: 'melting', liquid: (q - a) / s.Lf, gas: 0 };
+  if (q <= c) return { T: s.melt + (q - b) / s.cl, phase: 'liquid', liquid: 1, gas: 0 };
+  if (q < d) { const g = (q - c) / s.Lv; return { T: s.boil, phase: 'boiling', liquid: 1 - g, gas: g }; }
+  return { T: s.boil + (q - d) / s.cg, phase: 'gas', liquid: 0, gas: 1 };
+}
+/** The three states. */
+const STATES = ['solid', 'liquid', 'gas'];
+
+/**
+ * The energy (J/g) for a sample at temperature T in a state: 'solid', 'liquid' or 'gas' (clamped to that state's
+ * temperatures), or 'melting' / 'boiling' with a fraction f already changed.
+ */
+function heatFor(id, state, T, f) {
+  const s = SUBSTANCES[id], [a, b, c, d] = marks(id);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (state === 'solid') return (clamp(T, s.low, s.melt) - s.low) * s.cs;
+  if (state === 'melting') return a + clamp(f == null ? 0.5 : f, 0, 1) * s.Lf;
+  if (state === 'liquid') return b + (clamp(T, s.melt, s.boil) - s.melt) * s.cl;
+  if (state === 'boiling') return c + clamp(f == null ? 0.5 : f, 0, 1) * s.Lv;
+  return d + (clamp(T, s.boil, s.high) - s.boil) * s.cg;
+}
+/** A temperature in the middle of each state, to jump to. */
+function middle(id, state) {
+  const s = SUBSTANCES[id];
+  return state === 'solid' ? (s.low + s.melt) / 2 : state === 'liquid' ? (s.melt + s.boil) / 2 : (s.boil + s.high) / 2;
+}
+/** The heating curve as [q, T] corners, for drawing. */
+function curve(id) {
+  const s = SUBSTANCES[id], [a, b, c, d, e] = marks(id);
+  return [[0, s.low], [a, s.melt], [b, s.melt], [c, s.boil], [d, s.boil], [e, s.high]];
+}
+/** How fast the particles move, 0 to 1: grows with the absolute temperature, scaled to the substance's range. */
+function speed(id, T) {
+  const s = SUBSTANCES[id], k = T + 273.15, lo = s.low + 273.15, hi = s.high + 273.15;
+  return Math.max(0.05, Math.min(1, Math.sqrt(k / hi) * (0.4 + 0.6 * (k - lo) / (hi - lo))));
+}
+
+return { SUBSTANCES, SUBSTANCE_IDS, MASS, marks, maxHeat, stateAt, STATES, heatFor, middle, curve, speed };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there.
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false;
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      ctx.button(row, t('lab.check'), function () {
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+          var got = misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+          stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+          report();
+          finish(i, got, r.text);
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      actions.appendChild(row);
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      current = inst;
+      if (l.setup) l.setup(ctx, inst);
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
+    'lab.reset': 'Reset',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5"],"grades":"5-8","minutes":30};
+
+// Phase Station (labkit/activities/phase-station): heat and cool a sample through solid, liquid and gas.
+// Screens: States (a closed box of particles on a scale, a heater and cooler, a thermometer) and Heating curve (the box
+// and the curve of temperature against energy added, growing as it heats); eight challenges. Everything the slider does,
+// the keys do too (Up or Right heats more, Down or Left cools more, 0 turns it off).
+// The physics is labkit/models/phases.js (Phases here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Phases, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const PH = Phases;
+  const N = 40, COLS = 8;
+  const COLOR = { water: '#3C7FC9', oxygen: '#E0645A', iron: '#8A8F98' };
+  const MINUS = '−';
+
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    pal = { card: v('--card'), card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), bg: v('--bg') };
+    palAt = now;
+    return pal;
+  }
+  const deg = T => { const r = Math.round(T); return r < 0 ? MINUS + Math.abs(r) : String(r); };
+  const simple = ph => (ph === 'melting' ? 'solid' : ph === 'boiling' ? 'liquid' : ph);
+
+  // ------------------------------------------------------------------------------------------------ the hero
+  function hero(c, w, h, time) {
+    const g = c.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, '#2D5FA8'); g.addColorStop(0.5, '#4B8FD6'); g.addColorStop(1, '#E0723F');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const r = Math.max(5, Math.min(w, h) * 0.035), x0 = w > 560 ? w * 0.6 : w * 0.08, span = w - x0 - r * 4, base = w > 560 ? h * 0.62 : h * 0.4;
+    // a solid (rows), a liquid (a puddle) and a gas (scattered), left to right
+    for (let i = 0; i < 12; i++) Lab.draw.sphere(c, x0 + (i % 4) * r * 2.1 + Math.sin(time * 9 + i) * 0.8, base - Math.floor(i / 4) * r * 2.1, r, '#CFE6FF', { shadow: false });
+    for (let i = 0; i < 12; i++) Lab.draw.sphere(c, x0 + span * 0.42 + (i % 5) * r * 2 + Math.sin(time * 2 + i * 1.7) * r * 0.5, base - Math.floor(i / 5) * r * 1.9 + Math.cos(time * 2 + i) * r * 0.3, r, '#9CC8F5', { shadow: false });
+    for (let i = 0; i < 9; i++) {
+      const a = time * (0.6 + (i % 3) * 0.25) + i * 2.3;
+      Lab.draw.sphere(c, x0 + span * 0.82 + Math.cos(a) * span * 0.12, h * 0.45 + Math.sin(a * 1.3) * h * 0.3, r, '#FFD7B0', { shadow: false });
+    }
+    const shade = c.createLinearGradient(0, h * 0.5, 0, h);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+
+  // ------------------------------------------------------------------------------------------------ a screen
+  function mount(mode) {
+    return function (ctx) {
+      const t = ctx.t, el = ctx.el, D = ctx.draw;
+      const curveScreen = mode === 'curve';
+      let sub = 'water', q = PH.heatFor('water', 'solid', -20), heat = 0, locked = false;
+      const hidden = { state: false, temp: false };
+      let geo = null, time = 0, trail = [];
+      let parts = [], lastPhase = null;
+      const side = {};
+
+      function reseed() {
+        parts = [];
+        for (let i = 0; i < N; i++) parts.push({ u: (i % COLS + 0.5) / COLS, v: 0.95 - Math.floor(i / COLS) * 0.1, vu: Math.random() - 0.5, vv: Math.random() - 0.5 });
+      }
+      reseed();
+      const now = () => PH.stateAt(sub, q);
+
+      // ---------------------------------------------------------------------------------- changing the sample
+      function setHeat(v) {
+        if (locked) return;
+        heat = Math.max(-3, Math.min(3, Math.round(v)));
+        if (side.slider) side.slider.set(heat);
+      }
+      function setQ(v, keepTrail) {
+        q = Math.max(0, Math.min(PH.maxHeat(sub), v));
+        if (!keepTrail) trail = [];
+        refresh();
+      }
+      function jump(state) {
+        if (locked) return;
+        heat = 0; if (side.slider) side.slider.set(0);
+        setQ(PH.heatFor(sub, state, PH.middle(sub, state)));
+        ctx.sfx('click');
+      }
+      function setSub(id) {
+        if (locked || id === sub) return;
+        const st = simple(now().phase);
+        sub = id; heat = 0; if (side.slider) side.slider.set(0);
+        setQ(PH.heatFor(sub, st, PH.middle(sub, st)));
+        if (side.sub) side.sub.set(sub);
+      }
+      function step(dt) {
+        if (!heat || locked) return;
+        const max = PH.maxHeat(sub), next = q + (heat / 3) * (max / 30) * dt;
+        if (next >= max && heat > 0) { setQ(max, true); setHeat(0); ctx.toast(t('limit.hot')); return; }
+        if (next <= 0 && heat < 0) { setQ(0, true); setHeat(0); ctx.toast(t('limit.cold')); return; }
+        q = next;
+        if (curveScreen) { trail.push(q); if (trail.length > 600) trail.shift(); }
+        refresh();
+      }
+
+      // ---------------------------------------------------------------------------------- the layout
+      function layout(w, h) {
+        const wide = w > 560;
+        let area;
+        if (curveScreen) area = wide ? { x: 0, y: 0, w: w * 0.44, h } : { x: 0, y: 0, w, h: h * 0.5 };
+        else area = { x: 0, y: 0, w, h };
+        const thermoW = 54, plateH = 44;
+        const bw = Math.max(120, Math.min(460, area.w - thermoW - 36, (area.h - plateH - 40) * 1.15));
+        const bh = Math.max(100, Math.min(area.h - plateH - 40, bw * 0.85));
+        const box = { x: area.x + (area.w - thermoW - bw) / 2, y: area.y + 16, w: bw, h: bh };
+        const thermo = { x: box.x + bw + 30, y: box.y + 24, h: bh - 30 };
+        const plate = { x: box.x - 6, y: box.y + bh + 6, w: bw + 12, h: plateH - 10 };
+        const graph = curveScreen ? (wide ? { x: w * 0.44 + 50, y: 20, w: w * 0.56 - 70, h: h - 64 } : { x: 54, y: h * 0.5 + 16, w: w - 74, h: h * 0.5 - 56 }) : null;
+        const r = Math.max(4, Math.min(18, bw / (COLS * 2.6)));
+        return { w, h, box, thermo, plate, graph, r };
+      }
+
+      // ---------------------------------------------------------------------------------- the particles
+      /** Moves the particles one frame: the first ones solid (in rows from the bottom), then liquid, the last gas. */
+      function moveParts(dt) {
+        const s = now(), b = geo.box, r = geo.r;
+        const nGas = Math.round(s.gas * N), nLiq = Math.round(s.liquid * N), nSol = N - nGas - nLiq;
+        const sp = PH.speed(sub, s.T), still = ctx.reduce ? 0 : 1;
+        const gap = r * 2.15, latW = COLS * gap, x0 = b.x + (b.w - latW) / 2 + gap / 2;
+        const bottom = b.y + b.h - r - 3;
+        const liqTop = b.y + b.h - Math.ceil((nSol + nLiq) / COLS) * gap * 1.1 - r * 2;
+        parts.forEach((p, i) => {
+          let x = b.x + p.u * b.w, y = b.y + p.v * b.h;
+          if (i < nSol) {
+            const sx = x0 + (i % COLS) * gap, sy = bottom - Math.floor(i / COLS) * gap, a = sp * r * 0.35 * still;
+            x = sx + Math.sin(time * 40 + i * 1.3) * a; y = sy + Math.cos(time * 37 + i * 2.1) * a;
+            p.kind = 'solid';
+          } else if (i < nSol + nLiq) {
+            const v = sp * b.w * 0.25 * still;
+            p.vu += (Math.random() - 0.5) * 0.6; p.vv += (Math.random() - 0.5) * 0.6;
+            const m = Math.hypot(p.vu, p.vv) || 1; p.vu /= m; p.vv /= m;
+            x += p.vu * v * dt; y += p.vv * v * dt + (still ? 30 * dt : 0);
+            if (y < liqTop) { y = liqTop; p.vv = Math.abs(p.vv); }
+            p.kind = 'liquid';
+          } else {
+            const v = sp * b.w * 1.1 * still;
+            x += p.vu * v * dt; y += p.vv * v * dt;
+            if (p.kind !== 'gas') { const a = Math.random() * Math.PI * 2; p.vu = Math.cos(a); p.vv = Math.sin(a); }
+            p.kind = 'gas';
+          }
+          if (x < b.x + r) { x = b.x + r; p.vu = Math.abs(p.vu); } if (x > b.x + b.w - r) { x = b.x + b.w - r; p.vu = -Math.abs(p.vu); }
+          if (y < b.y + r) { y = b.y + r; p.vv = Math.abs(p.vv); } if (y > bottom) { y = bottom; p.vv = -Math.abs(p.vv); }
+          p.u = (x - b.x) / b.w; p.v = (y - b.y) / b.h; p.x = x; p.y = y;
+        });
+        // liquid particles push out of each other and out of the solid, so the puddle has a level
+        for (let k = 0; k < 2; k++) parts.forEach((p, i) => {
+          if (p.kind !== 'liquid') return;
+          parts.forEach((o, j) => {
+            if (i === j || o.kind === 'gas') return;
+            const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy) || 0.01, need = r * 2;
+            if (d < need) { const push = (need - d) / (o.kind === 'solid' ? 1 : 2); p.x += dx / d * push; p.y += dy / d * push; }
+          });
+          p.x = Math.max(b.x + r, Math.min(b.x + b.w - r, p.x)); p.y = Math.max(b.y + r, Math.min(bottom, p.y));
+          p.u = (p.x - b.x) / b.w; p.v = (p.y - b.y) / b.h;
+        });
+      }
+
+      // ---------------------------------------------------------------------------------- drawing
+      function draw(c, w, h, dt) {
+        time += dt;
+        step(dt);
+        geo = layout(w, h);
+        const P = colors(), s = now();
+        c.fillStyle = P.card; c.fillRect(0, 0, w, h);
+        moveParts(dt);
+        drawBox(c, P, s);
+        drawPlate(c, P);
+        drawThermo(c, P, s);
+        if (geo.graph) drawGraph(c, P, s);
+      }
+      function drawBox(c, P, s) {
+        const b = geo.box;
+        D.rr(c, b.x - 4, b.y - 4, b.w + 8, b.h + 8, 10);
+        c.fillStyle = P.card2; c.fill(); c.lineWidth = 3; c.strokeStyle = P.text; c.stroke();
+        parts.forEach(p => D.sphere(c, p.x, p.y, geo.r, COLOR[sub], { shadow: false }));
+        // the lid: the box is closed
+        c.fillStyle = P.text; c.fillRect(b.x - 8, b.y - 8, b.w + 16, 6);
+        if (!hidden.state) D.pill(c, b.x + b.w / 2, b.y + 18, t('phase.' + s.phase), s.phase === 'solid' || s.phase === 'melting' ? '#2D5FA8' : s.phase === 'gas' ? '#C0602A' : '#1F7F8C');
+      }
+      function drawPlate(c, P) {
+        const p = geo.plate;
+        D.rr(c, p.x, p.y, p.w, p.h, 10);
+        c.fillStyle = heat > 0 ? `rgba(224,100,58,${0.35 + heat * 0.2})` : heat < 0 ? `rgba(60,127,201,${0.35 - heat * 0.2})` : P.card2;
+        c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
+        const label = heat > 0 ? t('heat.on', { n: heat }) : heat < 0 ? t('heat.cool', { n: -heat }) : t('heat.off');
+        D.text(c, label, p.x + 12, p.y + p.h / 2, { color: P.text, size: 13, weight: 800 });
+        // the scale's display: the mass, always
+        D.text(c, t('scale.mass', { m: PH.MASS }), p.x + p.w - 12, p.y + p.h / 2, { color: P.text, size: 15, weight: 800, align: 'right' });
+      }
+      function drawThermo(c, P, s) {
+        const th = geo.thermo, S = PH.SUBSTANCES[sub], x = th.x;
+        D.rr(c, x - 7, th.y, 14, th.h - 14, 7);
+        c.fillStyle = P.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
+        c.beginPath(); c.arc(x, th.y + th.h - 8, 11, 0, Math.PI * 2); c.fillStyle = '#D9503F'; c.fill();
+        if (!hidden.temp) {
+          const f = (s.T - S.low) / (S.high - S.low), top = th.y + th.h - 14 - f * (th.h - 22);
+          c.fillStyle = '#D9503F'; c.fillRect(x - 3, top, 6, th.y + th.h - 14 - top);
+        }
+        D.text(c, hidden.temp ? '? °C' : deg(s.T) + ' °C', x, th.y - 2, { color: P.text, size: 13, weight: 800, align: 'center', base: 'bottom' });
+      }
+      function drawGraph(c, P, s) {
+        const g = geo.graph, S = PH.SUBSTANCES[sub], max = PH.maxHeat(sub);
+        const X = qq => g.x + (qq / max) * g.w, Y = T => g.y + g.h - ((T - S.low) / (S.high - S.low)) * g.h;
+        c.save(); c.strokeStyle = P.line; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x, g.y + g.h); c.lineTo(g.x + g.w, g.y + g.h); c.stroke();
+        // the whole curve, faint; then the part already heated through, bold
+        c.setLineDash([5, 5]); c.beginPath();
+        PH.curve(sub).forEach(([qq, T], i) => (i ? c.lineTo(X(qq), Y(T)) : c.moveTo(X(qq), Y(T)))); c.stroke(); c.setLineDash([]);
+        c.restore();
+        if (trail.length > 1) {
+          c.save(); c.strokeStyle = COLOR[sub]; c.lineWidth = 4; c.beginPath();
+          trail.forEach((qq, i) => { const T = PH.stateAt(sub, qq).T; i ? c.lineTo(X(qq), Y(T)) : c.moveTo(X(qq), Y(T)); }); c.stroke(); c.restore();
+        }
+        // the temperatures that matter, and the flat parts named
+        const [a, b, cc, d] = PH.marks(sub);
+        [S.low, S.melt, S.boil, S.high].forEach(T => D.text(c, deg(T), g.x - 6, Y(T), { color: P.muted, size: 11, align: 'right' }));
+        D.text(c, t('curve.melt'), X((a + b) / 2), Y(S.melt) - 10, { color: P.muted, size: 11, align: 'center' });
+        D.text(c, t('curve.boil'), X((cc + d) / 2), Y(S.boil) - 10, { color: P.muted, size: 11, align: 'center' });
+        D.text(c, t('axis.energy'), g.x + g.w / 2, g.y + g.h + 18, { color: P.muted, size: 12, align: 'center' });
+        D.text(c, '0', g.x, g.y + g.h + 10, { color: P.muted, size: 11, align: 'center' });
+        D.text(c, String(Math.round(max * PH.MASS / 1000)), g.x + g.w, g.y + g.h + 10, { color: P.muted, size: 11, align: 'right' });
+        c.save(); c.translate(g.x - 40, g.y + g.h / 2); c.rotate(-Math.PI / 2);
+        D.text(c, t('axis.temp'), 0, 0, { color: P.muted, size: 12, align: 'center' }); c.restore();
+        // where the sample is now
+        if (!hidden.temp) { c.beginPath(); c.arc(X(q), Y(s.T), 7, 0, Math.PI * 2); c.fillStyle = COLOR[sub]; c.fill(); c.lineWidth = 2; c.strokeStyle = P.text; c.stroke(); }
+      }
+
+      // ---------------------------------------------------------------------------------- the keys
+      function key(ev) {
+        if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') { ev.preventDefault(); setHeat(heat + 1); refresh(); }
+        else if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') { ev.preventDefault(); setHeat(heat - 1); refresh(); }
+        else if (ev.key === '0' || ev.key === ' ') { ev.preventDefault(); setHeat(0); refresh(); }
+      }
+
+      // ---------------------------------------------------------------------------------- the side panel
+      function build() {
+        const ps = ctx.panel(t('panel.substance'));
+        side.sub = ctx.seg(ps, { label: t('panel.substance'), value: sub, items: PH.SUBSTANCE_IDS.map(id => ({ id, text: t('sub.' + id) })), change: setSub });
+        side.subButtons = [...ps.querySelectorAll('button')];
+
+        const ph = ctx.panel(t('panel.heat'));
+        side.slider = ctx.slider(ph, { label: t('ctl.heat'), min: -3, max: 3, step: 1, value: 0,
+          format: v => (v > 0 ? t('heat.on', { n: v }) : v < 0 ? t('heat.cool', { n: -v }) : t('heat.off')), change: v => { setHeat(v); refresh(); } });
+        side.slider.input.setAttribute('data-k', 'heat');
+        const row = el('div', { class: 'row' }); ph.appendChild(row);
+        side.off = ctx.button(row, t('ctl.off'), () => { setHeat(0); refresh(); }); side.off.setAttribute('data-k', 'off');
+
+        const pn = ctx.panel(t('panel.now'));
+        side.temp = el('p', { class: 'ps-out' });
+        side.state = el('p', { class: 'ps-out' });
+        side.mass = el('p', { class: 'ps-out' });
+        side.energy = el('p', { class: 'meta', style: 'margin:0' });
+        side.about = el('p', { class: 'meta', style: 'margin:0' });
+        pn.append(side.temp, side.state, side.mass, side.energy, side.about);
+
+        const pj = ctx.panel(t('panel.jump'));
+        const jr = el('div', { class: 'row ps-jump' }); pj.appendChild(jr);
+        side.jump = PH.STATES.map(st => { const b = ctx.button(jr, t('phase.' + st), () => jump(st)); b.setAttribute('data-k', 'jump-' + st); return b; });
+        ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keys') }));
+      }
+      function refresh() {
+        if (!side.temp) return;
+        const s = now();
+        side.temp.textContent = t('out.temp', { T: hidden.temp ? t('hidden') : deg(s.T) });
+        side.state.textContent = hidden.state ? t('out.state', { s: t('hidden') })
+          : s.phase === 'melting' ? t('out.melting', { n: Math.round(s.liquid * 100) })
+            : s.phase === 'boiling' ? t('out.boiling', { n: Math.round(s.gas * 100) })
+              : t('out.state', { s: t('phase.' + s.phase) });
+        side.mass.textContent = t('out.mass', { m: PH.MASS });
+        side.energy.textContent = hidden.temp ? '' : t('out.energy', { e: (q * PH.MASS / 1000).toFixed(1) });
+        side.about.textContent = hidden.state ? '' : (s.phase === 'melting' || s.phase === 'boiling') ? t('about.' + s.phase, { T: deg(s.T) }) : t('about.' + s.phase);
+        side.slider.input.disabled = locked; side.off.disabled = locked;
+        side.jump.forEach(b => { b.disabled = locked; });
+        side.subButtons.forEach(b => { b.disabled = locked; });
+        if (s.phase !== lastPhase && lastPhase && !hidden.state) ctx.announce(t('say.phase', { s: t('phase.' + s.phase) }));
+        lastPhase = s.phase;
+        if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', t('bench.' + mode) + ' ' + t('sub.' + sub) + '. ' + side.temp.textContent + '. ' + side.state.textContent + '.');
+      }
+
+      build();
+      ctx.stageEl = ctx.stage({ draw, key, label: t('bench.' + mode) });
+      refresh();
+
+      return {
+        stop() { ctx.stageEl.stop(); },
+        sample: () => ({ sub, q, heat, ...now() }),
+        /** Sets the sample up for a challenge: { sub, state, T, f (melting or boiling), heat, hide, lock }. */
+        set(o) {
+          if (o.sub) { sub = o.sub; if (side.sub) side.sub.set(sub); reseed(); }
+          if (o.state) setQ(PH.heatFor(sub, o.state, o.T != null ? o.T : PH.middle(sub, o.state), o.f));
+          Object.assign(hidden, o.hide || {});
+          locked = false; heat = 0; side.slider.set(0);
+          if (o.heat) setHeat(o.heat);
+          locked = !!o.lock;
+          refresh();
+        },
+        ask(fields) {
+          const pnl = el('section', { class: 'panel' }, [el('h3', { text: t('ask.title') })]);
+          const ins = fields.map(f => { const id = 'a-' + Math.random().toString(36).slice(2, 7); const i = el('input', { id, type: 'text', autocomplete: 'off', class: 'ps-ans' }); pnl.appendChild(el('label', { for: id, class: 'ps-field' }, [el('span', { text: f }), i])); return i; });
+          ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+          this.answers = () => ins.map(i => i.value.trim());
+        },
+        answers: () => [],
+        debug: () => ({ mode, sub, q, heat, locked, hidden: { ...hidden }, s: now(), trail: trail.length,
+          geo: geo && { box: geo.box, thermo: geo.thermo, plate: geo.plate, graph: geo.graph, r: geo.r },
+          parts: parts.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y) })) }),
+      };
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ challenges
+  /** A number typed in a box: "-183", "−183" or "0"; null if it isn't one. */
+  const num = s => { const v = String(s || '').replace(MINUS, '-').replace(/\s|°C?/g, ''); return /^-?\d+(\.\d+)?$/.test(v) ? +v : null; };
+  /** Checks the sample is all of one state (and the right substance). */
+  function all(ctx, i, id, sub, state, ok) {
+    const s = i.sample();
+    if (s.sub !== sub) return { ok: false, text: ctx.t('check.substance', { name: ctx.t('sub.' + sub) }) };
+    if (s.phase === state) return ok ? ok(s) : { ok: true, text: ctx.t('ok.' + id) };
+    if (state === 'liquid') {
+      const cooling = id === 'oxygen' || id === 'condense';
+      if (s.phase === 'solid') return { ok: false, text: ctx.t(cooling ? 'check.tooCold' : 'check.solid') };
+      if (s.phase === 'melting') return { ok: false, text: ctx.t(cooling ? 'check.tooCold' : 'check.melting') };
+      return { ok: false, text: ctx.t(id === 'melt' ? 'check.tooHot' : 'check.notLiquid') };
+    }
+    if (state === 'gas') return { ok: false, text: ctx.t(s.phase === 'boiling' ? 'check.boiling' : 'check.notGas') };
+    return { ok: false, text: ctx.t('check.notLiquid') };
+  }
+  const LEVELS = [
+    { id: 'melt', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'solid', T: -20 }), check: (ctx, i) => all(ctx, i, 'melt', 'water', 'liquid') },
+    { id: 'boil', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'liquid', T: 60 }), check: (ctx, i) => all(ctx, i, 'boil', 'water', 'gas') },
+    { id: 'meltTemp', screen: 'curve',
+      setup: (ctx, i) => { i.set({ sub: 'water', state: 'solid', T: -30 }); i.ask([ctx.t('ask.temp')]); },
+      check: (ctx, i) => { const a = num(i.answers()[0]); if (a == null) return { ok: false, text: ctx.t('check.answer') }; return a === 0 ? { ok: true, text: ctx.t('ok.meltTemp') } : { ok: false, text: ctx.t('check.meltTemp') }; } },
+    { id: 'mass', screen: 'states',
+      setup: (ctx, i) => { i.set({ sub: 'water', state: 'solid', T: -20 }); i.ask([ctx.t('ask.mass')]); },
+      check: (ctx, i) => {
+        const s = i.sample();
+        if (s.phase !== 'gas') return { ok: false, text: ctx.t(s.phase === 'boiling' ? 'check.boiling' : 'check.notGas') };
+        const a = num(i.answers()[0]);
+        if (a == null) return { ok: false, text: ctx.t('check.answer') };
+        return a === PH.MASS ? { ok: true, text: ctx.t('ok.mass') } : { ok: false, text: ctx.t('check.mass') };
+      } },
+    { id: 'oxygen', screen: 'states', setup: (ctx, i) => i.set({ sub: 'oxygen', state: 'gas', T: -160 }), check: (ctx, i) => all(ctx, i, 'oxygen', 'oxygen', 'liquid') },
+    { id: 'boilPoint', screen: 'curve',
+      setup: (ctx, i) => { i.set({ sub: 'oxygen', state: 'liquid', T: -200 }); i.ask([ctx.t('ask.temp')]); },
+      check: (ctx, i) => { const a = num(i.answers()[0]); if (a == null) return { ok: false, text: ctx.t('check.answer') }; return Math.abs(a - PH.SUBSTANCES.oxygen.boil) <= 2 ? { ok: true, text: ctx.t('ok.boilPoint') } : { ok: false, text: ctx.t('check.boilPoint') }; } },
+    { id: 'condense', screen: 'states', setup: (ctx, i) => i.set({ sub: 'water', state: 'gas', T: 120 }),
+      check: (ctx, i) => all(ctx, i, 'condense', 'water', 'liquid', s => (s.T >= 20 && s.T <= 40 ? { ok: true, text: ctx.t('ok.condense') } : { ok: false, text: ctx.t('check.range', { T: Math.round(s.T) }) })) },
+    { id: 'which', screen: 'states',
+      setup: (ctx, i) => { i.set({ sub: 'iron', state: 'liquid', T: 2000, hide: { state: true, temp: true }, lock: true }); i.ask([ctx.t('ask.state')]); },
+      check: (ctx, i) => {
+        const a = (i.answers()[0] || '').toLowerCase();
+        if (!a) return { ok: false, text: ctx.t('check.whichEmpty') };
+        return a === 'liquid' || a === ctx.t('phase.liquid').toLowerCase() ? { ok: true, text: ctx.t('ok.which') } : { ok: false, text: ctx.t('check.which') };
+      } },
+  ];
+
+  Lab.app({
+    id: 'phase-station',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'states', icon: '🧊', mount: mount('states') },
+      { id: 'curve', icon: '📈', mount: mount('curve') },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "states",
+      "items": [
+        "water, oxygen and iron",
+        "a closed box of particles",
+        "particles in rows, shaking, in a solid",
+        "particles sliding past each other in a liquid",
+        "particles flying apart in a gas",
+        "melting and boiling, part solid and part liquid, part liquid and part gas",
+        "a heater and cooler, three steps each way",
+        "a thermometer",
+        "a scale showing the mass the whole time",
+        "jump to solid, liquid or gas",
+        "what the particles are doing, in words"
+      ]
+    },
+    {
+      "id": "curve",
+      "items": [
+        "everything on the States screen",
+        "the heating curve, temperature against energy added",
+        "the melting and boiling parts named",
+        "the curve drawn as the sample heats or cools",
+        "where the sample is now on the curve",
+        "the energy added"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "pressure and the phase diagram",
+      "why": "grades 5-8 work at one atmosphere; pressure belongs to Gas Garage and high school"
+    },
+    {
+      "item": "forces between particles drawn as a potential",
+      "why": "beyond grades 5-8; the particles show it by how close they stay"
+    }
+  ]
+}

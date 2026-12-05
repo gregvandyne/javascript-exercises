@@ -1,0 +1,5 @@
+/* Phase Station: the readouts, the jump buttons and the answer boxes */
+.ps-out { margin: 0; font-weight: 800; }
+.ps-jump .btn { flex: 1 1 0; }
+.ps-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ps-ans { width: 10em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }

@@ -8,6 +8,7 @@ const M = await import('../../labkit/models/molecules.js');
 const S = await import('../../labkit/models/spring.js');
 const L = await import('../../labkit/models/line.js');
 const A = await import('../../labkit/models/atoms.js');
+const PH = await import('../../labkit/models/phases.js');
 
 // ------------------------------------------------------------------------------------------------ molecules
 test('molecules: every molecule in the list is told apart from every other, isomers included', () => {
@@ -206,4 +207,37 @@ test('atoms: electrons fill shells of 2, 8, 8; the most common isotope makes a n
   assert.deepEqual(A.neutral(3), { p: 3, n: 4, e: 3 }); assert.deepEqual(A.neutral(6, 13), { p: 6, n: 7, e: 6 });
   // the periodic table places: rows 1-4, hydrogen top left, helium top right, the alkali metals in column 1
   assert.deepEqual([A.PLACE[1], A.PLACE[2], A.PLACE[11], A.PLACE[19]], [[1, 1], [1, 18], [3, 1], [4, 1]]);
+});
+
+// ------------------------------------------------------------------------------------------------ phases
+test('phases: water warms, melts at 0 °C, warms, boils at 100 °C; the flat parts take the latent heat', () => {
+  const [a, b, c, d, e] = PH.marks('water');
+  assert.equal(Math.round(a), 84); assert.equal(Math.round(b - a), 334); assert.equal(Math.round(c - b), 420); assert.equal(Math.round(d - c), 2260);
+  assert.deepEqual(PH.stateAt('water', 0), { T: -40, phase: 'solid', liquid: 0, gas: 0 });
+  const m = PH.stateAt('water', a + 167);
+  assert.equal(m.T, 0); assert.equal(m.phase, 'melting'); assert.ok(Math.abs(m.liquid - 0.5) < 1e-9);
+  assert.equal(PH.stateAt('water', b + 210).T, 50);
+  const bo = PH.stateAt('water', c + 1130);
+  assert.equal(bo.T, 100); assert.equal(bo.phase, 'boiling'); assert.ok(Math.abs(bo.gas - 0.5) < 1e-9);
+  assert.equal(PH.stateAt('water', e).phase, 'gas'); assert.equal(PH.stateAt('water', e).T, 140);
+  assert.equal(PH.stateAt('water', e + 999).T, 140, 'clamped');
+  // boiling takes far more energy than melting: the long flat part
+  assert.ok(d - c > 6 * (b - a));
+});
+test('phases: heatFor is stateAt the other way round, for every substance and state', () => {
+  for (const id of PH.SUBSTANCE_IDS) {
+    const s = PH.SUBSTANCES[id];
+    assert.ok(s.low < s.melt && s.melt < s.boil && s.boil < s.high, id);
+    for (const st of PH.STATES) {
+      const T = PH.middle(id, st), r = PH.stateAt(id, PH.heatFor(id, st, T));
+      assert.equal(r.phase, st, `${id} ${st}`); assert.ok(Math.abs(r.T - T) < 1e-9);
+    }
+    assert.equal(PH.stateAt(id, PH.heatFor(id, 'melting', 0, 0.25)).phase, 'melting');
+    assert.equal(PH.stateAt(id, PH.heatFor(id, 'boiling', 0, 0.25)).phase, 'boiling');
+    assert.deepEqual(PH.curve(id).map(p => p[1]), [s.low, s.melt, s.melt, s.boil, s.boil, s.high]);
+    // the particles move faster as it warms
+    assert.ok(PH.speed(id, s.high) > PH.speed(id, s.boil) && PH.speed(id, s.boil) > PH.speed(id, s.low));
+  }
+  assert.equal(PH.SUBSTANCES.oxygen.boil, -183); assert.equal(PH.SUBSTANCES.iron.melt, 1538);
+  assert.equal(PH.MASS, 100);
 });
