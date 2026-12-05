@@ -257,7 +257,9 @@ test('the platform admin: no daily caps on books or pictures, nothing counted; a
   const id = await start(boss);
   const b = SB.bookOf(await q.get('SELECT * FROM made_books WHERE id=?', id));
   assert.ok(b.cast.length + b.pages.length > 3);
-  assert.equal(fake.calls.length, b.cast.length + b.pages.length, 'every picture drawn, past the cap of 3');
+  // (this book's own calls, by its style seed: an earlier test's queued pictures may still be drawing, as on Postgres)
+  const mine = fake.calls.filter(c => c.body.contents[0].parts[0].text.includes(G.styleOf(id).code));
+  assert.equal(mine.length, b.cast.length + b.pages.length, 'every picture drawn, past the cap of 3');
   assert.equal(await used(boss), 0, 'nothing counted');
   assert.equal(await D.left(boss), 3, 'the counter never goes down');
   for (let i = 0; i < 5; i++) assert.equal(await SB.take(boss), true, 'book turns too');

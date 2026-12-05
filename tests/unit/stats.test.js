@@ -17,16 +17,19 @@ test.after(() => server.close());
 const cookieFor = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1';
 const visit = (path, ua = CHROME, extra = {}) => fetch(base + path, { headers: { accept: 'text/html', 'user-agent': ua, ...extra }, redirect: 'manual' });
-const views = async area => ((await q.get('SELECT views FROM traffic WHERE day=? AND area=?', today(), area)) || { views: 0 }).views;
+const views0 = async area => ((await q.get('SELECT views FROM traffic WHERE day=? AND area=?', today(), area)) || { views: 0 }).views;
+// A visit is counted after its response has gone (services/traffic.js countVisits): on Postgres that write can land just
+// after the test's fetch returns, so a count is read once it has settled at the expected number (or after a second).
+const views = async (area, want) => { for (let i = 0; i < 50; i++) { const n = await views0(area); if (n === want) return n; await new Promise(r => setTimeout(r, 20)); } return await views0(area); };
 
 test('page views count by area; each visitor once a day; bots, APIs, files and errors do not count', async () => {
   await visit('/'); await visit('/'); await visit('/search');
-  assert.equal(await views('home'), 2); assert.equal(await views('search'), 1); assert.equal(await views('_visitors'), 1, 'same browser = one visitor');
+  assert.equal(await views('home', 2), 2); assert.equal(await views('search', 1), 1); assert.equal(await views('_visitors', 1), 1, 'same browser = one visitor');
   await visit('/', 'Mozilla/5.0 (Windows NT 10.0) Chrome/141.0 Safari/537.36');
-  assert.equal(await views('_visitors'), 2);
+  assert.equal(await views('_visitors', 2), 2);
   await visit('/', 'Googlebot/2.1'); await visit('/api/live?ids=x'); await visit('/css/app.css'); await visit('/g/nope-not-a-game');
   await fetch(base + '/', { headers: { accept: 'application/json', 'user-agent': CHROME } });
-  assert.equal(await views('home'), 3); assert.equal(await views('_visitors'), 2); assert.equal(await views('game'), 0, '404s are not visits');
+  assert.equal(await views('home', 3), 3); assert.equal(await views('_visitors', 2), 2); assert.equal(await views('game', 0), 0, '404s are not visits');
   // only salted hashes are stored, and old ones are forgotten
   const h = (await q.all('SELECT h FROM visit_seen')).map(r => r.h);
   assert.ok(h.every(x => /^[\w-]{16}$/.test(x) && !x.includes('127')));
@@ -36,7 +39,7 @@ test('page views count by area; each visitor once a day; bots, APIs, files and e
   for (const p of ['/teach', '/teach/lessons/abc', '/class/x', '/class/x/progress', '/school/oak-hill', '/classes']) assert.equal(traffic.areaOf(p), 'school', p);
   assert.equal(traffic.areaOf('/classy'), 'other', 'word boundary: only the real school pages');
   await visit('/teach'); // not signed in: a redirect, not a 200 page, so it is not counted
-  assert.equal(await views('school'), 0);
+  assert.equal(await views('school', 0), 0);
 });
 
 test('AI usage is logged per model with tokens; stats add up users, games, plays and AI', async () => {
