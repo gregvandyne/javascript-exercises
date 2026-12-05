@@ -40,6 +40,7 @@ import { trialLineHtml } from '../views/trial-lines.js';
 import { signupAllowed, guardFields } from '../services/signup-guard.js';
 
 import { someAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 const b = req => req.body || {};
@@ -249,7 +250,7 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors });
   let u;
   try { u = await tx(async () => { const made = await auth.createUser({ username: n.value, password: pw }); await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", made.id); return await auth.getUser(made.id); }); }
-  catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
+  catch (e) { if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   await audit(u.id, 'user.signup', u.id, { via: 'teacher' });
   auth.clearTeacherWay(req, res);

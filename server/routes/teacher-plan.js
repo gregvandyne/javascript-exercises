@@ -43,6 +43,7 @@ import * as PA from '../services/plan-asks.js';
 import { signupAllowed } from '../services/signup-guard.js';
 
 import { findAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 const on = req => F.familiesOn(req);
@@ -164,7 +165,7 @@ router.post('/api/trial/signup', rateLimit('trial-signup', 30, 3600e3), async (r
   const tz = typeof b.tz === 'string' ? b.tz.trim().slice(0, 64) : '';
   try { u = (await SC.createTeacherWithSchool({ name, school, username: n.value, password: pw, tz })).user; }
   catch (e) {
-    if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
+    if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
     if (e.code === 'school') return res.status(400).json({ error: t('plans.trial.errors.school'), field: 'school' });
     throw e;
   }

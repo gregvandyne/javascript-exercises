@@ -42,6 +42,7 @@ import { normalisePlan, planSentence } from './plan.js';
 import { scrubPlan, scrub, studentNames } from './lesson.js';
 import { background } from '../db/background.js';
 import * as lease from '../db/lease.js';
+import { isUniqueViolation } from '../db/errors.js';
 export { registerProvider } from './agent.js';
 
 export const LIMITS = {
@@ -237,7 +238,7 @@ async function begin(
       return await turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
     });
   } catch (e) {
-    if (/UNIQUE|duplicate key/i.test(e.message)) return err(409, 'studio.api.builderWorking', 'builderWorking');
+    if (isUniqueViolation(e)) return err(409, 'studio.api.builderWorking', 'builderWorking');
     throw e;
   }
   if (!row) return err(409, 'studio.api.builderWorking', 'builderWorking');

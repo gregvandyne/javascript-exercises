@@ -29,6 +29,7 @@ import { rateLimit, ipOf, SIGNUP, sharedAllow, sharedCount } from '../services/r
 import { ico } from '../views/icon.js';
 import { quickPlan, openQuick } from '../services/quick-live.js';
 import { signupAllowed, guardFields } from '../services/signup-guard.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 // The pick and the room-opening code live in services/quick-live.js (Oomba's hostLive action opens the same room).
 export { QUICK_COUNT, levelForGrade, quickPick, quickPlan, openQuick, pickLine } from '../services/quick-live.js';
@@ -99,7 +100,7 @@ router.post('/api/teachers/host-signup', on, rateLimit('host-signup', 30, 3600e3
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors });
   let u;
   try { u = await auth.createUser({ username: n.value, password: pw, displayName: name }); }
-  catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
+  catch (e) { if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   const s = await S.createSchool(u, { name: clip(t('quickLive.signup.schoolName', { name }), 80) });
   if (!s.ok) return res.status(400).json({ error: t('plans.trial.errors.name'), field: 'name' });
   await S.addMember(u, s.school.id, u.id, 'admin', { rosterName: name });

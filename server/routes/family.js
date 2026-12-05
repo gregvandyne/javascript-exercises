@@ -51,6 +51,7 @@ import { liveOn } from '../services/classlive-sessions.js';
 import * as team from '../services/team.js';
 import { present as presentMessage } from '../services/chat.js';
 import { signupAllowed } from '../services/signup-guard.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 /** "Messages from the Oomba team" on the Family page, once the team ever wrote (also copies of what the team and a linked
  *  child said to each other). */
@@ -361,7 +362,7 @@ router.post('/api/grown-ups/signup', on, async (req, res) => {
   if ((await auth.getUserByName(n.value)) || (await auth.isRetiredName(n.value))) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
   let u, fam;
   try { await tx(async () => { u = await auth.createUser({ username: n.value, password: pw, accountType: 'grownup' }); fam = await F.ensureFamily(u); }); }
-  catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
+  catch (e) { if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   // On a teacher's way ("I'm a teacher" or "Set up my school" on this browser, or "Host a game" on /teachers/live):
   // the team's welcome for teachers instead of the parents' one (services/team.js).

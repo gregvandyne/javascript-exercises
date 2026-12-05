@@ -226,8 +226,10 @@ export const readable = async (u, id) => { const r = await rowOf(id); return r &
 export async function sharedBooks(u, limit = 24) {
   if (!u || u.is_guest) return [];
   return await Promise.all(
-    (await q.all(`SELECT DISTINCT b.* FROM made_books b JOIN made_book_classes mc ON mc.book_id=b.id JOIN class_members m ON m.class_id=mc.class_id AND m.status='active'
-      JOIN classrooms c ON c.id=mc.class_id WHERE m.user_id=? AND m.role='student' AND c.archived_at IS NULL ORDER BY mc.shared_at DESC LIMIT ?`, u.id, limit))
+    // One row per book, ordered by its latest share (a DISTINCT ordered by a column it doesn't select is refused on Postgres).
+    (await q.all(`SELECT b.* FROM made_books b JOIN (SELECT mc.book_id, MAX(mc.shared_at) shared_at FROM made_book_classes mc
+      JOIN class_members m ON m.class_id=mc.class_id AND m.status='active' JOIN classrooms c ON c.id=mc.class_id
+      WHERE m.user_id=? AND m.role='student' AND c.archived_at IS NULL GROUP BY mc.book_id) s ON s.book_id=b.id ORDER BY s.shared_at DESC LIMIT ?`, u.id, limit))
       .map(async row => ({
       row,
       book: bookOf(row),
