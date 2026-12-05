@@ -448,3 +448,25 @@ test('welcomes: a class just made on My classes says what to do next; a student\
   await q.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', Date.now() - 2 * 864e5, cid, pupil.id);
   assert.doesNotMatch((await as(pupil)(`/class/${cid}`)).text, /id="class-welcome"/);
 });
+
+test('two accounts that pick the same username: the second picks again (also inside a transaction)', async () => {
+  const { tx } = await import('../../server/db.js');
+  const school = (await S.createSchool(boss, { name: 'Clash Primary' })).school;
+  try {
+    // the picker hands out a name already taken, then a free one: the account is made with the free one
+    const taken = (await S.createSchoolAccount(boss, school.id, { rosterName: 'First Kid' })).username;
+    const names = [taken, 'clashfree' + Date.now() % 100000];
+    S.usernameHooks.pick = () => names.shift() || 'clashlast' + Date.now() % 100000;
+    const r = await S.createSchoolAccount(boss, school.id, { rosterName: 'Second Kid' });
+    assert.ok(r.ok, JSON.stringify(r)); assert.notEqual(r.username, taken); assert.match(r.username, /^clashfree/);
+    // inside a caller's transaction (the chat's add-students action): the clash rolls back only its own try
+    const names2 = [taken, 'clashtx' + Date.now() % 100000];
+    S.usernameHooks.pick = () => names2.shift() || 'clashlast2' + Date.now() % 100000;
+    const r2 = await tx(async () => await S.createSchoolAccount(boss, school.id, { rosterName: 'Third Kid' }));
+    assert.ok(r2.ok); assert.match(r2.username, /^clashtx/);
+    assert.ok(await q.get('SELECT 1 FROM users WHERE username=?', r2.username), 'saved once the transaction commits');
+    // a name that stays taken: it gives up after a few tries (never loops)
+    S.usernameHooks.pick = () => taken;
+    await assert.rejects(S.createSchoolAccount(boss, school.id, { rosterName: 'Fourth Kid' }));
+  } finally { S.usernameHooks.pick = null; }
+});

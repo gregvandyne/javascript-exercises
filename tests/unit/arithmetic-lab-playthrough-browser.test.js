@@ -275,6 +275,8 @@ test('Save on an activity students may have asks first: save for everyone, or sa
   await save.click();
   await g.frame.locator('dialog.confirm[open]').getByRole('button', { name: 'Save as a copy' }).click();
   await g.frame.locator('.save-bar').getByText('Saved', { exact: true }).waitFor();
+  // ("Saved" may still be showing from the first save: wait for the copy's own save message)
+  for (let i = 0; i < 100 && (await g.msgs('brb:set-save')).length < 2; i++) await g.page.waitForTimeout(100);
   const saves = await g.msgs('brb:set-save');
   assert.equal(saves.length, 2);
   assert.equal(saves[1].set, null, 'the copy is a new set');
@@ -290,6 +292,7 @@ test('Save on an activity students may have asks first: save for everyone, or sa
   await save.click();
   await g.frame.locator('dialog.confirm[open]').getByRole('button', { name: 'Save for everyone' }).click();
   await g.frame.locator('.save-bar').getByText('Saved', { exact: true }).waitFor();
+  for (let i = 0; i < 100 && (await g.msgs('brb:set-save')).length < 3; i++) await g.page.waitForTimeout(100);   // (as above)
   const all = await g.msgs('brb:set-save');
   assert.equal(all.at(-1).set, saves[0].set ?? all.at(-1).set);
   assert.match(all.at(-1).set, /^s-saved\d{5}$/, 'saved under its own link again');

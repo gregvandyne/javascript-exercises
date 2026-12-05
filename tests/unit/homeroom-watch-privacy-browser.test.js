@@ -81,6 +81,8 @@ test('the desk: the teacher\'s request, Allow, the indicator with Stop sharing; 
     assert.ok((await HW.askToSee(teacher, cls, bo.id)).ok);
     await page.waitForSelector('#hd-see .hd-seeask', { timeout: 15000 });
     await page.click('[data-hdsee="allow"]');
+    // (the answer is saved by the request the click starts: read once it has landed, as on Postgres it can come later)
+    for (let i = 0; i < 50 && (await HW.seeOf(cls, bo.id)) !== 'allowed'; i++) await page.waitForTimeout(50);
     assert.equal(await HW.seeOf(cls, bo.id), 'allowed');
     await boardLooks([bo.id]);
     const look = setInterval(async () => await boardLooks([bo.id]), 2000);
@@ -89,6 +91,7 @@ test('the desk: the teacher\'s request, Allow, the indicator with Stop sharing; 
       assert.match(await page.locator('#hd-see').innerText(), /Your teacher can see your screen/);
       await page.click('[data-hdsee="stop"]');
       await page.waitForSelector('#hd-see .hd-seeon', { state: 'detached' });
+      for (let i = 0; i < 50 && (await HW.seeOf(cls, bo.id)) !== 'declined'; i++) await page.waitForTimeout(50);
       assert.equal(await HW.seeOf(cls, bo.id), 'declined');
     } finally { clearInterval(look); }
     assert.deepEqual(errors, []);

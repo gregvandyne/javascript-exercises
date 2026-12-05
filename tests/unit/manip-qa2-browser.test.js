@@ -131,8 +131,10 @@ test('N5: a student checks one box: "Not right yet. Try again." then "Right!"', 
   await page.waitForSelector('.rm-area.mine .mp-answer');
   const check = page.locator('[data-rtool="check"]').first();
   await page.locator('.rm-area.mine .mp-answer').fill('12'); await page.waitForTimeout(700);
+  // Loading the teacher's board says so in a toast of its own: wait for the one Check adds after it.
+  const before = await page.locator('#toasts .toast').count();
   await check.click();
-  await page.waitForSelector('#toasts .toast');
+  await page.waitForFunction(n => document.querySelectorAll('#toasts .toast').length > n, before);
   const wrong = (await page.locator('#toasts .toast').last().innerText()).trim();
   await shot(page, 'n5-check-one-wrong');
   assert.equal(wrong, 'Not right yet. Try again.');

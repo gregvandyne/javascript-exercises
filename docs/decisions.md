@@ -22425,3 +22425,39 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   stay as they are.
 - Builder and chat guidance: the chat's Teaching tools lines (companion.js TOOLS_NAME, "Where things are", the page
   line, FLUENCY_LINE) say Create.
+
+## CI on main finishes (5 Dec 2026)
+
+- The Unit tests workflow had never finished a run on main (66 of 68 cancelled): `cancel-in-progress` also cancelled
+  pushes to main, and a run took about 80 minutes, so each merge cancelled the one before. Now a push to main is never
+  cancelled (its group carries the commit); a pull request's older run still is.
+- Each suite is split with `node --test --test-shard`: SQLite over 6 jobs, Postgres over 8 (its browser tests run
+  slower: two of 4 Postgres jobs passed the hour). The classroom dashboard check
+  (tests/unit/dash-fit, about an hour on one runner) runs as 3 jobs of its own, one language each (`DASH_FIT_LANGS`),
+  and is skipped in the shards (`DASH_FIT=0`): it makes its own in-memory database, so it never needs a Postgres run.
+- The checkout is a full clone: tests/unit/figures-v120 reads the 1.1.0 release commit.
+- `continue-on-error` is off: a failing test makes the run red.
+- What was red on main and why: the dashboard's Link widget with no link overflowed (a row, so on a phone its empty
+  box took its whole line's width; on the projector the icon left too little height), and the number line's labels took
+  the algebra tile's font (both use `.dt-tl`; the tile rule is now `.dt-tl:where(span)`); the Settings test did not
+  expect the slides brand section staff now see; and manip-qa2 N5 read the board-loaded toast instead of Check's.
+- Also fixed on the way: the dashboard's settings sheet kept Undo off for a change made before its first focus (the
+  Undo snapshot is now taken when the sheet is built); the dashboard schedule showed a cut-off sliver when not even one
+  line fit (now nothing); CI installs ffmpeg, as the production image has, for the pictures tests.
+- Shutdown waits for the live microphone sessions' end writes (stt-live.js `endWrites`, server/index.js): a session
+  drained at a deploy wrote its 'failed' row and its seconds in the background, and the process could exit first.
+- Postgres-only test failures were the tests' own: a count made after the response is read once it settles (stats,
+  funnel); writes started together in a `Promise.all` that the test then read in order (versions, school accounts with
+  their picked usernames) are made one at a time; a check that re-runs a SQLite migration on the raw handle is
+  `sqliteOnly` (tests/unit/_backend.js); an upsert names its conflict columns, as Postgres requires; the chat's cards
+  are measured through locators (the chat may draw its turns again after the card first shows); and the gradebook's
+  speed is timed on SQLite only (300 ms, what production runs today): on Postgres a shared CI runner measured the same
+  three pages at 352 and then 572 ms, so its pages' reads are to be counted instead (the next PR).
+- A test file that names neither a database nor a data folder gets an in-memory one (server/config.js, inside
+  `node --test`), never the shared data/brb.db: two such files migrating it at once failed with SQLITE_BUSY.
+- Oomba jobs: Try again starts the queue once its transaction has committed, as a new job already did; on Postgres the
+  queue was read before the retried job was queued and it waited for the next start.
+- A school account's picked username is checked free and then saved, so two accounts made at once could pick the
+  same one and the second failed. Now a clash picks again (up to five tries), each try its own savepoint, so it also
+  works inside a caller's transaction on Postgres (services/schools.js createSchoolAccount).
+- Builder and chat guidance: no change.

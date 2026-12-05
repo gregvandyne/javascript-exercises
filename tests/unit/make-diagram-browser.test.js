@@ -24,6 +24,17 @@ const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chro
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
 async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
 
+// The card's parts through locators (see the note where it is used): $eval / $$eval as on a handle.
+const cardOf = (page, kind) => {
+  const loc = page.locator(`.oc-made[data-made="${kind}"]`).last();
+  return {
+    $eval: (sel, fn) => loc.locator(sel).first().evaluate(fn),
+    $$eval: (sel, fn) => loc.locator(sel).evaluateAll(fn),
+    getAttribute: name => loc.getAttribute(name),
+    screenshot: o => loc.screenshot(o),
+  };
+};
+
 test('a teacher asks for a bar model: the card, its alt, and PNG, SVG and PowerPoint downloads', async t => {
   if (!pw) return t.skip('needs Playwright');
   let browser; try { browser = await launch(); } catch { return t.skip('no Chromium'); }
@@ -56,7 +67,10 @@ test('a teacher asks for a bar model: the card, its alt, and PNG, SVG and PowerP
       await page.waitForSelector('#oc-in', { state: 'visible' });
       await page.fill('#oc-in', 'A bar model for 3/4 of 24');
       await page.click('#oc-send');
-      const card = await page.waitForSelector('.oc-made[data-made="diagram"]', { timeout: 30000 });
+      await page.waitForSelector('.oc-made[data-made="diagram"]', { timeout: 30000 });
+      // A locator, not a handle: the chat may draw its turns again once the answer is saved (on Postgres, after the
+      // card first shows), and a handle to the first drawing measures 0 x 0.
+      const card = cardOf(page, 'diagram');
       assert.match(await card.$eval('h4', h => h.textContent), /3\/4 of 24/);
       assert.match(await card.$eval('figure', f => f.getAttribute('aria-label')), /A bar for 24 in 4 parts: 6, 6, 6 and unknown/);
       assert.equal(await card.$eval('figure', f => f.getAttribute('role')), 'img');
@@ -132,7 +146,10 @@ test('a teacher asks for a PowerPoint: the slides card, its slides, a real Power
       await page.waitForSelector('#oc-in', { state: 'visible' });
       await page.fill('#oc-in', 'Build me a PowerPoint for multiplying fractions. A step by step guide for this.');
       await page.click('#oc-send');
-      const card = await page.waitForSelector('.oc-made[data-made="deck"]', { timeout: 30000 });
+      await page.waitForSelector('.oc-made[data-made="deck"]', { timeout: 30000 });
+      // A locator, not a handle: the chat may draw its turns again once the answer is saved (on Postgres, after the
+      // card first shows), and a handle to the first drawing measures 0 x 0.
+      const card = cardOf(page, 'deck');
       assert.match(await card.$eval('h4', h => h.textContent), /Multiplying fractions/);
       assert.match(await card.$eval('.oc-hsub', h => h.textContent), /Made and checked: 9 slides/);
       assert.equal(await card.$$eval('.oc-deck-strip .tds', x => x.length), 8);

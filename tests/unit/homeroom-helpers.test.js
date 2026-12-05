@@ -12,6 +12,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 import crypto from 'node:crypto';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -298,7 +299,7 @@ test('aides: one not at the class\'s school is suspended at startup, kept, shown
   assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_aides WHERE id IN (?,?)', id, leeRow.id)).n, 0);
 });
 
-test('aides: migration 0151 gives every active aide one year from when it runs', async () => {
+test('aides: migration 0151 gives every active aide one year from when it runs', sqliteOnly('re-runs SQLite migration 0151 on the raw handle; Postgres starts from the baseline'), async () => {
   const m = MIGRATIONS.find(x => x[0] === '0151_homeroom_aides_expiry');
   assert.ok(m && typeof m[2] === 'function');
   await q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at) VALUES ('aideold00001',?,?,'active',?,?,?)", cls.id, kim.id, rivera.id, now() - 400 * 86400e3, now() - 400 * 86400e3);

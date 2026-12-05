@@ -15,6 +15,7 @@
 // Nothing is ever hard-deleted from a roster: people are marked 'left' with a date, so history survives moves.
 import crypto from 'node:crypto';
 import { uid, now, audit, q, tx } from '../db.js';
+import { isUniqueViolation } from '../db/errors.js';
 import { moveRows } from '../db/merge.js';
 import { sql } from '../db/dialect.js';
 import { config } from '../config.js';
@@ -349,7 +350,10 @@ export const WORDS = [
   'canoe', 'kayak', 'paddle', 'jacket', 'sandal', 'slipper', 'bubble', 'feather', 'ribbon', 'sticker', 'balloon', 'cupcake', 'sundae'
 ];
 const rnd = a => a[crypto.randomInt(a.length)];
+/** Tests only: pick(), when set, names the next picked username (to make two accounts pick the same one). */
+export const usernameHooks = { pick: null };
 export async function newUsername() {
+  if (usernameHooks.pick) return usernameHooks.pick();
   for (let i = 0; i < 200; i++) { const u = `${rnd(ADJ)}${rnd(ANIMAL)}${crypto.randomInt(10, 100)}`; if (!(await q.get('SELECT 1 FROM users WHERE username=?', u))) return u; }
   throw new Error('could not make a username');
 }
@@ -371,8 +375,16 @@ export async function createSchoolAccount(
   if (wanted && role === 'student') return fail('badRole');
   if (wanted && !/^[A-Za-z0-9_]{3,16}$/.test(wanted)) return fail('badUsername');
   if (wanted && ((await q.get('SELECT 1 FROM users WHERE username=?', wanted)) || (await q.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', wanted, now())))) return fail('usernameTaken');
-  const username = wanted || (await newUsername()), password = newPassword();
-  const u = await createUser({ username, password, displayName: username });
+  // A picked username is checked free, then saved: two accounts made at once can pick the same one, so a clash picks
+  // again (a few times). Each try is its own savepoint (a nested tx), so inside a caller's transaction on Postgres the
+  // clash rolls back only that try. A chosen username taken meanwhile is "taken", as above.
+  const password = newPassword();
+  let username = wanted, u = null;
+  for (let i = 0; !u; i++) {
+    if (!wanted) username = await newUsername();
+    try { u = await tx(async () => await createUser({ username, password, displayName: username })); }
+    catch (e) { if (!isUniqueViolation(e, 'users')) throw e; if (wanted) return fail('usernameTaken'); if (i >= 4) throw e; }
+  }
   await q.run('UPDATE users SET managed_school=? WHERE id=?', s.id, u.id);
   await addMember(by, s.id, u.id, role, { rosterName: rn, grade });
   await audit(by.id, 'school.account_create', s.id, { user: u.id, role });

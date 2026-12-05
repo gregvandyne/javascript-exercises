@@ -176,6 +176,9 @@ function start() {
       if (cut > 0) cut = Math.min(avail, cut + 2);
     }
     if (cut > 0) { x.style.maxHeight = `${Math.floor(cut + bt + (parseFloat(st.borderBottomWidth) || 0))}px`; x.scrollTop = a ? from : keep; }
+    // Not even one line fits (a long German status line beside More, on the projector, at the smallest size): the list
+    // shows nothing rather than a sliver of a row; More and the line above it (the schedule's period on now) still say it.
+    else x.style.maxHeight = '0px';
   };
   /** A row that changes height after its list was cut (the type settling to the widget's size a frame late, the
    *  schedule's period on now) cuts the list again: the widget's own size may not change, so its watch would not see it. */
@@ -568,7 +571,9 @@ function start() {
     h.textContent = t('js.dash.side.title', { name: type.name });
     if (w.pinned) { box.innerHTML = `<p class="notice small">${esc(t('js.dash.side.pinnedNote'))}</p>`; return; }
     const form = document.createElement('form'); form.className = 'stack dash-form'; form.addEventListener('submit', e => e.preventDefault());
-    let pending = null;
+    // The state before the next change, for Undo: taken when the form is built too, so a change made before the focus
+    // reaches the form (a slow sheet, a pointer on a select) can still be undone; refreshed whenever the focus comes in.
+    let pending = JSON.stringify({ widgets: S.widgets, bg: S.bg });
     form.addEventListener('focusin', () => { pending = JSON.stringify({ widgets: S.widgets, bg: S.bg }); });
     const commit = () => { if (pending) { pushUndo(pending); pending = JSON.stringify({ widgets: S.widgets, bg: S.bg }); } syncUndo(); };
     const redraw = () => { const old = grid.querySelector(`[data-id="${CSS.escape(w.id)}"]`); if (old) { const order = +old.style.order; old.replaceWith(card(w, order)); } save(); };

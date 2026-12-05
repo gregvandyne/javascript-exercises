@@ -1296,7 +1296,8 @@ html.gb-maxed,html.gb-maxed body{overflow:hidden}
 /* balance scale */
 /* Algebra: the balance scale and algebra tiles by drag and drop (docs/decisions.md "the balance scale by drag and drop").
    A tile: --tu is the tile unit (a 1 tile is half of it, an x tile 1 by 2 of those, an x² tile 2 by 2). */
-.dt-tl{--s:calc(var(--tu,44px) * .5);display:inline-grid;place-items:center;flex:none;width:var(--s);height:var(--s);border:2px solid #141414;border-radius:5px;color:#141414;font:800 clamp(13px,calc(var(--s) * .55),1.3rem) var(--font);line-height:1;background:#FFD23F;box-sizing:border-box}
+/* :where(span): the algebra tile only, never the number line's tick labels (SVG text, also .dt-tl, sized with the number line above) */
+.dt-tl:where(span){--s:calc(var(--tu,44px) * .5);display:inline-grid;place-items:center;flex:none;width:var(--s);height:var(--s);border:2px solid #141414;border-radius:5px;color:#141414;font:800 clamp(13px,calc(var(--s) * .55),1.3rem) var(--font);line-height:1;background:#FFD23F;box-sizing:border-box}
 .dt-tl-x{height:calc(var(--s) * 2);background:#66C792}
 .dt-tl-x2{width:calc(var(--s) * 2);height:calc(var(--s) * 2);background:#5AA9D6}
 .dt-tl.is-neg{background:repeating-linear-gradient(45deg,#F7A39A 0 6px,#F28C8C 6px 12px);border-style:dashed}
@@ -2241,7 +2242,9 @@ button.dw5-clbox:focus-visible{outline:3px solid var(--focus);outline-offset:2px
 .dw-pdfmsg:empty{display:none}
 .dash-pdfedit .dash-fieldmsg.err,.dash-pdfedit .dash-fieldmsg.err{color:var(--danger)}
 /* The link tile: one big tap target, the title and the site, opening in a new tab. */
-.dw-link{display:flex}
+.dw-link{display:flex;flex-direction:column}
+/* a short Link widget (the projector's larger text) drops the decorative icon so its "add a title" line fits whole */
+@container (max-height:140px){.dw-link .dw5-bigic{display:none}}
 .dw-linktile{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:var(--s3) calc(var(--s3) + 40px) var(--s3) var(--s4);border-radius:var(--r-sm);background:var(--card-2);color:var(--text);text-decoration:none;box-shadow:inset 0 0 0 2px var(--line)}
 .dw-linktile:hover{background:var(--hover);box-shadow:inset 0 0 0 2px var(--accent-line)}
 .dw-linktile:focus-visible{outline:3px solid var(--focus);outline-offset:2px}

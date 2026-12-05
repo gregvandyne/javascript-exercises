@@ -127,6 +127,8 @@ test('a change built while on another page: the ready notice once, the card\'s V
     assert.match(await p.textContent('#oc'), /isn.t shared with 4b math yet/);
     assert.equal((await games.getGame(g.id)).status, 'draft', 'nothing shared before Assign');
     await p.click('.oc-cls [data-act="assign"]');
+    // (The card's own "Nothing is assigned until you press Assign" matches /assigned/, so wait for the share itself.)
+    for (let i = 0; i < 150 && (await games.getGame(g.id)).visibility !== 'class'; i++) await new Promise(r => setTimeout(r, 100));
     await p.waitForFunction(() => /Assigned|assigned/.test(document.getElementById('oc').textContent), null, { timeout: 15000 });
     assert.equal((await games.getGame(g.id)).visibility, 'class');
     assert.equal(await games.gameLiveInClass(g.id, (await S.classesOf(teacher.id, 'teacher'))[0].id), true);

@@ -23,7 +23,7 @@ try {
   log('error', 'startup failed', { error: e.message });
   process.exit(1);
 }
-const { createApp, trustProxySetting, db, _adapter, JOURNAL_MODE, secretSource, startJobs, startSweeper, stopSweeper, closeBrowser, busyCount, makeShutdown, recover, startRunner, drain, handOff, startHostCheck, stopHostCheck, legacyHosts, googleEnabled, billingMode, checkTax, checkPrices, route: sttRoute, companionRoute: sttCompanionRoute, drainLive, attachUpgrades, classLive, manipSocket, manipDrafts, oombaChat, oombaJobs, pgLeader, startLeases, lifecycle } = mods;
+const { createApp, trustProxySetting, db, _adapter, JOURNAL_MODE, secretSource, startJobs, startSweeper, stopSweeper, closeBrowser, busyCount, makeShutdown, recover, startRunner, drain, handOff, startHostCheck, stopHostCheck, legacyHosts, googleEnabled, billingMode, checkTax, checkPrices, route: sttRoute, companionRoute: sttCompanionRoute, drainLive, endWrites, attachUpgrades, classLive, manipSocket, manipDrafts, oombaChat, oombaJobs, pgLeader, startLeases, lifecycle } = mods;
 
 if (secretSource !== 'env' && config.env === 'production') {
   log('warn', 'SESSION_SECRET is not set: sessions are signed with a secret stored in the database. Set SESSION_SECRET (scripts/export-session-secret.js copies the current one, so nobody is signed out) and REQUIRE_SESSION_SECRET=1.', { secretSource });
@@ -108,7 +108,7 @@ const shutdown = makeShutdown({
   // Open live mic sockets are closed first (their pages upload the clip instead), so they never hold server.close().
   // Live sessions are saved, and their devices told to come back (bye restart), before their sockets close.
   // Manipulatives rooms' hands, checks and last "Bring everyone to me" are parked the same way (services/manip-handoff.js).
-  stop: async () => { drainLive(); const live = classLive.drainLive(), manipLive = manipSocket.drainLive(); if (storyLoop) storyLoop.stop(); const jobsLetGo = Promise.resolve(stopJobs()).catch(() => {}); stopSweeper(); stopHostCheck(); await live; await manipLive; await jobsLetGo; },
+  stop: async () => { drainLive(); const micEnds = endWrites(); const live = classLive.drainLive(), manipLive = manipSocket.drainLive(); if (storyLoop) storyLoop.stop(); const jobsLetGo = Promise.resolve(stopJobs()).catch(() => {}); stopSweeper(); stopHostCheck(); await micEnds; await live; await manipLive; await jobsLetGo; },
   close: () => { stopLeases(); closeBrowser(); if (db) db.close(); else _adapter.end().catch(() => {}); },
 });
 process.on('SIGTERM', () => shutdown('SIGTERM'));

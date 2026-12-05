@@ -201,11 +201,13 @@ test('the owner\'s save test, with a mouse: place three different stickers, resi
     await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2); await page.mouse.down();
     await page.mouse.move(x, y, { steps: 12 }); await page.mouse.up();
   };
-  const grid = await page.locator('#dash-grid').boundingBox();
-  await place('trophy');
-  await dragOut('rocket', grid.x + 140, grid.y + 420);
-  await dragOut('buongiorno', grid.x + grid.width - 160, grid.y + 120);
-  await until(async () => (await stickersOf()).length === 3);
+  // Each sticker in turn, saved before the next (the board saves a moment after each change; a busy runner is slower),
+  // and the board measured again before each drag: a sticker added can move the page under a box measured before it.
+  const grid = () => page.locator('#dash-grid').boundingBox();
+  const landed = async (n, what) => { await until(async () => (await stickersOf()).length === n, 15000); assert.equal((await stickersOf()).length, n, `${what} saved`); };
+  await place('trophy'); await landed(1, 'the trophy (tapped)');
+  { const g = await grid(); await dragOut('rocket', g.x + 140, g.y + 420); } await landed(2, 'the rocket (dragged)');
+  { const g = await grid(); await dragOut('buongiorno', g.x + g.width - 160, g.y + 120); } await landed(3, 'buongiorno (dragged)');
   const ids = (await stickersOf()).map(x => x.id), keys = (await stickersOf()).map(x => x.s.k);
   assert.equal(new Set(keys).size, 3, 'three different stickers');
   // Placing the same sticker twice makes two copies (then one is deleted again with its own Delete).

@@ -207,6 +207,8 @@ test('iPhone 13 (touch), default zoom: one rod dragged into Tens, then nine taps
   let c = await columns(page); assert.deepEqual(c.Tens.labels, ['10'], 'the dragged rod is in Tens');
   for (let n = 2; n <= 10; n++) {
     await tapBtn('Rod');
+    // (a busy runner can take longer than the tap's 300 ms to draw the new rod)
+    await page.waitForFunction(k => document.querySelectorAll('#mp-content .mp-piece').length >= k, n, { timeout: 5000 }).catch(() => {});
     c = await columns(page);
     assert.deepEqual(c.Tens.labels, Array(n).fill('10'), `${n} rods in Tens`); assert.deepEqual(c.Ones.labels, [], 'nothing in Ones');
     if ([4, 5, 10].includes(n)) { await toBoard(page); await shot(page, `pv-tap-${n}-rods`); }

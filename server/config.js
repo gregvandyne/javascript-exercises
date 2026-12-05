@@ -264,7 +264,10 @@ export const config = {
   staging: process.env.STAGING === '1',
   env: process.env.NODE_ENV || 'development',
   dataDir: process.env.BRB_DATA_DIR || path.resolve(process.cwd(), 'data'),
-  db: process.env.BRB_DB || '', // ':memory:' for tests; default <dataDir>/brb.db
+  db: process.env.BRB_DB || (process.env.NODE_TEST_CONTEXT && !process.env.BRB_DATA_DIR ? ':memory:' : ''), // default <dataDir>/brb.db
+  // (':memory:' for tests. A `node --test` file that names neither a database nor a data folder gets one too, never the
+  // shared data/brb.db: two such files running at once migrated it together, SQLITE_BUSY. docs/decisions.md "CI on main
+  // finishes (5 Dec 2026)".)
   // DB_BACKEND=pg runs on Postgres at DATABASE_URL (server/db/pg.js); with BRB_DB=:memory: (the tests) each process
   // gets a fresh database of its own there (server/db/pg-scratch.js). Never printed: the URL holds a password.
   dbBackend,

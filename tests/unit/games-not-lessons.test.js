@@ -6,6 +6,7 @@ process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_R
 process.env.PUBLIC_GAMES = '1';   // public games (off on the site by default: tests/unit/play-topics-private.test.js)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PG, sqliteOnly } from './_backend.js';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
 const { db, retireLessons, audit, q } = await import('../../server/db.js');
@@ -50,7 +51,7 @@ const mine = await made(ana, { title: 'Ana Quiz', visibility: 'class' });
 const draft = await made(ana, { title: 'Ana Draft', publish: false });
 const other = await made(boss, { title: 'Planet Race' });
 
-test('0085 backfill: a lesson with games becomes a folder; its assignments leave the class (listed); games, courses and homework stay', async () => {
+test('0085 backfill: a lesson with games becomes a folder; its assignments leave the class (listed); games, courses and homework stay', sqliteOnly('re-runs SQLite migration 0085 on the raw handle; Postgres starts from the baseline'), async () => {
   // a teacher-made lesson: text, two games (one twice), assigned, with a student's work on it
   const lesson = (await L.createLesson(ana, oak.id, { title: 'Space week' })).lesson;
   await L.addStep(ana, lesson.id, { kind: 'text', title: 'Read', body: 'Planets.' });
@@ -145,6 +146,8 @@ test('pages: Build shows folders, a folder in its sidebar, Save to folder, the c
   assert.ok(done.json.ok); assert.equal(done.json.redirect, `/class/${cls.id}`);
   const again = await as(ana)('/api/teach/assign-game', { method: 'POST', body: { gameId: moon.id, classId: cls.id } });
   assert.equal(again.status, 400); assert.match(again.json.error, /Ana 5C/, 'already in that class');
+  // (Planet Race is in the class from the 0085 test above, which only SQLite runs: on Postgres it is assigned here)
+  if (PG) assert.ok((await as(ana)('/api/teach/assign-game', { method: 'POST', body: { gameId: other.id, classId: cls.id } })).json.ok);
   const kidPage = await as(kid)(`/class/${cls.id}`);
   assert.match(kidPage.text, /Moon Maze/); assert.match(kidPage.text, /Planet Race/); assert.doesNotMatch(kidPage.text, /Space week/, 'a retired lesson is gone for students');
 });

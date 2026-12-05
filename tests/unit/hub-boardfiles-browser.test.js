@@ -176,6 +176,8 @@ test('a phone: a file on the board, zoomed out, keeps a bar a finger can use', {
   const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
   await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
   const z = await page.evaluate(() => parseFloat(document.querySelector('#hr-zoom .rm-pct')?.textContent || '100') / 100);
+  // (the file's bar comes with its page count, a moment after the first page shows: on a busy runner, later)
+  await page.locator('.hr-bf [data-bfa="next"]').first().waitFor({ state: 'visible', timeout: 15000 });
   const nb = await page.locator('.hr-bf [data-bfa="next"]').first().boundingBox();
   assert.ok(nb.width >= 28 && nb.height >= 28, `Next is ${nb.width}x${nb.height} on screen at ${Math.round(z * 100)}%`);
   // (every button of its bar on the screen, the last one too)
