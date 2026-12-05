@@ -1894,6 +1894,8 @@ const adb = PG ? asyncDb(await (await import('./db/pg-boot.js')).pgBoot()) : asy
 export const q = adb.q;
 export const tx = adb.tx;
 export const inTx = adb.inTx;
+/** fn after the open transaction commits (server/db/async.js afterCommit). */
+export const afterCommit = adb.afterCommit;
 /** The driver adapter (tests; on Postgres its `pool`). */
 export const _adapter = adb.adapter;
 export async function audit(actorId, action, target = '', details = '') {
