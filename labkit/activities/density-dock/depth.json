@@ -1,0 +1,126 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "the-pier",
+      "items": [
+        "one crate or two crates",
+        "a material for each crate: cork, foam, pine, oak, ice, candle wax, rubber, plastic, brick, glass, aluminum, iron, copper, silver, lead and gold, or your own",
+        "a mass slider and a volume slider",
+        "for a real material, change the mass and the volume follows; your own material changes each alone",
+        "drop a crate in the test tank: it floats or sinks",
+        "the tank's water level in liters, to read the volume pushed aside",
+        "a density line with a marker for each crate",
+        "names on the density line for materials not in the list, to build a crate to match",
+        "water's density left off the line until you find it",
+        "drag crates in and out of the tank, by pointer or keys",
+        "each crate's mass on its label",
+        "the dock scale",
+        "a ruler for each crate's sides",
+        "cut a crate in half",
+        "units: kg and g; liters, mL or cm3; kg/L, g/cm3 or kg/m3",
+        "hold a floating crate under the water",
+        "describe the scene in words",
+        "start again"
+      ]
+    },
+    {
+      "id": "matched-sets",
+      "items": [
+        "four crates with the same mass",
+        "four crates with the same volume",
+        "four crates with the same density",
+        "a slider for the shared amount",
+        "each crate darker as its value grows, and lettered",
+        "the tank: which float and which sink",
+        "a crate that stays where you leave it under water",
+        "the tank's water level",
+        "each crate's mass, volume and density on its label"
+      ]
+    },
+    {
+      "id": "graph",
+      "items": [
+        "each crate a point on a mass-volume graph",
+        "each material's line through zero",
+        "the steeper the line, the denser the material",
+        "water's line, to show or hide",
+        "above water's line sinks, below it floats",
+        "the points in a table you can copy"
+      ]
+    },
+    {
+      "id": "layers",
+      "items": [
+        "pour honey, syrup, dish soap, water, oil and rubbing alcohol",
+        "the liquids settle in layers by density",
+        "drop an object: it stops at the layer it is denser than",
+        "salt the water and watch an egg rise",
+        "each liquid's density"
+      ]
+    },
+    {
+      "id": "zoom-in",
+      "items": [
+        "the particles inside a crate",
+        "tightly packed for a dense material, loosely for a light one",
+        "a bigger crate of the same material has more particles, packed the same"
+      ]
+    },
+    {
+      "id": "customs",
+      "items": [
+        "sets of unlabeled crates and objects, and a new random set",
+        "a teacher-chosen set the whole class shares",
+        "lettered unknowns, crates and odd shapes",
+        "the dock scale for mass",
+        "the tank and an overflow cup for volume",
+        "a ruler for crates",
+        "the density table, to show or hide",
+        "a log of mass, volume and density, with a calculator",
+        "name the material and check it",
+        "start again"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "panning and zooming the whole scene",
+      "why": "the bench is laid out to fit a phone and a Chromebook whole, at a size big enough to drag; the Zoom screen does the zooming that teaches (into the particles)"
+    },
+    {
+      "item": "turning off links between screens, and choosing the first screen by a link",
+      "why": "the shell's lesson link already opens any screen or one challenge (?chapter=, &lock=1 keeps the student there)"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    },
+    {
+      "item": "a sound of its own as the scale settles",
+      "why": "the kit's sound goes through the player's sound effects (a click when a crate lands, the player's sound setting); the reading is spoken and shown instead"
+    },
+    {
+      "item": "a matching printed worksheet",
+      "why": "the customs log copies as a table to paste into a worksheet, and a teacher's set code gives the whole class the same crates; worksheets are made in the Builder"
+    }
+  ],
+  "challenges": [
+    "weigh and measure the brick crate and work out its density",
+    "make a pine crate twice as big and say what its density does",
+    "predict float or sink for six materials, then test",
+    "order four same-mass crates by volume",
+    "the same-volume set: which floats and why",
+    "predict each half's mass, volume and density",
+    "build your own crate as dense as titanium (many answers)",
+    "find water's density with a crate that stays put under water",
+    "a new graph each time: which line is copper's, and its density from the slope",
+    "a new density each time in g/cm3 and kg/m3",
+    "a new rock each time: its volume with the overflow cup",
+    "pour layers so an ice cube stops between oil and water",
+    "salt the water just enough to float an egg",
+    "new crates each time: which has its particles packed tighter",
+    "new crates each time: name three crates from the log and the table",
+    "new shapes each time: name two odd shapes by displacement"
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "title": "Density Dock",
+  "models": [
+    "density"
+  ],
+  "emoji": "⚓️",
+  "short": "mass, volume and density, floating and sinking in water",
+  "teaches": [
+    "Density as mass divided by volume",
+    "Measuring mass and volume",
+    "Volume by displacement",
+    "Floating and sinking as a density test",
+    "Density as a property of a material",
+    "Identifying materials by density",
+    "Mass and volume graphs"
+  ],
+  "search": [
+    "density",
+    "mass",
+    "volume",
+    "float",
+    "sink",
+    "floating and sinking",
+    "displacement",
+    "water displacement",
+    "overflow can",
+    "density of water",
+    "density column",
+    "layered liquids",
+    "salt water egg",
+    "identify materials",
+    "properties of matter",
+    "units",
+    "graduated cylinder",
+    "mass volume graph",
+    "proportional relationship",
+    "particles"
+  ],
+  "standards": [
+    "5-PS1-1",
+    "5-PS1-3",
+    "MS-PS1-2",
+    "5.MD.C.5",
+    "6.G.A.2",
+    "6.RP.A.2",
+    "6.RP.A.3",
+    "6.EE.C.9",
+    "7.RP.A.2"
+  ],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Mass and volume",
+      "Density",
+      "Floating and sinking in water",
+      "Volume by displacement",
+      "Density belongs to the material",
+      "Identifying materials",
+      "Layers of liquids",
+      "Mass and volume graphs",
+      "Units of density"
+    ],
+    "goals": [
+      "Measure an object's mass with a scale and its volume with a ruler or by the water it pushes aside, and work out its density.",
+      "Explain why a big piece and a small piece of the same material have the same density.",
+      "Predict whether an object floats or sinks in water from its density, and test it.",
+      "Show that two objects can have the same mass but different volumes, or the same volume but different masses.",
+      "Identify an unknown material by measuring its density and comparing it with a table.",
+      "Read density as the steepness of a material's line on a mass and volume graph."
+    ],
+    "grades": "5-8",
+    "minutes": 35
+  }
+}
