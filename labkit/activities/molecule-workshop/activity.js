@@ -369,18 +369,32 @@
         }
         const id = hitAtom(x, y);
         if (id == null) { const r = geo.boxes.find(q => inRect(x, y, q)); if (r) { tap.box = r.b; return; } }
-        if (id != null) { drag = { ids: pieceOf(id), lx: x, ly: y }; sel = id; return; }
+        if (id != null) {
+          drag = { ids: pieceOf(id), lx: x, ly: y, ox: x, oy: y, from: pieceOf(id).map(i => [i, atom(i).x, atom(i).y]) }; sel = id;
+          // hold it still for its wheel (the Manipulatives' hold to edit)
+          const r = ctx.stageEl.canvas.getBoundingClientRect();
+          hold = Lab.wheel.startHold(r.left + x, r.top + y, () => {
+            hold = null; if (!drag || !atom(id)) return;
+            for (const [i, ax, ay] of drag.from) { const a = atom(i); if (a) { a.x = ax; a.y = ay; } }
+            drag = null; tap = { held: true };
+            openWheel(id, r.left + atom(id).x, r.top + atom(id).y, false);
+          });
+          return;
+        }
         const b = hitBond(x, y);
         tap.bond = b;
       }
       function move(x, y, e, dragging) {
         hover = { x, y };
         if (!drag || !dragging) return;
+        if (hold && Math.hypot(x - drag.ox, y - drag.oy) > Lab.wheel.SLOP) { hold.cancel(); hold = null; }
         if (Math.hypot(x - tap.x, y - tap.y) > 6) tap.moved = true;
         for (const id of drag.ids) { const a = atom(id); a.x += x - drag.lx; a.y += y - drag.ly; }
         drag.lx = x; drag.ly = y;
       }
       function up(x, y) {
+        if (hold) { hold.cancel(); hold = null; }
+        if (tap && tap.held) { tap = null; return; }
         const d = drag; drag = null;
         if (!d) {
           if (tap && !tap.moved && tap.bond) (cutting ? cut : cycle)(tap.bond.a, tap.bond.b);
@@ -401,9 +415,82 @@
         clampPiece(pieceOf(d.ids[0]));
         refresh();
       }
-      let hover = null, prevSel = null;
+      let hover = null, prevSel = null, hold = null;
+
+      // ---------------------------------------------------------------------------------------------- hold to edit
+      /** A molecule's wheel, in ring order from the top: See in 3D (a finished one), Copy, Turn, Flip, Take apart, Put
+       *  in box (one an open box wants), Delete (its atoms back in their jars, with Undo). Turn and Flip keep it open. */
+      function wheelItems(ids) {
+        const f = M.finished(build).find(x => x.ids.length === ids.length && x.ids.every(i => ids.includes(i)));
+        const box = f && f.mol && boxes.find(b => b.key === f.mol.key && b.have < b.need);
+        return [
+          f ? { k: 'view3d', icon: 'cube', label: t('side.view3d') } : null,
+          { k: 'copy', label: t('wheel.copy') },
+          ids.length > 1 ? { k: 'rotate', label: t('wheel.turn') } : null,
+          ids.length > 1 ? { k: 'flip', label: t('wheel.flip') } : null,
+          ids.length > 1 ? { k: 'apart', label: t('side.apart') } : null,
+          box ? { k: 'box', label: t('side.intoBox') } : null,
+          { k: 'delete', label: t('wheel.delete'), bad: true },
+        ].filter(Boolean);
+      }
+      function nameOf(ids) {
+        const f = M.finished(build).find(x => x.ids.length === ids.length && x.ids.every(i => ids.includes(i)));
+        return f && f.mol ? molName(f.mol) : ids.length === 1 ? elName(atom(ids[0]).el) : sub(M.formulaOf(build, ids));
+      }
+      function openWheel(id, x, y, keyboard) {
+        if (!atom(id)) return;
+        const ids = pieceOf(id);
+        sel = id; refresh();
+        Lab.wheel.open({ x, y, keyboard, items: wheelItems(ids), label: t('wheel.menu', { name: nameOf(ids) }), focusBack: () => ctx.stageEl.canvas,
+          onPick: k => wheelPick(k, id) });
+      }
+      const centre = ids => { let cx = 0, cy = 0; for (const i of ids) { cx += atom(i).x; cy += atom(i).y; } return [cx / ids.length, cy / ids.length]; };
+      function wheelPick(k, id) {
+        if (!atom(id)) return Lab.wheel.close();
+        const ids = pieceOf(id), name = nameOf(ids);
+        if (k === 'rotate' || k === 'flip') {
+          const [cx, cy] = centre(ids), a = Math.PI / 6, co = Math.cos(a), si = Math.sin(a);
+          for (const i of ids) {
+            const p = atom(i), dx = p.x - cx, dy = p.y - cy;
+            if (k === 'rotate') { p.x = cx + dx * co - dy * si; p.y = cy + dx * si + dy * co; } else p.x = cx - dx;
+          }
+          clampPiece(ids); ctx.sfx('click'); ctx.announce(t(k === 'rotate' ? 'wheel.turned' : 'wheel.flipped', { name }));
+          return;   // stays open: turn again, flip back
+        }
+        Lab.wheel.close(k !== 'delete' && k !== 'apart');
+        if (k === 'view3d') { const f = M.finished(build).find(x => x.ids.includes(id)); return view3d(ids, f && f.mol); }
+        if (k === 'apart') return apart(ids);
+        if (k === 'box') return intoBox(ids);
+        if (k === 'copy') return copyPiece(ids, name);
+        if (k === 'delete') {
+          const snap = JSON.stringify({ build, jars: Object.fromEntries(Object.entries(jars).map(([e, v]) => [e, v === Infinity ? -1 : v])) });
+          toJar(ids);
+          Lab.wheel.undo(t('wheel.deleted', { name }), t('wheel.undo'), () => {
+            const o = JSON.parse(snap); build = o.build; jars = Object.fromEntries(Object.entries(o.jars).map(([e, v]) => [e, v < 0 ? Infinity : v]));
+            sel = null; ctx.announce(t('wheel.back', { name })); refresh();
+          });
+          ctx.announce(t('wheel.deleted', { name }));
+        }
+      }
+      /** A copy next to it, from atoms still in the jars (all of them, or none: the toast says which are missing). */
+      function copyPiece(ids, name) {
+        const need = {}; for (const i of ids) need[atom(i).el] = (need[atom(i).el] || 0) + 1;
+        const short = Object.keys(need).filter(e => !(jars[e] >= need[e]));
+        if (short.length) { const msg = t('wheel.noCopy', { els: short.map(elName).join(', ') }); ctx.toast(msg); ctx.announce(msg); ctx.sfx('hit'); return; }
+        for (const e in need) if (jars[e] !== Infinity) jars[e] -= need[e];
+        const [cx, cy] = centre(ids), [fx, fy] = freeSpot(), map = {};
+        for (const i of ids) { const a = atom(i); map[i] = M.addAtom(build, a.el, fx + a.x - cx, fy + a.y - cy).id; }
+        for (const b of build.bonds.slice()) if (map[b.a] && map[b.b]) { const nb = M.bond(build, map[b.a], map[b.b]); if (nb) nb.order = b.order; }
+        clampPiece(Object.values(map));
+        sel = map[ids[0]]; ctx.sfx('click'); ctx.announce(t('wheel.copied', { name }));
+        refresh();
+      }
       function key(e) {
         if (!sel || !atom(sel)) return;
+        if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey) || (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey)) {
+          e.preventDefault(); const r = ctx.stageEl.canvas.getBoundingClientRect(), a = atom(sel);
+          openWheel(sel, r.left + a.x, r.top + a.y, true); return;
+        }
         const ids = pieceOf(sel), step = e.shiftKey ? 30 : 10;
         const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
         if (mv) { e.preventDefault(); for (const id of ids) { atom(id).x += mv[0]; atom(id).y += mv[1]; } clampPiece(ids); }
@@ -503,8 +590,14 @@
         // a few atoms inside
         const r = Math.min(j.w / 7, geo.base * E[j.e].r * 0.7), show = n === Infinity ? 3 : Math.min(3, n);
         for (let k = 0; k < show; k++) Lab.draw.sphere(c, j.x + j.w / 2 + (k - (show - 1) / 2) * r * 1.5, j.y + j.h * 0.52 - (k % 2) * r * 0.3, r, E[j.e].color, { shadow: false });
-        Lab.draw.text(c, j.e, j.x + 10, j.y + j.h - 14, { size: 15, weight: 800, color: P.text });
-        Lab.draw.text(c, n === Infinity ? '∞' : '×' + n, j.x + j.w - 10, j.y + j.h - 14, { size: 14, weight: 700, align: 'right', color: P.muted });
+        if (j.w >= 64) {
+          Lab.draw.text(c, j.e, j.x + 10, j.y + j.h - 14, { size: 15, weight: 800, color: P.text });
+          Lab.draw.text(c, n === Infinity ? '∞' : '×' + n, j.x + j.w - 10, j.y + j.h - 14, { size: 14, weight: 700, align: 'right', color: P.muted });
+        } else {
+          // a narrow jar (a phone, ten elements): the symbol in the middle, its count under it (none for ∞)
+          Lab.draw.text(c, j.e, j.x + j.w / 2, j.y + j.h - (n === Infinity ? 14 : 22), { size: 14, weight: 800, align: 'center', color: P.text });
+          if (n !== Infinity) Lab.draw.text(c, '×' + n, j.x + j.w / 2, j.y + j.h - 9, { size: 11, weight: 700, align: 'center', color: P.muted });
+        }
         c.restore();
       }
       function drawBox(c, r, time) {
@@ -671,11 +764,12 @@
       const neighboursIn = (b, id) => b.bonds.filter(x => x.a === id || x.b === id).map(x => (x.a === id ? x.b : x.a));
 
       // ---------------------------------------------------------------------------------------------- go
-      ctx.stageEl = ctx.stage({ draw, down: (x, y) => { prevSel = sel; down(x, y); }, move, up, key, label: t('bench.label') });
+      ctx.stageEl = ctx.stage({ draw, down: (x, y, e) => { prevSel = sel; if (e && e.button === 2) return; down(x, y); }, move, up, key, label: t('bench.label'),
+        context: (x, y) => { const id = hitAtom(x, y); if (id == null) return; if (hold) { hold.cancel(); hold = null; } drag = null; tap = null; const r = ctx.stageEl.canvas.getBoundingClientRect(); openWheel(id, r.left + x, r.top + y, false); } });
       if (mode === 'free') setKit(0); else setKit(ctx.store.get('mw.kit.' + mode, 0) || 0);
       const saveKit = setInterval(() => { if (mode !== 'free') ctx.store.set('mw.kit.' + mode, kit); }, 4000);
       return {
-        stop() { clearInterval(saveKit); ctx.stageEl.stop(); },
+        stop() { clearInterval(saveKit); if (hold) hold.cancel(); Lab.wheel.close(false); Lab.wheel.hideUndo(); ctx.stageEl.stop(); },
         setAtoms,
         mols: () => M.finished(build),
         loose: () => build.atoms.length - M.finished(build).reduce((n, f) => n + f.ids.length, 0),
