@@ -226,7 +226,11 @@ test('settings from the board: the teacher\'s gear opens that widget\'s settings
   const gear = page.locator('[data-id="wclock"] .dash-wgear');
   assert.equal(await gear.getAttribute('aria-label'), 'Clock settings');
   // Keyboard: focus it and press Enter.
-  await gear.focus(); await page.keyboard.press('Enter');
+  await gear.focus();
+  // The sheet moves the focus in after 30 ms: a change made before then (a busy machine) must still be undoable, so the
+  // focus is kept from reaching the form until the first change is made.
+  await page.evaluate(() => { window.__noFocusIn = e => e.stopPropagation(); window.addEventListener('focusin', window.__noFocusIn, true); });
+  await page.keyboard.press('Enter');
   const sheet = page.locator('.sheet.dash-setsheet');
   await sheet.waitFor();
   assert.equal(await sheet.locator('#sheet-title').textContent(), 'Clock settings');
@@ -237,7 +241,8 @@ test('settings from the board: the teacher\'s gear opens that widget\'s settings
   assert.equal(await page.locator('#dash').evaluate(x => x.classList.contains('is-editing')), false);
   const undoB = sheet.locator('[data-bundo]');
   assert.equal(await undoB.isDisabled(), true);
-  await sheet.locator('#dset-wclock-face').selectOption('analog');
+  await sheet.locator('#dset-wclock-face').evaluate(x => { x.value = 'analog'; x.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.evaluate(() => window.removeEventListener('focusin', window.__noFocusIn, true));
   await page.locator('[data-id="wclock"] .dw-analog, [data-id="wclock"] svg').first().waitFor();
   let w = await saved(E, 'wclock', x => x.s.face === 'analog');
   assert.equal(w.s.face, 'analog');

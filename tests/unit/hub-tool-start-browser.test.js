@@ -414,7 +414,8 @@ test('while a room runs: a saved board or another tool picked shows its bar over
     await confirmAsk(page, /Load “Tens and ones today”\?/);
     await page.waitForFunction(sid => { const f = document.querySelector('.hr-crframe'); return !!f && f.src.includes(sid); }, run.session.id, { timeout: 15000 });
     await page.waitForFunction(() => document.getElementById('hr-givebar')?.hidden, null, { timeout: 5000 });
-    assert.ok((JSON.parse((await MB.getSession(run.session.id)).room || '{}').objects || []).some(o => o.k === 'pv-chart'), `${tag}: the board is in the teacher's area`);
+    { const objs = JSON.parse((await MB.getSession(run.session.id)).room || '{}').objects || [];
+      assert.ok(objs.some(o => o.k === 'pv-chart'), `${tag}: the board is in the teacher's area (it has: ${JSON.stringify(objs.map(o => o.k))})`); }
     // (b) Switch tool, another tool picked: the bar over the room; Start asks to end the running tool, then swaps
     await page.waitForSelector('#hr-roomdock [data-rd="chip"]', { timeout: 15000 });
     await switchTool();

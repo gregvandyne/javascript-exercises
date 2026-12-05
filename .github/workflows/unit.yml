@@ -31,6 +31,8 @@ jobs:
     name: sqlite (${{ matrix.shard }}/4)
     env:
       DASH_FIT: '0'
+      NOISE_SHOTS: ${{ github.workspace }}/shots
+      HUBROOM_SHOTS: ${{ github.workspace }}/shots
     steps:
       - uses: actions/checkout@v4.2.2
         with:
@@ -41,8 +43,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg # as the production image has (Dockerfile)
       - run: node scripts/check-awaits.js
-      - run: node --test --test-shard=${{ matrix.shard }}/4 tests/unit/*.test.js tests/safety/*.test.js
+      - run: mkdir -p shots && node --test --test-shard=${{ matrix.shard }}/4 tests/unit/*.test.js tests/safety/*.test.js
+      - if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: shots-sqlite-${{ matrix.shard }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7
 
   postgres:
     runs-on: ubuntu-24.04
@@ -63,6 +73,8 @@ jobs:
     env:
       PG_TEST_URL: postgres://postgres:postgres@localhost:5432/postgres
       DASH_FIT: '0'
+      NOISE_SHOTS: ${{ github.workspace }}/shots
+      HUBROOM_SHOTS: ${{ github.workspace }}/shots
     steps:
       - uses: actions/checkout@v4.2.2
         with:
@@ -73,8 +85,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - run: node scripts/check-awaits.js
-      - run: node scripts/test-pg.js --test-shard=${{ matrix.shard }}/4
+      - run: mkdir -p shots && node scripts/test-pg.js --test-shard=${{ matrix.shard }}/4
+      - if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: shots-postgres-${{ matrix.shard }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7
 
   dash-fit:
     runs-on: ubuntu-24.04
