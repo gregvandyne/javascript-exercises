@@ -22382,6 +22382,12 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   nine challenges, a 3D view with shape, bond angle and lone pairs. To match the depth of the simulations it is
   measured against, a bond can be cut on its own (Cut bonds, or Cut beside the bond in the side panel), and a molecule
   goes back out of its box (tap the box, or Take one out). Everything the pointer does, the side panel does too.
+- **Hold a molecule to edit it (5 Dec 2026, the owner: "kind of like in manipulatives").** The Lab kit has the
+  Manipulatives' hold-to-edit wheel (`Lab.wheel` in labkit/core/lab.js: a copy of public/js/manip-wheel.js, same
+  timing, look, keys and "a tap outside only closes it", since an activity is one self-contained page). Holding a
+  molecule (or right-click, or Enter / Shift+F10 / ContextMenu on the bench) opens See in 3D, Copy, Turn (30°), Flip,
+  Take apart, Put in box and Back in the jars (red, with Undo for 5 seconds); Turn and Flip keep it open. Copy takes
+  its atoms from the jars, all or none, and says which are missing. The side panel still has every action too.
 - **Where they live.** A new Learn subject `science` (learn.js SUBJECTS, SHELF_INFO) and a Science topic on Learn
   (routes/discover.js TOPICS). The collection cards (learn.js COLLECTIONS) lead their own section on Learn (Science under Science: the owner, 5 Dec 2026) and are on
   Make (/tools); each opens its subject page (/learn/science), shown only once it has an activity (game-focus.js
