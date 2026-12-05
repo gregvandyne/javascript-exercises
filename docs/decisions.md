@@ -22425,3 +22425,19 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   stay as they are.
 - Builder and chat guidance: the chat's Teaching tools lines (companion.js TOOLS_NAME, "Where things are", the page
   line, FLUENCY_LINE) say Create.
+
+## CI on main finishes (5 Dec 2026)
+
+- The Unit tests workflow had never finished a run on main (66 of 68 cancelled): `cancel-in-progress` also cancelled
+  pushes to main, and a run took about 80 minutes, so each merge cancelled the one before. Now a push to main is never
+  cancelled (its group carries the commit); a pull request's older run still is.
+- Each suite (SQLite, Postgres) is split over 4 jobs with `node --test --test-shard`. The classroom dashboard check
+  (tests/unit/dash-fit, about an hour on one runner) runs as 3 jobs of its own, one language each (`DASH_FIT_LANGS`),
+  and is skipped in the shards (`DASH_FIT=0`): it makes its own in-memory database, so it never needs a Postgres run.
+- The checkout is a full clone: tests/unit/figures-v120 reads the 1.1.0 release commit.
+- `continue-on-error` is off: a failing test makes the run red.
+- What was red on main and why: the dashboard's Link widget with no link overflowed (a row, so on a phone its empty
+  box took its whole line's width; on the projector the icon left too little height), and the number line's labels took
+  the algebra tile's font (both use `.dt-tl`; the tile rule is now `.dt-tl:where(span)`); the Settings test did not
+  expect the slides brand section staff now see; and manip-qa2 N5 read the board-loaded toast instead of Check's.
+- Builder and chat guidance: no change.
