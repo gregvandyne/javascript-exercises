@@ -211,3 +211,17 @@ test('gas: units and real things (a tyre, a syringe, a balloon, a hot-air balloo
   near(G.ideal({ P: 101.325, V: 22.414, T: 273.15 }).n, 1, 1e-3, 'a mole at 0 °C and 1 atm is 22.4 L');
   near(G.airMass(2800, 288.15) - G.airMass(2800, 373.15), 781, 0.01, 'a 2800 m³ envelope at 100 °C holds 781 kg less air');
 });
+
+test('a pumped or scattered batch comes in at exactly its temperature, so pumping fifty never moves the thermometer', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const b = G.makeBox({ seed });
+    G.add(b, 0, 50, 300);
+    assert.ok(Math.abs(G.temperature(b) - 300) < 1e-6);
+    G.add(b, 1, 50);                       // at the gas's own temperature
+    assert.ok(Math.abs(G.temperature(b) - 300) < 1e-6);
+    assert.ok(Math.abs(b.pumped - 100 * G.KB * 300) < 1e-3, 'the pump carried 100 kT');
+    const m = G.makeBox({ seed, divider: true });
+    G.scatter(m, 0, 80, 450, 0, 5000);
+    assert.ok(Math.abs(G.temperature(m) - 450) < 1e-6);
+  }
+});

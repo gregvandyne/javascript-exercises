@@ -129,8 +129,20 @@ export function add(b, kind, n, T, at) {
     b.vx.push(vx); b.vy.push(vy); b.k.push(kind);
     e += 0.5 * m * (vx * vx + vy * vy);
   }
+  e = fitBatch(b, n, m, T, e);
   b.pumped += e;
   return n;
+}
+/**
+ * Scale the last n particles' speeds so the batch carries exactly n·kT (a flat gas's average energy is kT), keeping the
+ * spread's shape: a batch of random speeds would otherwise move the box's temperature by chance (fifty particles by
+ * about 14%). One particle at a time stays random. -> the batch's energy.
+ */
+function fitBatch(b, n, m, T, e) {
+  if (n < 2 || !(e > 0)) return e;
+  const f = Math.sqrt(n * KB * T / e), N = b.x.length;
+  for (let i = N - n; i < N; i++) { b.vx[i] *= f; b.vy[i] *= f; }
+  return n * KB * T;
 }
 /** Put n particles of a kind anywhere in [x0, x1] (pm), at temperature T, moving any way (the Mixing screen's sides). */
 export function scatter(b, kind, n, T, x0, x1) {
@@ -139,6 +151,9 @@ export function scatter(b, kind, n, T, x0, x1) {
     b.x.push(x0 + r + b.rand() * Math.max(0, x1 - x0 - 2 * r)); b.y.push(r + b.rand() * (b.H - 2 * r));
     b.vx.push(gauss(b.rand) * sd); b.vy.push(gauss(b.rand) * sd); b.k.push(kind);
   }
+  let e = 0;
+  for (let i = b.x.length - n; i < b.x.length; i++) e += 0.5 * m * (b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i]);
+  fitBatch(b, n, m, T, e);
 }
 function removeAt(b, i) {
   const last = b.x.length - 1;
