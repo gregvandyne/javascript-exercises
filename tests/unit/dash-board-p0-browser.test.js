@@ -205,7 +205,9 @@ test('the owner\'s save test, with a mouse: place three different stickers, resi
   await place('trophy');
   await dragOut('rocket', grid.x + 140, grid.y + 420);
   await dragOut('buongiorno', grid.x + grid.width - 160, grid.y + 120);
-  await until(async () => (await stickersOf()).length === 3);
+  // (the board saves a moment after each change: a busy CI runner can take several seconds for all three)
+  await until(async () => (await stickersOf()).length === 3, 15000);
+  assert.equal((await stickersOf()).length, 3, 'three stickers saved');
   const ids = (await stickersOf()).map(x => x.id), keys = (await stickersOf()).map(x => x.s.k);
   assert.equal(new Set(keys).size, 3, 'three different stickers');
   // Placing the same sticker twice makes two copies (then one is deleted again with its own Delete).
