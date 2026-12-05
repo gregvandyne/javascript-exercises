@@ -157,17 +157,17 @@ test('wrong current passwords are limited, and share one guess budget with the s
   const r = await change(c, 'blue-otter-42', 'green-panda-77');
   assert.equal(r.status, 429); assert.match((await r.json()).error, /Too many tries/);
   assert.ok(auth.verifyPassword(await auth.getUser(u.id), 'blue-otter-42'));
-  assert.equal(RL.count(RL.loginLockKey('Guesser')), PASSWORD_CHANGE.fails, 'the wrong guesses count toward the sign-in lock too');
+  assert.equal((await RL.sharedCount(RL.loginLockKey('Guesser'))), PASSWORD_CHANGE.fails, 'the wrong guesses count toward the sign-in lock too');
   // the rest of the account's budget is used up at the sign-in page: now neither form takes guesses
   for (let i = PASSWORD_CHANGE.fails; i < LOGIN.userFails; i++) assert.equal((await post('/api/auth/login', { username: 'Guesser', password: `nope-${i}` })).status, 400);
   assert.equal((await post('/api/auth/login', { username: 'Guesser', password: 'blue-otter-42' })).status, 429, 'signing in waits');
   // a locked account can't be guessed at from a session left open either (even after the change form's own window)
-  RL.clear(`pw-change-fail:${u.id}`);
+  await RL.sharedClear(`pw-change-fail:${u.id}`);
   assert.equal((await change(c, 'blue-otter-42', 'green-panda-77')).status, 429);
   // rule mistakes don't use up the allowance (no bcrypt check)
-  RL._reset();
+  await RL._reset();
   for (let i = 0; i < PASSWORD_CHANGE.fails + 2; i++) assert.equal((await change(c, 'blue-otter-42', '123')).status, 400);
-  assert.equal(RL.count(RL.loginLockKey('Guesser')), 0);
+  assert.equal((await RL.sharedCount(RL.loginLockKey('Guesser'))), 0);
   assert.equal((await change(c, 'blue-otter-42', 'green-panda-77')).status, 200);
 });
 

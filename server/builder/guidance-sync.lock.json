@@ -1095,7 +1095,7 @@
    "public/js/manip-library.js": "219ab02fc74c0727",
    "public/js/manip-practice.js": "c8c63b976ceabfd0",
    "public/js/manip-pv.js": "352b6143ed7f1a5f",
-   "public/js/manip-room.js": "567cc65d59625a20",
+   "public/js/manip-room.js": "df45a2a9185a765e",
    "public/js/manip-task-kit.js": "55d780baff9a1af1",
    "public/js/manip-task-list.js": "b3fbdae50ae17db2",
    "public/js/manip-task-play.js": "877ac6ca97858005",
@@ -1122,11 +1122,12 @@
    "public/js/manip-wheel.js": "cc95a5a4b2a23c23",
    "public/js/manip.js": "22b6b1dc21cee5dd",
    "server/services/manip-chat.js": "fa728080269e699e",
-   "server/services/manip-drafts.js": "25024fe0d38cd5c8",
-   "server/services/manip-live.js": "284deee5474093e6",
-   "server/services/manip-socket.js": "c6400804ee9e4c9b",
+   "server/services/manip-drafts.js": "928cf5ca8802602f",
+   "server/services/manip-handoff.js": "80eaa679ceec4414",
+   "server/services/manip-live.js": "709b803a90c65069",
+   "server/services/manip-socket.js": "1acc75565311b22f",
    "server/services/manip-tasks.js": "c65da68abc217ece",
-   "server/services/manipulatives.js": "4b6ba152fdb944a1"
+   "server/services/manipulatives.js": "68fadb355e7d8dd5"
   },
   "reading-fluency": {
    "public/js/reading-fluency-core.js": "9fdf11b9c03fc257",

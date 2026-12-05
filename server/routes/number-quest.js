@@ -7,7 +7,7 @@
 import express, { Router } from 'express';
 import { page, notFound } from '../views/layout.js';
 import { createGuest, startSession, isGrownup } from '../auth.js';
-import { rateLimit, allow, ipOf, GUESTS_PER_IP_HOUR } from '../services/ratelimit.js';
+import { rateLimit, ipOf, GUESTS_PER_IP_HOUR, sharedAllow } from '../services/ratelimit.js';
 import { isStaff } from '../services/schools.js';
 import * as F from '../services/family.js';
 import { q } from '../db.js';
@@ -32,7 +32,7 @@ const form = express.urlencoded({ extended: false, limit: '8kb', parameterLimit:
 /** Like the course pages: a visitor without a session becomes a guest so their placement saves. */
 async function ensureUser(req, res) {
   if (req.user) return req.user;
-  if (seo.isBot(req.headers['user-agent']) || !allow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3)) return null;
+  if (seo.isBot(req.headers['user-agent']) || !(await sharedAllow(`guestip:${ipOf(req)}`, GUESTS_PER_IP_HOUR, 3600e3))) return null;
   const guest = await createGuest(); req.sessionId = await startSession(res, guest.id, req.headers['user-agent']); req.user = guest;
   return guest;
 }

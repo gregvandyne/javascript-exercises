@@ -9,6 +9,7 @@ import { uid, now, audit, q } from '../db.js';
 import { register } from './jobs.js';
 import * as SC from './schools.js';
 import * as B from './billing.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 const DAY = 86400e3;
 /** Closed asks are deleted this long after they were closed (the privacy text says 90 days). */
@@ -42,7 +43,7 @@ export async function ask(u, schoolId) {
   if (open) return { ok: true, ask: open, already: true };
   const row = { id: uid(), school_id: s.id, teacher_id: u.id, created_at: now() };
   try { await q.run('INSERT INTO school_plan_asks(id, school_id, teacher_id, created_at) VALUES (?,?,?,?)', row.id, row.school_id, row.teacher_id, row.created_at); }
-  catch (e) { if (/UNIQUE/.test(e.message)) return { ok: true, ask: await myOpenAsk(u, s.id), already: true }; throw e; }
+  catch (e) { if (isUniqueViolation(e)) return { ok: true, ask: await myOpenAsk(u, s.id), already: true }; throw e; }
   await audit(u.id, 'school.plan.ask', s.id, { ask: row.id });
   return { ok: true, ask: row, already: false };
 }

@@ -23,7 +23,7 @@
 //     waiting. A quota of zero (billing not enabled on the key's Google project) falls back at once ('notset'), is
 //     logged at most once an hour, and raises one admin alert a day. A call that made no picture is never counted.
 import { spawn } from 'node:child_process';
-import { uid, now, today, audit, setting, q } from '../db.js';
+import { uid, now, today, audit, setting, q, afterCommit } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as aiBudget from './ai-budget.js';
@@ -104,7 +104,7 @@ export async function queueBook(row, b = SB.bookOf(row)) {
   const due = async (target, hash) => { const d = await q.get('SELECT state, reason, hash, pic_id FROM made_book_draws WHERE book_id=? AND target=?', row.id, target); return !d || (d.state !== 'queued' && d.state !== 'drawing' && (d.hash !== hash || (d.state === 'fallback' && !d.pic_id && AGAIN.has(d.reason)))); };
   for (const c of b.cast) if ((await due(`cast:${lower(c.name)}`, castHash(c))) && (await upsertQueued(row, `cast:${lower(c.name)}`))) n++;
   for (const p of b.pages) if (p.pic && !p.upload && (await due(`page:${p.id}`, await pageHash(row.id, b, p))) && (await upsertQueued(row, `page:${p.id}`))) n++;
-  if (n) setImmediate(kick);
+  if (n) afterCommit(kick);
   return n;
 }
 /**
@@ -123,7 +123,7 @@ export async function retryHeld(u, row, b = SB.bookOf(row)) {
     if (d.pic_id && d.hash === want.get(d.target)) continue;
     if (await upsertQueued(row, d.target)) n++;
   }
-  if (n) setImmediate(kick);
+  if (n) afterCommit(kick);
   return n;
 }
 /**
@@ -144,7 +144,7 @@ export async function redraw(u, bookId, target, note = '') {
   if (text) { const bad = await SB.wordsProblem(u, text); if (bad) return fail(bad); }
   await upsertQueued(row, key, scrub(text, await studentNames(u)).text);
   await audit(u.id, 'storybook.redraw', row.id, { what: m[1], note: !!text });
-  setImmediate(kick);
+  afterCommit(kick);
   return { ok: true };
 }
 
@@ -172,7 +172,7 @@ export async function repaint(u, bookId, { all = false } = {}) {
   let queued = 0;
   for (const tg of want.slice(0, l)) if (await upsertQueued(row, tg)) queued++;
   await audit(u.id, 'storybook.repaint', row.id, { queued, more: Math.max(0, want.length - l), all });
-  if (queued) setImmediate(kick);
+  if (queued) afterCommit(kick);
   return { ok: true, queued, more: Math.max(0, want.length - l) };
 }
 

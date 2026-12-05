@@ -137,6 +137,32 @@ test('/health: one file-system check at a time, cached for 2 s, with a time limi
   } finally { Object.assign(health._io, io); }
 });
 
+test('/health: a database that does not answer within 1 s -> 503 timeout; draining answers 503 without touching the database or disk (zero-downtime PR 4)', async () => {
+  const { q } = await import('../../server/db.js');
+  const get = q.get; let calls = 0;
+  try {
+    q.get = () => { calls++; return new Promise(() => {}); };   // a database that hangs
+    const t0 = Date.now();
+    const r = await health.check({ dbLimitMs: 200, cacheMs: 0 });
+    assert.equal(r.db, 'timeout'); assert.equal(r.ok, false); assert.equal(r.status, 'failing');
+    assert.ok(Date.now() - t0 < 1500, 'answers within the limit');
+    assert.equal(health.DB_LIMIT_MS, 1000, 'the default limit is 1 s');
+    q.get = (...a) => { calls++; return get(...a); };
+    calls = 0;
+    const ok = await health.check({ cacheMs: 0 });
+    assert.equal(ok.ok, true); assert.equal(ok.status, 'ok'); assert.equal(calls, 1);
+    const io = { ...health._io }; let disk = 0;
+    health._io.writeFile = async (f, d) => { disk++; return io.writeFile(f, d); };
+    health.lifecycle.draining = true;
+    try {
+      calls = 0;
+      const d = await health.check({ cacheMs: 0 });
+      assert.deepEqual(d, { ok: false, db: 'skip', disk: 'skip', draining: true, status: 'draining' });
+      assert.equal(calls, 0, 'no query while draining'); assert.equal(disk, 0, 'no disk write while draining');
+    } finally { health.lifecycle.draining = false; Object.assign(health._io, io); }
+  } finally { q.get = get; }
+});
+
 test('/health is not written to the request log; other requests are', async () => {
   config.logRequests = true;
   const lines = await captureLogs(() => withApp(async port => { await request(port, { path: '/health' }); await request(port, { path: '/about' }); await new Promise(r => setTimeout(r, 50)); }));
@@ -391,6 +417,16 @@ test('index.js: SESSION_SECRET warning in production, REQUIRE_SESSION_SECRET ref
   assert.equal(await s.exited, 1, 'a short secret is refused when required'); assert.match(s.out(), /shorter than 32/); assert.ok(!s.out().includes('changeme'));
   s = await startServer({ NODE_ENV: 'production', SESSION_SECRET: 'changeme' });
   assert.ok(lines(s.out()).some(l => l.level === 'warn' && /shorter than 32/.test(l.msg)), 'not required: a warning only');
+  s.child.kill('SIGTERM'); await s.exited;
+});
+
+test('MAINTENANCE_MODE=1 at start: the scheduled jobs and the sweeper are paused (nothing writes while data moves)', async () => {
+  const paused = s => lines(s.out()).some(l => l.level === 'warn' && /scheduled jobs and the screenshot sweeper are paused/.test(l.msg));
+  let s = await startServer({ MAINTENANCE_MODE: '1' });
+  assert.ok(paused(s), 'paused in maintenance');
+  s.child.kill('SIGTERM'); await s.exited;
+  s = await startServer({});
+  assert.ok(!paused(s), 'running otherwise');
   s.child.kill('SIGTERM'); await s.exited;
 });
 

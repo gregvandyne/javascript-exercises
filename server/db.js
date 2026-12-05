@@ -1802,6 +1802,35 @@ export const MIGRATIONS = [
   // Short claims on work that must run once across every instance (server/db/claim.js; the race audit, PR 2e): the key
   // names the work (an AI answer to make), never a person; a row lives while the work runs and is deleted after.
   ['0166_claims', `CREATE TABLE IF NOT EXISTS claims (key TEXT PRIMARY KEY, until INTEGER NOT NULL);`],
+  // Several instances (docs/plans/zero-downtime-deploys.md PR 4b), expand-only (old and new releases overlap for a
+  // deploy): who runs an unfinished Builder build, manipulatives draft, Oomba chat turn or Oomba job, and until when
+  // (server/db/lease.js: renewed every 15 s; a start-up or periodic recover() takes only expired or handed-off work).
+  ['0167_recovery_leases', `ALTER TABLE builder_turns ADD COLUMN owner_instance TEXT;
+    ALTER TABLE builder_turns ADD COLUMN lease_until INTEGER;
+    ALTER TABLE manip_drafts ADD COLUMN owner_instance TEXT;
+    ALTER TABLE manip_drafts ADD COLUMN lease_until INTEGER;
+    ALTER TABLE oomba_turns ADD COLUMN owner_instance TEXT;
+    ALTER TABLE oomba_turns ADD COLUMN lease_until INTEGER;
+    ALTER TABLE oomba_jobs ADD COLUMN owner_instance TEXT;
+    ALTER TABLE oomba_jobs ADD COLUMN lease_until INTEGER;`],
+  // The security rate limits shared by every instance (services/ratelimit.js sharedAllow): a bucket's count and the
+  // end of its window. Keys are bucket names (an address, a lower-case username, an account id). UNLOGGED on Postgres
+  // (scripts/pg-baseline.js UNLOGGED_TABLES).
+  ['0168_rate_buckets', `CREATE TABLE IF NOT EXISTS rate_buckets (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS rate_buckets_reset ON rate_buckets(reset_at);`],
+  // A live room parked by a deploy (services/classlive-sessions.js park/resume; owner decision 4 of
+  // docs/plans/zero-downtime-deploys.md): the room as it was in memory, deleted when the next instance takes it (or
+  // ends it, at most 10 minutes on). Never backed up or exported (scripts/backup.js, export-data.js; UNLOGGED on
+  // Postgres: scripts/pg-baseline.js UNLOGGED_TABLES) and never logged.
+  ['0169_live_handoff', `CREATE TABLE IF NOT EXISTS live_handoff (sid TEXT PRIMARY KEY, code TEXT NOT NULL, host_id TEXT NOT NULL,
+      data TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS live_handoff_code ON live_handoff(code);
+    CREATE INDEX IF NOT EXISTS live_handoff_host ON live_handoff(host_id);`],
+  // A manipulatives room's memory-only part (raised hands, "Check my answers" counts, the last "Bring everyone to me")
+  // parked by a deploy (services/manip-handoff.js): deleted when the next instance takes it, at most 10 minutes on.
+  // Never backed up, exported (live-snapshot.js scrubSqliteCopy) or logged; UNLOGGED on Postgres.
+  ['0170_manip_handoff', `CREATE TABLE IF NOT EXISTS manip_handoff (sid TEXT PRIMARY KEY, data TEXT NOT NULL,
+      created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

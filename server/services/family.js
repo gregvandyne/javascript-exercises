@@ -22,9 +22,10 @@ import { registerOwnerKind, ownerPlan, planLimits } from './billing.js';
 import { register } from './jobs.js';
 import * as funnel from './funnel.js';
 import { looksLikeLinkCode, LINK_CODE_ALPHABET } from './textfilter.js';
-import { allow, count, SIGNUP } from './ratelimit.js';
+import { SIGNUP, sharedAllow, sharedCount } from './ratelimit.js';
 import { tEn } from '../i18n/index.js';
 import { alert as adminAlert } from './admin-alerts.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 const DAY = 86400e3;
 export const CODE_TTL = 24 * 3600e3;
@@ -293,7 +294,7 @@ export const NOTICE_METHOD = 'notice-ack';
  *  /privacy#made says the same. Plus the family's extra Builder messages (childUsage) on /family itself. One list, so
  *  what the child is told always matches what the grown-up sees. */
 export const GROWNUP_SEES = ['extras', 'games', 'chats', 'uploads', 'saves', 'scores', 'friends', 'messages', 'photo', 'signins'];
-const isUnique = e => /UNIQUE/.test(String(e && e.message));
+const isUnique = e => isUniqueViolation(e);
 /** Does a name use the grown-up's own name: all of it, or any run of 4 or more of its letters (case and digits ignored)? */
 export function nameLikeGrownup(name, grownupName) {
   const a = String(name || '').toLowerCase().replace(/[^a-z]/g, ''), g = String(grownupName || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -336,8 +337,8 @@ export async function createChildAccount(
   if (!isGrownup(grownup) || grownup.banned) return fail('notGrownup');
   const fam = await ensureFamily(grownup);
   if (await q.get("SELECT 1 FROM link_reports WHERE family_id=? AND status='open'", fam.id)) return fail('reported');
-  if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return fail('slowDown');
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return fail('tooManySignups');
+  if (!(await sharedAllow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3))) return fail('slowDown');
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return fail('tooManySignups');
   const cap = await madeLimit(fam, at); if (cap) return fail(cap);
   const n = cleanName(username, tr);
   if (!n.ok) return { ok: false, code: 'name', field: 'username', error: n.error };
@@ -370,7 +371,7 @@ export async function createChildAccount(
     if (isUnique(e)) return { ok: false, code: 'nameTaken', field: 'username' };
     throw e;
   }
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   return ok({ child: await getUser(child.id), token: requestToken(fam.id, child.id) });
 }
 /** The make-a-child form's own fields, every one at once (routes/family.js asks for them before the step-up): the name
@@ -458,7 +459,7 @@ export const pausableMade = async grownupId => (await q.all(PAUSABLE, String(gro
  *  made-by-banned, so the admin can review them. -> how many were paused. `ban`: services/moderation.js banUser. */
 export async function pauseMade(admin, grownupId, ban) {
   const kids = await pausableMade(grownupId);
-  for (const id of kids) ban(admin, id, 'made-by-banned');
+  for (const id of kids) await ban(admin, id, 'made-by-banned');   // each written before the answer says how many
   await audit(admin.id, 'admin.family.pause_made', String(grownupId || ''), { children: kids });
   return kids.length;
 }

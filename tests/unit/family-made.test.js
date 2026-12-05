@@ -5,6 +5,7 @@
 import { config, auth, F, RL, LEGAL_UPDATED, uid, PW, KID_PW, call, as, cookieFor, kid, grownup, famOf, make, linkByCode, audits, next, fresh, q } from './_made.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PG } from './_backend.js';
 const S = await import('../../server/services/schools.js');
 const B = await import('../../server/services/billing.js');
 const { grownupMay } = await import('../../server/routes/family.js');
@@ -75,11 +76,11 @@ test('the step-up: the grown-up\'s password within 10 minutes; wrong tries count
   assert.equal(need.status, 403); assert.equal(need.json.needPassword, true); assert.equal(need.json.field, 'password');
   const wrong = await post(g, '/api/family/children/new', body({ password: 'not-my-password' }));
   assert.equal(wrong.status, 403);
-  assert.equal(RL.count(RL.loginLockKey(g.username)), 1, 'counts toward the sign-in lock');
+  assert.equal((await RL.sharedCount(RL.loginLockKey(g.username))), 1, 'counts toward the sign-in lock');
   for (let i = 0; i < 4; i++) await post(g, '/api/family/children/new', body({ password: 'nope-nope-nope' }));
   assert.equal((await post(g, '/api/family/children/new', body())).status, 429, '5 wrong tries: locked, even with the right password');
   // Fresh within 10 minutes on the same session: no password needed.
-  RL._reset();
+  await RL._reset();
   const c = await cookieFor(g.id);
   assert.equal((await call(c, '/api/family/children/new', { method: 'POST', body: body() })).status, 200);
   // The page asks for the password only when the step-up isn't fresh.
@@ -162,11 +163,17 @@ test('one transaction: an ordinary kid account, linked, the notice record, three
 test('a clash inside the transaction rolls everything back: no orphan account, link or record', async () => {
   const g = await grownup();
   const name = `Clash${fresh()}`;
-  await q.run("CREATE TEMP TRIGGER made_clash BEFORE INSERT ON family_notice_acks BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: test'); END;");
+  // A trigger that fails the last insert with each database's own unique clash (Postgres: code 23505).
+  if (PG) {
+    await q.run(`CREATE FUNCTION made_clash() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''duplicate key value violates unique constraint "made_clash"'' USING ERRCODE = ''unique_violation''; END'`);
+    await q.run('CREATE TRIGGER made_clash BEFORE INSERT ON family_notice_acks FOR EACH ROW EXECUTE FUNCTION made_clash()');
+  } else await q.run("CREATE TEMP TRIGGER made_clash BEFORE INSERT ON family_notice_acks BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: test'); END;");
   try {
     const r = await post(g, '/api/family/children/new', body({ username: name }));
     assert.equal(r.status, 400); assert.equal(r.json.field, 'username');
-  } finally { await q.run('DROP TRIGGER made_clash'); }
+  } finally {
+    if (PG) { await q.run('DROP TRIGGER made_clash ON family_notice_acks'); await q.run('DROP FUNCTION made_clash()'); } else await q.run('DROP TRIGGER made_clash');
+  }
   assert.equal(await auth.getUserByName(name), null);
   assert.equal((await F.childrenOf((await famOf(g)).id)).length, 0);
   assert.equal((await q.get('SELECT COUNT(*) n FROM users WHERE made_by_family=?', (await famOf(g)).id)).n, 0);
@@ -209,17 +216,17 @@ test('limits: 2 a day; FAMILY_MAX_CHILDREN a rolling year, counting unlinked and
 test('limits: the kid sign-up\'s per-address buckets are shared (counted only for accounts made); refused with an open link report', async () => {
   const g = await grownup(), ip = `10.9.${next()}.1`;
   const tryMake = () => F.createChildAccount(g, { username: `Ipq${fresh()}`, password: KID_PW, confirm: KID_PW, ack: true, guardian: true }, { ip });
-  for (let i = 0; i < 30; i++) RL.allow(`signup:${ip}`, 30, 3600e3);
+  for (let i = 0; i < 30; i++) await RL.sharedAllow(`signup:${ip}`, 30, 3600e3);
   assert.equal((await tryMake()).code, 'tooManySignups');
   const ip2 = `10.8.${next()}.1`;
-  for (let i = 0; i < 2000; i++) RL.allow(`signup-try:${ip2}`, 2000, 3600e3);
+  for (let i = 0; i < 2000; i++) await RL.sharedAllow(`signup-try:${ip2}`, 2000, 3600e3);
   assert.equal((await F.createChildAccount(g, { username: 'Whatever1' }, { ip: ip2 })).code, 'slowDown');
   // A refused try (a bad name) doesn't spend the made-accounts bucket; a made account does.
   const ip3 = `10.7.${next()}.1`;
   await F.createChildAccount(g, { username: 'EmmaSmith', password: KID_PW, confirm: KID_PW, ack: true, guardian: true }, { ip: ip3 });
-  assert.equal(RL.count(`signup:${ip3}`), 0);
+  assert.equal((await RL.sharedCount(`signup:${ip3}`)), 0);
   assert.equal((await F.createChildAccount(g, { username: `Ipr${fresh()}`, password: KID_PW, confirm: KID_PW, ack: true, guardian: true }, { ip: ip3 })).ok, true);
-  assert.equal(RL.count(`signup:${ip3}`), 1);
+  assert.equal((await RL.sharedCount(`signup:${ip3}`)), 1);
   // The flood guard on the route: 10 an hour per grown-up.
   const g2 = await grownup();
   for (let i = 0; i < 10; i++) await post(g2, '/api/family/children/new', body({ ack: undefined }));

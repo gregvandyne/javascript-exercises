@@ -27,7 +27,7 @@ import { audit, uid } from '../db.js';
 import { tHtml } from '../i18n/index.js';
 import * as E from '../services/email.js';
 import * as F from '../services/email-frame.js';
-import { allow, clear, ipOf, loginLockKey } from '../services/ratelimit.js';
+import { allow, ipOf, loginLockKey, sharedClear } from '../services/ratelimit.js';
 import { log } from '../services/log.js';
 import { contactEmail } from './teachers.js';
 import { ico } from '../views/icon.js';
@@ -170,7 +170,7 @@ router.post('/api/auth/reset', async (req, res) => {
   if (pe) return res.status(400).json({ error: pe, field: 'password' });
   // The new hash retires this link and every other one; every session of the account ends (this browser's too).
   await auth.setPassword(u.id, pw, { signOutEverywhere: true });
-  clear(loginLockKey(u.username));
+  await sharedClear(loginLockKey(u.username));
   await audit(u.id, 'user.password_reset', u.id, { ip, via: link.welcome ? 'welcome' : 'email' });
   // Tell the account's owner (not awaited; its own email_log row). No link in it: nothing to click in a "was this you?".
   // Not after a welcome link: they are choosing their first password, not changing one.

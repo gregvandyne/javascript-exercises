@@ -370,6 +370,9 @@ function connect() {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
     if (m.t === 'cur' || m.t === 'hi') { R.cursors = m.t === 'cur' ? m.list : m.cur || []; renderCursors(); }
     if (m.t === 'hands' || m.t === 'hi') setHands(m.t === 'hands' ? m.list : m.hands || []);
+    // Back after a drop (a deploy closes with 4503: services/manip-handoff.js brought the room's hands back): read the
+    // room again for what changed meanwhile. A server that started its "Bring everyone to me" count again is followed.
+    if (m.t === 'hi') { if (m.bring && m.bring.seq < R.seenBring) R.seenBring = m.bring.seq; if (R.wsBefore) refreshLater(); R.wsBefore = true; }
     if (m.t === 'dirty' || m.t === 'step') refreshLater();
     if (m.t === 'bring' && m.seq > R.seenBring) onBring(m);
     if (m.t === 'end') refresh();

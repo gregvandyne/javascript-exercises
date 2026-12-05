@@ -12,6 +12,7 @@ try {
   mods = {
     ...(await import('./app.js')), ...(await import('./db.js')), ...(await import('./auth.js')), ...(await import('./services/jobs.js')),
     ...(await import('./services/shots.js')), ...(await import('./services/snapshot.js')), ...(await import('./builder/runner.js')), ...(await import('./shutdown.js')),
+    pgLeader: (await import('./db/leader.js')).pgLeader, startLeases: (await import('./db/lease.js')).startLeases, lifecycle: (await import('./services/health.js')).lifecycle,
     manipDrafts: await import('./services/manip-drafts.js'), oombaChat: await import('./services/oomba-chat.js'), oombaJobs: await import('./services/oomba-jobs.js'), figuresChat: await import('./services/figures-chat.js'),
     ...(await import('./domain.js')), ...(await import('./site.js')), ...(await import('./oidc.js')), ...(await import('./services/stt-live.js')),
     attachUpgrades: (await import('./services/upgrade.js')).attachUpgrades, classLive: await import('./services/classlive-socket.js'), manipSocket: await import('./services/manip-socket.js'),
@@ -22,7 +23,7 @@ try {
   log('error', 'startup failed', { error: e.message });
   process.exit(1);
 }
-const { createApp, trustProxySetting, db, _adapter, JOURNAL_MODE, secretSource, startJobs, startSweeper, stopSweeper, closeBrowser, busyCount, makeShutdown, recover, startRunner, drain, handOff, startHostCheck, stopHostCheck, legacyHosts, googleEnabled, billingMode, checkTax, checkPrices, route: sttRoute, companionRoute: sttCompanionRoute, drainLive, attachUpgrades, classLive, manipSocket, manipDrafts, oombaChat, oombaJobs } = mods;
+const { createApp, trustProxySetting, db, _adapter, JOURNAL_MODE, secretSource, startJobs, startSweeper, stopSweeper, closeBrowser, busyCount, makeShutdown, recover, startRunner, drain, handOff, startHostCheck, stopHostCheck, legacyHosts, googleEnabled, billingMode, checkTax, checkPrices, route: sttRoute, companionRoute: sttCompanionRoute, drainLive, attachUpgrades, classLive, manipSocket, manipDrafts, oombaChat, oombaJobs, pgLeader, startLeases, lifecycle } = mods;
 
 if (secretSource !== 'env' && config.env === 'production') {
   log('warn', 'SESSION_SECRET is not set: sessions are signed with a secret stored in the database. Set SESSION_SECRET (scripts/export-session-secret.js copies the current one, so nobody is signed out) and REQUIRE_SESSION_SECRET=1.', { secretSource });
@@ -89,8 +90,16 @@ if (config.storyBuilder && config.storyWorker === 'inline') {
     storyLoop = (await import('./stories/loop.js')).startStoryLoop();
   } catch (e) { log('error', 'story worker did not start', { error: e.message }); }
 }
-const stopJobs = startJobs();
-startSweeper();
+// MAINTENANCE_MODE=1 is for moving data: nothing may write meanwhile, so the scheduled jobs (the billing reconcile, the
+// sweeps), the recovery leases' sweep and the screenshot sweeper wait for the next start without it (docs/decisions.md
+// "Maintenance pauses the jobs").
+// Scheduled jobs: one instance runs them (server/db/leader.js on Postgres; SQLite's one process at once, as before).
+const stopJobs = config.maintenance ? () => {} : startJobs({ elect: _adapter.pooled ? pgLeader({ connect: () => _adapter.client() }) : null });
+// Recovery leases (server/db/lease.js): this instance's running work is renewed every 15 s; on Postgres the recover()s
+// also run then, taking work another instance handed off or stopped renewing (never while this one drains).
+const stopLeases = config.maintenance ? () => {} : startLeases({ sweep: [recover, manipDrafts.recover, oombaChat.recover, oombaJobs.recover], draining: () => lifecycle.draining });
+if (config.maintenance) log('warn', 'MAINTENANCE_MODE=1: scheduled jobs and the screenshot sweeper are paused until a start without it');
+else startSweeper();
 // The cutover's data tasks (CUTOVER_TASK: services/cutover-task.js, scripts/cutover-task.js): once, in the background,
 // in a child process; stopped with the process.
 (await import('./services/cutover-task.js')).startCutoverTask({ log });
@@ -98,8 +107,9 @@ const shutdown = makeShutdown({
   server, graceMs: config.shutdownGraceMs, busy: () => busyCount() + manipDrafts.busy() + oombaChat.busy() + oombaJobs.busy(), drain, handOff: async () => (await handOff()) + (await manipDrafts.handOff()) + (await oombaChat.handOff()), log,
   // Open live mic sockets are closed first (their pages upload the clip instead), so they never hold server.close().
   // Live sessions are saved, and their devices told to come back (bye restart), before their sockets close.
-  stop: async () => { drainLive(); const live = classLive.drainLive(); if (storyLoop) storyLoop.stop(); stopJobs(); stopSweeper(); stopHostCheck(); await live; },
-  close: () => { closeBrowser(); if (db) db.close(); else _adapter.end().catch(() => {}); },
+  // Manipulatives rooms' hands, checks and last "Bring everyone to me" are parked the same way (services/manip-handoff.js).
+  stop: async () => { drainLive(); const live = classLive.drainLive(), manipLive = manipSocket.drainLive(); if (storyLoop) storyLoop.stop(); const jobsLetGo = Promise.resolve(stopJobs()).catch(() => {}); stopSweeper(); stopHostCheck(); await live; await manipLive; await jobsLetGo; },
+  close: () => { stopLeases(); closeBrowser(); if (db) db.close(); else _adapter.end().catch(() => {}); },
 });
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

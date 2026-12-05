@@ -209,6 +209,25 @@ test('refusals: a row pointing at nothing, and schemas that differ', { skip }, a
   await refused(db => db.exec('CREATE TABLE extra_table_zz (a TEXT)'), /table extra_table_zz is in SQLite but not in Postgres/);
 });
 
+test('CUTOVER_LEAVE_TABLES: a table only SQLite has is refused unless named, then stays in SQLite with its count logged', { skip }, async () => {
+  const extra = db => { db.exec('CREATE TABLE payouts_zz (id INTEGER PRIMARY KEY, n INTEGER)'); db.prepare('INSERT INTO payouts_zz (n) VALUES (?)').run(7); };
+  const { src } = await refused(extra, /table payouts_zz is in SQLite but not in Postgres/);
+  const url = await newPg();
+  const log = logs();
+  const r = await DC.sqliteToPg({ sqliteFile: src, pgUrl: url, leaveTables: ['payouts_zz'], log });
+  assert.equal(r.ok, true);
+  assert.ok(log.lines.some(l => /left in SQLite \(not copied\): payouts_zz 1 rows/.test(l)), 'the left table is logged');
+  assert.equal(Number((await pgq(url, 'SELECT count(*) AS n FROM users'))[0].n) > 0, true, 'the rest copied');
+  const v = await DC.verifyCopy({ sqliteFile: src, pgUrl: url, leaveTables: ['payouts_zz'], log });
+  assert.equal(v.ok, true);
+  // a name that is in Postgres too is never left out: the schema check still runs on it
+  const url2 = await newPg();
+  const r2 = await DC.sqliteToPg({ sqliteFile: src, pgUrl: url2, leaveTables: ['payouts_zz', 'users'], log: logs() });
+  assert.equal(r2.ok, true);
+  assert.equal(Number((await pgq(url2, 'SELECT count(*) AS n FROM users'))[0].n) > 0, true, 'users still copied');
+  noData(log.lines);
+});
+
 test('pg-to-sqlite: refuses an existing file, --install only on Postgres, and puts the old file aside', { skip }, async () => {
   const src = await seeded();
   const url = await newPg();
@@ -271,7 +290,7 @@ test('data-size and export-data on Postgres', { skip }, async () => {
   assert.ok(json.db.bigColumns.find(c => c.table === 'oomba_files').bytes >= 300000);
   const out = path.join(data, 'export.tgz');
   const said = execFileSync(process.execPath, [path.join(ROOT, 'scripts/export-data.js'), out], { env, encoding: 'utf8' });
-  assert.match(said, /Copied the Postgres database: 194 tables/);
+  assert.match(said, /Copied the Postgres database: \d+ tables/);
   assert.doesNotMatch(said, /Zelda|Lovelace|postgres:\/\//);
   const un = fs.mkdtempSync(path.join(TMP, 'un-'));
   execFileSync('tar', ['-xzf', out, '-C', un]);

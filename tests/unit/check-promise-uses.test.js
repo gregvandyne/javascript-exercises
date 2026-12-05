@@ -52,6 +52,14 @@ test('awaited, returned, a statement, kept as a promise, Promise.all and .then a
   }), []);
 });
 
+test('an async generator is iterated with for await, not awaited: never a find', { skip }, () => {
+  assert.deepEqual(finds({
+    'server/g.js': 'async function* rows(n) { for (let i = 0; i < n; i++) yield i; }\n' +
+      'export const pick = async function* () { yield 1; };\n' +
+      'export async function total() { let t = 0; for await (const r of rows(3)) t += r; for await (const x of pick()) t += x; return t; }\n',
+  }), []);
+});
+
 test('a sync function whose value is a promise or a plain value is found; a local wrapper of an async call is followed', { skip }, () => {
   assert.deepEqual(finds({
     'server/a.js': LIB,

@@ -1,9 +1,13 @@
 // GET /health for load balancers, Docker and uptime monitors. 200 only when:
-//   - the database answers a query that reads its file, and the file is still the one opened at start
-//     (deleted or replaced under a running app, every write would go to a file that is gone);
-//   - the data folder has free space and takes a new small file (written, then deleted: overwriting one fixed file
-//     reuses its own block, so a full disk would go unnoticed);
-//   - the server is not shutting down (so traffic moves away first).
+//   - the database answers: on SQLite a query that reads its file, and the file is still the one opened at start
+//     (deleted or replaced under a running app, every write would go to a file that is gone); on Postgres a round trip
+//     (SELECT 1) within DB_LIMIT_MS, so a database that hangs fails the check in a second instead of holding the probe
+//     (docs/plans/zero-downtime-deploys.md PR 4);
+//   - files kept on the disk (the blobstore's disk backend, and SQLite's folder) have free space and the folder takes
+//     a new small file (written, then deleted: overwriting one fixed file reuses its own block, so a full disk would go
+//     unnoticed). On Postgres with BLOB_BACKEND=r2 nothing lives on the disk: no disk check ('skip');
+//   - the server is not shutting down: from SIGTERM on it answers 503 draining at once, without touching the database
+//     or the disk, so the load balancer moves traffic to the new instance first.
 // Otherwise 503. The file-system part runs one at a time, at most every CACHE_MS, within a time limit, so a flood of
 // probes can't turn into a flood of writes and a hung network disk can't tie up every file-system thread.
 import fs from 'node:fs/promises';
@@ -13,11 +17,14 @@ import crypto from 'node:crypto';
 import { DB_PATH, q } from '../db.js';
 import { config } from '../config.js';
 import { log } from './log.js';
+import { backendName } from './blobstore.js';
 
 /** Set by server/shutdown.js once SIGTERM arrives. */
 export const lifecycle = { draining: false };
 
 const LIMIT_MS = 2000, CACHE_MS = 2000;
+/** Postgres must answer SELECT 1 within this (the plan's 1 s). */
+export const DB_LIMIT_MS = 1000;
 /** Less free space than this counts as a full disk: 100 MB, or 2 % on a disk smaller than 5 GB. */
 export const minFreeBytes = totalBytes => Math.min(100 * 1048576, totalBytes * 0.02);
 /** File-system calls (tests replace them). */
@@ -53,23 +60,36 @@ function fileChecks(dir) {
   return running;
 }
 
-/** -> { ok, db, disk, draining } where db/disk are 'ok' | 'error' | 'timeout'. */
-export async function check({ limitMs = LIMIT_MS, cacheMs = CACHE_MS } = {}) {
+/** -> { ok, db, disk, draining, status } where db/disk are 'ok' | 'error' | 'timeout' | 'skip' and status is 'ok' |
+ *  'failing' | 'draining'. */
+export async function check({ limitMs = LIMIT_MS, cacheMs = CACHE_MS, dbLimitMs = DB_LIMIT_MS } = {}) {
+  // Draining: 503 at once. The database and the disk are not touched (the pool may already be closing).
+  if (lifecycle.draining) return { ok: false, db: 'skip', disk: 'skip', draining: true, status: 'draining' };
   let db = 'ok', disk = 'ok', error = '';
-  // SQLite: a read of its catalogue reads the file. Postgres: a round trip (PR 4 adds the time limit and draining).
-  try { await q.get(q.dialect === 'pg' ? 'SELECT 1 AS n' : 'SELECT count(*) AS n FROM sqlite_master'); } catch (e) { db = 'error'; error = e.message; }
-  const dir = config.dataDir;
-  const r = cached && cached.dir === dir && Date.now() - cached.at < cacheMs ? cached : await within(fileChecks(dir), limitMs);
-  if (r === 'timeout') { disk = 'timeout'; error ||= `no answer from ${dir} within ${limitMs} ms`; }
+  const pg = q.dialect === 'pg';
+  // SQLite: a read of its catalogue reads the file (synchronous: the limit never bites). Postgres: a round trip.
+  try {
+    const probe = async () => await q.get(pg ? 'SELECT 1 AS n' : 'SELECT count(*) AS n FROM sqlite_master');
+    const r = await within(probe(), dbLimitMs);
+    if (r === 'timeout') { db = 'timeout'; error = `no answer from the database within ${dbLimitMs} ms`; }
+  } catch (e) { db = 'error'; error = e.message; }
+  // The disk: SQLite's folder, or the blobstore's files on it. Postgres with R2 keeps nothing there.
+  if (pg && backendName() !== 'disk') disk = 'skip';
   else {
-    if (r.dbFile) { db = 'error'; error ||= r.dbFile; }
-    if (r.disk) { disk = 'error'; error ||= r.disk; }
+    const dir = config.dataDir;
+    const r = cached && cached.dir === dir && Date.now() - cached.at < cacheMs ? cached : await within(fileChecks(dir), limitMs);
+    if (r === 'timeout') { disk = 'timeout'; error ||= `no answer from ${dir} within ${limitMs} ms`; }
+    else {
+      if (r.dbFile) { db = 'error'; error ||= r.dbFile; }
+      if (r.disk) { disk = 'error'; error ||= r.disk; }
+    }
   }
-  const ok = db === 'ok' && disk === 'ok' && !lifecycle.draining;
+  const fine = v => v === 'ok' || v === 'skip';
+  const ok = fine(db) && fine(disk) && !lifecycle.draining;
   // Log changes only, not every probe.
-  const bad = db === 'ok' && disk === 'ok' ? '' : `${db}/${disk}`;
+  const bad = fine(db) && fine(disk) ? '' : `${db}/${disk}`;
   if (bad !== lastBad) { log(bad ? 'warn' : 'info', bad ? 'health check failing' : 'health check ok again', { db, disk, error }); lastBad = bad; }
-  return { ok, db, disk, draining: lifecycle.draining };
+  return { ok, db, disk, draining: lifecycle.draining, status: ok ? 'ok' : lifecycle.draining ? 'draining' : 'failing' };
 }
 
 /** Express handler. */

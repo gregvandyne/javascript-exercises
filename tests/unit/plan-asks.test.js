@@ -5,6 +5,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isUniqueViolation } from '../../server/db/errors.js';
 
 const { startFakeStripe } = await import('../support/fake-stripe.js');
 const fake = await startFakeStripe({ webhookSecret: 'whsec_fake_asks', apiKey: 'rk_test_fake' });
@@ -61,7 +62,7 @@ test('a teacher asks once; asking again keeps one open ask; the audit holds ids 
   assert.equal((await post(x.t2, `/api/schools/${x.s.id}/ask-plan`)).status, 200);
   assert.equal((await rows(x.s)).length, 2);
   // The unique index holds even past the service.
-  await assert.rejects(async () => await q.run('INSERT INTO school_plan_asks(id, school_id, teacher_id, created_at) VALUES (?,?,?,?)', uid(), x.s.id, x.t1.id, Date.now()), /UNIQUE/);
+  await assert.rejects(async () => await q.run('INSERT INTO school_plan_asks(id, school_id, teacher_id, created_at) VALUES (?,?,?,?)', uid(), x.s.id, x.t1.id, Date.now()), e => isUniqueViolation(e));
   const a = await q.all("SELECT * FROM audit_log WHERE action='school.plan.ask' AND target=?", x.s.id);
   assert.equal(a.length, 2, 'only new asks are audited');
   for (const row of a) assert.deepEqual(Object.keys(JSON.parse(row.details)), ['ask']);

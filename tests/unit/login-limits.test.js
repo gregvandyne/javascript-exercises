@@ -39,7 +39,7 @@ test('the address cap counts failures only, and a fresh guest cookie gets no new
     assert.equal((await login('nobody9', 'nope', cookieOf(g))).status, 429);
   } finally { LOGIN.ipFails = keep; }
   // successes never count: far more good sign-ins than the cap all work
-  RL._reset(); LOGIN.ipFails = 3;
+  await RL._reset(); LOGIN.ipFails = 3;
   try { for (let i = 0; i < 6; i++) assert.equal((await login(kids[0].username, kids[0].password)).status, 200); }
   finally { LOGIN.ipFails = keep; }
 });
@@ -59,10 +59,10 @@ test('many tries at once cannot slip past the per-name limit while passwords are
   assert.equal(codes.filter(c => c === 400).length, LOGIN.userFails, codes.join(','));
   assert.equal(codes.filter(c => c === 429).length, 15 - LOGIN.userFails);
   // and correct sign-ins at once give their reservations back
-  RL._reset();
+  await RL._reset();
   const ok = await Promise.all(Array.from({ length: 8 }, () => login(kids[3].username, kids[3].password)));
   assert.ok(ok.every(r => r.status === 200));
-  assert.equal(RL.count(RL.loginLockKey(kids[3].username)), 0);
+  assert.equal((await RL.sharedCount(RL.loginLockKey(kids[3].username))), 0);
 });
 
 test('sign-up: only accounts made count toward the hourly cap, with an hour-long message', async () => {

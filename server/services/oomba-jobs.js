@@ -20,6 +20,7 @@ import { now, q, tx, afterCommit } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
+import * as lease from '../db/lease.js';
 
 export const LIMITS = Object.freeze({
   MAX_ATTEMPTS: 2,    // runs of one job, restarts included
@@ -116,7 +117,8 @@ async function start(id) {
   const r0 = await row(id); if (!r0 || r0.state !== 'queued' || running.has(id)) return;
   const attempt = r0.attempt + 1;
   const begun = await tx(async () => {
-    if (!(await q.run("UPDATE oomba_jobs SET state='running', attempt=?, started_at=? WHERE id=? AND state='queued'", attempt, now(), id)).changes) return false;
+    const t = now();
+    if (!(await q.run("UPDATE oomba_jobs SET state='running', attempt=?, started_at=?, owner_instance=?, lease_until=? WHERE id=? AND state='queued'", attempt, t, ...lease.mine(t), id)).changes) return false;
     await setCard(r0, { state: 'running' });
     return true;
   });
@@ -166,12 +168,14 @@ export async function retry(ownerId, jobId) {
 }
 
 // ---------------------------------------------------------------- restarts, waiting, cleanup
-/** Boot, before any request: a running job goes back to the queue once; one that already ran MAX_ATTEMPTS times ends
- *  failed ('restart'). Then the queue starts. -> { requeued, stopped } */
+/** Boot, before any request (and on Postgres every 15 s): a running job this instance may take (server/db/lease.js: on
+ *  SQLite every one, the stopped process's; on Postgres one whose instance's lease ended) goes back to the queue once;
+ *  one that already ran MAX_ATTEMPTS times ends failed ('restart'). Then the queue starts. -> { requeued, stopped } */
 export async function recover() {
   const out = { requeued: 0, stopped: 0 };
+  const k = lease.takeable();
   await tx(async () => {
-    for (const r of await q.allForUpdate("SELECT * FROM oomba_jobs WHERE state='running'")) {
+    for (const r of await q.allForUpdate(`SELECT * FROM oomba_jobs WHERE state='running' AND ${k.sql}`, ...k.params)) {
       if (running.has(r.id)) continue;
       if (r.attempt < LIMITS.MAX_ATTEMPTS && kinds.has(r.kind)) { await q.run("UPDATE oomba_jobs SET state='queued' WHERE id=?", r.id); await setCard(r, { state: 'queued' }); out.requeued++; }
       else { await q.run("UPDATE oomba_jobs SET state='failed', error='restart', ended_at=? WHERE id=?", now(), r.id); await setCard(r, failCard('restart')); out.stopped++; }
@@ -194,5 +198,6 @@ export const runningNow = () => [...running.keys()];
 /** Finished jobs after JOBS_DAYS (the card keeps what was made). */
 export async function prune(t = now()) { await q.run(`DELETE FROM oomba_jobs WHERE state NOT IN ${LIVE} AND ended_at<?`, t - LIMITS.JOBS_DAYS * DAY); }
 export async function forgetUser(userId) { await q.run('DELETE FROM oomba_jobs WHERE owner_id=?', userId); }
+lease.keep('oomba_jobs', () => running.keys());
 /** Tests: forget the in-memory jobs. */
 export function _reset() { running.clear(); }

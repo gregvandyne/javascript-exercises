@@ -227,11 +227,12 @@ Each task is described at the top of `scripts/cutover-task.js`; its outcome is a
 **What the variables do**
 | Variable | Meaning |
 |---|---|
-| `MAINTENANCE_MODE=1` | the 503 "moving" page for every request (health stays 200); required by `sqlite-to-pg` and `pg-to-sqlite` |
+| `MAINTENANCE_MODE=1` | the 503 "moving" page for every request (health stays 200), and no scheduled jobs or sweeper; required by `sqlite-to-pg` and `pg-to-sqlite` |
 | `CUTOVER_PG_URL` | the target Postgres (the database's Internal Database URL, Oregon); only the cutover tasks read it, the app keeps SQLite |
 | `CUTOVER_TASK` | `files-to-r2`, `sqlite-to-pg`, `verify` or `pg-to-sqlite`; starts 10 s after boot, once |
 | `CUTOVER_TASK_RUN` | any new label runs a task again that already finished OK |
 | `CUTOVER_FORCE_EMPTY_TARGET=1` | `sqlite-to-pg` empties a target that holds rows first: staging rehearsals only, never production |
+| `CUTOVER_LEAVE_TABLES` | a comma list of tables only SQLite has, none of them in the code (production: `ad_impressions,earnings,payouts`): `sqlite-to-pg` and `verify` leave them in the SQLite file and its backups and log each one's row count; every other table must still match. A name Postgres also has is never left out |
 | `DB_BACKEND=pg` + `DATABASE_URL` | the switch: the app runs on that Postgres (the same URL as `CUTOVER_PG_URL`) |
 | `BLOB_BACKEND=r2` | files from R2 (the `BLOB_*` keys are already set on both services) |
 
@@ -250,7 +251,7 @@ Staging already keeps its files in R2 (`BLOB_BACKEND=r2`), so it has no files st
    `verified 194 tables ...: every count and checksum matches` and `copied and verified N tables, R rows in T ms; no
    drift`, then `CUTOVER_TASK=sqlite-to-pg finished OK`. Note the time from the save to that line.
    - A refusal names what to fix and writes nothing: `The two schemas differ` (staging's SQLite is not at this
-     release: deploy it first), per-column counts of values Postgres would refuse (fix the rows, or for NUL only
+     release: deploy it first; a table only SQLite has that no code uses: name it in `CUTOVER_LEAVE_TABLES`), per-column counts of values Postgres would refuse (fix the rows, or for NUL only
      `CUTOVER_REPLACE_NUL=1`), `A foreign key does not hold` (orphan rows: fix them in SQLite). Then set
      `CUTOVER_TASK_RUN=2` and save to run it again.
    - `drift: <table>`: something wrote to SQLite during the copy. Look at which table; run again (step 6's way).
@@ -316,7 +317,7 @@ Database: `oomba-prod-db`. Production has the R2 keys but still keeps files on t
 | 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route). Built; its synchronous callers and stories moved to the async API in PR 2a |
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit. Split into 2a to 2e below | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
 | 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY. Built (4 Dec 2026): "PR 3: what is built" below |
-| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases |
+| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases. Built in three steps (4a fixes and scripts, 4b several instances, 4c live handoff): "PR 4: what is built" below |
 | 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation. Built (5 Dec 2026), with `CUTOVER_TASK` to run them inside the web service: "PR 5: what is built" below |
 | 6 | Staging cutover, 2 rehearsals, load test | 2 to 3 | Staging smaller than prod |
 | 7 | Production cutover | 1 | Window overrun |
@@ -596,6 +597,48 @@ is unchanged.
 - Left for PR 6 and later: the staging rehearsals (6.1) with real data; "no job ran twice" and "no Builder turn
   duplicated" are checked by hand during the load test (from outside they cannot be seen); `deploy-under-load.js` can
   only pass once PR 4 is in and the disk is gone. R2 to disk has no copy back: a rollback keeps `BLOB_BACKEND=r2`.
+
+### PR 4: what is built (5 Dec 2026)
+Three commits, each separately mergeable, each leaving SQLite production as it was; nothing switches staging or
+production to Postgres and render.yaml is unchanged (its database, disk and preDeploy wait for the owner, PR 6/7).
+
+**4a: small fixes and scripts** (docs/decisions.md "Zero-downtime deploys: small fixes and scripts (5 Dec 2026)"):
+- Timer-woken runners (shots.js, flash-pics.js, storybook-draw.js, the Builder runner's `start`) wake with
+  `afterCommit`; a build's start also after a rollback (`{ always: true }`).
+- The Builder hand-off race: a `carrying` map holds the game from the moment the ended build leaves `jobs` until the
+  next one is in it; `isBusy`/`busyCount` count it and a message sent meanwhile joins the next build (FU-25).
+- `/health`: `SELECT 1` within 1 s on Postgres; 503 `draining` at once from SIGTERM on, on both, without a query; the
+  SQLite checks as before; no disk check on Postgres with R2.
+- `scripts/migrate.js` (`npm run migrate`; tests/unit/migrate-script.test.js on both databases) and `scripts/seed.js`
+  as the pre-deploy pair for later. Boot still migrates and seeds.
+
+**4b: several instances** (docs/decisions.md "Zero-downtime deploys: several instances (5 Dec 2026)"):
+- Scheduled jobs: one leader on Postgres (server/db/leader.js, `pg_try_advisory_lock` on its own connection, retried
+  every 10 s, unlocked at shutdown); SQLite runs them at once.
+- Recovery leases (server/db/lease.js, migration 0167) on builder_turns, manip_drafts, oomba_turns and oomba_jobs:
+  renewed every 15 s, handed off at shutdown; on Postgres recover() takes only free rows, and a 15 s sweep takes what
+  another instance handed off or stopped renewing.
+- In-process items of docs/plans/db-async-rmw.md "Left for PR 4": the Builder start gate (`q.lock` + the unique
+  index), Stripe syncs (`claim.js exclusive` per subscription on Postgres); the chat order was already locked.
+- Security rate limits in `rate_buckets` (migration 0168, UNLOGGED on Postgres) with an atomic upsert;
+  `sharedTry` for check-then-count flows. The rest stay in memory. `npm run pg:baseline` regenerated
+  (`UNLOGGED_TABLES` in scripts/pg-baseline.js).
+- Tests: tests/unit/multi-instance.test.js (two leaders on Postgres, lease expiry and takeover, 100 parallel bucket
+  calls, `exclusive`), builder-runner RUN-25 (another instance's build).
+
+**4c: live handoff** (docs/decisions.md "Zero-downtime deploys: live handoff (5 Dec 2026)"; owner decision 4):
+- At drain each open Oomba Live room (services/classlive-sessions.js) is paused if in play and parked in a
+  `live_handoff` row (migration 0169, UNLOGGED on Postgres), its sockets closed with 4503; the next instance takes it
+  on the first reconnect (hello, join by code, a live page, the host's next room) or by the minute's job, with one
+  `DELETE ... RETURNING`; a row past 10 minutes is ended with its results saved. Never in SQLite backup or export
+  copies (`scrubSqliteCopy`); PR 8's `pg_dump` must use `--exclude-table-data=live_handoff`.
+- The manipulatives live room (services/manip-socket.js; docs/decisions.md "Zero-downtime deploys: the manipulatives
+  room's handoff (5 Dec 2026)"): its boards, work and step were always in the database; at drain its memory-only part
+  (raised hands, "Check my answers" counts, the last "Bring everyone to me") is parked in a `manip_handoff` row
+  (migration 0170, server/migrations-pg/0004, UNLOGGED) and its sockets closed with 4503; the socket's gate, the room
+  page or the minute's job takes it back; 10 minutes at most. PR 8's `pg_dump` must also use
+  `--exclude-table-data=manip_handoff`. tests/unit/manip-handoff.test.js.
+- Tests: tests/unit/live-handoff.test.js (snapshot, park, restore after a restart on SQLite, takers, draining, expiry).
 
 ## 8. Owner decisions (recommendation first)
 1. Cost: about +$26/mo production and +$6/mo staging. Alternative: Basic-256mb production ($6) if Phase 0 shows under 200 MB.

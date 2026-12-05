@@ -111,7 +111,8 @@ function api({ exec, tx, live, adapter, afterCommit }) {
     /** Run fn once the open transaction has committed (a job runner woken for rows the transaction queued), outside
      *  any transaction; at once (next turn) outside one. SQLite: setImmediate, as before (its transactions end within
      *  the turn). Postgres: after the COMMIT (dropped on a rollback); a timer started inside would join the open
-     *  transaction, or find its rows not committed yet. */
+     *  transaction, or find its rows not committed yet. { always: true }: also after a rollback (work that must start
+     *  either way and finds out itself that its rows are gone: a Builder job already in the runner's map). */
     afterCommit,
     /** True inside a live async transaction (for tests and asserts). */
     inTx: () => !!live(),
@@ -163,7 +164,7 @@ function serialDb(adapter) {
     } finally { ctx.done = true; if (open === ctx) open = null; release(); }
   }
 
-  return api({ exec, tx, live, adapter, afterCommit: fn => { setImmediate(fn); } });
+  return api({ exec, tx, live, adapter, afterCommit: fn => { setImmediate(fn); } });   // { always } is moot: next turn either way
 }
 
 /** Postgres: a pool; a transaction checks a client out and every q call inside it runs on that client (see the
@@ -212,19 +213,20 @@ function pooledDb(adapter) {
       catch (e) {
         await settle(ctx);
         try { await adapter.rollback(conn); } catch { broken = true; }
+        for (const a of ctx.after || []) if (a.always) later(a.fn);
         throw e;
       }
       // Work the function left running no longer belongs to the transaction (it runs on the pool).
       await settle(ctx);
       try { await adapter.commit(conn); } catch (e) { broken = true; throw e; }
-      for (const f of ctx.after || []) later(f);
+      for (const a of ctx.after || []) later(a.fn);
       return r;
     } finally { ctx.done = true; adapter.done(conn, broken); }
   }
   const later = fn => als.exit(() => setImmediate(fn));
-  function afterCommit(fn) {
+  function afterCommit(fn, { always = false } = {}) {
     const c = live();
-    if (!c) later(fn); else (c.root.after ||= []).push(fn);
+    if (!c) later(fn); else (c.root.after ||= []).push({ fn, always });
   }
 
   return api({ exec, tx, live, adapter, afterCommit });

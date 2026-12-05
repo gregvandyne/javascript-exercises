@@ -1,8 +1,10 @@
 // Builder builds run here, apart from any HTTP request: one Job per game, in this process.
-// SINGLE INSTANCE: the jobs map and the live streams live in memory, and boot recovery treats every queued or running
-// row as left behind by a dead process. Two app processes on one database would resume each other's builds (the
-// unique live-row index stops a double run, not the confusion). Run exactly one instance; never overlap old and new
-// processes on one disk (README "Deploy"). Several instances would need a shared queue, leases and sticky streams.
+// The jobs map and the live streams live in memory. Each build's row carries a lease (server/db/lease.js: this
+// instance, renewed every 15 s while the build is in `jobs`), so on Postgres, where two instances overlap during a
+// deploy, recover() takes only rows whose lease ended or was handed off (the old instance's handOff), at start-up and
+// in the periodic sweep; on SQLite (one process) every unfinished row at start-up was the stopped process's, as before.
+// Across instances the start gate is the unique live-row index plus a named lock on the game (begin): a message on
+// another instance while a game builds is told builderWorking, and the page comes back to the building one.
 //
 // A build: submit() -> builder_turns row (queued) -> Job -> agent.executeTurn (screen, charge + user entry, provider,
 // final entry) -> done -> ended(). Every event leaves through job.emit: it fills the open segment (the reply so far),
@@ -23,7 +25,7 @@ import * as games from '../services/games.js';
 import { getUser } from '../auth.js';
 import { register } from '../services/jobs.js';
 import { log } from '../services/log.js';
-import { audit, today, uid, tx } from '../db.js';
+import { audit, today, uid, tx, q, afterCommit } from '../db.js';
 import { tEn, tFor } from '../i18n/index.js';
 import * as turns from './turns.js';
 import * as eta from './eta.js';
@@ -39,6 +41,8 @@ import { executeTurn, endBuild, refundable, providerName, providerKind, hooks, M
 import { normalisePlan, planSentence } from './plan.js';
 import { scrubPlan, scrub, studentNames } from './lesson.js';
 import { background } from '../db/background.js';
+import * as lease from '../db/lease.js';
+import { isUniqueViolation } from '../db/errors.js';
 export { registerProvider } from './agent.js';
 
 export const LIMITS = {
@@ -52,6 +56,9 @@ export const LIMITS = {
   maxPerUser: 2,               // builds running at once per builder
 };
 const DEFAULT_LIMITS = { ...LIMITS };
+/** Tests: beforeCarry(job) is awaited in a build's end just before it carries its follow-ups into the next build (the
+ *  hand-off a database's latency stretches). */
+export const _hooks = { beforeCarry: null };
 /** draining: set by drain() at SIGTERM; new builds are refused (503 studio.api.restarting). */
 export const life = { draining: false };
 
@@ -72,9 +79,16 @@ const CARDS = new Set(['ask', 'version', 'meta', 'notes', 'playtest']);
 const NOT_COMPAT = new Set(['hello', 'caughtup', 'turn']);   // the streamed POST (old pages, runTurn) never gets these
 const TEXT_SLACK = 8 * 1024;  // the open text is trimmed back to segTextMax once it is this far over (not every chunk)
 
-export const isBusy = async gameId => jobs.has(gameId) || !!(await turns.liveFor(gameId));
-/** Builds running now (a shutdown waits for them, even when nobody is watching). */
-export const busyCount = () => jobs.size;
+// A build that ended with follow-ups still waiting hands the game to the next build (carryOver): from the moment it
+// leaves `jobs` until the next one is in it (or the follow-ups are dropped), the game is in `carrying`, so it never
+// looks idle in between (isBusy, busyCount) and a message sent meanwhile waits for the hand-off, then joins the next
+// build. Before this the gap was a few awaits wide: unseen on SQLite, where they settle at once, but Postgres's real
+// I/O opened it (builder-followups FU-5 to FU-24 on Postgres).
+const carrying = new Map();   // gameId -> promise that settles when the hand-off has
+const handedOver = async gameId => { while (carrying.has(gameId)) await carrying.get(gameId); };
+export const isBusy = async gameId => jobs.has(gameId) || carrying.has(gameId) || !!(await turns.liveFor(gameId));
+/** Builds running now (a shutdown waits for them, even when nobody is watching), hand-offs to a next build included. */
+export const busyCount = () => jobs.size + carrying.size;
 export const jobFor = gameId => jobs.get(gameId) || null;
 
 // ---------------------------------------------------------------------------------------------------- jobs
@@ -108,8 +122,10 @@ async function newJob(row, { attempt = row.attempt } = {}) {
   job.timers.cap = setTimeout(() => cancel(job, 'timeout'), Math.max(1, await turnCapMs(row.user_id)));
   return job;
 }
+// After the caller's transaction (if any) has ended: on Postgres a build started inside it would run its first writes in
+// it, or miss its rows. always: a rollback starts it too (its row is gone, so it fails and ends, leaving no job behind).
 function start(job, opts) {
-  setImmediate(() => {
+  afterCommit(() => {
     executeTurn(job, opts).catch(async e => {
       log('error', 'builder turn failed', { turn: job.id, error: e.message });
       if (job.ended || job.handedOff) return;
@@ -119,7 +135,7 @@ function start(job, opts) {
         await ended(job, { ok: false, error: 'error', turnsLeft: 0 });
       }
     });
-  });
+  }, { always: true });
 }
 const clearTimers = job => { for (const k of Object.keys(job.timers)) clearTimeout(job.timers[k]); job.timers = {}; };
 const fail = (t, status, key, code, vars) => ({ status, body: { error: t(key, vars), code }, code });
@@ -177,6 +193,7 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
   const release = await gate(game.id);
   let cur;
   try {
+    await handedOver(game.id);
     cur = jobs.get(game.id);
     if (!cur) {
       // A follow-up sent again after its build ended (its answer was lost): it was stored then, so it gets that answer.
@@ -211,13 +228,20 @@ async function begin(
     if (!orig || orig.id !== String(continueOf) || !orig.can_continue || !orig.request.text) return err(409, 'studio.api.cantContinue', 'cantContinue');
   }
   // 5. The row (queued, not charged yet).
+  // Across instances (Postgres, a deploy's overlap) the game's start is one transaction under its named lock: another
+  // instance's unfinished build is seen and answered builderWorking (the unique live-row index is the backstop).
   let row;
   try {
-    row = await turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
+    row = await tx(async () => {
+      await q.lock(`builder-start:${game.id}`);
+      if (await turns.liveFor(game.id)) return null;
+      return await turns.create({ gameId: game.id, userId: user.id, request: { text, uploadIds: wanted.map(u => u.id), cid, ...(orig ? { continueOf: orig.id } : {}), ...(plan ? { plan } : {}), ...(one ? { one: true } : {}) }, locale: t.locale || 'en', pro });
+    });
   } catch (e) {
-    if (/UNIQUE/i.test(e.message)) return err(409, 'studio.api.builderWorking', 'builderWorking');
+    if (isUniqueViolation(e)) return err(409, 'studio.api.builderWorking', 'builderWorking');
     throw e;
   }
+  if (!row) return err(409, 'studio.api.builderWorking', 'builderWorking');
   if (orig) await turns.setContinue(orig.id, 0);
   // 6-7. The job; executeTurn starts on the next turn of the event loop, after the caller attached its subscriber.
   const job = await newJob(row);
@@ -250,6 +274,7 @@ async function accept(job, o) {
   const release = await gate(o.game.id);
   let cur;
   try {
+    await handedOver(o.game.id);
     cur = jobs.get(o.game.id);
     if (!cur) return await begin({ ...o, continueOf: null, compat: false, prescreened: s });   // it ended: this message is the next build
   } finally { release(); }
@@ -412,14 +437,22 @@ export async function ended(job, result) {
   // nothing awaits, so no follow-up slips in between.
   await caughtUp(job);
   job.phase = 'ending'; job.ended = true;
-  if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
-  job.resolveScreened(false); wake(job);
   // Handed to the model but never answered: not read. They wait again, in order, with the others.
   if (job.reading.length) job.waiting.unshift(...job.reading.splice(0));
   const carry = job.waiting.length > 0;   // decided now (sync from 'done'); then the reply's parts are saved first
-  await job.saved;
-  if (carry) {
-    try { await carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
+  // The game stays busy through the hand-off: it goes into `carrying` in the same turn as it leaves `jobs`.
+  let handed = null;
+  if (carry && jobs.get(job.gameId) === job) { let open; handed = new Promise(r => { open = r; }); handed.open = open; carrying.set(job.gameId, handed); }
+  if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
+  job.resolveScreened(false); wake(job);
+  try {
+    await job.saved;
+    if (carry && _hooks.beforeCarry) await _hooks.beforeCarry(job);
+    if (carry) {
+      try { await carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
+    }
+  } finally {
+    if (handed) { if (carrying.get(job.gameId) === handed) carrying.delete(job.gameId); handed.open(); }
   }
   job.resolveDone(result);
 }
@@ -701,6 +734,8 @@ export async function handOff() {
         await turns.interrupt(job.id, { durationMs: Date.now() - job.t0, modelCalls: rec ? rec.r : 0, versions: (await turns.versionsSince(job.gameId, job.base)).length });
       }
     } catch (e) { log('error', 'builder hand-off failed', { turn: job.id, error: e.message }); }
+    // Free for the next instance at once (its sweep, or the next boot), not after the lease runs out.
+    try { await lease.handOff('builder_turns', [job.id]); } catch { /* the database is closing */ }
     job.ac.abort('restart');
     if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
     job.resolveScreened(false); wake(job);
@@ -714,15 +749,18 @@ export async function handOff() {
 
 // ---------------------------------------------------------------------------------------------------- boot recovery
 /**
- * At boot, before listen: every unfinished row belongs to the process that stopped. A queued row (never charged) is
- * screened again, once; a running or interrupted row is carried on once, within 6 hours, on the same kind of Builder.
- * Otherwise it stops: the turn is given back when nothing was saved, and the chat offers "Carry on building".
+ * At boot, before listen (and on Postgres every 15 s, server/db/lease.js startLeases): every unfinished row this
+ * instance may take (lease.take: on SQLite every one, the stopped process's; on Postgres one with no live lease of
+ * another instance) is taken. A queued row (never charged) is screened again, once; a running or interrupted row is
+ * carried on once, within 6 hours, on the same kind of Builder. Otherwise it stops: the turn is given back when
+ * nothing was saved, and the chat offers "Carry on building".
  */
 export async function recover() {
   const out = { resumed: 0, rerun: 0, stopped: 0, cancelled: 0 };
   for (const row of await turns.live()) {
     try {
-      if (jobs.has(row.game_id)) continue;
+      if (jobs.has(row.game_id) || carrying.has(row.game_id)) continue;
+      if (!(await lease.take('builder_turns', row.id, { where: "status IN ('queued','running','interrupted')" }))) continue;
       if (row.status === 'queued') {
         if (row.attempt >= 1) { await giveUpQueued(row); out.stopped++; continue; }   // a second boot found it queued
         await turns.bump(row.id);                                                    // counted before it runs
@@ -819,11 +857,12 @@ let started = false;
 /** Registers the retention job (call before services/jobs.startJobs). */
 export function startRunner() {
   if (started) return; started = true;
+  lease.keep('builder_turns', () => [...jobs.values()].map(j => j.id));
   register('builder-turns-retention', 6 * 3600e3, async () => await turns.forget());
 }
 /** Tests: forget every job, stream and setting. */
 export function _reset() {
   for (const job of jobs.values()) { clearTimers(job); job.handedOff = true; if (!job.ac.signal.aborted) job.ac.abort('stopped'); job.resolveScreened(false); job.resolveDone(null); }
-  jobs.clear(); starting.clear(); channels.clear(); life.draining = false;
+  jobs.clear(); starting.clear(); carrying.clear(); channels.clear(); life.draining = false; _hooks.beforeCarry = null;
   Object.assign(LIMITS, DEFAULT_LIMITS);
 }

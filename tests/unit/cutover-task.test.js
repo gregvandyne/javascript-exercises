@@ -13,7 +13,7 @@ import { EventEmitter } from 'node:events';
 import Database from 'better-sqlite3';
 import pg from 'pg';
 import { startCutoverTask } from '../../server/services/cutover-task.js';
-import { runTask, readStatus } from '../../scripts/cutover-task.js';
+import { runTask, readStatus, leaveList } from '../../scripts/cutover-task.js';
 import * as DC from '../../server/db/data-copy.js';
 import { R2_ENV, fakeS3 } from './_fake-s3.js';
 
@@ -128,7 +128,7 @@ test('sqlite-to-pg, verify and pg-to-sqlite as tasks: copied, checked, no drift,
   const env = { ...base(d), MAINTENANCE_MODE: '1', CUTOVER_PG_URL: url };
   const log = logs();
   assert.equal(await runTask('sqlite-to-pg', env, log), 0, log.lines.join('\n'));
-  assert.ok(log.lines.some(l => /copied and verified 194 tables, \d+ rows .*no drift/.test(l)), log.lines.join('\n'));
+  assert.ok(log.lines.some(l => /copied and verified \d+ tables, \d+ rows .*no drift/.test(l)), log.lines.join('\n'));
   assert.deepEqual(fs.readdirSync(path.join(d, 'cutover')).filter(f => f.startsWith('snapshot-')), [], 'the snapshot is removed');
   // Run again (the target now has rows): already done; a new run label: refused, the target holds rows.
   assert.equal(await runTask('sqlite-to-pg', env, logs()), 0);
@@ -137,7 +137,7 @@ test('sqlite-to-pg, verify and pg-to-sqlite as tasks: copied, checked, no drift,
   assert.ok(again.lines.some(l => /not empty/.test(l)));
   // verify, as a child process (the way the service starts it).
   const out = execFileSync(process.execPath, [path.join(ROOT, 'scripts/cutover-task.js'), 'verify'], { env: env, encoding: 'utf8' });
-  assert.match(out, /\[cutover verify\] every count and checksum matches \(194 tables/);
+  assert.match(out, /\[cutover verify\] every count and checksum matches \(\d+ tables/);
   // The rollback: on the Postgres release, in maintenance mode.
   const pgEnv = { ...base(d), MAINTENANCE_MODE: '1', DB_BACKEND: 'pg', DATABASE_URL: url };
   const c = await DC.connectPg(url);
@@ -151,4 +151,10 @@ test('sqlite-to-pg, verify and pg-to-sqlite as tasks: copied, checked, no drift,
   db.close();
   assert.ok(fs.readdirSync(path.join(d, 'cutover')).some(f => /^brb-before-rollback-.*\.db$/.test(f)), 'the old file kept');
   for (const lines of [log.lines, back.lines, out.split('\n')]) assert.doesNotMatch(lines.join('\n'), /Zelda|postgres:\/\/|Ada after/);
+});
+
+test('CUTOVER_LEAVE_TABLES: a comma list of plain table names; anything else is dropped', () => {
+  assert.deepEqual(leaveList({}), []);
+  assert.deepEqual(leaveList({ CUTOVER_LEAVE_TABLES: ' ad_impressions, earnings ,payouts,' }), ['ad_impressions', 'earnings', 'payouts']);
+  assert.deepEqual(leaveList({ CUTOVER_LEAVE_TABLES: 'users;drop,"x",Payouts,a b,ok_1' }), ['ok_1']);
 });

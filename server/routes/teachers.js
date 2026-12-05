@@ -40,7 +40,7 @@ import { audit } from '../db.js';
 import { rememberAddress, addressOf } from '../services/email.js';
 import { isSchoolStaff, isPlatformAdmin, schoolsOf, classesOf, canManageSchool, createTeacherWithSchool, getSchool, staffName } from '../services/schools.js';
 import * as SR from '../services/school-requests.js';
-import { allow, count, ipOf, SIGNUP } from '../services/ratelimit.js';
+import { allow, count, ipOf, SIGNUP, sharedAllow, sharedCount } from '../services/ratelimit.js';
 import { siteHost } from '../site.js';
 import * as games from '../services/games.js';
 import * as seo from '../seo.js';
@@ -63,6 +63,7 @@ import { enabled as classroomOn } from '../services/gclassroom.js';
 import { botReason, formToken } from '../services/signup-guard.js';
 
 import { filterAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 export const contactEmail = () => config.contactEmail || 'greg@oomba.ai';
@@ -249,7 +250,7 @@ router.post('/api/teachers/school-request', express.urlencoded({ extended: false
  *  the welcome), stores the request linked to both, signs them in and sends them to their Classroom. */
 async function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   const t = req.t;
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return fail(429, t('auth.api.tooManySignups'));
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return fail(429, t('auth.api.tooManySignups'));
   // The form's token (services/signup-guard.js; its honeypot is checked above for every request).
   const why = config.signupGuard && botReason(body);
   if (why) { log('info', 'signup.refused', { why, form: 'school' }); return fail(400, t('auth.api.reloadSignup')); }
@@ -271,7 +272,7 @@ async function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   let made;
   try { made = await createTeacherWithSchool({ name, school: v.value.school, username: n.value, password: pw, tz: typeof body.tz === 'string' ? body.tz.trim().slice(0, 64) : '' }); }
   catch (e) {
-    if (/UNIQUE/.test(e.message)) return plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
+    if (isUniqueViolation(e)) return plain ? res.redirect(303, `${back}?failed=1#start`) : res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
     if (e.code === 'school') return fail(400, t('teachers.setup.errors.school'), 'school');
     throw e;
   }
@@ -280,7 +281,7 @@ async function schoolSignup(req, res, { body, plain, back, ip, fail }) {
   await SR.createRequest({ ...body, name }, { by: user, locale: req.locale, schoolId: school.id });
   await audit(user.id, 'user.signup', user.id, { via: 'school-setup' });
   await startSession(res, user.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   allow(`school-request:${ip}`, SETUP_LIMITS.perIpHour, 3600e3);
   allow('school-request:all', SETUP_LIMITS.perDay, 86400e3);
   return plain ? res.redirect(303, '/teach?welcome=school') : res.json({ ok: true, redirect: '/teach?welcome=school' });

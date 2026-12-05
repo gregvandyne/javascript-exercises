@@ -1,6 +1,8 @@
 // Oomba Live sessions: the in-memory store (docs/decisions.md "Oomba Live"; protocol: docs/live-protocol.md).
 // One process holds every session, its seats, phase, clock and shared state; nothing here is written to the database
-// except the summary saved when a session ends (classlive-results.js), which has no guest identifier, code or nickname.
+// except the summary saved when a session ends (classlive-results.js), which has no guest identifier, code or nickname,
+// and, during a deploy, the room parked for the next instance (park/resume below: a live_handoff row of at most
+// 10 minutes, deleted when it is taken).
 //
 // - A session has a 7-digit join code (live codes are digits only and 7 long; class codes on the same /join page are 6
 //   letters and digits, so the length tells them apart). Codes are unique among open sessions, never reused within 24
@@ -46,7 +48,9 @@ import * as TG from './classlive-tug.js';
 import * as TUG from '../live/tug.js';
 import * as DG from './classlive-doodle.js';
 import { getUser } from '../auth.js';
-import { audit } from '../db.js';
+import { audit, q } from '../db.js';
+import { register } from './jobs.js';
+import { pack, unpack } from './live-snapshot.js';
 import * as L from './lessons.js';
 import * as S from './schools.js';
 import { cleanText, personalInfo } from './textfilter.js';
@@ -208,6 +212,7 @@ export async function createSession(host, opts = {}) {
   const classId = audience === 'class' ? String(opts.classId || '') : null;
   const refusal = await A.audienceRefusal(host, audience, { classId });
   if (refusal) return { ok: false, code: refusal };
+  await resumeHost(host.id);   // a room of theirs parked by a deploy comes back first: never two open rooms
   const old = hostSession(host.id);
   if (old && open(old)) {
     if (!opts.replace) return { ok: false, code: 'hasOpen', sid: old.id };
@@ -1073,11 +1078,13 @@ async function doAction(s, a, { n = null, at = null, ...m } = {}, who = null) {
       if (s.quiz) Q.applySettings(s);
       if (s.mode === 'board') { const turns = !!(s.settings && s.settings.turns); B.build(s); B.setTurns(s, turns); s.state = { ...s.state, bb: B.publicState(s) }; }
       if (T.isOn(s)) { for (const seat of s.seats.values()) if (!seat.team) T.place(s, seat); broadcast(s, T.tmsMsg(s)); }
+      // Every seat loads the game again: not ready until it says so. Before any await, so a seat's rdy that arrives while
+      // the defaults are saved (an async database) is not wiped afterwards.
+      for (const seat of s.seats.values()) seat.ready = false;
       // Only the host's own start saves remembered defaults, to their own profile (a co-host's start saves nothing).
       // Tug of Math Live's two teams are the game's own: the host's remembered teams stay as they were.
       if (!who || who.role === 'host') try { await ST.savePrefs(s.host.userId, { settings: ST.view(s.settings), teams: s.tug ? (((await ST.loadPrefs(s.host.userId)) || {}).teams || { on: false }) : T.isOn(s) ? { on: true, ...T.setupOf(s) } : { on: false } }); } catch (e) { hooks.log('warn', 'live prefs not saved', { sid: s.id, error: e.message }); }
       if (s.settings.autoLock) s.settings.locked = true;
-      for (const seat of s.seats.values()) seat.ready = false;
       setPhase(s, 'loading', { at: now(), locked: s.settings.locked });
       setTimer(s, 'loading', hooks.loadingMs, () => countdown(s));
       checkBarrier(s);
@@ -1502,13 +1509,109 @@ export async function rematch(old, host, { shuffle = false } = {}) {
   return { ok: true, session: ns, moved };
 }
 
-/** Shutdown: every open session is saved and told (bye restart). -> how many. */
+/** Shutdown: every open session is parked for the next instance (park); one that can't be is saved and told (bye
+ *  restart), as before the handoff. Then every controller socket closes with 4503 (the socket layer closes the rest):
+ *  the devices reconnect, as after a Wi-Fi blip. -> how many sessions. */
 export async function drainLiveSessions() {
   let n = 0;
-  for (const s of openSessions()) { await endSession(s.id, 'restart'); n++; }
-  for (const s of sessions.values()) { if (s.lingerUntil) endLinger(s, 'restart'); if (s.host.conn) closeConn(s.host.conn, 4503); for (const d of dashes(s)) closeConn(d.conn, 4503); }
+  const parked = [];
+  for (const s of openSessions()) {
+    try { await park(s); parked.push(s); } catch (e) { hooks.log('error', 'live session not parked', { sid: s.id, error: e.message }); await endSession(s.id, 'restart'); }
+    n++;
+  }
+  for (const s of [...sessions.values(), ...parked]) { if (s.lingerUntil) endLinger(s, 'restart'); if (s.host.conn) closeConn(s.host.conn, 4503); for (const d of dashes(s)) closeConn(d.conn, 4503); }
   return n;
 }
+
+// ---------------------------------------------------------------- the deploy handoff (owner decision 4)
+// docs/decisions.md "Zero-downtime deploys: live handoff (5 Dec 2026)". At SIGTERM each open room is written to one
+// live_handoff row (the room as memory holds it: phase, seats, scores, settings, teams, questions; never a socket or a
+// timer: services/live-snapshot.js) and forgotten here; a room in play is paused first, so no clock runs while it moves
+// (Resume moves the clocks on by the time away). The next instance (or this one after a restart on SQLite) takes the
+// row on the first reconnect (the socket's hello, a join by code, a live page, the host starting another room) and
+// deletes it in the same statement, so one instance gets it; the 'live-handoff' job takes any left within a minute and
+// ends (saving the results of) a row older than HANDOFF_MS. The row is never logged, backed up or exported.
+export const HANDOFF_MS = 10 * 60e3;
+async function park(s) {
+  if (s.phase === 'playing') pauseNow(s);
+  for (const k of Object.keys(s.timers)) clearTimer(s, k);
+  // What memory holds, without the connections and timers (they are not the room's data and can't move).
+  const room = {
+    ...s, timers: {}, dash: null, dashBuckets: null, projBy: null, dirty: new Set(),
+    host: { ...s.host, conn: null, buckets: null },
+    cohosts: new Map([...s.cohosts].map(([k, c]) => [k, { ...c, dash: null }])),
+    seats: new Map([...s.seats].map(([k, x]) => [k, { ...x, conn: null, buckets: null, ready: false }])),
+  };
+  const t = now();
+  await q.run(`INSERT INTO live_handoff(sid, code, host_id, data, created_at, expires_at) VALUES (?,?,?,?,?,?)
+    ON CONFLICT(sid) DO UPDATE SET code=excluded.code, host_id=excluded.host_id, data=excluded.data, created_at=excluded.created_at, expires_at=excluded.expires_at`,
+  s.id, s.code, s.host.userId, pack(room), t, t + HANDOFF_MS);
+  // Forgotten here: this instance no longer runs it (its sockets close next; their handlers find it ended).
+  sessions.delete(s.id); byCode.delete(s.code);
+  if (hostOpen.get(s.host.userId) === s.id) hostOpen.delete(s.host.userId);
+  s.phase = 'ended'; s.why = 'handoff';
+  hooks.log('info', 'live session parked', { sid: s.id, players: s.seats.size });
+}
+/** A parked room back in memory: no device connected yet (each seat held holdMs from now, the host's grace from now),
+ *  a room that was loading or counting down loads again. */
+function install(s) {
+  const t = now();
+  s.timers = {}; s.dash = null; s.dashBuckets = null; s.projBy = null; s.dirty = new Set();
+  s.host.conn = null; s.host.buckets = null; s.host.goneAt = t; s.ctlGoneAt = t; s.lastActive = t;
+  for (const c of s.cohosts.values()) c.dash = null;
+  for (const seat of s.seats.values()) { seat.conn = null; seat.buckets = null; seat.ready = false; seat.leftAt = t; }
+  sessions.set(s.id, s); byCode.set(s.code, s.id);
+  if (!open(hostSession(s.host.userId))) hostOpen.set(s.host.userId, s.id);
+  startTimers();
+  if (s.phase === 'loading' || s.phase === 'countdown') {
+    setPhase(s, 'loading', { at: t, locked: s.settings.locked });
+    setTimer(s, 'loading', hooks.loadingMs, () => countdown(s));
+  }
+}
+const resuming = new Map();   // 'sid:<id>' | 'code:<code>' | 'host:<id>' -> the promise of the take in flight here
+async function take(col, key) {
+  if (lifecycle.draining || !liveOn() || !key) return [];
+  const rows = await q.all(`DELETE FROM live_handoff WHERE ${col} = ? RETURNING sid, data, expires_at`, String(key));
+  const out = [];
+  for (const r of rows) {
+    let s;
+    try { s = unpack(r.data); } catch (e) { hooks.log('error', 'live session not resumed', { sid: r.sid, error: e.message }); continue; }
+    if (get(s.id)) continue;   // already here (never two copies)
+    install(s);
+    if (Number(r.expires_at) < now()) { await endSession(s.id, 'restart'); continue; }   // too late: its results are saved
+    hooks.log('info', 'live session resumed', { sid: s.id, players: s.seats.size });
+    out.push(s);
+  }
+  return out;
+}
+function once(k, fn) {
+  if (!resuming.has(k)) resuming.set(k, fn().finally(() => resuming.delete(k)));
+  return resuming.get(k);
+}
+/** The session with this id: in memory, or a parked one taken now. -> the session or null */
+export async function resume(sid) {
+  const id = String(sid || '');
+  if (get(id)) return get(id);
+  await once(`sid:${id}`, () => take('sid', id));
+  return get(id);
+}
+/** The open session with this join code: in memory, or a parked one taken now. -> the session or null */
+export async function resumeCode(code) {
+  const c = String(code || '');
+  if (byJoinCode(c)) return byJoinCode(c);
+  await once(`code:${c}`, () => take('code', c));
+  return byJoinCode(c);
+}
+/** Every parked room of this host, taken now (before they start another). */
+export async function resumeHost(hostId) { if (hostId) await once(`host:${hostId}`, () => take('host_id', hostId)); }
+/** The job (every minute, one instance): parked rooms nobody came back for yet are taken, old ones ended. */
+export async function adoptParked() {
+  if (lifecycle.draining) return 0;
+  let n = 0;
+  for (const r of await q.all('SELECT sid FROM live_handoff ORDER BY created_at')) { if (await resume(r.sid)) n++; }
+  return n;
+}
+register('live-handoff', 60e3, adoptParked, { firstAfterMs: 15e3 });
 
 // ---------------------------------------------------------------- timers: the tick and the sweep
 function startTimers() {

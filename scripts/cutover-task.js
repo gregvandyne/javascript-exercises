@@ -13,6 +13,7 @@
 //                  verified (scripts/sqlite-to-pg.js), then the live file compared with the snapshot: "no drift" means
 //                  nothing was written while the copy ran. Only with MAINTENANCE_MODE=1 and while the app runs on
 //                  SQLite. CUTOVER_FORCE_EMPTY_TARGET=1 empties a target that holds rows (a rehearsal run again only).
+//                  CUTOVER_LEAVE_TABLES=a,b leaves those SQLite-only tables (leftovers no code uses) out, rows counted.
 //                  CUTOVER_REPLACE_NUL=1 turns a NUL in text into U+FFFD (reported) instead of refusing.
 //   verify         counts and checksums of the SQLite file (a snapshot when the app has it open) against CUTOVER_PG_URL
 //                  (or DATABASE_URL when the app runs on Postgres). Nothing written.
@@ -71,7 +72,7 @@ export async function runTask(task, env = process.env, log = l => console.log(l)
       try { target = r2Backend({ env, ...(fetchFn ? { fetch: fetchFn } : {}) }); } catch (e) { summary = 'R2 is not set up'; keep(`refused: ${e.message}`); return (code = 1); }
       const t0 = Date.now();
       const r = await copyAll({ source: diskBackend(dataDir), target, copy: true });
-      for (const [kind, k] of Object.entries(r.byKind)) keep(`${kind}: ${k.files} files, ${(k.bytes / 1048576).toFixed(1)} MB; copied ${k.copied}, already there ${k.skipped}, failed ${k.failed}`);
+      for (const [kind, k] of Object.entries(r.byKind)) keep(`${kind}: ${k.files} files, ${(k.bytes / 1048576).toFixed(1)} MB; copied ${k.copied}, already there ${k.skipped}, failed ${k.failed}${k.reasons && k.reasons.length ? ` (${k.reasons.join('; ')})` : ''}`);
       summary = `${r.total.files} files: copied ${r.total.copied}, already there ${r.total.skipped}, failed ${r.total.failed} (${Date.now() - t0} ms)`;
       keep(summary);
       code = r.total.failed ? 1 : 0;
@@ -86,7 +87,7 @@ export async function runTask(task, env = process.env, log = l => console.log(l)
       try {
         let result = null;
         try {
-          result = await DC.sqliteToPg({ sqliteFile: snap, pgUrl: env.CUTOVER_PG_URL.trim(), forceEmptyTarget: flag(env.CUTOVER_FORCE_EMPTY_TARGET), replaceNul: flag(env.CUTOVER_REPLACE_NUL), log: keep });
+          result = await DC.sqliteToPg({ sqliteFile: snap, pgUrl: env.CUTOVER_PG_URL.trim(), forceEmptyTarget: flag(env.CUTOVER_FORCE_EMPTY_TARGET), replaceNul: flag(env.CUTOVER_REPLACE_NUL), leaveTables: leaveList(env), log: keep });
         } catch (e) {
           summary = `failed: ${DC.safeError(e)}`; keep(summary);
           for (const l of e.lines || []) keep(`  ${l}`);
@@ -95,7 +96,7 @@ export async function runTask(task, env = process.env, log = l => console.log(l)
         if (!result.ok) { summary = 'failed: the counts or checksums differ'; keep(summary); return (code = 1); }
         // Drift: the live file against the snapshot the copy came from. Maintenance mode stops requests; this shows
         // whether anything else (a timer, a job) wrote while the copy ran.
-        const drift = await liveDrift(DC, live, snap, env.CUTOVER_PG_URL.trim());
+        const drift = await liveDrift(DC, live, snap, env.CUTOVER_PG_URL.trim(), leaveList(env));
         if (drift.length) { for (const d of drift) keep(`drift: ${d}`); summary = `copied and verified ${result.tables.length} tables, ${result.rows} rows, but ${drift.length} table(s) changed in the SQLite file during the copy`; keep(summary); return (code = 1); }
         summary = `copied and verified ${result.tables.length} tables, ${result.rows} rows in ${result.ms} ms; no drift`;
         keep(summary);
@@ -110,7 +111,7 @@ export async function runTask(task, env = process.env, log = l => console.log(l)
       try {
         // While the app has the file open, read a snapshot of it; on Postgres nothing writes to it.
         if (!onPg) snap = await DC.snapshotSqlite(live, path.join(dataDir, 'cutover'));
-        const r = await DC.verifyCopy({ sqliteFile: snap || live, pgUrl: env[name].trim(), replaceNul: flag(env.CUTOVER_REPLACE_NUL), log: keep });
+        const r = await DC.verifyCopy({ sqliteFile: snap || live, pgUrl: env[name].trim(), replaceNul: flag(env.CUTOVER_REPLACE_NUL), leaveTables: leaveList(env), log: keep });
         summary = r.ok ? `every count and checksum matches (${r.tables.length} tables, ${r.ms} ms)` : `${r.tables.filter(x => !x.ok).length} table(s) differ`;
         keep(summary);
         code = r.ok ? 0 : 1;
@@ -138,12 +139,15 @@ export async function runTask(task, env = process.env, log = l => console.log(l)
 }
 
 /** Tables whose rows changed in the live SQLite file since the snapshot. -> [line]. */
-async function liveDrift(DC, live, snap, pgUrl) {
+/** CUTOVER_LEAVE_TABLES=a,b: tables only the SQLite file has (leftovers no code uses) that the copy leaves behind. */
+export function leaveList(env) { return String(env.CUTOVER_LEAVE_TABLES || '').split(',').map(s => s.trim()).filter(s => /^[a-z_][a-z0-9_]{0,62}$/.test(s)); }
+
+async function liveDrift(DC, live, snap, pgUrl, leave = []) {
   const Database = (await import('better-sqlite3')).default;
   const c = await DC.connectPg(pgUrl);
   let plan;
   const a = new Database(snap, { readonly: true, fileMustExist: true });
-  try { plan = DC.makePlan(DC.sqliteSchema(a), await DC.pgSchema(c)); } finally { await c.end().catch(() => {}); }
+  try { plan = DC.makePlan(DC.sqliteSchema(a), await DC.pgSchema(c), leave); } finally { await c.end().catch(() => {}); }
   const sa = DC.sqliteChecksums(a, plan);
   a.close();
   const b = new Database(live, { readonly: true, fileMustExist: true });

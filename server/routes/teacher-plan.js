@@ -33,7 +33,7 @@ import * as B from '../services/billing.js';
 import * as SC from '../services/schools.js';
 import * as SB from '../services/school-billing.js';
 import * as TP from '../services/teacher-plan.js';
-import { rateLimit, allow, count, ipOf, SIGNUP } from '../services/ratelimit.js';
+import { rateLimit, ipOf, SIGNUP, sharedAllow, sharedCount } from '../services/ratelimit.js';
 import { stepUp, passwordField, stripeTrouble } from './family.js';
 import { addressOf } from '../services/email.js';
 import { trialLineHtml, seatPaidNotice } from '../views/trial-lines.js';
@@ -43,6 +43,7 @@ import * as PA from '../services/plan-asks.js';
 import { signupAllowed } from '../services/signup-guard.js';
 
 import { findAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 const on = req => F.familiesOn(req);
@@ -139,8 +140,8 @@ router.post('/api/trial/signup', rateLimit('trial-signup', 30, 3600e3), async (r
   if (!on(req)) return nope(req, res);
   const t = req.t, b = req.body || {}, ip = ipOf(req);
   if (!signedOut(req.user)) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: '/trial' });
-  if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!(await sharedAllow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3))) return res.status(429).json({ error: t('errors.api.slowDown') });
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
   // Its own form is gone (/trial uses the onboarding pages), so only an old page or a script reaches this now.
   if (!signupAllowed(req, res, 'trial')) return;
   const errors = {};
@@ -164,13 +165,13 @@ router.post('/api/trial/signup', rateLimit('trial-signup', 30, 3600e3), async (r
   const tz = typeof b.tz === 'string' ? b.tz.trim().slice(0, 64) : '';
   try { u = (await SC.createTeacherWithSchool({ name, school, username: n.value, password: pw, tz })).user; }
   catch (e) {
-    if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
+    if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' });
     if (e.code === 'school') return res.status(400).json({ error: t('plans.trial.errors.school'), field: 'school' });
     throw e;
   }
   await audit(u.id, 'user.signup', u.id, { via: 'trial' });
   await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   // A school's seat trial (?seats=N) goes back to /trial to confirm it. A teacher's own trial starts at once from the
   // email they typed, straight through Stripe's API (no Checkout page): the email goes to Stripe (the Customer), and here
   // only as an HMAC until the trial's sync (then services/nudges.js keeps it for the trial emails and a password reset:

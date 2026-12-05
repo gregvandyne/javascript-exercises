@@ -3,15 +3,29 @@
 // It never holds game source (that lives in game_versions) and never holds upload bytes (only "[picture: x.png]" notes).
 // While a build runs, the transcript is written as it goes (user message, final reply, the interrupted reply at a
 // restart), always through appendChat/updateChat on a freshly read row: never hold a loaded chat across an await.
-import { uid, now, q, tx } from '../db.js';
+import { uid, now, q, tx, inTx } from '../db.js';
 
 const MAX_MESSAGES = 300;
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
 // A game's changes (race audit, docs/plans/db-async-rmw.md): each transaction takes the game's chat lock before it reads,
-// so on Postgres no change is lost to another instance's. Their order is the order the transactions start on SQLite
-// (one FIFO lock), as the runner expects; on Postgres it is the order they get the lock (PR 3 checks the runner there).
+// so on Postgres no change is lost to another instance's. Within this process they are also written in call order, as
+// the runner expects (a reply part queued before the follow-up sent after it is written above it): SQLite's one FIFO
+// lock gave that for free, but on Postgres each transaction checks out its own pool client and the advisory lock goes to
+// whichever asks first, so two changes started together could land the wrong way round. inOrder queues them per game.
 const chatLock = gameId => `builder-chat:${gameId}`;
+const queues = new Map();   // gameId -> the tail of its queued changes
+/** fn after every change of this game started before it in this process. Inside a transaction it runs at once (a
+ *  savepoint of that transaction, which the caller already orders; waiting there could wait on itself). */
+function inOrder(gameId, fn) {
+  if (inTx()) return fn();
+  const prev = queues.get(gameId);
+  const p = prev ? prev.then(fn) : fn();   // none queued: it starts now (prev never rejects)
+  const tail = p.then(() => {}, () => {});
+  queues.set(gameId, tail);
+  tail.then(() => { if (queues.get(gameId) === tail) queues.delete(gameId); });
+  return p;
+}
 
 export async function loadChat(gameId) {
   const r = await q.get('SELECT * FROM builder_chats WHERE game_id=?', gameId);
@@ -35,22 +49,22 @@ export async function appendChat(
   entries,
   { state, tokensIn = 0, tokensOut = 0, before = null } = {}
 ) {
-  await tx(async () => {
+  await inOrder(gameId, () => tx(async () => {
     await q.lock(chatLock(gameId));
     const chat = await loadChat(gameId); const messages = [...chat.messages];
     const k = before ? messages.findIndex(m => m.id === before) : -1;
     messages.splice(k < 0 ? messages.length : k, 0, ...(entries || []));
     await saveChat(gameId, userId, { messages, state: state === undefined ? chat.state : state, tokensIn, tokensOut });
-  });
+  }));
 }
 /** Change entries in place (e.g. statuses), in one transaction, on the fresh row. fn(messages) mutates the list. */
 export async function updateChat(gameId, fn) {
-  await tx(async () => {
+  await inOrder(gameId, () => tx(async () => {
     await q.lock(chatLock(gameId));
     const r = await q.get('SELECT id, messages FROM builder_chats WHERE game_id=?', gameId); if (!r) return;
     const messages = parse(r.messages, []); fn(messages);
     await q.run('UPDATE builder_chats SET messages=?, updated_at=? WHERE id=?', JSON.stringify(messages.slice(-MAX_MESSAGES)), now(), r.id);
-  });
+  }));
 }
 
 /** One line per Builder action, for the transcript the model sees on later turns.

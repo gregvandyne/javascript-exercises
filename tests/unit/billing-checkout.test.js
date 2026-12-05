@@ -28,7 +28,7 @@ const turns = await import('../../server/builder/turns.js');
 const aiBudget = await import('../../server/services/ai-budget.js');
 const anthropic = await import('../../server/builder/anthropic.js');
 const { grownupMay } = await import('../../server/routes/family.js');
-const { _reset: resetLimits, allow, count, loginLockKey } = await import('../../server/services/ratelimit.js');
+const { _reset: resetLimits, sharedAllow, sharedCount, loginLockKey } = await import('../../server/services/ratelimit.js');
 const { LOGIN } = await import('../../server/routes/auth.js');
 
 const DAY = 86400e3;
@@ -647,12 +647,12 @@ test('step-up: a locked account (the sign-in lock) takes no password here, and w
   const { who, g } = await family({ fresh: false });
   const lockKey = loginLockKey(g.username);
   assert.equal((await checkout(who, { interval: 'month', password: 'wrong-1' })).status, 403);
-  assert.equal(await count(lockKey), 1, 'a wrong step-up password counts like a sign-in failure');
-  for (let i = 1; i < LOGIN.userFails; i++) allow(lockKey, LOGIN.userFails, LOGIN.window);
+  assert.equal(await sharedCount(lockKey), 1, 'a wrong step-up password counts like a sign-in failure');
+  for (let i = 1; i < LOGIN.userFails; i++) await sharedAllow(lockKey, LOGIN.userFails, LOGIN.window);
   assert.equal((await checkout(who, { interval: 'month', password: PW })).status, 429, 'locked: even the right password');
   assert.equal((await call(who, '/api/billing/portal', { method: 'POST', body: { password: PW } })).status, 429);
   assert.equal(await C.reauthFresh(who.sid), false);
-  assert.equal(await count(lockKey), LOGIN.userFails, 'refused tries add nothing more');
+  assert.equal(await sharedCount(lockKey), LOGIN.userFails, 'refused tries add nothing more');
 });
 
 test('without STRIPE_PMC_FAMILY family plans are not on sale: no Subscribe, no Checkout, a start-up warning and an admin banner', async () => {

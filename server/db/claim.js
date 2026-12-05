@@ -8,6 +8,10 @@
 //       says who runs it; another instance waits until the row goes (or its ttl passes, a crashed holder), then runs fn
 //       itself, which by then finds the work done (fn re-reads its cache first).
 //   await claim(key, ttl) / release(key)   the claim row alone (true when this call got it).
+//   await exclusive(key, fn, { ttl })      runs fn while holding the claim, waiting (polling) for it first: one at a
+//     time across instances, every caller's fn runs (a mutex, where once() shares one run). For work that calls the
+//     network and must not interleave with the same work on another instance (a Stripe subscription's sync: fetch,
+//     then write). A holder that went quiet past its ttl is passed over (as once()).
 import { q, now } from '../db.js';
 
 /** Take the claim on key for ttl ms. -> true when this call got it (none held, or the holder's ttl passed). */
@@ -17,8 +21,18 @@ export async function claim(key, ttl = 120e3) {
 }
 export async function release(key) { await q.run('DELETE FROM claims WHERE key=?', key); }
 
-const running = new Map();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+export async function exclusive(key, fn, { ttl = 120e3, poll = 100 } = {}) {
+  const until = Date.now() + ttl;
+  let got;
+  while (!(got = await claim(key, ttl))) {
+    if (Date.now() > until) break;
+    await sleep(poll);
+  }
+  try { return await fn(); } finally { if (got) await release(key); }
+}
+
+const running = new Map();
 export function once(key, fn, { ttl = 120e3, poll = 250 } = {}) {
   if (running.has(key)) return running.get(key);
   const p = (async () => {

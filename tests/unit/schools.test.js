@@ -419,14 +419,14 @@ test('review fixes: teachers cannot take over staff accounts, wording and links,
 });
 
 test('a teacher resetting a password also lifts the lock from wrong guesses', async () => {
-  const { allow, count, loginLockKey } = await import('../../server/services/ratelimit.js');
+  const { sharedAllow, sharedCount, loginLockKey } = await import('../../server/services/ratelimit.js');
   const birch = (await S.createSchool(boss, { name: 'Birch Lane' })).school;
   const bt = (await S.createSchoolAccount(boss, birch.id, { rosterName: 'Bo Teach', role: 'teacher' })).user;
   const kid = (await S.createSchoolAccount(bt, birch.id, { rosterName: 'Kit Kid' })).user;
-  for (let i = 0; i < 10; i++) allow(loginLockKey(kid.username), 10, 900e3);
-  assert.equal(count(loginLockKey(kid.username.toUpperCase())), 10, 'the key ignores case');
+  for (let i = 0; i < 10; i++) await sharedAllow(loginLockKey(kid.username), 10, 900e3);
+  assert.equal(await sharedCount(loginLockKey(kid.username.toUpperCase())), 10, 'the key ignores case');
   const r = await S.resetSchoolPassword(bt, birch.id, kid.id); assert.ok(r.ok);
-  assert.equal(count(loginLockKey(kid.username)), 0);
+  assert.equal(await sharedCount(loginLockKey(kid.username)), 0);
 });
 
 test('welcomes: a class just made on My classes says what to do next; a student\'s first day in a class says where their work shows up', async () => {

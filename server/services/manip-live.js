@@ -84,7 +84,8 @@ export function subscribe(sid, fn) {
   }
   return () => {
     r.subs.delete(fn);
-    if (!r.subs.size) { clearInterval(r.timer); r.timer = null; if (!r.cursors.size && !r.hands.size && !r.step.cur && !r.step.pace) rooms.delete(sid); }
+    // (Only this room: one parked by a deploy and back again is another object, kept.)
+    if (!r.subs.size) { clearInterval(r.timer); r.timer = null; if (rooms.get(sid) === r && !r.cursors.size && !r.hands.size && !r.step.cur && !r.step.pace) rooms.delete(sid); }
   };
 }
 /** The session ended (or was deleted): everything about it goes. */
@@ -92,6 +93,47 @@ export function forget(sid) {
   const r = rooms.get(sid); if (!r) return;
   publish(sid, { t: 'end' });
   clearInterval(r.timer); rooms.delete(sid);
+}
+// ---------------------------------------------------------------- a deploy (services/manip-handoff.js)
+/** What a deploy carries to the next instance (docs/decisions.md "Zero-downtime deploys: the manipulatives room's
+ *  handoff (5 Dec 2026)"): raised hands, the students' last "Check my answers" counts and the last "Bring everyone to
+ *  me" (its number too, so the next one still reaches every page). Never the cursors (gone in IDLE_MS anyway), the deck's
+ *  step (kept with the session already) or who is listening. -> [[sid, { hands, checks, bring }]] for each room that
+ *  holds any of them. */
+export function parkable() {
+  const out = [];
+  for (const [sid, r] of rooms) {
+    if (!r.hands.size && !r.checks.size && !r.bring.seq) continue;
+    out.push([sid, { hands: new Map(r.hands), checks: new Map(r.checks), bring: { seq: r.bring.seq, view: r.bring.view } }]);
+  }
+  return out;
+}
+/** A parked room leaves this instance: forgotten here without telling anyone (its sockets close with 4503 next). */
+export function drop(sid) { const r = rooms.get(sid); if (!r) return; clearInterval(r.timer); r.timer = null; rooms.delete(sid); }
+/** How long a restored hand waits for its student to reconnect before it goes, as a closed socket's hand does. */
+export const HOLD_MS = 60e3;
+/** A parked room back (from parkable()): merged with whatever this instance already has for it (what is here wins; the
+ *  "Bring everyone to me" with the higher number wins). keep(key): the student is still in the room. A restored hand
+ *  whose student has no socket here HOLD_MS later goes. -> how many hands came back */
+export function restore(sid, { hands, checks, bring } = {}, keep = () => true) {
+  const r = roomOf(sid), back = [];
+  for (const [k, at] of hands instanceof Map ? hands : []) if (keep(k) && !r.hands.has(k)) { r.hands.set(k, Number(at) || Date.now()); back.push(k); }
+  if (back.length) r.hands = new Map([...r.hands].sort((a, b) => a[1] - b[1]));   // in the order they went up
+  for (const [k, c] of checks instanceof Map ? checks : []) {
+    if (keep(k) && !r.checks.has(k) && c && typeof c === 'object') r.checks.set(k, { right: Number(c.right) || 0, total: Number(c.total) || 0, at: Number(c.at) || 0 });
+  }
+  if (bring && Number(bring.seq) > r.bring.seq) r.bring = { seq: Number(bring.seq), view: bring.view ?? null };
+  if (back.length) {
+    publish(sid, { t: 'hands', list: handsOf(sid) });
+    const t = setTimeout(() => {
+      if (rooms.get(sid) !== r) return;
+      let gone = false;
+      for (const k of back) if (!r.conns.has(k) && r.hands.delete(k)) gone = true;
+      if (gone) publish(sid, { t: 'hands', list: handsOf(sid) });
+    }, HOLD_MS);
+    t.unref?.();
+  }
+  return back.length;
 }
 /** Tests: what is held right now. */
 export const _rooms = rooms;

@@ -189,4 +189,9 @@ test('files-to-r2: a dry run copies nothing; a copy is checked, and a second run
   const bad = { head: async () => null, put: async () => ({ etag: 'wrong' }) };
   const three = await copyAll({ source: disk, target: bad, copy: true, kinds: ['shots'] });
   assert.equal(three.total.failed, 1);
+  assert.deepEqual(three.byKind.shots.reasons, ['check failed']);
+  // A refusing store: the reason is the operation and status, never the key.
+  const refusing = { head: async () => { const { BlobError } = await import('../../server/services/blobstore.js'); throw new BlobError('r2', 'R2 HEAD failed: HTTP 403'); } };
+  const four = await copyAll({ source: disk, target: refusing, copy: true, kinds: ['shots'] });
+  assert.deepEqual(four.byKind.shots.reasons, ['R2 HEAD failed: HTTP 403']);
 });

@@ -30,7 +30,7 @@ import * as SR from '../services/school-requests.js';
 import * as GC from '../services/gclassroom.js';
 import { googleEnabled } from '../oidc.js';
 import { rememberAddress, addressOf } from '../services/email.js';
-import { allow, count, ipOf, rateLimit, SIGNUP } from '../services/ratelimit.js';
+import { ipOf, rateLimit, SIGNUP, sharedAllow, sharedCount } from '../services/ratelimit.js';
 import { siteHost } from '../site.js';
 import { googleNotice, signupToken } from './google.js';
 import { wantedNext, homeFor } from './auth.js';
@@ -40,6 +40,7 @@ import { trialLineHtml } from '../views/trial-lines.js';
 import { signupAllowed, guardFields } from '../services/signup-guard.js';
 
 import { someAsync } from '../db/each.js';
+import { isUniqueViolation } from '../db/errors.js';
 
 export const router = Router();
 const b = req => req.body || {};
@@ -229,8 +230,8 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   const t = req.t, body = b(req), ip = ipOf(req);
   const tr = trialOf(body);
   if (req.user && !req.user.is_guest) return res.status(409).json({ error: t('plans.trial.errors.signedIn'), redirect: await homeFor(req.user) });
-  if (!allow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3)) return res.status(429).json({ error: t('errors.api.slowDown') });
-  if (count(`signup:${ip}`) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
+  if (!(await sharedAllow(`signup-try:${ip}`, SIGNUP.triesPerHour, 3600e3))) return res.status(429).json({ error: t('errors.api.slowDown') });
+  if ((await sharedCount(`signup:${ip}`)) >= SIGNUP.perHour) return res.status(429).json({ error: t('auth.api.tooManySignups') });
   if (!signupAllowed(req, res, 'teacher')) return;
   if (!yes(body.adult)) return res.status(400).json({ error: t('plans.trial.errors.adult'), field: 'adult' });
   if (body.via === 'google') {
@@ -249,13 +250,13 @@ router.post('/api/onboarding/teacher', async (req, res) => {
   if (fields.length) return res.status(400).json({ error: errors[fields[0]], field: fields[0], errors });
   let u;
   try { u = await tx(async () => { const made = await auth.createUser({ username: n.value, password: pw }); await q.run("UPDATE users SET signup_as='teacher' WHERE id=?", made.id); return await auth.getUser(made.id); }); }
-  catch (e) { if (/UNIQUE/.test(e.message)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
+  catch (e) { if (isUniqueViolation(e)) return res.status(400).json({ error: t('auth.api.nameTaken'), field: 'username' }); throw e; }
   if (req.user) await auth.endSession(req, res);   // a guest playing on this device: their sign-in ends, their account stays
   await audit(u.id, 'user.signup', u.id, { via: 'teacher' });
   auth.clearTeacherWay(req, res);
   await auth.startSession(res, u.id, req.headers['user-agent'], { method: 'signup', teacherWay: true });
   await auth.notePasswordLength(u, pw);
-  allow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
+  await sharedAllow(`signup:${ip}`, SIGNUP.perHour, 3600e3);
   // From a staff invite's link: back to it (accepting it makes them staff; the school step isn't needed).
   res.json({ ok: true, redirect: joinNext(body.next) || `/signup/teacher/school${carry(tr)}` });
 });

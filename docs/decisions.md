@@ -22198,6 +22198,182 @@ PR 5 of docs/plans/zero-downtime-deploys.md. Nothing here changes what productio
 - No user-visible change and no Builder or Oomba chat guidance change (how data moves between databases, not what
   anything does).
 
+### Tables only production's SQLite has (5 Dec 2026)
+The first production `sqlite-to-pg` refused with `The two schemas differ`: production's `brb.db` still holds
+`ad_impressions`, `earnings` and `payouts`, tables no code reads or writes and no migration creates. The copy keeps
+refusing any difference by default. `CUTOVER_LEAVE_TABLES` (a comma list of plain names) is the one, explicit way
+past it: a named table that Postgres lacks stays in the SQLite file and its backups, its row count is logged (never
+its rows), and `verify` skips it the same way. A name Postgres also has is never left out, so the option cannot hide
+a real difference in a table the app uses. Why not copy them: Postgres would need a schema for tables nothing uses;
+why not drop them first: the SQLite file and its disk snapshots stay the rollback, and should keep everything.
+
+### Maintenance pauses the jobs (5 Dec 2026)
+The second production `sqlite-to-pg` copied and verified every table, then found drift in `billing_subscriptions` and
+`email_prefs`: the billing reconcile job runs 2 minutes after every start, and `MAINTENANCE_MODE=1` only stopped
+requests, not the scheduled jobs. A start with `MAINTENANCE_MODE=1` now starts no scheduled job and no screenshot
+sweeper (a warning says so); the next start without it runs them as before, including each job's first run after
+start-up. The drift check stays as the safety net for anything else that writes.
+
+
+## Zero-downtime deploys: small fixes and scripts (5 Dec 2026)
+PR 4a of docs/plans/zero-downtime-deploys.md (section 7, "PR 4: what is built"). SQLite production behaves as before;
+each fix is for Postgres and the deploy overlap to come.
+- **Runners woken after the commit.** Picture shots (shots.js), flash-card pictures (flash-pics.js), storybook
+  pictures (storybook-draw.js) and a Builder build (runner.js `start`) are woken with `afterCommit` instead of
+  `setImmediate`: on Postgres a worker started inside the caller's transaction ran its first statements in it, or
+  found its rows not committed. A build's start also runs after a rollback (`afterCommit(fn, { always: true })`): it
+  is already in the runner's map, so it must run, find its row gone and end, or the game would look busy for ever.
+  On SQLite `afterCommit` is `setImmediate`, as before.
+- **The Builder's hand-off has no idle gap.** A build that ends with follow-ups waiting carries them into the next
+  build; between the two the game was in neither the runner's map nor (its row finished) the database, so `isBusy()`
+  said idle and a message sent then started a build of its own. The gap was a few awaits: unseen on SQLite, opened by
+  Postgres's round trips (builder-followups FU-5 to FU-24, builder-claude CL-9, builder-http HTTP-12 on Postgres).
+  Now the game goes into a `carrying` map in the same turn as it leaves `jobs` and stays there until the next build
+  is in or the follow-ups are dropped: `isBusy` and `busyCount` count it, and a message that arrives meanwhile waits
+  for the hand-off under the start gate, then joins the next build as its follow-up. Test FU-25 stretches the hand-off
+  to 80 ms and checks both.
+- **`/health`**: on Postgres the database check is `SELECT 1` within 1 s (`DB_LIMIT_MS`), so a hung database fails
+  the probe in a second; a draining instance (SIGTERM received) answers 503 `draining` at once without touching the
+  database or the disk. SQLite keeps its checks (the catalogue read, the file's inode, the disk's space and a test
+  write). The disk check runs whenever files live on the disk (SQLite, or the blobstore's disk backend); Postgres
+  with R2 skips it. The body gains `status` ('ok' | 'failing' | 'draining').
+- **`scripts/migrate.js`** (`npm run migrate`) runs the migrations and exits: SQLite's `migrate()` (at the import of
+  server/db.js), or on Postgres the files in server/migrations-pg/ on a pool of one, without loading the app. With
+  `scripts/seed.js`, already a standalone entry point that exits on both databases, it is the pre-deploy step for
+  later (`node scripts/migrate.js && node scripts/seed.js`). Nothing calls it yet: render.yaml is unchanged and boot
+  still migrates and seeds as before (both idempotent), until the owner moves production (PR 6/7).
+- No user-visible change and no Builder or Oomba chat guidance change.
+
+## Zero-downtime deploys: several instances (5 Dec 2026)
+PR 4b of docs/plans/zero-downtime-deploys.md (section 7, "PR 4: what is built"). During a deploy on Postgres two
+instances share the database for a while; each piece of work that lived in one process now holds across them. SQLite
+production (one process) behaves as before.
+- **One leader for the scheduled jobs** (server/db/leader.js). On Postgres an instance runs services/jobs.js's timers
+  only while it holds `pg_try_advisory_lock` on a connection of its own (outside the pool); the others try every
+  10 s. Shutdown unlocks and closes that connection, so the new instance takes over within 10 s; a dropped
+  connection frees the lock (Postgres ends the session), and the leader pings every 10 s to notice it has lost it.
+  Without Postgres the one process runs the jobs at once, as before.
+- **Recovery leases** (server/db/lease.js; migration 0167): builder_turns, manip_drafts, oomba_turns and oomba_jobs
+  rows carry `owner_instance` and `lease_until`, renewed every 15 s (45 s without renewal ends one). A shutdown hands
+  its rows off (`lease_until` 0). The boot `recover()`s take a row with one conditional UPDATE: on Postgres only one
+  with no owner, an ended lease or a hand-off, so a new instance never takes the old one's live work, and a sweep
+  every 15 s (not while draining) takes what is handed off or stops being renewed. The sweep never takes this
+  instance's own live rows (one may be in the database a moment before it is in memory). On SQLite every unfinished
+  row is the stopped process's, so all are taken at boot, as before, and there is no sweep.
+- **The Builder's start gate** checks for a live build and creates the row in one transaction under
+  `q.lock('builder-start:<game>')`; the unique index on a game's live row stays the backstop (both answer 409
+  builderWorking). A build another instance runs is refused, not doubled. The chat's order across instances was
+  already kept by `q.lock('builder-chat:<game>')` (builder/chat.js).
+- **Stripe syncs** of one subscription run one at a time across instances on Postgres (server/db/claim.js
+  `exclusive`, a polling claim in which every caller runs), so an older fetch never writes over a newer one; the
+  per-process chain stays in front of it.
+- **The security rate limits** move to a `rate_buckets` table (migration 0168; UNLOGGED on Postgres: never in the WAL,
+  a replica or a backup; an ordinary table on SQLite): the sign-in lockout per name, the per-address sign-in limits,
+  wrong current passwords (password change, Google connect, the family step-up and switch), wrong Hub picture
+  passwords, sign-ups and new guests per address. Each count is one atomic upsert with RETURNING. A check-then-count
+  flow (`sharedTry`) counts the try first, in the bucket itself, and gives it back before answering when it was right
+  or never checked, so 100 wrong passwords at once get exactly the allowed number of checks, on any instance. Keys
+  are bucket names only (an address, a lower-case username, an account id); rows go once their window ends (a
+  10-minute job). The other limits (per-route flood limits, sockets, AI spend paces) stay in memory: a deploy
+  forgetting them only lets a little more through.
+- Migrations stay expand-only (two added columns and a table); `npm run pg:baseline` regenerated.
+- No user-visible change and no Builder or Oomba chat guidance change (manip-drafts.js only gained its lease).
+
+## Zero-downtime deploys: live handoff (5 Dec 2026)
+PR 4c of docs/plans/zero-downtime-deploys.md, owner decision 4 ("a 10-minute, delete-on-resume `live_handoff` row,
+never backed up"). Until now a deploy ended every live room (saved, `bye restart`). Now:
+- **At SIGTERM** (services/classlive-sessions.js `drainLiveSessions`) each open room is paused if it was in play, then
+  written to one `live_handoff` row (migration 0169: sid, code, host, the room, created and expiry times) and
+  forgotten by that instance. Its sockets close with 4503 and no `bye`, so the pages reconnect as after a Wi-Fi blip
+  (live-common.js already does). A room that can't be written is ended and saved as before (`bye restart`).
+- **The room is what memory holds**, nothing more: phase, round, seats (number, account, nickname, avatar, team,
+  scores, answers), settings, teams, questions, the quiz's state, the activity line. services/live-snapshot.js writes
+  Maps and Sets as tagged objects and leaves out sockets, timers and functions; a game's own state that looks like
+  the tag stays plain data.
+- **The next instance takes it on the first reconnect**: the socket's hello (by session id), a join by code, a live page
+  by session id, `/api/live/mine` or the host starting another room (never two open rooms). One `DELETE ... RETURNING`
+  takes the row, so only one instance gets it, and takers at once in one process share one take. A minute's job
+  (`live-handoff`) takes any left. Restored, every seat is held 60 s and the host's grace starts again; a room that was
+  loading or counting down loads again; one in play waits paused for the host's Resume (the clocks move on by the time
+  away). A draining instance never takes one.
+- **At most 10 minutes**: a row past `expires_at` is taken and ended at once, its results saved as a deploy used to,
+  and the row deleted.
+- **Never kept elsewhere**: UNLOGGED on Postgres (not in the WAL, a replica or point-in-time recovery; the `pg_dump` of
+  PR 8 must exclude its data), deleted from SQLite backup and export copies (`scrubSqliteCopy`: the rows deleted and
+  the copy vacuumed). Logs name the session id and a player count only.
+- On SQLite (one process) the same rows carry a room across a restart; tests/unit/live-handoff.test.js covers the
+  park, the restart, the restore, the takers, draining and expiry. docs/legal-review.md has the item.
+- No user-visible strings; no Builder or Oomba chat guidance change (the chat's hostLive opens rooms as before).
+
+
+### Postgres schema changes are new migration files, never only the baseline (5 Dec 2026)
+PR 4b added its columns (`owner_instance`, `lease_until`) and `rate_buckets` by regenerating
+server/migrations-pg/0000_baseline.sql. Staging and production had already run the baseline, so they never got them:
+staging's sign-in failed on `rate_buckets` and the lease sweep on `owner_instance` (production was not deployed; the
+release stops at staging's smoke). `0002_multi_instance.sql` adds them with `IF NOT EXISTS`, so it is a no-op on a
+database built from today's baseline. From now on a Postgres schema change is a new numbered file in
+server/migrations-pg/ (the baseline header already said so); the test suite builds a fresh database, so only an
+upgrade from an older database shows the gap.
+
+## A unique clash is checked the same way on both databases (5 Dec 2026)
+
+Routes that turn a unique clash into "that name is taken" (sign-up, onboarding, quick live, a teacher's or a family's
+new account, the Teacher plan, a school plan ask, a second Google callback, a second Builder turn) matched SQLite's
+words, "UNIQUE constraint failed". Postgres says "duplicate key value violates unique constraint" (code 23505), so on
+production, which runs on Postgres since the cutover, a taken name would have been a 500 instead of the message. They
+all ask `isUniqueViolation(e, table?)` (server/db/errors.js) now, which knows both. The production logs had no such
+clash since the cutover.
+
+The same check found the student Read shelf (storybook.js sharedBooks) used `SELECT DISTINCT ... ORDER BY` a column
+it didn't select, which Postgres refuses: the student's /read page would fail once a book was shared with their class.
+It groups by book and orders by the latest share now. Tests that matched SQLite's wording (family, plan-asks, and the
+family clash test's trigger) work on both.
+
+## Zero-downtime deploys: the manipulatives room's handoff (5 Dec 2026)
+The manipulatives live room (services/manip-socket.js) now crosses a deploy the way Oomba Live rooms do ("Zero-downtime
+deploys: live handoff (5 Dec 2026)", owner decision 4). Its boards, the students' work and the deck's step were always
+in the database, so the room itself never ended; what a deploy lost was what only memory holds (services/manip-live.js):
+raised hands, the students' last "Check my answers" counts and the last "Bring everyone to me", whose number started
+again at 0, so the pages that had seen a higher one ignored the next.
+- **Its own table**, `manip_handoff` (SQLite migration 0170, server/migrations-pg/0004_manip_handoff.sql, UNLOGGED on
+  Postgres): sid, the parked part, created and expiry times. Not a kind column on `live_handoff`: that table's code,
+  host and the Live job's resume would all need a branch for a room with no code or host of its own, and it would be a
+  change to an existing table on Postgres.
+- **At SIGTERM** (manip-socket.js `drainLive`, from index.js `stop`) each room holding a hand, a check or a bring, of a
+  session still running, is written to one row (manip-live.js `parkable`; live-snapshot.js `pack`) and forgotten by
+  that instance. Never the cursors (they go in 10 seconds anyway), the step (already kept with the session) or who is
+  listening. Every socket then closes with 4503 and no `end`, so the pages reconnect (as they always did, every 3 s); a
+  room that could not be written simply loses that part, as before.
+- **Back on the first reconnect**: the socket's gate or the room page (a reload) takes the row with one
+  `DELETE ... RETURNING` (takers at once in one process share one take); the `manip-handoff` job takes what is left
+  within a minute. It merges into whatever the new instance already has (what is there wins; the higher bring number
+  wins). Only into the same running session (one ended, or ended and opened again, since gets nothing) and only for
+  students still in the room (a student whose work went with leaving the class gets nothing back). A restored hand whose
+  student has no socket a minute later goes, as a closed socket's hand does. A draining instance never takes one.
+- **At most 10 minutes**: a row past `expires_at` is deleted when taken and nothing of it comes back; the room carries
+  on with its boards, as after a deploy before.
+- **The page**: back on the socket after a drop, it reads the room again (what changed meanwhile), and follows a server
+  whose "Bring everyone to me" number is lower than the one it saw (an expired handoff), so the next bring is not missed.
+- **Never kept elsewhere**: not logged (log lines name the session id and counts), deleted from SQLite backup and export
+  copies (live-snapshot.js `scrubSqliteCopy`, now over both parked tables), UNLOGGED on Postgres (PR 8's `pg_dump` must
+  exclude its data too). The earlier "memory only" of hands, checks and the bring holds except for this short-lived row.
+  docs/legal-review.md has the item.
+- Tests: tests/unit/manip-handoff.test.js (park, 4503, restore by socket, page and job, draining, expiry, ended
+  sessions, students who left, logs, the SQLite copy, UNLOGGED). No user-visible strings; no Builder or Oomba chat
+  guidance change (the chat makes boards; it never runs the room).
+
+### Builder chat writes keep their call order on Postgres (5 Dec 2026)
+On SQLite every transaction waits on one FIFO lock, so the Builder's transcript writes (`appendChat`, `updateChat`,
+server/builder/chat.js) landed in the order the runner started them: the reply so far (saved in the background) above
+a follow-up sent after it. On Postgres each transaction checks out its own pool client and the game's advisory lock
+goes to whichever asks first, so a follow-up could be saved above the sentence it came after: live the chat showed
+"Your game is ready!" then "make it harder", after a reload the other way round. chat.js now queues a game's writes in
+this process in call order (`inOrder`; a write inside a transaction still runs at once, as a savepoint of it); the
+advisory lock still guards against another instance. No user-visible strings; no Builder or Oomba chat guidance change.
+Two tests in builder-followups only depended on SQLite's timing (FU-15 read the user and game five times at once
+before reaching the runner, which shuffled the arrivals on the pool; FU-17 slept 5 ms for a build to reach version 1):
+they now hand the runner its arrivals in order and wait for the hand-off itself.
+
 ## Science and Math Lab: Molecule Workshop and where they live (5 Dec 2026)
 
 - **Molecule Workshop is the first Science activity** (docs/plans/science-and-math-lab.md; labkit/activities/
