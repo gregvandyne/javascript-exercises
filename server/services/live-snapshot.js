@@ -43,10 +43,18 @@ export const pack = v => JSON.stringify(walk(v));
 /** The room back from pack()'s text. */
 export const unpack = str => unwalk(JSON.parse(str));
 
+/** The tables of rooms parked by a deploy: Oomba Live's (services/classlive-sessions.js) and the manipulatives room's
+ *  (services/manip-handoff.js). */
+export const PARKED_TABLES = ['live_handoff', 'manip_handoff'];
 /** A copy of the SQLite file (scripts/backup.js, export-data.js) without parked rooms: their rows deleted and the copy
- *  vacuumed, so no room stays in its free pages either (owner decision 4: never backed up or exported). */
+ *  vacuumed, so no room stays in its free pages either (owner decision 4: never backed up or exported). A copy made
+ *  before a table existed simply has none of it. */
 export async function scrubSqliteCopy(file) {
   const { default: Database } = await import('better-sqlite3');
   const copy = new Database(file);
-  try { copy.exec('DELETE FROM live_handoff; VACUUM;'); } finally { copy.close(); }
+  try {
+    const has = new Set(copy.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name));
+    for (const t of PARKED_TABLES) if (has.has(t)) copy.exec(`DELETE FROM ${t}`);
+    copy.exec('VACUUM');
+  } finally { copy.close(); }
 }

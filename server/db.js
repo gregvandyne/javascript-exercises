@@ -1826,6 +1826,11 @@ export const MIGRATIONS = [
       data TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS live_handoff_code ON live_handoff(code);
     CREATE INDEX IF NOT EXISTS live_handoff_host ON live_handoff(host_id);`],
+  // A manipulatives room's memory-only part (raised hands, "Check my answers" counts, the last "Bring everyone to me")
+  // parked by a deploy (services/manip-handoff.js): deleted when the next instance takes it, at most 10 minutes on.
+  // Never backed up, exported (live-snapshot.js scrubSqliteCopy) or logged; UNLOGGED on Postgres.
+  ['0170_manip_handoff', `CREATE TABLE IF NOT EXISTS manip_handoff (sid TEXT PRIMARY KEY, data TEXT NOT NULL,
+      created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

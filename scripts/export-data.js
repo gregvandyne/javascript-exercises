@@ -40,7 +40,7 @@ try {
     if (!r.ok) throw new Error('copying the Postgres database failed: the counts or checksums differ');
     console.log(`Copied the Postgres database: ${r.tables.length} tables, ${r.rows} rows, checked`);
   }
-  await scrubSqliteCopy(path.join(stage, 'brb.db'));   // live rooms parked by a deploy are never exported (either database)
+  await scrubSqliteCopy(path.join(stage, 'brb.db'));   // live and manipulatives rooms parked by a deploy are never exported (either database)
   if (!onDisk) {
     for (const d of FOLDERS) for (const o of await blob.list(d)) {
       const bytes = await blob.get(o.key);

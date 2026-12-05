@@ -632,8 +632,12 @@ production to Postgres and render.yaml is unchanged (its database, disk and preD
   on the first reconnect (hello, join by code, a live page, the host's next room) or by the minute's job, with one
   `DELETE ... RETURNING`; a row past 10 minutes is ended with its results saved. Never in SQLite backup or export
   copies (`scrubSqliteCopy`); PR 8's `pg_dump` must use `--exclude-table-data=live_handoff`.
-- Not done: the manipulatives live room (services/manip-socket.js) still ends at a deploy; its devices reconnect to
-  an empty room, as before.
+- The manipulatives live room (services/manip-socket.js; docs/decisions.md "Zero-downtime deploys: the manipulatives
+  room's handoff (5 Dec 2026)"): its boards, work and step were always in the database; at drain its memory-only part
+  (raised hands, "Check my answers" counts, the last "Bring everyone to me") is parked in a `manip_handoff` row
+  (migration 0170, server/migrations-pg/0004, UNLOGGED) and its sockets closed with 4503; the socket's gate, the room
+  page or the minute's job takes it back; 10 minutes at most. PR 8's `pg_dump` must also use
+  `--exclude-table-data=manip_handoff`. tests/unit/manip-handoff.test.js.
 - Tests: tests/unit/live-handoff.test.js (snapshot, park, restore after a restart on SQLite, takers, draining, expiry).
 
 ## 8. Owner decisions (recommendation first)
