@@ -12,15 +12,21 @@ import { sqliteAdapter } from './db/sqlite.js';
 import { asyncDb } from './db/async.js';
 
 fs.mkdirSync(config.dataDir, { recursive: true });
-export const DB_PATH = config.db === ':memory:' ? ':memory:' : (config.db || path.join(config.dataDir, 'brb.db'));
+/** DB_BACKEND=pg: Postgres at DATABASE_URL (server/db/pg.js), its schema from server/migrations-pg/ (PR 3). Default
+ *  SQLite: everything below about the file, the pragmas and MIGRATIONS is SQLite's alone. */
+export const PG = config.dbBackend === 'pg';
+export const DB_PATH = PG ? ':postgres:' : config.db === ':memory:' ? ':memory:' : (config.db || path.join(config.dataDir, 'brb.db'));
 
-export const db = new Database(DB_PATH);
+/** The raw SQLite handle (null on Postgres): migrate() and SQLite's own statistics only. */
+export const db = PG ? null : new Database(DB_PATH);
 // WAL by default. On a network file system (NFS, SMB: EFS, Azure Files) WAL's shared memory doesn't work: use DELETE.
 if (!JOURNAL_MODES.includes(config.journalMode)) throw new Error(`BRB_JOURNAL_MODE must be one of ${JOURNAL_MODES.join(', ')}`);
-/** The journal mode in use ('memory' for the in-memory test DB). */
-export const JOURNAL_MODE = db.pragma(`journal_mode = ${config.journalMode}`, { simple: true });
-db.pragma('foreign_keys = ON');
-db.pragma('busy_timeout = 5000');
+/** The journal mode in use ('memory' for the in-memory test DB; 'postgres' on Postgres). */
+export const JOURNAL_MODE = PG ? 'postgres' : db.pragma(`journal_mode = ${config.journalMode}`, { simple: true });
+if (!PG) {
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+}
 
 export const now = () => Date.now();
 export const uid = (n = 12) => crypto.randomBytes(24).toString('base64url').replace(/[^a-zA-Z0-9]/g, '').slice(0, n);
@@ -1859,8 +1865,11 @@ function newFriendCode(conn = db) {
   for (;;) { const c = randomFriendCode(); if (!taken.get(c)) return c; }
 }
 
-db.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)');
+if (!PG) db.exec('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)');
 export function migrate(extra = []) {
+  // Postgres: the schema is server/migrations-pg/ (its baseline is this list's final schema, extras included), run
+  // before the API is made (server/db/pg-migrate.js); the SQLite migrations are frozen.
+  if (PG) return;
   // The game-folder migrations were numbered 0084/0085 on their branch until main took 0084 (dash_builds): a database
   // that ran them under the old names keeps them as run (renamed), so they never run twice.
   if (db.prepare("SELECT 1 FROM migrations WHERE name='0084_game_folders'").get()) {
@@ -1879,11 +1888,14 @@ migrate();
 const cache = new Map();
 const prep = sql => { let s = cache.get(sql); if (!s) { s = db.prepare(sql); if (cache.size < 500) cache.set(sql, s); } return s; };
 // The database API (server/db/async.js; docs/plans/zero-downtime-deploys.md section 4): `await q.get/all/run(...)` and
-// `await tx(async () => ...)`, the same over SQLite (here) and Postgres (PR 3).
-const adb = asyncDb(sqliteAdapter(db, { prepare: prep }));
+// `await tx(async () => ...)`, the same over SQLite (here) and Postgres (server/db/pg-boot.js: the pool, the schema
+// migrations, and in tests a fresh database per process).
+const adb = PG ? asyncDb(await (await import('./db/pg-boot.js')).pgBoot()) : asyncDb(sqliteAdapter(db, { prepare: prep }));
 export const q = adb.q;
 export const tx = adb.tx;
 export const inTx = adb.inTx;
+/** The driver adapter (tests; on Postgres its `pool`). */
+export const _adapter = adb.adapter;
 export async function audit(actorId, action, target = '', details = '') {
   await q.run('INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,?,?,?,?)', uid(), actorId || null, action, target, typeof details === 'string' ? details : JSON.stringify(details), now());
 }

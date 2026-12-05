@@ -54,7 +54,11 @@
 //   PR 2e: getForUpdate/allForUpdate/lock above; docs/plans/db-async-rmw.md). BEGIN IMMEDIATE has no equivalent and
 //   isn't needed. A single pg client runs one query at a time, so the writes of one transaction are sequential (no
 //   Promise.all of writes inside a tx: server/db/each.js mapAsync runs a list one item at a time). `run` returns
-//   { changes: rowCount }; `?` placeholders become $1..$n in the adapter.
+//   { changes: rowCount }; `?` placeholders become $1..$n in the adapter. Built (DB_BACKEND=pg; pooledDb below). One
+//   difference SQL can't hide: on Postgres a statement that fails inside a transaction aborts it (every later
+//   statement fails until the rollback), where SQLite goes on. Code that tries a statement and carries on when it
+//   fails, inside a transaction, wraps the try in a nested `tx` (its savepoint takes the failure).
+//   `q.dialect` says which ('sqlite' or 'pg'); server/db/dialect.js has the few fragments written per dialect.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -72,6 +76,44 @@ export function makeLock() {
 
 /** The database API over a driver adapter. */
 export function asyncDb(adapter) {
+  return adapter.pooled ? pooledDb(adapter) : serialDb(adapter);
+}
+
+/** A locked read or a named lock needs a transaction (FOR UPDATE outside one locks nothing on Postgres). */
+const AGGREGATE = /\b(GROUP\s+BY|DISTINCT|UNION|COUNT\s*\(|SUM\s*\(|MAX\s*\(|MIN\s*\(|AVG\s*\(|TOTAL\s*\()/i;
+function api({ exec, tx, live, adapter }) {
+  function needTx(what) {
+    if (!live()) throw new Error(`${what} is only for inside tx: outside a transaction it locks nothing (server/db/async.js).`);
+  }
+  async function forUpdate(kind, sql, params) {
+    needTx(kind === 'get' ? 'q.getForUpdate' : 'q.allForUpdate');
+    if (AGGREGATE.test(sql)) throw new Error('FOR UPDATE locks rows: no aggregate, GROUP BY, DISTINCT or UNION (Postgres refuses it). Lock the rows, then count in code.');
+    return exec(kind, adapter.forUpdate ? adapter.forUpdate(sql) : sql, params);
+  }
+  return {
+    q: {
+      get: (sql, ...p) => exec('get', sql, p),
+      all: (sql, ...p) => exec('all', sql, p),
+      run: (sql, ...p) => exec('run', sql, p),
+      getForUpdate: (sql, ...p) => forUpdate('get', sql, p),
+      allForUpdate: (sql, ...p) => forUpdate('all', sql, p),
+      lock: async key => {
+        needTx('q.lock');
+        if (typeof key !== 'string' || !key) throw new Error('q.lock needs a key');
+        if (adapter.lockKey) await adapter.lockKey(key, live().conn);
+      },
+      /** 'sqlite' or 'pg': for the few statements written per dialect (server/db/dialect.js). */
+      dialect: adapter.dialect,
+    },
+    tx,
+    /** True inside a live async transaction (for tests and asserts). */
+    inTx: () => !!live(),
+    adapter,
+  };
+}
+
+/** SQLite: one synchronous connection; transactions serialised by a lock (see the header). */
+function serialDb(adapter) {
   const als = new AsyncLocalStorage();
   const lock = makeLock();
   let open = null; // the open top-level transaction's context
@@ -114,32 +156,60 @@ export function asyncDb(adapter) {
     } finally { ctx.done = true; if (open === ctx) open = null; release(); }
   }
 
-  /** A locked read or a named lock needs a transaction (FOR UPDATE outside one locks nothing on Postgres). */
-  function needTx(what) {
-    if (!live()) throw new Error(`${what} is only for inside tx: outside a transaction it locks nothing (server/db/async.js).`);
-  }
-  const AGGREGATE = /\b(GROUP\s+BY|DISTINCT|UNION|COUNT\s*\(|SUM\s*\(|MAX\s*\(|MIN\s*\(|AVG\s*\(|TOTAL\s*\()/i;
-  async function forUpdate(kind, sql, params) {
-    needTx(kind === 'get' ? 'q.getForUpdate' : 'q.allForUpdate');
-    if (AGGREGATE.test(sql)) throw new Error('FOR UPDATE locks rows: no aggregate, GROUP BY, DISTINCT or UNION (Postgres refuses it). Lock the rows, then count in code.');
-    return exec(kind, adapter.forUpdate ? adapter.forUpdate(sql) : sql, params);
+  return api({ exec, tx, live, adapter });
+}
+
+/** Postgres: a pool; a transaction checks a client out and every q call inside it runs on that client (see the
+ *  header). No global lock: transactions run in parallel. */
+function pooledDb(adapter) {
+  const als = new AsyncLocalStorage();
+  let seq = 0;
+  const live = () => { const c = als.getStore(); return c && !c.done ? c : null; };
+
+  async function exec(kind, sql, params) {
+    const c = live();
+    if (!c) return adapter[kind](sql, params, null);
+    if (!c.child) return adapter[kind](sql, params, c.conn);
+    // A nested transaction is running on this client: the parent's own statements wait for it to end.
+    const release = await c.lock();
+    try { return await adapter[kind](sql, params, c.conn); } finally { release(); }
   }
 
-  return {
-    q: {
-      get: (sql, ...p) => exec('get', sql, p),
-      all: (sql, ...p) => exec('all', sql, p),
-      run: (sql, ...p) => exec('run', sql, p),
-      getForUpdate: (sql, ...p) => forUpdate('get', sql, p),
-      allForUpdate: (sql, ...p) => forUpdate('all', sql, p),
-      lock: async key => {
-        needTx('q.lock');
-        if (typeof key !== 'string' || !key) throw new Error('q.lock needs a key');
-        if (adapter.lockKey) await adapter.lockKey(key);
-      },
-    },
-    tx,
-    /** True inside a live async transaction (for tests and asserts). */
-    inTx: () => !!live(),
-  };
+  async function tx(fn) {
+    const parent = live();
+    if (parent) {
+      const release = await parent.lock();
+      const ctx = { root: parent.root, conn: parent.conn, lock: makeLock(), child: false, done: false };
+      const name = `brb_async_sp${++seq}`;
+      parent.child = true;
+      try {
+        await adapter.savepoint(parent.conn, name);
+        let r;
+        try { r = await als.run(ctx, fn); } catch (e) { ctx.done = true; await adapter.rollbackTo(parent.conn, name); throw e; }
+        ctx.done = true;
+        await adapter.release(parent.conn, name);
+        return r;
+      } finally { ctx.done = true; parent.child = false; release(); }
+    }
+    const conn = await adapter.connect();
+    const ctx = { conn, lock: makeLock(), child: false, done: false };
+    ctx.root = ctx;
+    let broken = false;
+    try {
+      await adapter.begin(conn);
+      let r;
+      try { r = await als.run(ctx, fn); }
+      catch (e) {
+        ctx.done = true;
+        try { await adapter.rollback(conn); } catch { broken = true; }
+        throw e;
+      }
+      // Work the function left running no longer belongs to the transaction (it runs on the pool).
+      ctx.done = true;
+      try { await adapter.commit(conn); } catch (e) { broken = true; throw e; }
+      return r;
+    } finally { ctx.done = true; adapter.done(conn, broken); }
+  }
+
+  return api({ exec, tx, live, adapter });
 }

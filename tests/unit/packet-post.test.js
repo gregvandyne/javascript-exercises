@@ -171,12 +171,12 @@ test('packet-post: the ciphers round-trip and the shift can be cracked by counti
   for (const l of LEVELS.filter(l => l.type === 'pixel')) for (const seed of SEEDS) { const I = E.instance(l, seed); assert.equal(I.target.length, I.w * I.h); assert.deepEqual(E.readBits(E.hideBits(I.values, I.target), I.target.length), I.target, `${l.id}: the picture hides in the last bits`); }
 });
 
-test('packet-post: the cipher word list is screened by all 25 shifts against the profanity lists of every language', () => {
+test('packet-post: the cipher word list is screened by all 25 shifts against the profanity lists of every language', async () => {
   assert.ok(WORDS.length >= 10 && WORDS.every(w => /^[A-Z ]+$/.test(w)), 'capital letters and spaces only');
   const bad = screenWords(HTML);
   assert.deepEqual(bad, [], 'no shift of any cipher word hits a blocklist');
   // the screening itself works: a word whose shift is a blocked word is caught (shift 1 of ONQM)
-  const { profanityMatch } = require('../../server/services/textfilter.js');
+  const { profanityMatch } = await import('../../server/services/textfilter.js');
   assert.ok(profanityMatch(E.caesar('ONQM', 1)), 'the screening catches a shifted bad word');
 });
 
