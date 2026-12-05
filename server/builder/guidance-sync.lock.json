@@ -1066,11 +1066,11 @@
    "server/services/companion-deck.js": "91a042fcb3a96b50",
    "server/services/companion-fluency.js": "31908f58b7aa3ead",
    "server/services/companion-games.js": "d0025550a05195cb",
-   "server/services/companion-help.js": "e01279e02a2a6582",
+   "server/services/companion-help.js": "e9961061ad75fb5d",
    "server/services/companion-make.js": "d16f09cced991da6",
    "server/services/companion-settings.js": "b85a22305575c190",
    "server/services/companion-tools.js": "24ed8aa4353f2b07",
-   "server/services/companion.js": "f29770e029009abb"
+   "server/services/companion.js": "b9a62f91f82317fb"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "f87958135d822b8a",
