@@ -38,6 +38,10 @@ test('the chip, the words, the button and the bar never move as the loudness cha
       navigator.mediaDevices.getUserMedia = async () => { const dest = ac.createMediaStreamDestination(); gain.connect(dest); return dest.stream; };
       const { noise } = await import(`${base}/js/dash-noise.js`);
       noise(document.getElementById('box'), { zone: 'talk' }, { type: { words, name: 'Voice meter' }, say: () => {} });
+      // The site's font swaps in when it arrives (font-display: swap): measure only once it is here, or the first
+      // measurement is in the fallback font and every later one looks moved (a slow machine).
+      await document.fonts.load('800 16px "Bricolage Grotesque"'); await document.fonts.load('700 16px "Bricolage Grotesque"');
+      await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     }, { base, words });
     const where = () => page.evaluate(() => {
       const r = sel => { const b = document.querySelector(sel).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; };
