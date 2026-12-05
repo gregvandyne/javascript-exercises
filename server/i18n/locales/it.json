@@ -1185,6 +1185,12 @@
         "h": "Il creatore di libri",
         "p1": "Gli insegnanti possono creare libri illustrati nella Biblioteca delle storie con Oomba. Le parole dell'insegnante per il libro sono inviate al nostro fornitore di IA, Anthropic, per scriverlo. Prima di inviare qualsiasi cosa, togliamo i nomi degli studenti dell'insegnante, le email, i numeri di telefono e i link. Gli studenti leggono solo i libri finiti che il loro insegnante condivide con la classe; nulla di ciò che fa uno studente viene inviato.",
         "p2": "<b>Immagini dei libri:</b> per disegnare le immagini di un libro, inviamo a Google (l'API Gemini) le parole del libro su ogni immagine (cosa succede, dove e com'è ogni personaggio inventato), il nostro stile di immagine e, per una pagina, le immagini dei suoi personaggi già disegnate. Mai il nome o il lavoro di uno studente, il nome dell'insegnante o una classe. Google può conservare ciò che inviamo per un periodo limitato per controllare gli abusi e non lo usa per addestrare i suoi sistemi. Ogni immagine viene controllata prima di essere mostrata; un'immagine che non passa non viene tenuta. Le immagini restano con il libro e vengono eliminate con esso."
+      },
+      "hosting": {
+        "h": "Dove li conserviamo",
+        "p1": "I nostri server e il nostro database sono gestiti per noi da <b>Render</b>, il nostro fornitore di hosting, negli Stati Uniti.",
+        "p2": "<b>I file</b> sono conservati nello spazio di archiviazione di <b>Cloudflare</b> (Cloudflare R2), sempre negli Stati Uniti: le immagini e i file che vengono aggiunti, le foto del profilo, le immagini delle attività, i loghi per le slide, l'audio delle voci IA e i video delle storie. Lo spazio è privato. Niente al suo interno si può aprire direttamente da internet: ogni file arriva alle persone solo attraverso il nostro sito, che prima controlla chi può vederlo. I file sono cifrati dove sono conservati.",
+        "p3": "Render e Cloudflare conservano questi dati solo per far funzionare Oomba Academy per noi. Non possono usarli per nient'altro. Quando un account viene eliminato, anche i suoi file vengono eliminati da Cloudflare."
       }
     }
   },

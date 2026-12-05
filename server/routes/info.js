@@ -18,7 +18,7 @@ export const router = Router();
 const indexed = (path, key) => ({ index: true, path, langs: langsWithKey(key) });
 
 /** The legal pages' "Last updated" date (a calendar day, UTC). Change it with every change to their text. */
-export const LEGAL_UPDATED = '2026-11-30';
+export const LEGAL_UPDATED = '2026-12-05';
 /** Where the legal pages send people: CONTACT_EMAIL, else the owner's address. */
 const legalEmail = () => config.contactEmail || 'greg@oomba.ai';
 // The speech-to-text company named in the privacy text (STT_PROVIDER): a company name, never translated.
@@ -156,7 +156,10 @@ export const fullPrivacy = async req => (await legalReader(req.user)) || req.que
 router.get('/privacy', legalPage('privacy', '🔒', async req => {
   const full = await fullPrivacy(req);
   return ['intro',
-    ...['stored', 'never', 'ai', 'keep'].map(s => section(req, `info.parents.${s}`, { id: s })), 'manip', 'companion',
+    ...['stored', 'never', 'ai', 'keep'].map(s => section(req, `info.parents.${s}`, { id: s })),
+    // Where it is kept (docs/decisions.md "Cloudflare R2: a new processor (5 Dec 2026)"): Render runs the servers and
+    // the database, Cloudflare R2 keeps the files (services/blobstore.js). No plan names, so for every reader.
+    'hosting', 'manip', 'companion',
     // The Hub (docs/homeroom.md): what it keeps, who sees it, what the AI sees, how long. Always shown: the Hub is open.
     'hub',
     // The book maker (docs/storybook-builder.md): Anthropic writes the books, Google (the Gemini API) draws their pictures.

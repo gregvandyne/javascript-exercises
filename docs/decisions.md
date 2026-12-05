@@ -22123,3 +22123,22 @@ the same statement on SQLite, checked by the SQLite suite).
 - **Where it stands**: SQLite runs as before (the only failures also fail on main). On Postgres most of the suite
   passes; what fails is timing under load and the Builder runner's hand-off race (plan, "Where the suite stands"). What is left (PR 4/5) is in the plan's "PR 3: what is built". No user-visible change and
   no Builder or Oomba chat guidance change (how the database is spoken to, not what anything does).
+## Cloudflare R2: a new processor (5 Dec 2026)
+The owner signed Cloudflare's DPA on 5 Dec 2026 and set up R2 for the blobstore (docs/plans/zero-downtime-deploys.md
+section 9; "Zero-downtime deploys: the blobstore"): US, location hint Western North America; private buckets with no
+public access and no `r2.dev` address; scoped tokens per environment, kept as Render secrets; encryption at rest. That
+meets the plan's condition for student files going to R2 (the staging run and the cutover still decide when).
+- **Recorded** in docs/third-party.md "Data processors" (what R2 holds: profile photos, pictures of activities, files
+  added to a dashboard, the Hub or the Builder, Story Builder videos, AI voice audio, slide brand logos; never the
+  database) and docs/legal-review.md (a new item, lawyer review pending).
+- **/privacy** has a new section, "Where we keep it" (`info.privacy.hosting`, right after "How long we keep it", for
+  every reader, in all 12 translated languages; en-GB reads the English): Render, our hosting provider, runs the
+  servers and database in the United States; files are kept in Cloudflare's file storage (Cloudflare R2), also in the
+  United States, private, reached only through our own site, encrypted where stored; both keep the data only to run
+  Oomba Academy for us; deleting an account deletes its files from Cloudflare. /privacy named no host before, so Render
+  (already a processor) is named beside Cloudflare rather than file storage alone.
+- `LEGAL_UPDATED` moved to 2026-12-05 (the "Last updated" date, the sitemap's lastmod, and the notice version that
+  parent-made accounts acknowledge). /compliance is unchanged: "Who else receives data" lists recipients, not storage.
+- The live handoff snapshot (plan section 8, decision 4: a 10-minute, delete-on-resume `live_handoff` row, `UNLOGGED`
+  so never backed up) was approved by the owner on 3 Dec 2026; it is not built yet, and adds no processor.
+- No Builder or Oomba chat guidance change (where files are kept, not what anything does).

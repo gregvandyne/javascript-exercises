@@ -1185,6 +1185,12 @@
         "h": "O criador de livros",
         "p1": "Professores podem criar livros ilustrados na Biblioteca de histórias com o Oomba. As palavras do professor para o livro são enviadas ao nosso provedor de IA, a Anthropic, para escrevê-lo. Antes de enviar qualquer coisa, tiramos os nomes dos alunos do professor, e-mails, números de telefone e links. Os alunos só leem os livros prontos que o professor compartilha com a turma; nada do que um aluno faz é enviado.",
         "p2": "<b>Imagens dos livros:</b> para desenhar as imagens de um livro, enviamos ao Google (a API Gemini) as palavras do próprio livro sobre cada imagem (o que acontece, onde e como é cada personagem inventado), nosso estilo de imagem e, para uma página, as imagens dos personagens já desenhadas. Nunca o nome ou o trabalho de um aluno, o nome do professor ou uma turma. O Google pode guardar o que enviamos por um tempo limitado para verificar abusos e não usa isso para treinar seus sistemas. Cada imagem é verificada antes de aparecer; uma imagem que não passa não é guardada. As imagens ficam com o livro e são apagadas com ele."
+      },
+      "hosting": {
+        "h": "Onde guardamos",
+        "p1": "Nossos servidores e nosso banco de dados são operados para nós pela <b>Render</b>, nosso provedor de hospedagem, nos Estados Unidos.",
+        "p2": "<b>Os arquivos</b> ficam no armazenamento de arquivos da <b>Cloudflare</b> (Cloudflare R2), também nos Estados Unidos: as imagens e os arquivos que as pessoas adicionam, fotos de perfil, imagens das atividades, logotipos para slides, o áudio das vozes de IA e os vídeos de histórias. O armazenamento é privado. Nada nele pode ser aberto diretamente pela internet: cada arquivo só chega às pessoas pelo nosso próprio site, que antes verifica quem pode vê-lo. Os arquivos são guardados criptografados.",
+        "p3": "A Render e a Cloudflare guardam esses dados apenas para fazer a Oomba Academy funcionar para nós. Elas não podem usá-los para mais nada. Quando uma conta é apagada, os arquivos dela também são apagados da Cloudflare."
       }
     }
   },

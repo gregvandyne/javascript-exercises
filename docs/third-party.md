@@ -75,3 +75,13 @@ licences). Other vendored code (Three.js, Phaser, Rapier, fonts) is listed where
   (home page and settings) and here.
 - **Not used, and why.** The Lichess *sound sets* are AGPLv3+ (Enigmahack) or CC BY-NC-SA (lisp), per lila's
   `COPYING.md`; the cburnett piece set is GPLv2+; chess.com's pieces and sounds are not open. None of them is copied.
+
+## Data processors
+
+Companies that keep or handle personal data for Oomba Academy, as recorded here. What each one gets is also on /privacy
+(`info.privacy.*`, `info.parents.*`) and in docs/legal-review.md. The others named on /privacy (Render, Anthropic,
+OpenAI or ElevenLabs, Google, Stripe) are not in this table yet; add each with its DPA date when it is recorded.
+
+| Processor | What data | Where | Why | DPA |
+| --- | --- | --- | --- | --- |
+| **Cloudflare R2** (Cloudflare, Inc.: object storage) | The site's files, by the keys in `server/services/blobstore.js`: profile photos (`avatars/`), pictures of activity versions (`shots/`), the pictures, PDFs and files teachers add to a dashboard or the Hub (`dash-pictures/`), the pictures and files a child gives the Builder (`uploads/`), Story Builder videos (`stories/`), AI voice audio for fixed text (`tts/`) and slide brand logos (`brands/`). Not the database. | US: location hint Western North America (WNAM), beside Render in Oregon | File storage that every instance of the site shares, so deploys need no shared disk (docs/plans/zero-downtime-deploys.md; docs/decisions.md "Zero-downtime deploys: the blobstore", "Cloudflare R2: a new processor (5 Dec 2026)") | **Signed 5 Dec 2026** (Cloudflare's DPA). Private buckets, no public access or `r2.dev` address, no public or presigned URLs (every file is served through our own routes and their checks), scoped API tokens per environment kept as Render secrets, encryption at rest. Account and school deletion remove the files. |
