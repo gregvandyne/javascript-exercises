@@ -1,0 +1,130 @@
+{
+  "slug": "ph-patrol",
+  "title": "pH Patrol",
+  "icon": "🍋",
+  "cover": "ocean",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,acids,bases,pH,pH scale,acidic,basic,neutral,hydronium,hydroxide,dilution,strong acid,weak acid,indicators,litmus,neutralization,titration,scientific notation,grade 6,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS1-2,HS-PS1-6,8.EE.A.4,HSF-LE.A.4",
+  "description": "Test 22 everyday liquids from battery acid to drain cleaner with a pH probe, dilute and mix them, and see the hydronium and hydroxide inside on a graph, as dots and in a magnifier. Set the pH yourself, compare strong and weak acids and bases with a probe, pH paper and a bulb tester, brew your own, neutralize an acid drop by drop with its pH curve, and test with red cabbage, litmus and four more indicators. Fifteen challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, chemistry; parity plan docs/plans/lab-parity/ph-patrol.md), built by labkit/build.mjs from labkit/activities/ph-patrol with the Lab kit (labkit/core) and the model labkit/models/acidbase.js (everyday liquids by their pH with strong-ion mixing and water's leveling; made solutions and titrations solved exactly by charge balance; indicator color ranges from the CRC tables). Screens: Kitchen, Ions, Dial, Strength, Brew, Neutralize, Indicators. Fifteen challenges, several drawn fresh each time. Every color is named in words.",
+  "about": {
+    "topics": [
+      "Acids and bases",
+      "The pH scale",
+      "Hydronium and hydroxide",
+      "Dilution",
+      "Strong and weak",
+      "Indicators and meters",
+      "Neutralizing"
+    ],
+    "goals": [
+      "Sort everyday liquids into acidic, neutral and basic, and put them in order on the pH scale.",
+      "Predict how adding water changes a liquid's pH, and explain why it moves toward 7 and never past it.",
+      "Find the hydronium and hydroxide in a liquid from its pH, and say how many times more acidic one liquid is than another.",
+      "Tell a strong acid from a weak one with a pH meter, pH paper and a bulb tester, and explain strength as how much of it splits into ions.",
+      "Make a weak acid and a strong acid with the same pH, and show that strong does not always mean a lower pH.",
+      "Neutralize an acid with a base, read the pH curve and use the end point to find an unknown concentration."
+    ],
+    "grades": "6-12",
+    "minutes": 40
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "kitchen",
+        "name": "Kitchen"
+      },
+      {
+        "id": "ions",
+        "name": "Ions"
+      },
+      {
+        "id": "dial",
+        "name": "Dial"
+      },
+      {
+        "id": "strength",
+        "name": "Strength"
+      },
+      {
+        "id": "brew",
+        "name": "Brew"
+      },
+      {
+        "id": "neutralize",
+        "name": "Neutralize"
+      },
+      {
+        "id": "indicators",
+        "name": "Indicators"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "sort",
+        "name": "Sort the shelf"
+      },
+      {
+        "id": "classify",
+        "name": "Acid, base or neutral?"
+      },
+      {
+        "id": "coffee6",
+        "name": "Coffee to pH 6"
+      },
+      {
+        "id": "never7",
+        "name": "Never past 7"
+      },
+      {
+        "id": "tenTimes",
+        "name": "Ten times less acidic"
+      },
+      {
+        "id": "cabbage",
+        "name": "Cabbage detective"
+      },
+      {
+        "id": "neutral",
+        "name": "Turn it green"
+      },
+      {
+        "id": "readIons",
+        "name": "Read the ions"
+      },
+      {
+        "id": "dialIt",
+        "name": "Dial it in"
+      },
+      {
+        "id": "ocean",
+        "name": "Ocean check"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery bottle"
+      },
+      {
+        "id": "samePH",
+        "name": "Same pH, different acid"
+      },
+      {
+        "id": "strongVsConc",
+        "name": "Strong or concentrated?"
+      },
+      {
+        "id": "endPoint",
+        "name": "Find the end point"
+      },
+      {
+        "id": "halfway",
+        "name": "Halfway to the end"
+      }
+    ]
+  }
+}

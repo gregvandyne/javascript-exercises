@@ -83,6 +83,10 @@
         "name": "Name that element"
       },
       {
+        "id": "qion",
+        "name": "Atom or ion?"
+      },
+      {
         "id": "qmass",
         "name": "Mass and charge"
       },

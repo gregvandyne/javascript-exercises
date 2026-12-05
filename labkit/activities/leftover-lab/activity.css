@@ -1,0 +1,31 @@
+/* Leftover Lab: steppers, have and need bars, the atom table, answer boxes, the run-out table, molar mass cards */
+.ll-steps { display: grid; gap: 6px; }
+.ll-step { display: grid; grid-template-columns: minmax(0, 1fr) 48px 3.4em 48px; align-items: center; gap: 6px; font-weight: 700; }
+.ll-sname { min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
+.ll-num { width: 100%; min-height: 44px; text-align: center; font: inherit; font-weight: 800; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); -moz-appearance: textfield; }
+.ll-num::-webkit-outer-spin-button, .ll-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ll-own { display: grid; gap: 6px; }
+.ll-out { margin: 0; font-weight: 800; }
+.ll-bars { display: grid; gap: 6px; }
+.ll-bar { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 2px 8px; align-items: center; font-size: .85rem; }
+.ll-bname { font-weight: 700; overflow-wrap: anywhere; }
+.ll-track { height: 14px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.ll-track i { display: block; height: 100%; background: #2E8C7A; border-radius: 7px; }
+.ll-bar.lim .ll-track i { background: #D9503F; }
+.ll-bnum { grid-column: 2; color: var(--muted); }
+.ll-bar.lim .ll-bnum { color: var(--bad); font-weight: 700; }
+.ll-audit { display: grid; gap: 2px; font-size: .9rem; }
+.ll-arow { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr; gap: 6px; }
+.ll-arow.head { color: var(--muted); }
+.ll-askgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ll-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; min-width: 0; }
+.ll-field.wide { grid-column: 1 / -1; }
+.ll-ans { width: 100%; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.ll-select { width: 100%; min-height: 44px; font: inherit; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); padding: 0 6px; }
+.ll-tablewrap { max-height: 220px; overflow: auto; }
+.ll-table { border-collapse: collapse; font-size: .82rem; width: 100%; }
+.ll-table th, .ll-table td { border-bottom: 1px solid var(--line); padding: 2px 4px; text-align: center; }
+.ll-table tr.on td { background: #FFF3C4; color: #141414; font-weight: 800; }
+.ll-res p { margin: 0 0 4px; font-weight: 700; font-size: .92rem; }
+.ll-cards { display: grid; gap: 6px; }
+.ll-card { display: grid; gap: 2px; padding: 6px 8px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: .85rem; }

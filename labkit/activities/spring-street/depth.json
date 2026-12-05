@@ -12,11 +12,12 @@
         "a ruler to drag beside any spring (or by a button and the R key)",
         "a marker line, by drag or by buttons",
         "a stiffness dial",
-        "a natural length dial (same wire: a longer spring is softer)",
+        "a natural length dial, keeping the wire (a longer spring is softer) or the stiffness (a longer spring gets a thicker wire)",
         "friction",
         "gravity: planets, Planet X and a custom value down to zero",
         "pause, step 0.01 s or 0.1 s, slow motion",
-        "describe it now, in words"
+        "describe it now, in words",
+        "a stopwatch to show, drag anywhere and start or stop by a tap, the side panel or the W key"
       ]
     },
     {
@@ -31,7 +32,8 @@
         "an acceleration arrow",
         "a stretch arrow from the natural length",
         "the centre line of the bounce",
-        "a second spring to compare"
+        "a second spring to compare",
+        "a stopwatch to show, drag anywhere and start or stop by a tap, the side panel or the W key"
       ]
     },
     {
@@ -45,7 +47,8 @@
         "a height zero line to move",
         "clear the heat",
         "zoom the bars in and out",
-        "any mass by a slider"
+        "any mass by a slider",
+        "a stopwatch to show, drag anywhere and start or stop by a tap, the side panel or the W key"
       ]
     },
     {
@@ -54,7 +57,7 @@
         "any mass by a slider",
         "three mystery crates whose size misleads",
         "Planet X",
-        "a stopwatch",
+        "a stopwatch (drag it anywhere; tap, the side panel or the W key starts and stops it)",
         "a trace of the bounce",
         "the period, said when it is first measured",
         "velocity and acceleration arrows and the centre line",
@@ -74,7 +77,9 @@
         "a stretch arrow",
         "a force-stretch graph with the stored energy shaded",
         "an energy-stretch graph",
-        "zoom the graphs"
+        "zoom the graphs",
+        "one or two systems, each with its own spring, stiffness and hand (drag, sliders, or 1 or 2 then the arrows)",
+        "a bar graph of the hand's force, the spring's force and the energy stored, for each system"
       ]
     },
     {

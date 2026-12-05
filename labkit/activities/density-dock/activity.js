@@ -989,8 +989,10 @@
         if (id === 'egg') { c.beginPath(); c.ellipse(x + s / 2, y + s / 2, s * 0.42, s * 0.55, 0, 0, 7); c.fillStyle = OBJ[id].color; c.fill(); c.strokeStyle = '#7A6A50'; c.lineWidth = 1.5; c.stroke(); }
         else if (id === 'coin') { c.beginPath(); c.ellipse(x + s / 2, y + s - 3, s * 0.5, 3, 0, 0, 7); c.fillStyle = OBJ[id].color; c.fill(); c.strokeStyle = '#7A4A20'; c.stroke(); }
         else { Lab.draw.rr(c, x, y, s, s, id === 'bead' || id === 'cork' ? 7 : 3); c.fillStyle = OBJ[id].color; c.fill(); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1.5; c.stroke(); }
-        D.pill(c, geo.x - 44, y + s / 2, t('obj.' + id), OBJ[id].color, { size: 10 });
-        c.strokeStyle = P.muted; c.lineWidth = 1; c.beginPath(); c.moveTo(geo.x - 8, y + s / 2); c.lineTo(x, y + s / 2); c.stroke();
+        // its name left of the glass's scale numbers (which end 6 px left of the glass), a line across to it
+        c.save(); c.font = '700 10px ' + Lab.FONT; const pw = c.measureText(t('obj.' + id)).width + 16; c.restore();
+        D.pill(c, geo.x - 38 - pw / 2, y + s / 2, t('obj.' + id), OBJ[id].color, { size: 10 });
+        c.strokeStyle = P.muted; c.lineWidth = 1; c.beginPath(); c.moveTo(geo.x - 38, y + s / 2); c.lineTo(x, y + s / 2); c.stroke();
       });
       Object.keys(shownO).forEach(id => { if (!dropped.includes(id)) delete shownO[id]; });
       // the glass

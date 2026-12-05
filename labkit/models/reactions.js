@@ -563,3 +563,134 @@ export function changeSubscript(f) {
   const out = m ? f.slice(0, m.index) + m[1] + (+m[2] + 1) + f.slice(m.index + m[0].length) : f.replace(/^([A-Z][a-z]?)/, '$12');
   return { formula: out, real: false };
 }
+
+// ------------------------------------------------------------------------------------------------ Leftover Lab
+// Added for Leftover Lab (labkit/activities/leftover-lab; docs/plans/lab-parity/leftover-lab.md section 6). Nothing
+// above changes: these only read RECIPES and use react / reactMoles / massOf.
+
+/**
+ * The bike shop's parts and ready builds (our own everyday picture of a limiting reactant): a build is a recipe of parts
+ * in PARTS order, [frames, wheels, seats, handlebars]. A bike is 1 frame, 2 wheels, 1 seat and 1 handlebar; a trike the
+ * same with 3 wheels; a wagon 1 frame (its bed), 4 wheels and 1 handlebar (its pull handle), no seat.
+ */
+export const PARTS = ['frame', 'wheel', 'seat', 'handlebar'];
+export const BUILDS = { bike: [1, 2, 1, 1], trike: [1, 3, 1, 1], wagon: [1, 4, 0, 1] };
+/** A build as an equation for react(): only the parts it uses (a 0 leaves the part out). -> { eq, coeffs, parts } (parts:
+ *  the PARTS indexes used, in order), or null when fewer than two kinds of part are used (no build yet). */
+export function buildEq(recipe) {
+  const parts = PARTS.map((_, i) => i).filter(i => recipe[i] > 0);
+  if (parts.length < 2) return null;
+  return { eq: { reactants: parts.map(i => PARTS[i]), products: ['build'] }, coeffs: parts.map(i => recipe[i]).concat(1), parts };
+}
+/** Builds from parts: have = how many of each part (PARTS order). -> react()'s answer over the parts used, with
+ *  leftovers and limiting given back in PARTS order (an unused part: all of it left, never limiting); null with no build. */
+export function buildFrom(recipe, have) {
+  const b = buildEq(recipe);
+  if (!b) return null;
+  const r = react(b.eq, b.coeffs, b.parts.map(i => have[i]));
+  const left = have.slice(), limiting = [];
+  b.parts.forEach((p, k) => { left[p] = r.leftovers[k]; if (r.limiting.includes(k)) limiting.push(p); });
+  return { extent: r.extent, made: r.extent, leftovers: left, limiting };
+}
+
+/**
+ * Leftover Lab's bench: the reactions it offers, by group. one: two reactants, one product; two: two reactants, two
+ * products; three: three reactants; everyday: the ones students know from home. MORE adds reactions RECIPES doesn't have
+ * (the model test balances each with solve()):
+ * - 4 NO2 + O2 + 2 H2O -> 4 HNO3: nitric acid forming in rain (with SO2's sulfuric acid, the two acids of acid rain).
+ * - 4 Fe + 3 O2 + 6 H2O -> 4 Fe(OH)3: iron rusting in damp air (the hydrated form of rust).
+ * - CaCO3 + CO2 + H2O -> Ca(HCO3)2: limestone dissolving in water with carbon dioxide (how caves form).
+ * - CH4 + H2O -> CO + 3 H2: steam reforming, how most hydrogen is made; 2 C + 2 H2O -> CH4 + CO2; C + CO2 -> 2 CO.
+ */
+export const MORE = [
+  ['nitricacid', 'combine', 'NO2 + O2 + H2O > HNO3', '4 1 2 4', 'g g l aq', '', ''],
+  ['wetrust', 'combine', 'Fe + O2 + H2O > Fe(OH)3', '4 3 6 4', 's g l s', '', 'color'],
+  ['caves', 'combine', 'CaCO3 + CO2 + H2O > Ca(HCO3)2', '1 1 1 1', 's g l aq', '', ''],
+  ['reforming', 'other', 'CH4 + H2O > CO + H2', '1 1 1 3', 'g g g g', '', ''],
+  ['coalgas', 'other', 'C + H2O > CH4 + CO2', '2 2 1 1', 's g g g', '', ''],
+  ['boudouard', 'combine', 'C + CO2 > CO', '1 1 2', 's g g', '', ''],
+].map(([id, kind, eq, ans, st, everyday, signs]) => {
+  const [l, r] = eq.split('>');
+  return { id, kind, reactants: l.split('+').map(s => s.trim()), products: r.split('+').map(s => s.trim()),
+    answer: ans.split(' ').map(Number), states: st.split(' '), everyday: everyday || '', signs: signs ? signs.split(' ') : [], grade: 7 };
+});
+/** A reaction for the bench, from RECIPES or MORE. */
+export const benchRecipe = id => recipe(id) || MORE.find(r => r.id === id) || null;
+export const BENCH = {
+  one: ['water', 'ammonia', 'hcl', 'co2', 'co', 'cs2', 'no', 'n2o', 'no2', 'so3', 'ph3', 'pf3', 'pcl3', 'pcl5', 'salt', 'mgo', 'alumina', 'boudouard'],
+  two: ['methane', 'burnethane', 'ethene', 'ethanol', 'pentane', 'acetylene', 'methanolfuel', 'ammoniaburn', 'ammoniano', 'ammoniano2', 'cs2burn', 'h2sburn', 'reforming', 'coalgas'],
+  three: ['acidrain', 'nitricacid', 'wetrust', 'caves'],
+  everyday: ['bubbles', 'rust', 'propane', 'photosynthesis', 'breathing'],
+};
+
+/**
+ * Every element's atoms before (the reactants you start with) and after (the products made and the leftovers), for a
+ * balanced equation: [{ el, before, after }]. They are always equal: atoms are rearranged, never made or lost.
+ */
+export function audit(eq, coeffs, have) {
+  const r = react(eq, coeffs, have), ts = terms(eq), nL = eq.reactants.length;
+  const out = elementsOf(eq).map(el => ({ el, before: 0, after: 0 }));
+  const add = (f, n, side) => { const c = parseFormula(f) || {}; out.forEach(o => { o[side] += (c[o.el] || 0) * n; }); };
+  have.forEach((h, i) => { add(ts[i], h, 'before'); add(ts[i], r.leftovers[i], 'after'); });
+  r.products.forEach((p, j) => add(ts[nL + j], p, 'after'));
+  return out;
+}
+
+/**
+ * The run-out graph (two reactants): one reactant held at holdN, the other changed from 0 to max. -> { points: [{ n,
+ * products, leftovers }] (n = the changed one's molecules), turn (the changed one's amount that uses up the held one
+ * exactly: holdN * coeff_vary / coeff_hold; a whole number or not) }. Before the turn the changed one runs out first and
+ * the products rise; after it the held one does and the products stay flat.
+ */
+export function runOut(eq, coeffs, hold, holdN, max) {
+  const vary = hold === 0 ? 1 : 0, points = [];
+  for (let n = 0; n <= max; n++) {
+    const have = []; have[hold] = holdN; have[vary] = n;
+    const r = react(eq, coeffs, have);
+    points.push({ n, extent: r.extent, products: r.products, leftovers: r.leftovers });
+  }
+  return { vary, points, turn: holdN * coeffs[vary] / coeffs[hold] };
+}
+
+/**
+ * Work backward: the starting molecules that give this After (products made and each reactant's leftovers). Every
+ * product must say the same number of reactions; -> have (reactant molecules), or null when the After could not happen.
+ * Unique: the reaction ran products_j / coeff_j times, so each reactant had coeff_i times that plus its leftover.
+ */
+export function startsFrom(eq, coeffs, products, leftovers) {
+  const nL = eq.reactants.length;
+  const runs = products.map((p, j) => p / coeffs[nL + j]);
+  if (!runs.length || runs.some(x => !Number.isInteger(x) || x !== runs[0])) return null;
+  const have = leftovers.map((l, i) => coeffs[i] * runs[0] + l);
+  const r = react(eq, coeffs, have);
+  if (r.extent !== runs[0] || r.leftovers.some((l, i) => l !== leftovers[i])) return null;
+  return have;
+}
+
+/** Grams in: moles (grams / molar mass), then reactMoles, then grams out. -> reactMoles' answer with moles, and
+ *  productGrams and leftoverGrams (each substance's molar mass from massOf). */
+export function reactGrams(eq, coeffs, grams) {
+  const ts = terms(eq), nL = eq.reactants.length;
+  const moles = grams.map((g, i) => g / massOf(ts[i]));
+  const r = reactMoles(eq, coeffs, moles);
+  return { ...r, moles, productGrams: r.products.map((p, j) => p * massOf(ts[nL + j])), leftoverGrams: r.leftovers.map((l, i) => l * massOf(ts[i])) };
+}
+/** Percent yield: what you got as a percent of the most you could make (0 when nothing could be made). */
+export const percentYield = (actual, theoretical) => (theoretical > 0 ? (actual / theoretical) * 100 : 0);
+
+/**
+ * A starting amount of each reactant for a question, the same for the same seed: o = { eq, coeffs, max (each at most),
+ * min (each at least, default 1), made: true (at least one reaction) | false (none) | null (either) }. -> have, or null.
+ */
+export function amounts(o) {
+  const rand = rng(o.seed || 1), nL = o.eq.reactants.length, min = o.min == null ? 1 : o.min;
+  for (let tries = 0; tries < 400; tries++) {
+    const have = Array.from({ length: nL }, () => min + Math.floor(rand() * (o.max - min + 1)));
+    const r = react(o.eq, o.coeffs, have);
+    if (o.made === true && !r.extent) continue;
+    if (o.made === false && r.extent) continue;
+    if (o.made === true && r.leftovers.every(l => !l) && tries < 300) continue;   // (something left over makes it a question)
+    return have;
+  }
+  return null;
+}

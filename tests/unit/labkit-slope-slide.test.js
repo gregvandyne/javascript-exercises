@@ -300,7 +300,7 @@ test('challenges: a fresh setup every play, the same one for the same seed, frac
   await g.frame.click('.side .btn-go');
   await won(g);
   await g.frame.evaluate(() => { delete window.__brbTest.slopePin; });
-  await g.frame.click('.done button:has-text("All levels")');
+  await g.frame.click('.done button >> text=/All (challenges|levels)/');
   await g.frame.click('[data-level="1"]');
   d = await g.inst();
   assert.equal(d.spec.tier, 2, 'three stars: the hardest numbers');
@@ -328,4 +328,28 @@ test('every screen at a phone and a Chromebook: no errors, no sideways scroll; a
   assert.equal(await g.noSideScroll(), true);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
+});
+
+test('the grid lines show or hide, and the lines themselves hide (the points stay) on every screen', { skip, timeout: 150_000 }, async () => {
+  const screens = await (async () => { const g = await open(SLUG); const ids = await g.frame.$$eval('[data-screen]', l => l.map(x => x.dataset.screen).filter(x => x !== 'challenge')); await g.ctx.close(); return ids; })();
+  for (const sc of screens) {
+    const g = await open(SLUG, { params: { chapter: sc } });
+    let d = await g.inst();
+    assert.equal(d.show.grid, true); assert.equal(d.show.lines, true);
+    await g.frame.click('.side [data-k="grid"]');
+    d = await g.inst();
+    assert.equal(d.show.grid, false, `${sc}: grid off`);
+    assert.match(await g.frame.innerText('.live'), /Grid lines off/);
+    await g.frame.click('.side [data-k="grid"]');
+    assert.equal((await g.inst()).show.grid, true, `${sc}: grid back`);
+    // hide the lines: the screen's line is not drawn, its points are, and the grid's label says so
+    await g.frame.click('.side [data-k="hideLines"]');
+    d = await g.inst();
+    assert.equal(d.show.lines, false);
+    assert.match(await g.frame.getAttribute('.stage canvas', 'aria-label'), /lines are hidden/);
+    await g.frame.click('.side [data-k="hideLines"]');
+    assert.equal((await g.inst()).show.lines, true);
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
 });

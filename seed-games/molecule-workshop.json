@@ -109,11 +109,11 @@
       },
       {
         "id": "fillOne",
-        "name": "Fill a kit"
+        "name": "Fill a collection"
       },
       {
         "id": "fillMany",
-        "name": "Fill a kit with coefficients"
+        "name": "Fill a collection with coefficients"
       },
       {
         "id": "lonePairs",

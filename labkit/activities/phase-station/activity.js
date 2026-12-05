@@ -50,16 +50,29 @@
     const g = ctx.stageEl.canvas.parentElement.querySelector('.goal');
     return g ? g.offsetTop + g.offsetHeight + 4 : 0;
   }
-  /** Pause and Step for a screen: { paused(), panel } (Step pauses and moves on by one small step). */
+  /** Pause, Step and Normal or Slow for a screen: { paused(), rate(), set } (Step pauses and moves on by one small step;
+   *  Slow runs the particles at a quarter of the speed, to watch one bounce). */
   function timeControls(ctx, onStep) {
     const t = ctx.t, p = ctx.panel(t('panel.time')), row = ctx.el('div', { class: 'row' }); p.appendChild(row);
-    let paused = false;
+    let paused = false, slow = false;
     const play = ctx.button(row, t('ctl.pause'), () => set(!paused));
     play.setAttribute('data-k', 'play'); play.setAttribute('aria-pressed', 'false');
     const st = ctx.button(row, t('ctl.step'), () => { if (!paused) set(true); onStep(); });
     st.setAttribute('data-k', 'step');
     function set(v) { paused = v; play.textContent = t(paused ? 'ctl.play' : 'ctl.pause'); play.setAttribute('aria-pressed', String(paused)); ctx.announce(t(paused ? 'say.paused' : 'say.playing')); }
-    return { paused: () => paused, set };
+    const sp = ctx.seg(p, { label: t('ctl.speed'), value: 'normal', items: [{ id: 'normal', text: t('speed.normal') }, { id: 'slow', text: t('speed.slow') }], change: v => { slow = v === 'slow'; ctx.announce(t('say.' + v)); } });
+    return { paused: () => paused, rate: () => (slow ? 0.25 : 1), slow: () => slow, set, setSlow: v => { slow = !!v; sp.set(slow ? 'slow' : 'normal'); } };
+  }
+  /** A small picture of a substance's particle beside its name: one atom, two joined atoms (O₂) or a bent H₂O. */
+  function swatch(btn, id, shape) {
+    const c = COLOR[id] || '#888', k = shape || SHAPE[id] || 'atom';
+    const dots = k === 'pair' ? '<circle cx="6" cy="8" r="4.5"/><circle cx="13" cy="8" r="4.5"/>'
+      : k === 'bent' ? '<circle cx="9.5" cy="6" r="5"/><circle cx="4" cy="11.5" r="3" fill="#E8E4DA" stroke="#999"/><circle cx="15" cy="11.5" r="3" fill="#E8E4DA" stroke="#999"/>'
+        : '<circle cx="9.5" cy="8" r="5.5"/>';
+    const s = document.createElement('span');
+    s.className = 'ps-swatch' + (shape ? '' : ' ps-keep'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('data-shape', k);
+    s.innerHTML = `<svg width="15" height="13" viewBox="0 0 19 16" focusable="false"><g fill="${c}">${dots}</g></svg>`;
+    btn.prepend(s);
   }
 
   // ------------------------------------------------------------------------------------------------ the hero
@@ -206,6 +219,7 @@
       // ---------------------------------------------------------------------------------- drawing
       function draw(c, w, h, dt) {
         const run = !tc.paused();
+        dt *= tc.rate();
         if (run) { time += dt; step(dt); }
         geo = layout(w, h);
         const P = colors(), s = now();
@@ -287,6 +301,7 @@
         const ps = ctx.panel(t('panel.substance'));
         side.sub = ctx.seg(ps, { label: t('panel.substance'), value: sub, items: PH.SUBSTANCE_IDS.map(id => ({ id, text: t('sub.' + id) })), change: setSub });
         side.subButtons = [...ps.querySelectorAll('button')];
+        side.subButtons.forEach((bt, i) => swatch(bt, PH.SUBSTANCE_IDS[i]));
 
         const ph = ctx.panel(t('panel.heat'));
         side.slider = ctx.slider(ph, { label: t('ctl.heat'), min: -3, max: 3, step: 1, value: 0,
@@ -342,7 +357,7 @@
 
       return {
         stop() { ctx.stageEl.stop(); },
-        sample: () => ({ sub, q, heat, melted, K: now().T - PH.ZERO, paused: tc.paused(), volume: PH.volume(sub, now()), ...now() }),
+        sample: () => ({ sub, q, heat, melted, K: now().T - PH.ZERO, paused: tc.paused(), slow: tc.slow(), volume: PH.volume(sub, now()), ...now() }),
         /** Sets the sample up for a challenge: { sub, state, T, f (melting or boiling), heat, hide, lock }. */
         set(o) {
           if (o.sub) { sub = o.sub; if (side.sub) side.sub.set(sub); reseed(); }
@@ -357,7 +372,7 @@
         ask: askBox(ctx),
         choose: chooseBox(ctx),
         answers: () => [],
-        debug: () => ({ mode, sub, q, heat, locked, paused: tc.paused(), hidden: { ...hidden }, s: now(), trail: trail.length,
+        debug: () => ({ mode, sub, q, heat, locked, paused: tc.paused(), slow: tc.slow(), hidden: { ...hidden }, s: now(), trail: trail.length,
           geo: geo && { box: geo.box, thermo: geo.thermo, plate: geo.plate, graph: geo.graph, r: geo.r },
           parts: parts.map(p => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y) })) }),
       };
@@ -452,8 +467,9 @@
       const scale = bw / b.w, bh = scale * PA.maxLid(b);
       const floor = Math.min(area.h - 12, 40 + bh);
       const box = { x: pumpW + 8 + (area.w - pumpW - 8 - thermoW - bw) / 2, y: floor - bh, w: bw, h: bh, floor, s: scale };
-      const gauge = { x: box.x + bw + 24, y: Math.max(gaugeR + 4, box.y + gaugeR - 10), r: gaugeR };
-      const thermo = { x: box.x + bw + 24, y: Math.max(gauge.y + gaugeR + 26, floor - bh * 0.6), h: 0 }; thermo.h = floor - 6 - thermo.y;
+      // the gauge clear of the box's corner, its reading on a line under the dial (never under the needle)
+      const gauge = { x: box.x + bw + gaugeR + 12, y: Math.max(gaugeR + 4, box.y + gaugeR + 2), r: gaugeR };
+      const thermo = { x: box.x + bw + 24, y: Math.max(gauge.y + gaugeR + 50, floor - bh * 0.6), h: 0 }; thermo.h = floor - 6 - thermo.y;
       // the phase diagram and the energy graph: beside the box (one over the other), or under it on a phone
       let diagram = null, energy = null;
       const both = show.diagram && show.energy;
@@ -514,7 +530,7 @@
       pad = goalPad(ctx);
       geo = layout(w, h - pad);
       const P = colors();
-      if (!tc.paused()) advance(dt);
+      if (!tc.paused()) advance(dt * tc.rate());
       c.fillStyle = P.card; c.fillRect(0, 0, w, h);
       c.save(); c.translate(0, pad);
       drawBench(c, P);
@@ -573,8 +589,8 @@
       c.beginPath(); c.arc(g.x, g.y, g.r - 6, a0 + (a1 - a0) * (PA.WARN / full), a1); c.strokeStyle = '#C0392B'; c.lineWidth = 4; c.stroke();
       const ang = a0 + (a1 - a0) * Math.min(1, p / full);
       c.beginPath(); c.moveTo(g.x, g.y); c.lineTo(g.x + Math.cos(ang) * (g.r - 8), g.y + Math.sin(ang) * (g.r - 8)); c.strokeStyle = P.text; c.lineWidth = 3; c.stroke();
-      D.text(c, p.toFixed(1), g.x, g.y + g.r * 0.5, { color: '#141414', size: 12, weight: 800, align: 'center' });
-      D.text(c, t('gauge.atm'), g.x, g.y + g.r * 0.5 + 11, { color: P.muted, size: 10, align: 'center' });
+      c.beginPath(); c.arc(g.x, g.y, 3.5, 0, Math.PI * 2); c.fillStyle = P.text; c.fill();
+      D.text(c, p.toFixed(1) + ' ' + t('gauge.atm'), g.x, g.y + g.r + 14, { color: warn ? '#C0392B' : P.text, size: 13, weight: 800, align: 'center' });
       if (warn) D.pill(c, g.x - g.r - 46, g.y, t('gauge.high'), '#C0392B', { size: 11, ink: '#C0392B' });
     }
     function drawDiagram(c, P) {
@@ -646,6 +662,7 @@
       const ps = ctx.panel(t('panel.substance'));
       side.sub = ctx.seg(ps, { label: t('panel.substance'), value: sub, items: ATOM_IDS.map(id => ({ id, text: t('sub.' + id) })), change: setSub });
       side.subButtons = [...ps.querySelectorAll('button')];
+      side.subButtons.forEach((bt, i) => swatch(bt, ATOM_IDS[i]));
       side.custom = el('div'); ps.appendChild(side.custom); side.custom.hidden = true;
       side.attract = ctx.slider(side.custom, { label: t('ctl.strength'), min: 30, max: 400, step: 5, value: 120, format: x => t('strength.k', { n: x }), change: x => { customEps = x / 120; restart(b.target != null ? b.target : T()); } });
       side.attract.input.setAttribute('data-k', 'attract');
@@ -703,8 +720,8 @@
     classify(); refresh();
     return {
       stop() { ctx.stageEl.stop(); },
-      sample: () => ({ sub, heat, held, lidOff: b.open, n: b.n, h: b.h, lidTo: b.lidTo, w: b.w, target: b.target, T: T(), K: K(), atm: atm(), mean: mean(), readings: hist.length,
-        state: shown.state, with: shown.with, states: states.map(s => s.state + (s.with ? '+' : '')), region: PA.region(...point()), point: point(), paused: tc.paused(), eps: b.eps }),
+      sample: () => ({ sub, heat, held, slow: tc.slow(), lidOff: b.open, n: b.n, h: b.h, lidTo: b.lidTo, w: b.w, target: b.target, T: T(), K: K(), atm: atm(), mean: mean(), readings: hist.length,
+        state: shown.state, with: shown.with, states: states.map(s => s.state + (s.with ? '+' : '')), region: PA.region(...point()), point: point(), paused: tc.paused(), slow: tc.slow(), eps: b.eps }),
       /** Sets the box up for a challenge: { sub, k (kelvin) or t (reduced), h (the lid), held, heat, lidLock, lock }. */
       set(o) {
         locked = false;
@@ -782,7 +799,7 @@
       pad = goalPad(ctx);
       geo = layout(w, h - pad);
       const P = colors();
-      if (!tc.paused() && !ctx.reduce) advance(dt);
+      if (!tc.paused() && !ctx.reduce) advance(dt * tc.rate());
       recent.push({ r, held: !!held }); if (recent.length > 60) recent.shift();
       c.fillStyle = P.card; c.fillRect(0, 0, w, h);
       c.save(); c.translate(0, pad);
@@ -884,6 +901,7 @@
       ps.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ctl.free') }));
       side.b = ctx.seg(ps, { label: t('ctl.free'), value: pb, items: PAIR_IDS.map(id => ({ id, text: t('sym.' + id) })), change: id => setAtom('b', id) });
       side.segButtons = [...ps.querySelectorAll('button')];
+      side.segButtons.forEach((bt, i) => swatch(bt, PAIR_IDS[i % PAIR_IDS.length], 'atom'));
       side.custom = el('div'); ps.appendChild(side.custom);
       side.size = ctx.slider(side.custom, { label: t('ctl.size'), min: 200, max: 450, step: 5, value: custom.sigma, format: x => t('size.pm', { n: x }), change: x => { custom.sigma = x; v = 0; r = Math.max(rMin(), Math.min(rMax(), r)); refresh(); } });
       side.strength = ctx.slider(side.custom, { label: t('ctl.strength'), min: 20, max: 300, step: 1, value: custom.eps, format: x => t('strength.k', { n: x }), change: x => { custom.eps = x; v = 0; refresh(); } });
@@ -923,7 +941,7 @@
     refresh();
     return {
       stop() { ctx.stageEl.stop(); },
-      sample: () => ({ a: pa, b: pb, sigma: pair().sigma, eps: pair().eps, custom: { ...custom }, r, v, rest: restAt(), held: !!held, show, zoom, settle, paused: tc.paused(),
+      sample: () => ({ a: pa, b: pb, sigma: pair().sigma, eps: pair().eps, custom: { ...custom }, r, v, rest: restAt(), held: !!held, show, zoom, settle, paused: tc.paused(), slow: tc.slow(),
         /** the last second or so of the atom's place (one per frame), for a Check that never hangs on one frame */
         recent: recent.slice(-30).map(x => x.r), heldLately: recent.slice(-30).some(x => x.held) }),
       /** Sets the pair up: { a, b, sub (both), r, custom: { sigma, eps }, settle, lock }. */

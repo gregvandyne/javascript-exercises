@@ -1,0 +1,130 @@
+{
+  "slug": "leftover-lab",
+  "title": "Leftover Lab",
+  "icon": "🚲",
+  "cover": "meadow",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,limiting reactant,excess reactant,leftovers,reactants,products,stoichiometry,chemical reactions,balanced equations,ratios,conservation of mass,atoms,molecules,moles,molar mass,percent yield,grade 8,grade 9,grade 10,grade 11,grade 12,MS-PS1-1,MS-PS1-5,HS-PS1-7,6.RP.A.1,6.RP.A.3,7.RP.A.2,HSN-Q.A.1",
+  "description": "Build bikes, trikes and wagons from a pile of parts and find what runs out first and what is left over, then do the same with real reactions: set the molecules of each reactant and see the products, the leftovers and every atom accounted for. Watch the molecules react one at a time, graph where a reactant runs out, and scale up to moles and grams with percent yield. Seventeen challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry; parity plan docs/plans/lab-parity/leftover-lab.md), built by labkit/build.mjs from labkit/activities/leftover-lab with the Lab kit (labkit/core) and the model labkit/models/reactions.js (shared with Reaction Kitchen; react, reactMoles and ratios, plus the bike shop's builds, the bench's reactions, the atom audit, runOut, startsFrom, reactGrams, percentYield and seeded amounts). Screens: Bike shop (ready builds or your own, parts 0-10, Before and After boxes, have and need bars, guess first, hide parts, numbers or the recipe), Reactions (more than thirty reactions, molecules 0-8, the atoms before and after), Watch it (molecules break and rebuild one reaction at a time, an atom counter), Run out (the run-out graph and a table) and Scale up (molecules, moles or grams, molar mass cards, the excess left, percent yield). Seventeen challenges, most drawn fresh each time.",
+  "about": {
+    "topics": [
+      "Limiting and excess reactants",
+      "Products and leftovers",
+      "Recipes and ratios",
+      "Conservation of atoms",
+      "Working backward from products",
+      "Moles, grams and molar mass",
+      "Percent yield"
+    ],
+    "goals": [
+      "Use a recipe to find how many things you can make and what is left over, and say which part ran out first.",
+      "Find the limiting reactant from a balanced equation and the number of molecules of each reactant.",
+      "Predict the products and leftovers of a reaction, and work backward from them to the starting amounts.",
+      "Show that every atom you start with ends up in a product or a leftover.",
+      "Explain why the reactant that runs out first is not always the one there is least of.",
+      "Find the limiting reactant and the most product you can make from masses in grams, and the percent yield."
+    ],
+    "grades": "8-12",
+    "minutes": 40
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "bike-shop",
+        "name": "Bike shop"
+      },
+      {
+        "id": "reactions",
+        "name": "Reactions"
+      },
+      {
+        "id": "watch-it",
+        "name": "Watch it"
+      },
+      {
+        "id": "run-out",
+        "name": "Run out"
+      },
+      {
+        "id": "scale-up",
+        "name": "Scale up"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "bikeCount",
+        "name": "Count the bikes"
+      },
+      {
+        "id": "seatsFirst",
+        "name": "Seats run out first"
+      },
+      {
+        "id": "design",
+        "name": "Design a build"
+      },
+      {
+        "id": "waterCount",
+        "name": "Making water"
+      },
+      {
+        "id": "notSmallest",
+        "name": "Not the smallest pile"
+      },
+      {
+        "id": "nothing",
+        "name": "Nothing made"
+      },
+      {
+        "id": "backward",
+        "name": "Work backward"
+      },
+      {
+        "id": "twoProducts",
+        "name": "Two products"
+      },
+      {
+        "id": "countPictures",
+        "name": "Numbers hidden"
+      },
+      {
+        "id": "numbersOnly",
+        "name": "Molecules hidden"
+      },
+      {
+        "id": "threeReactants",
+        "name": "Three reactants"
+      },
+      {
+        "id": "countAtoms",
+        "name": "Count the atoms"
+      },
+      {
+        "id": "turn",
+        "name": "Where it turns"
+      },
+      {
+        "id": "grams",
+        "name": "Grams to grams"
+      },
+      {
+        "id": "yield",
+        "name": "Percent yield"
+      },
+      {
+        "id": "excess",
+        "name": "Excess left"
+      },
+      {
+        "id": "molesOrMolecules",
+        "name": "Molecules or moles?"
+      }
+    ]
+  }
+}

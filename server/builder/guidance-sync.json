@@ -60,7 +60,7 @@
       "id": "labs",
       "watch": ["labkit/core/**", "labkit/models/**", "labkit/activities/**", "labkit/build.mjs", "server/services/lab-starts.js", "labkit/registry.js", "labkit/activities.json"],
       "guidance": ["server/services/companion-games.js (GAMES_META: each lab activity's entry, from labkit/registry.js)", "server/services/companion.js (searchGames with labAbout: about and every standard; LAB_LINE; assign)", "server/services/companion-help.js (howTo lab-activity)"],
-      "note": "Lab activities are ordinary activities the chat finds, assigns and hands out; searchGames gives their about and every standard, named only from it (LAB_LINE). Every screen and challenge has Reset; challenges have Guided (moves on by itself) and On my own (Check), a lesson step's ?mode=guided|own; an optional Time me timer (best time, never stars or progress). Progress: challenges passed of all, done when all pass; a step locked to one challenge is 1 of 1. Start at (lab-starts.js): a screen, all the challenges or one, in the Hub sheet, Assign and a lesson step."
+      "note": "Labs are ordinary activities the chat finds, assigns and hands out; searchGames gives their about and every standard, named only from it (LAB_LINE). Reset everywhere; challenges: Guided or On my own (?mode=), optional Time me (never stars). Progress: challenges passed of all. Start at (lab-starts.js): a screen, all challenges or one."
     },
     {
       "id": "seed-games",

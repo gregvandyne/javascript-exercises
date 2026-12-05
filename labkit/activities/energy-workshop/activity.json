@@ -1,0 +1,74 @@
+{
+  "title": "Energy Workshop",
+  "models": [
+    "energy"
+  ],
+  "emoji": "💡",
+  "short": "heat moving from hot to cold, energy forms, energy chains and efficiency",
+  "teaches": [
+    "Heat moves from hotter to cooler objects",
+    "Temperature and thermal energy",
+    "Forms of energy and how energy changes form",
+    "Energy sources, changers and users",
+    "Efficiency and wasted heat",
+    "Specific heat and insulation"
+  ],
+  "search": [
+    "energy",
+    "heat",
+    "thermal energy",
+    "temperature",
+    "heat transfer",
+    "conduction",
+    "forms of energy",
+    "energy transfer",
+    "energy transformation",
+    "energy chain",
+    "conservation of energy",
+    "efficiency",
+    "light bulb",
+    "LED",
+    "solar panel",
+    "generator",
+    "renewable energy",
+    "food energy",
+    "specific heat",
+    "insulation",
+    "joules",
+    "boiling",
+    "melting ice",
+    "physics"
+  ],
+  "standards": [
+    "4-PS3-2",
+    "4-PS3-4",
+    "4-ESS3-1",
+    "5-PS3-1",
+    "MS-PS3-3",
+    "MS-PS3-4",
+    "MS-PS1-4"
+  ],
+  "aloud": "each screen's description, each challenge's goal, hint and Check's messages, and Describe now and Read my story when tapped",
+  "about": {
+    "topics": [
+      "Heat moves from hot to cold",
+      "Temperature and heat",
+      "Forms of energy",
+      "Energy changes form",
+      "Energy chains: sources, changers and users",
+      "Saving energy and wasted heat",
+      "Energy for each degree (specific heat)",
+      "Keeping heat in"
+    ],
+    "goals": [
+      "Predict which way heat moves when objects at different temperatures touch, and what temperature they end at.",
+      "Explain why the same size of two materials warms at different rates, using mass and the energy each needs per degree.",
+      "Name the forms of energy in everyday things and put them in the order the energy goes.",
+      "Build a chain from a source, a changer and a user, and explain why some parts don't fit together.",
+      "Compare how much of the energy reaches the job and how much becomes heat, and choose the chain that wastes less.",
+      "Work out the energy to warm an object from its mass, material and temperature change, and design a way to keep it warm."
+    ],
+    "grades": "4-8",
+    "minutes": 35
+  }
+}

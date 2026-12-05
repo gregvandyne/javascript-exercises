@@ -1,0 +1,127 @@
+{
+  "slug": "gas-garage",
+  "title": "Gas Garage",
+  "icon": "💨",
+  "cover": "sunset",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,physics,chemistry,gases,gas laws,pressure,volume,temperature,particles,kinetic theory,ideal gas law,kelvin,diffusion,mean free path,speed distribution,kinetic energy,work and heat,grade 5,grade 6,grade 7,grade 8,grade 9,grade 10,grade 11,grade 12,5-PS1-1,MS-PS1-4,MS-PS3-4,HS-PS3-1,HS-PS3-2,HS-PS3-4,HSA-CED.A.4",
+  "description": "A box of gas to pump, heat, squeeze and measure. Pump big and small particles in, move the wall, open the lid and watch the gauge, the thermometer and the wall-hit counter. Keep one thing steady and graph the gas laws, push a wall that does work, see the spread of particle speeds, mix two gases, and try it on a tyre, a syringe, a balloon and a hot-air balloon. Fifteen challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md; docs/plans/lab-parity/gas-garage.md), built by labkit/build.mjs from labkit/activities/gas-garage with the Lab kit (labkit/core) and the model labkit/models/gas.js (hard discs with real masses in a flat box of fixed depth: no gravity, no attraction; a moving wall that does work; pressure from the wall hits and from P = NkT/V; keep one quantity steady; speed and energy spreads; each side's counts, temperature, flow and centre of mass for mixing; the mean free path; Graham's ratio). Screens: Garage, Gas laws (keep steady, graph, best fit, table, PV = NkT, predict first), Push and pull (the wall's work, the energy ledger, sealed or held), Speeds (bar charts, averages, pump temperature, bumps on or off), Mixing (two gases and a divider) and Workshop (tyre, syringe, freezer balloon, hot-air balloon). Fifteen challenges, some drawing new numbers each time. Keys: Left and Right move the wall, B and S pump (Shift lets out), H heats, C cools, O heater off, L lid, T counts hits, W stopwatch, E empties, D divider, Space pauses, full stop steps.",
+  "about": {
+    "topics": [
+      "Gas particles and pressure",
+      "Pressure, volume and temperature",
+      "How many particles",
+      "Gas laws",
+      "Pushing a wall does work",
+      "Speeds and energies of particles",
+      "Light and heavy gases",
+      "How gases mix"
+    ],
+    "goals": [
+      "Explain pressure as particles hitting the walls, and predict how more particles, more heat or less room change it.",
+      "Keep one quantity steady and find how the other two change together, from a graph I make.",
+      "Use PV = NkT to predict a pressure, a volume or a temperature, then test it.",
+      "Explain why pushing a wall in warms a gas and letting it out cools it.",
+      "Describe the spread of particle speeds, and explain why light particles are faster than heavy ones at the same temperature.",
+      "Design an experiment to find what makes two gases mix faster."
+    ],
+    "grades": "5-12",
+    "minutes": 40
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "garage",
+        "name": "Garage"
+      },
+      {
+        "id": "laws",
+        "name": "Gas laws"
+      },
+      {
+        "id": "push",
+        "name": "Push and pull"
+      },
+      {
+        "id": "speeds",
+        "name": "Speeds"
+      },
+      {
+        "id": "mixing",
+        "name": "Mixing"
+      },
+      {
+        "id": "workshop",
+        "name": "Workshop"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "double",
+        "name": "Twice the push"
+      },
+      {
+        "id": "lid",
+        "name": "Keep the lid on"
+      },
+      {
+        "id": "half",
+        "name": "Half the room"
+      },
+      {
+        "id": "wide",
+        "name": "Warm and wide"
+      },
+      {
+        "id": "heat",
+        "name": "Heat only"
+      },
+      {
+        "id": "twice",
+        "name": "Twice the particles"
+      },
+      {
+        "id": "squeeze",
+        "name": "Squeeze to warm"
+      },
+      {
+        "id": "pull",
+        "name": "Cool by pulling"
+      },
+      {
+        "id": "faster",
+        "name": "Who is faster?"
+      },
+      {
+        "id": "energy",
+        "name": "The same energy"
+      },
+      {
+        "id": "bumps",
+        "name": "Bumps on"
+      },
+      {
+        "id": "mystery",
+        "name": "Mystery gas"
+      },
+      {
+        "id": "fast",
+        "name": "Mix it fast"
+      },
+      {
+        "id": "slow",
+        "name": "Mix it slowly"
+      },
+      {
+        "id": "tyre",
+        "name": "Tyre on a hot road"
+      }
+    ]
+  }
+}

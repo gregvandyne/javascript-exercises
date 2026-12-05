@@ -623,7 +623,7 @@ var Lab = (function () {
     'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
     'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
-    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
     'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
     'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
     'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',

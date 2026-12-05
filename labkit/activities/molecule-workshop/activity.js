@@ -20,11 +20,13 @@
   };
   const byKey = Object.fromEntries(M.LIBRARY.map(m => [m.key, m]));
 
-  // The kits: the atoms in the jars and the order boxes (key, how many). Each kit has the atoms its boxes need and a
-  // spare or two, so one slip doesn't end it.
+  // The collections: the atoms and the order boxes (key, how many). Each collection has the atoms its boxes need and a
+  // spare or two, so one slip doesn't end it. Its atoms come in two or three atom kits (trays of jars) stepped with the
+  // arrows and dots under the bench: given here (trays) for the first collections, else split by box (splitTrays).
   const KITS = {
     one: [
-      { atoms: { H: 5, O: 3 }, boxes: [['hydrogen', 1], ['oxygen', 1], ['water', 1]] },
+      { atoms: { H: 5, O: 3, C: 1, N: 2 }, boxes: [['water', 1], ['oxygen', 1], ['hydrogen', 1], ['co2', 1], ['nitrogen', 1]],
+        trays: [{ H: 3, O: 1 }, { H: 2, O: 2 }, { C: 1, O: 2, N: 2 }] },
       { atoms: { H: 5, N: 3, Cl: 1 }, boxes: [['ammonia', 1], ['nitrogen', 1], ['hcl', 1]] },
       { atoms: { C: 2, H: 7, O: 2, S: 1 }, boxes: [['methane', 1], ['co2', 1], ['h2s', 1]] },
       { atoms: { C: 2, H: 4, N: 1, O: 1, F: 2 }, boxes: [['hcn', 1], ['formaldehyde', 1], ['fluorine', 1]] },
@@ -35,6 +37,8 @@
       { atoms: { C: 6, H: 8, Cl: 1 }, boxes: [['benzene', 1], ['hcl', 1]] },
     ],
     many: [
+      { atoms: { H: 15, O: 8, C: 2, N: 2 }, boxes: [['co2', 2], ['oxygen', 2], ['hydrogen', 4], ['ammonia', 2]],
+        trays: [{ H: 9, O: 4 }, { C: 2, O: 4 }, { N: 2, H: 6 }] },
       { atoms: { H: 11, O: 2 }, boxes: [['water', 2], ['hydrogen', 3]] },
       { atoms: { N: 2, H: 10, F: 3 }, boxes: [['ammonia', 2], ['hf', 3]] },
       { atoms: { C: 4, H: 9, O: 4 }, boxes: [['co2', 2], ['methane', 2]] },
@@ -43,9 +47,24 @@
       { atoms: { N: 4, H: 9, O: 1 }, boxes: [['nitrogen', 1], ['ammonia', 2], ['water', 1]] },
       { atoms: { C: 4, H: 13 }, boxes: [['ethene', 2], ['hydrogen', 2]] },
       { atoms: { C: 3, O: 9, H: 7 }, boxes: [['co2', 3], ['water', 3]] },
-      { atoms: { C: 4, H: 9, O: 6 }, boxes: [['methanol', 2], ['co2', 2]] },
     ],
   };
+
+  /** A collection's atoms in atom kits: each box's molecules in one kit (box i in kit i mod n, n = 2 or 3), the spares
+   *  in the first kit. The same split for the same collection, every time. */
+  function splitTrays(atoms, boxes) {
+    const n = Math.max(1, Math.min(3, boxes.length)), T = Array.from({ length: n }, () => ({})), left = { ...atoms };
+    boxes.forEach(([key, need], i) => {
+      for (const [e, k] of Object.entries(M.countsOf(byKey[key].formula))) {
+        const take = Math.min(left[e] || 0, k * need);
+        if (take > 0) { T[i % n][e] = (T[i % n][e] || 0) + take; left[e] -= take; }
+      }
+    });
+    for (const e in left) if (left[e] > 0) T[0][e] = (T[0][e] || 0) + left[e];
+    // each kit's jars in the collection's own order
+    const order = Object.keys(atoms);
+    return T.map(k => Object.fromEntries(order.filter(e => k[e] > 0).map(e => [e, k[e]]))).filter(k => Object.keys(k).length);
+  }
 
   // ------------------------------------------------------------------------------------------------ colors
   let palAt = 0, pal = null;
@@ -139,7 +158,7 @@
       const molName = m => t('mol.' + m.key);
       const elName = e => t('el.' + e);
       let build = M.newBuild();
-      let jars = {}, boxes = [], kit = 0, sel = null, drag = null, tap = null, flash = {}, cutting = false;
+      let jars = {}, trays = [jars], tray = 0, boxes = [], kit = 0, sel = null, drag = null, tap = null, flash = {}, cutting = false;
       const found = new Set((ctx.store.get('mw.found', []) || []).filter(k => byKey[k]));
       let announced = new Set(), cued = new Set();
       let lewisOn = !!ctx.store.get('mw.lewis', false);
@@ -152,17 +171,39 @@
       /** Kit i: the fixed kits first, then a fresh one made for each number after them (endless, the same for a number). */
       function setKit(i) {
         build = M.newBuild(); sel = null; announced = new Set(); cued = new Set();
-        if (mode === 'free') { jars = Object.fromEntries(SETS[atomSet].map(e => [e, Infinity])); boxes = []; }
+        if (mode === 'free') { trays = [Object.fromEntries(SETS[atomSet].map(e => [e, Infinity]))]; boxes = []; }
         else {
           const list = KITS[mode]; kit = Math.max(0, i | 0);
           const k = kit < list.length ? list[kit] : (() => { const g = M.makeKit(mode, kit); return { atoms: g.atoms, boxes: g.boxes }; })();
-          jars = { ...k.atoms };
+          trays = k.trays ? k.trays.map(x => ({ ...x })) : splitTrays(k.atoms, k.boxes);
           boxes = k.boxes.map(([key, need]) => ({ key, need, have: 0 }));
         }
+        tray = 0; jars = trays[0];
         if (geo.w > 1) layout(geo.w, geo.h);
         refresh();
       }
-      function setAtoms(atoms) { build = M.newBuild(); sel = null; announced = new Set(); cued = new Set(); jars = { ...atoms }; boxes = []; if (geo.w > 1) layout(geo.w, geo.h); refresh(); }
+      function setAtoms(atoms) { build = M.newBuild(); sel = null; announced = new Set(); cued = new Set(); jars = { ...atoms }; trays = [jars]; tray = 0; boxes = []; if (geo.w > 1) layout(geo.w, geo.h); refresh(); }
+      /** Shows atom kit i of the collection (the bench's arrows and dots, the side panel's ‹ ›). Atoms on the bench stay. */
+      function setTray(i) {
+        tray = Math.max(0, Math.min(trays.length - 1, i | 0)); jars = trays[tray];
+        if (geo.w > 1) layout(geo.w, geo.h);
+        refresh();
+        ctx.announce(t('tray.now', { n: tray + 1, of: trays.length, list: Object.entries(jars).map(([e, n]) => n + ' ' + elName(e).toLowerCase()).join(', ') }));
+      }
+      const total = e => trays.reduce((n, k) => n + (k[e] === Infinity ? Infinity : k[e] || 0), 0);
+      /** Takes one atom of e: from the kit on show first, then the others. Returns the kit it came from, or -1. */
+      function takeAny(e) {
+        const order = [tray, ...trays.map((_, i) => i).filter(i => i !== tray)];
+        for (const i of order) if (trays[i][e] > 0) { if (trays[i][e] !== Infinity) trays[i][e]--; return i; }
+        return -1;
+      }
+      /** Puts an atom back in the kit it came from (or the one on show, or any kit with that element). */
+      function giveBack(a) {
+        const has = i => trays[i] && a.el in trays[i];
+        const i = a.tray != null && has(a.tray) ? a.tray : has(tray) ? tray : trays.findIndex((k, j) => has(j));
+        const k = trays[i < 0 ? tray : i];
+        if (k[a.el] !== Infinity) k[a.el] = (k[a.el] || 0) + 1;
+      }
       const kitDone = () => boxes.length > 0 && boxes.every(b => b.have >= b.need);
 
       // geometry
@@ -176,16 +217,24 @@
         const rows = n > 7 && (w - 16) / n - 6 < 46 ? 2 : 1, per = Math.ceil(n / rows);
         const jh = rows > 1 ? Math.max(58, Math.min(78, h * 0.12)) : Math.max(74, Math.min(96, h * 0.17));
         const jw = Math.min(104, (w - 16) / Math.max(1, per) - 6);
-        geo.jarTop = n ? h - rows * (jh + 6) - 2 : h;
+        // a collection's atom kits: a row with arrows and dots over the jars
+        const stepH = trays.length > 1 ? 34 : 0, jarsY = n ? h - rows * (jh + 6) - 2 : h;
+        geo.jarTop = jarsY - stepH;
+        geo.step = stepH ? { y: jarsY - stepH / 2 - 1 } : null;
         geo.jars = els.map((e, i) => {
           const r = Math.floor(i / per), inRow = r < rows - 1 ? per : n - per * (rows - 1), k = i - r * per;
           const x0 = (w - (jw + 6) * inRow + 6) / 2;
-          return { e, x: x0 + k * (jw + 6), y: geo.jarTop + r * (jh + 6), w: jw, h: jh };
+          return { e, x: x0 + k * (jw + 6), y: jarsY + r * (jh + 6), w: jw, h: jh };
         });
-        const bw = boxes.length ? Math.min(220, (w - 16) / boxes.length - 8) : 0, bh = boxes.some(b => b.have > 0) ? 76 : 62;
-        const bx0 = (w - (bw + 8) * boxes.length + 8) / 2;
-        geo.boxes = boxes.map((b, i) => ({ b, x: bx0 + i * (bw + 8), y: top, w: bw, h: bh }));
-        geo.top = top + (boxes.length ? bh + 10 : 0);
+        // the boxes: one row, or two when one row would make them too narrow to read (five boxes on a phone)
+        const nb = boxes.length, brows = nb > 3 && (w - 16) / nb - 8 < 100 ? 2 : 1, bper = Math.ceil(nb / brows);
+        const bw = nb ? Math.min(220, (w - 16) / bper - 8) : 0, bh = boxes.some(b => b.have > 0) ? 76 : 62;
+        geo.boxes = boxes.map((b, i) => {
+          const r = Math.floor(i / bper), inRow = r < brows - 1 ? bper : nb - bper * (brows - 1), k = i - r * bper;
+          const bx0 = (w - (bw + 8) * inRow + 8) / 2;
+          return { b, x: bx0 + k * (bw + 8), y: top + r * (bh + 6), w: bw, h: bh };
+        });
+        geo.top = top + (nb ? brows * (bh + 6) + 4 : 0);
       }
       const R = e => geo.base * E[e].r;
       const atom = id => build.atoms.find(a => a.id === id);
@@ -276,11 +325,14 @@
       }
 
       /** Adds an atom from its jar: bonded to the selected atom where both have a bond free, else in a free spot. */
-      function addFromJar(e) {
-        if (!(jars[e] > 0)) return;
-        jars[e]--;
+      function addFromJar(e, only) {
+        // the side panel's buttons take from the kit on show first, then from the collection's other kits; a tap on a jar
+        // takes from that kit (only)
+        const from = only == null ? takeAny(e) : trays[only][e] > 0 ? (trays[only][e] !== Infinity && trays[only][e]--, only) : -1;
+        if (from < 0) return;
         const [x, y] = freeSpot();
         const a = M.addAtom(build, e, x, y);
+        a.tray = from;
         if (sel && atom(sel) && M.canBond(build, sel, a.id)) {
           attach(a.id, sel);
           clampPiece(pieceOf(a.id));
@@ -290,7 +342,7 @@
         refresh();
       }
       function toJar(ids) {
-        for (const id of ids) { const a = atom(id); if (!a) continue; if (jars[a.el] !== Infinity) jars[a.el] = (jars[a.el] || 0) + 1; M.removeAtom(build, id); }
+        for (const id of ids) { const a = atom(id); if (!a) continue; giveBack(a); M.removeAtom(build, id); }
         if (sel && !atom(sel)) sel = null;
         refresh();
       }
@@ -399,6 +451,7 @@
           if (!(jars[jar.e] > 0)) { ctx.toast(t('jar.none')); return; }
           jars[jar.e]--;
           const a = M.addAtom(build, jar.e, x, y);
+          a.tray = tray;
           drag = { ids: [a.id], fromJar: true, lx: x, ly: y };
           sel = a.id;
           return;
@@ -443,7 +496,7 @@
         }
         if (d.fromJar && !tap.moved) {
           // a tap on a jar: the atom goes on the bench (bonded to the selected atom when it can)
-          const a = atom(d.ids[0]); jars[a.el]++; M.removeAtom(build, a.id); sel = prevSel; addFromJar(a.el); tap = null; return;
+          const a = atom(d.ids[0]); giveBack(a); M.removeAtom(build, a.id); sel = prevSel; addFromJar(a.el, tray); tap = null; return;
         }
         tap = null;
         if (y > geo.jarTop - 4) { toJar(d.ids); return; }
@@ -503,10 +556,10 @@
         if (k === 'box') return intoBox(ids);
         if (k === 'copy') return copyPiece(ids, name);
         if (k === 'delete') {
-          const snap = JSON.stringify({ build, jars: Object.fromEntries(Object.entries(jars).map(([e, v]) => [e, v === Infinity ? -1 : v])) });
+          const snap = JSON.stringify({ build, tray, trays: trays.map(k => Object.fromEntries(Object.entries(k).map(([e, v]) => [e, v === Infinity ? -1 : v]))) });
           toJar(ids);
           Lab.wheel.undo(t('wheel.deleted', { name }), t('wheel.undo'), () => {
-            const o = JSON.parse(snap); build = o.build; jars = Object.fromEntries(Object.entries(o.jars).map(([e, v]) => [e, v < 0 ? Infinity : v]));
+            const o = JSON.parse(snap); build = o.build; trays = o.trays.map(k => Object.fromEntries(Object.entries(k).map(([e, v]) => [e, v < 0 ? Infinity : v]))); tray = o.tray; jars = trays[tray];
             sel = null; ctx.announce(t('wheel.back', { name })); refresh();
           });
           ctx.announce(t('wheel.deleted', { name }));
@@ -515,11 +568,10 @@
       /** A copy next to it, from atoms still in the jars (all of them, or none: the toast says which are missing). */
       function copyPiece(ids, name) {
         const need = {}; for (const i of ids) need[atom(i).el] = (need[atom(i).el] || 0) + 1;
-        const short = Object.keys(need).filter(e => !(jars[e] >= need[e]));
+        const short = Object.keys(need).filter(e => !(total(e) >= need[e]));
         if (short.length) { const msg = t('wheel.noCopy', { els: short.map(elName).join(', ') }); ctx.toast(msg); ctx.announce(msg); ctx.sfx('hit'); return; }
-        for (const e in need) if (jars[e] !== Infinity) jars[e] -= need[e];
         const [cx, cy] = centre(ids), [fx, fy] = freeSpot(), map = {};
-        for (const i of ids) { const a = atom(i); map[i] = M.addAtom(build, a.el, fx + a.x - cx, fy + a.y - cy).id; }
+        for (const i of ids) { const a = atom(i), from = takeAny(a.el), b = M.addAtom(build, a.el, fx + a.x - cx, fy + a.y - cy); b.tray = from; map[i] = b.id; }
         for (const b of build.bonds.slice()) if (map[b.a] && map[b.b]) { const nb = M.bond(build, map[b.a], map[b.b]); if (nb) nb.order = b.order; }
         clampPiece(Object.values(map));
         sel = map[ids[0]]; ctx.sfx('click'); ctx.announce(t('wheel.copied', { name }));
@@ -635,14 +687,33 @@
             cx = Math.max(70, Math.min(w - 70, cx / ids.length));
             const y = Math.min(geo.jarTop - 18, bottom + 20), text = '✂ ' + t('side.apart');
             const bw = Lab.draw.pill(c, cx, y, text, P.muted, { size: 13 });
-            geo.btns.push({ x: cx - bw / 2, y: y - 14, w: bw, h: 28, fn: () => apart(ids) });
+            geo.btns.push({ k: 'apart', x: cx - bw / 2, y: y - 14, w: bw, h: 28, fn: () => apart(ids) });
           }
         }
-        // every box full: a Next kit button in the middle of the bench
+        // the collection's atom kits: ‹ dots › over the jars (a dot is a kit; tap one to show it)
+        if (geo.step) {
+          const y = geo.step.y, n = trays.length, gap = 26, x0 = w / 2 - ((n - 1) * gap) / 2;
+          for (let i = 0; i < n; i++) {
+            const x = x0 + i * gap, on = i === tray;
+            c.beginPath(); c.arc(x, y, on ? 7 : 5, 0, Math.PI * 2); c.fillStyle = on ? P.leaf : P.line; c.fill();
+            geo.btns.push({ k: 'dot' + i, x: x - 12, y: y - 14, w: 24, h: 28, fn: () => setTray(i) });
+          }
+          const lab = t('tray.short', { n: tray + 1, of: n });
+          Lab.draw.text(c, lab, x0 - 50, y + 1, { size: 13, weight: 700, align: 'right', color: P.muted });
+          [[-1, '‹', x0 - 30], [1, '›', x0 + (n - 1) * gap + 30]].forEach(([dir, ch, x]) => {
+            const can = tray + dir >= 0 && tray + dir < n;
+            c.save(); c.globalAlpha = can ? 1 : 0.35;
+            Lab.draw.rr(c, x - 14, y - 14, 28, 28, 10); c.fillStyle = P.card; c.fill(); c.lineWidth = 2; c.strokeStyle = P.line; c.stroke();
+            Lab.draw.text(c, ch, x, y + 1, { size: 20, weight: 800, align: 'center', color: P.text });
+            c.restore();
+            if (can) geo.btns.push({ k: dir < 0 ? 'trayPrev' : 'trayNext', x: x - 16, y: y - 16, w: 32, h: 32, fn: () => setTray(tray + dir) });
+          });
+        }
+        // every box full: a Next collection button in the middle of the bench
         if (kitDone() && !ctx.level) {
           const y = (geo.top + geo.jarTop) / 2, text = t('kit.nextBig');
           const bw = Lab.draw.pill(c, w / 2, y, text, P.leaf, { size: 18, bg: P.okBg || '#E6F6EC' });
-          geo.btns.push({ x: w / 2 - bw / 2, y: y - 18, w: bw, h: 36, fn: () => setKit(kit + 1) });
+          geo.btns.push({ k: 'next', x: w / 2 - bw / 2, y: y - 18, w: bw, h: 36, fn: () => setKit(kit + 1) });
         }
         // the jars
         for (const j of geo.jars) drawJar(c, j, P);
@@ -851,9 +922,16 @@
             btn(t('names.open'), 'names', () => namesView()),
           ]);
         }
+        // every element in the collection (the kit on show first), its count across the kits
+        const els = [...new Set(trays.flatMap(k => Object.keys(k)))].sort((a, b) => (a in jars ? 0 : 1) - (b in jars ? 0 : 1));
         keep(side.add, [
-          ctx.el('p', { class: 'meta', style: 'margin:0', text: t('side.addHelp') }),
-          ctx.el('div', { class: 'row' }, Object.keys(jars).map(e => btn(e + (jars[e] === Infinity ? '' : ' ×' + jars[e]), 'add' + e, () => addFromJar(e), '', !(jars[e] > 0)))),
+          trays.length > 1 ? ctx.el('div', { class: 'row' }, [
+            btn('‹', 'tp', () => setTray(tray - 1), 'btn-icon', tray === 0),
+            ctx.el('b', { text: t('tray.of', { n: tray + 1, of: trays.length }) }),
+            btn('›', 'tn', () => setTray(tray + 1), 'btn-icon', tray === trays.length - 1),
+          ]) : null,
+          ctx.el('p', { class: 'meta', style: 'margin:0', text: t(trays.length > 1 ? 'side.addHelpKits' : 'side.addHelp') }),
+          ctx.el('div', { class: 'row' }, els.map(e => { const n = total(e); return btn(e + (n === Infinity ? '' : ' ×' + n), 'add' + e, () => addFromJar(e), '', !(n > 0)); })),
         ]);
         // the selected atom
         const a = sel && atom(sel);
@@ -933,7 +1011,7 @@
       }
       function setQuiz(q) {
         quiz = Object.assign({ typed: '', pick: null, sorts: {} }, q);
-        build = M.newBuild(); sel = null; jars = {}; boxes = []; locked = false; announced = new Set();
+        build = M.newBuild(); sel = null; jars = {}; trays = [jars]; tray = 0; boxes = []; locked = false; announced = new Set();
         if (quiz.kind === 'lewis') { locked = true; lewisOn = true; }
         if (geo.w > 1) layout(geo.w, geo.h);
         const pnl = side.quiz || (side.quiz = ctx.panel(t('quiz.answer')));
@@ -1041,11 +1119,12 @@
         quizState: () => (quiz ? { kind: quiz.kind, key: quiz.key, coef: quiz.coef, el: quiz.el, typed: quiz.typed, pick: quiz.pick, sorts: { ...quiz.sorts }, cards: quiz.cards, choices: quiz.choices } : null),
         mols: () => M.finished(build),
         loose: () => build.atoms.length - M.finished(build).reduce((n, f) => n + f.ids.length, 0),
-        inJars: () => Object.values(jars).reduce((n, v) => n + (v === Infinity ? 0 : v), 0),
+        inJars: () => trays.reduce((s, k) => s + Object.values(k).reduce((n, v) => n + (v === Infinity ? 0 : v), 0), 0),
+        setTray,
         // for the tests: fill a box without building (to take things back out), and the bench as the pointer sees it
         debugFill: i => { boxes[i].have = boxes[i].need; refresh(); },
-        debugPlace: key => { for (const [e, n] of Object.entries(M.countsOf(byKey[key].formula))) if (jars[e] !== Infinity && jars[e] != null) jars[e] = Math.max(0, jars[e] - n); placeMol(key); refresh(); },
-        debug: () => ({ atoms: build.atoms.map(a => ({ id: a.id, el: a.el, x: a.x, y: a.y })), bonds: build.bonds.map(b => ({ ...b })), jars: geo.jars.map(j => ({ e: j.e, x: j.x, y: j.y, w: j.w, h: j.h, n: jars[j.e] === Infinity ? -1 : jars[j.e] })), boxes: geo.boxes.map(r => ({ key: r.b.key, have: r.b.have, need: r.b.need, x: r.x, y: r.y, w: r.w, h: r.h })), made: M.finished(build).map(f => (f.mol ? f.mol.key : f.formula)), sel, kit, cutting, lewis: lewisOn, set: atomSet, quiz: quiz && { kind: quiz.kind, key: quiz.key, coef: quiz.coef, el: quiz.el, choices: quiz.choices, cards: quiz.cards }, btns: geo.btns.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })), fits: matches(M.finished(build)).map(f => f.mol.key) }),
+        debugPlace: key => { for (const [e, n] of Object.entries(M.countsOf(byKey[key].formula))) for (let k = 0; k < n; k++) takeAny(e); placeMol(key); refresh(); },
+        debug: () => ({ atoms: build.atoms.map(a => ({ id: a.id, el: a.el, x: a.x, y: a.y })), bonds: build.bonds.map(b => ({ ...b })), jars: geo.jars.map(j => ({ e: j.e, x: j.x, y: j.y, w: j.w, h: j.h, n: jars[j.e] === Infinity ? -1 : jars[j.e] })), boxes: geo.boxes.map(r => ({ key: r.b.key, have: r.b.have, need: r.b.need, x: r.x, y: r.y, w: r.w, h: r.h })), made: M.finished(build).map(f => (f.mol ? f.mol.key : f.formula)), sel, kit, cutting, lewis: lewisOn, set: atomSet, quiz: quiz && { kind: quiz.kind, key: quiz.key, coef: quiz.coef, el: quiz.el, choices: quiz.choices, cards: quiz.cards }, btns: geo.btns.map(b => ({ k: b.k, x: b.x, y: b.y, w: b.w, h: b.h })), tray, trays: trays.map(k => Object.fromEntries(Object.entries(k).map(([e, v]) => [e, v === Infinity ? -1 : v]))), fits: matches(M.finished(build)).map(f => f.mol.key) }),
       };
     };
   }
@@ -1113,7 +1192,7 @@
     }),
     // fill every box of a kit, then one with coefficients (the collection, scored)
     { id: 'fillOne', screen: 'one', setup: (ctx, i) => i.setKit(2), check: (ctx, i) => kitCheck(ctx.t, i) },
-    { id: 'fillMany', screen: 'many', setup: (ctx, i) => i.setKit(0), check: (ctx, i) => kitCheck(ctx.t, i) },
+    { id: 'fillMany', screen: 'many', setup: (ctx, i) => i.setKit(1), check: (ctx, i) => kitCheck(ctx.t, i) },
     // Lewis dots: count the lone pairs
     { id: 'lonePairs', screen: 'free', setup: (ctx, i) => { const [key, el] = pick(LEWIS_POOL); i.setQuiz({ kind: 'lewis', key, el }); }, check: (ctx, i) => {
       const q = i.quizState(), t = ctx.t, b = M.buildOf(q.key), a = b.atoms.find(x => x.el === q.el), want = M.lonePairs(b, a.id);

@@ -2,8 +2,8 @@
 // Screens: Atom (three buckets, the nucleus and electron shells or a cloud, the element, net charge, mass number, stable
 // or unstable, neutral atom or ion, the outer shell, the isotopes found in nature, the math behind the readouts, a few words
 // to know, and the periodic table) and Symbol (the same, with the symbol card: the mass number, atomic number and charge
-// around the element's symbol, the charge written 2+ or +2). Fifteen challenges: eight fixed ones (build, count, name),
-// then seven drawn at random each time they open (name the element, mass and charge, predict a change, fill in or write
+// around the element's symbol, the charge written 2+ or +2). Sixteen challenges: eight fixed ones (build, count, name),
+// then eight drawn at random each time they open (name the element, atom or ion, mass and charge, predict a change, fill in or write
 // the symbol, build from a symbol, a mixed one). A challenge hides whatever it asks for. Everything the pointer does, the side panel
 // does too, and the bench takes keys (P, N, E add one; Shift takes one away; 0 empties it).
 // The chemistry is labkit/models/atoms.js (Atoms here); the shell is labkit/core/lab.js (Lab).
@@ -86,7 +86,7 @@
       let p = 0, n = 0, e = 0, order = [];
       let model = 'shells';
       let style = prefStyle();
-      const show = { element: true, charge: true, mass: true, stable: true, math: false };
+      const show = { element: true, kind: true, charge: true, mass: true, stable: true, dots: true, math: false };
       // what a challenge hides (it asks for it): the element, the charge, the mass number, the atomic number on the card,
       // the particle counts, the periodic table
       const hidden = { element: false, charge: false, mass: false, z: false, counts: false, table: false };
@@ -207,9 +207,11 @@
         // the element's name and stable or unstable, under the atom
         const name = show.element && !hidden.element && p ? nameOf(p) : '';
         const stab = show.stable && (p || n) ? t(d.stable ? 'stable' : 'unstable') : '';
-        if (name || stab) {
+        // neutral atom or ion, at the atom (never while a challenge hides the charge)
+        const kind = show.kind && !hidden.charge && p && d.kind ? t('kind.' + d.kind) : '';
+        if (name || stab || kind) {
           const y = Math.min(geo.cy + geo.R + 4, geo.buckets[0].y - geo.buckets[0].h / 2 - 20);
-          D.pill(c, geo.cx, y, [name, stab].filter(Boolean).join(' · '), !stab ? '#2B3A67' : d.stable ? '#1F9D63' : '#C0392B');
+          D.pill(c, geo.cx, y, [name, kind, stab].filter(Boolean).join(' · '), !stab ? '#2B3A67' : d.stable ? '#1F9D63' : '#C0392B');
         }
         // the symbol card
         if (geo.card) drawCard(c, geo.card, d, P);
@@ -310,8 +312,10 @@
           const out = el('b', { class: 'af-pn' });
           const minus = el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t('ctl.remove', { what: nameKey(k) }), 'data-k': 'minus-' + k, text: MINUS, onclick: () => remove(k) });
           const plus = el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t('ctl.add', { what: nameKey(k) }), 'data-k': 'plus-' + k, text: '+', onclick: () => add(k) });
-          row.append(dot, name, minus, out, plus); pp.appendChild(row);
-          side.counts[k] = { out, minus, plus };
+          // the count drawn as dots too (one dot a particle), on a line of its own under the row
+          const dots = el('span', { class: 'af-pdots', 'aria-hidden': 'true', 'data-dots': k });
+          row.append(dot, name, minus, out, plus, dots); pp.appendChild(row);
+          side.counts[k] = { out, minus, plus, dots };
         });
         const er = el('div', { class: 'row' }); pp.appendChild(er);
         side.empty = ctx.button(er, t('ctl.empty'), empty); side.empty.setAttribute('data-k', 'empty');
@@ -328,20 +332,22 @@
         side.chargeMath = el('p', { class: 'meta af-math', style: 'margin:0' });
         side.chargeRow.append(side.chargeText, side.meter, side.chargeMath);
         side.mass = el('p', { class: 'af-out' });
+        // the mass number on a balance: the nucleus on one pan, that many mass units on the other
+        side.scale = el('div', { class: 'af-scale', role: 'img', 'data-k': 'scale' });
         side.massMath = el('p', { class: 'meta af-math', style: 'margin:0' });
         side.amu = el('p', { class: 'meta af-math', style: 'margin:0' });
         side.kind = el('p', { class: 'meta', style: 'margin:0' });
         side.shells = el('p', { class: 'meta', style: 'margin:0' });
         side.outer = el('p', { class: 'meta af-outer', style: 'margin:0' });
         side.iso = el('p', { class: 'meta af-iso', style: 'margin:0' });
-        pa.append(side.element, side.chargeRow, side.mass, side.massMath, side.amu, side.kind, side.shells, side.outer, side.iso);
+        pa.append(side.element, side.chargeRow, side.mass, side.scale, side.massMath, side.amu, side.kind, side.shells, side.outer, side.iso);
 
         const pm = ctx.panel(t('panel.model'));
         side.model = ctx.seg(pm, { label: t('panel.model'), value: model, items: [{ id: 'shells', text: t('model.shells') }, { id: 'cloud', text: t('model.cloud') }], change: v => { model = v; refresh(); } });
 
         const ps = ctx.panel(t('panel.show'));
         side.toggles = {};
-        ['element', 'charge', 'mass', 'stable', 'math'].forEach(k => { side.toggles[k] = ctx.check(ps, t('show.' + k), show[k], v => { show[k] = v; refresh(); }); });
+        ['element', 'kind', 'charge', 'mass', 'stable', 'dots', 'math'].forEach(k => { side.toggles[k] = ctx.check(ps, t('show.' + k), show[k], v => { show[k] = v; refresh(); }); });
         ps.appendChild(el('p', { class: 'meta', style: 'margin:4px 0 0', text: t('show.notation') }));
         side.notation = ctx.seg(ps, { label: t('show.notation'), value: style, items: [{ id: 'last', text: '2+' }, { id: 'first', text: '+2' }], change: v => { style = v; ctx.store.set('af.charge', v); refresh(); } });
 
@@ -364,7 +370,9 @@
           const text = t('word.' + w) + ': ' + t('word.' + w + '.d');
           pw.appendChild(el('button', { type: 'button', class: 'af-word', 'data-word': w, 'aria-label': t('word.read', { what: text }), onclick: () => { ctx.say(text); ctx.announce(text); } }, [el('b', { text: t('word.' + w) }), ' ' + t('word.' + w + '.d')]));
         });
-        ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keys') }));
+        // the keyboard shortcuts, listed
+        const pk = ctx.panel(t('panel.keys'));
+        pk.appendChild(el('dl', { class: 'af-keys' }, KEYS.flatMap(k => [el('dt', {}, t('key.' + k).split(' ').map(x => (x === '+' || x === '/' ? ' ' + x + ' ' : el('kbd', { text: x })))), el('dd', { text: t('key.' + k + '.d') })])));
       }
       /** A tap on the periodic table: while a challenge asks for an element, it writes that element's symbol. */
       function pickCell(z) {
@@ -374,6 +382,27 @@
         side.cells.forEach((c, i) => { if (c) c.classList.toggle('picked', i === z); });
         ctx.sfx('click');
       }
+      /** The balance: the nucleus' protons and neutrons as dots on the left pan, a weight marked with the mass number on
+       *  the right, the beam level (electrons add almost nothing). */
+      function drawScale(d) {
+        const key = p + ',' + n;
+        if (side.scale.dataset.at === key) return;
+        side.scale.dataset.at = key;
+        side.scale.setAttribute('aria-label', t('scale.say', { p, n, a: d.mass }));
+        const dots = [], per = 6, r = 4.2;
+        order.forEach((k, i) => { const row = Math.floor(i / per), col = i % per; dots.push(`<circle cx="${34 + col * 9 + (row % 2) * 4}" cy="${58 - row * 7.5}" r="${r}" fill="${COLOR[k]}"/>`); });
+        const top = 58 - Math.floor((order.length - 1) / per) * 7.5 - r - 4;
+        side.scale.innerHTML = `<svg viewBox="0 0 200 104" width="100%" height="104" aria-hidden="true" focusable="false">
+          <path d="M100 30 L88 96 L112 96 Z" fill="var(--line)"/><rect x="70" y="94" width="60" height="6" rx="3" fill="var(--line)"/>
+          <rect x="20" y="27" width="160" height="5" rx="2.5" fill="var(--muted)"/><circle cx="100" cy="29" r="5" fill="var(--text)"/>
+          <path d="M28 32 L22 64 M72 32 L78 64 M128 32 L122 64 M172 32 L178 64" stroke="var(--muted)" stroke-width="1.5"/>
+          <path d="M16 64 H84 Q80 74 50 74 Q20 74 16 64 Z" fill="var(--card-2)" stroke="var(--muted)" stroke-width="2"/>
+          <path d="M116 64 H184 Q180 74 150 74 Q120 74 116 64 Z" fill="var(--card-2)" stroke="var(--muted)" stroke-width="2"/>
+          ${dots.join('')}
+          <path d="M134 62 L138 ${Math.max(36, top)} H162 L166 62 Z" fill="#7B4FC9"/>
+          <text x="150" y="${Math.max(36, top) + (62 - Math.max(36, top)) / 2 + 6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${d.mass}</text>
+        </svg>`;
+      }
       function refresh() {
         if (!side.counts) return;
         const d = A.describe(p, n, e);
@@ -381,6 +410,9 @@
           const have = k === 'p' ? p : k === 'n' ? n : e;
           side.counts[k].out.textContent = hidden.counts ? '?' : have;
           side.counts[k].minus.disabled = locked || !have; side.counts[k].plus.disabled = locked || have >= A.MAX[k];
+          const dd = side.counts[k].dots;
+          dd.hidden = !show.dots || hidden.counts || !have;
+          if (!dd.hidden && dd.childElementCount !== have) dd.replaceChildren(...Array.from({ length: have }, () => el('i', { style: 'background:' + COLOR[k] })));
         });
         side.empty.disabled = locked;
         const hid = t('out.hidden');
@@ -397,6 +429,8 @@
         side.mass.hidden = !show.mass;
         side.mass.textContent = t('out.mass', { a: hidden.mass ? hid : d.mass });
         side.massMath.hidden = !(show.mass && math && !hidden.mass && (p || n));
+        side.scale.hidden = !show.mass || hidden.mass || hidden.counts || !(p || n);
+        if (!side.scale.hidden) drawScale(d);
         side.massMath.textContent = t('out.massMath', { p, n, a: d.mass });
         side.amu.hidden = !(show.mass && show.math && !hidden.mass && !hidden.element && p);
         side.amu.textContent = p ? t('out.amu', { a: d.mass, name: nameOf(p), w: A.ELEMENTS[p].weight }) : '';
@@ -466,6 +500,7 @@
       };
     };
   }
+  const KEYS = ['add', 'take', 'empty', 'move', 'press', 'table'];
   const WORDS = ['proton', 'neutron', 'electron', 'nucleus', 'atom', 'ion', 'isotope', 'shell'];
 
   // ------------------------------------------------------------------------------------------------ challenges
@@ -496,6 +531,8 @@
   function makeQ(kind, rand, o) {
     if (kind === 'element') return { kind, atom: A.randomAtom(rand, { zMax: o.zMax || 12, maxQ: o.maxQ == null ? 1 : o.maxQ }) };
     if (kind === 'masscharge') return { kind, atom: A.randomAtom(rand, { zMax: 20, maxQ: 2 }) };
+    // neutral atom or ion: as likely neutral as either ion (maxQ 1 draws −1, 0 or +1 evenly)
+    if (kind === 'ion') return { kind, atom: A.randomAtom(rand, { zMax: 18, maxQ: 1 }) };
     if (kind === 'fill') {
       const pool = PARTS.slice(), blanks = [];
       const k = o.all ? 4 : 1 + Math.floor(rand() * 2);
@@ -512,6 +549,7 @@
   function goalOf(q, t) {
     if (q.kind === 'element') return t('goal.q.element');
     if (q.kind === 'masscharge') return t('goal.q.masscharge');
+    if (q.kind === 'ion') return t('goal.q.ion');
     if (q.kind === 'fill') return t(q.all ? 'goal.q.write' : 'goal.q.fill');
     if (q.kind === 'build') return t('goal.q.build', { sym: symText(q.atom), a: q.atom.p + q.atom.n, z: q.atom.p, q: qWord(q.atom.p - q.atom.e) });
     return t('goal.q.predict', { change: changeWords(t, q), name: t('el.' + q.atom.p), a: q.atom.p + q.atom.n });
@@ -521,6 +559,10 @@
     if (q.kind === 'element') {
       i.set({ atom: q.atom, lock: true, q, hide: { element: true } });
       i.ask([{ label: t('ask.element'), element: true, key: 'element' }]);
+    } else if (q.kind === 'ion') {
+      i.set({ atom: q.atom, lock: true, q, hide: { element: true, charge: true } });
+      i.ask([{ label: t('ask.element'), element: true, key: 'element' },
+        { label: t('ask.kind'), choices: [{ id: 'atom', text: t('kind.atom') }, { id: 'positive', text: t('kind.positive') }, { id: 'negative', text: t('kind.negative') }] }]);
     } else if (q.kind === 'masscharge') {
       i.set({ atom: q.atom, lock: true, q, hide: { mass: true, charge: true } });
       i.ask([{ label: t('ask.mass'), key: 'a' }, { label: t('ask.charge'), key: 'q' }]);
@@ -543,10 +585,15 @@
   const WAY = { 1: 'up', 0: 'same', '-1': 'down' };
   function checkOf(q, ctx, i) {
     const t = ctx.t, a = q.atom, A0 = a.p + a.n, Q0 = a.p - a.e;
-    if (q.kind === 'element') {
-      const s = i.answers()[0] || '';
+    if (q.kind === 'element' || q.kind === 'ion') {
+      const [s, kind] = i.answers();
       if (!s) return { ok: false, text: t('check.whichEmpty') };
+      if (q.kind === 'ion' && !kind) return { ok: false, text: t('check.pickKind') };
       const z = A.parseElement(s, names(t));
+      if (z === a.p && q.kind === 'ion') {
+        const right = Q0 > 0 ? 'positive' : Q0 < 0 ? 'negative' : 'atom';
+        return kind === right ? { ok: true, text: t('ok.q.ion', { name: t('el.' + a.p), p: a.p, e: a.e, kind: t('kind.' + right).toLowerCase() }) } : { ok: false, text: t('check.ionKind') };
+      }
       if (z === a.p) return { ok: true, text: t('ok.q.element', { name: t('el.' + a.p), p: a.p }) };
       if (z && z === a.e) return { ok: false, text: t('check.byElectrons') };
       if (z && (z === a.n || z === A0)) return { ok: false, text: t('check.byNeutrons') };
@@ -593,7 +640,7 @@
     L.hint = (t) => hintOf(L.q, t);
     return L;
   }
-  const MIXED = ['element', 'masscharge', 'fill', 'build', 'predict'];
+  const MIXED = ['element', 'ion', 'masscharge', 'fill', 'build', 'predict'];
 
   const LEVELS = [
     { id: 'hydrogen', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'hydrogen', p: 1, n: 0, e: 1 }) },
@@ -621,12 +668,13 @@
     { id: 'magnesium', screen: 'symbol', goal: t => t('goal.magnesium', { sym: symText({ p: 12, n: 12, e: 10 }), q: qWord(2) }), hint: t => t('hint.magnesium', { q: qWord(2) }), setup: builds, check: (ctx, i) => want(ctx, i, { id: 'magnesium', p: 12, n: 12, e: 10 }) },
     { id: 'stable', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'stable', p: 5, n: [5, 6], e: 5, stable: true }) },
     questionLevel('qelement', 'atom', 9, { kind: 'element', o: { zMax: 20, maxQ: 2 } }),
-    questionLevel('qmass', 'atom', 10, { kind: 'masscharge' }),
-    questionLevel('qpredict', 'atom', 11, { kind: 'predict' }),
-    questionLevel('qfill', 'symbol', 12, { kind: 'fill' }),
-    questionLevel('qwrite', 'symbol', 13, { kind: 'fill', o: { all: true } }),
-    questionLevel('qbuild', 'symbol', 14, { kind: 'build' }),
-    questionLevel('qmixed', 'symbol', 15, rand => MIXED[Math.floor(rand() * MIXED.length)]),
+    questionLevel('qion', 'atom', 10, { kind: 'ion' }),
+    questionLevel('qmass', 'atom', 11, { kind: 'masscharge' }),
+    questionLevel('qpredict', 'atom', 12, { kind: 'predict' }),
+    questionLevel('qfill', 'symbol', 13, { kind: 'fill' }),
+    questionLevel('qwrite', 'symbol', 14, { kind: 'fill', o: { all: true } }),
+    questionLevel('qbuild', 'symbol', 15, { kind: 'build' }),
+    questionLevel('qmixed', 'symbol', 16, rand => MIXED[Math.floor(rand() * MIXED.length)]),
   ];
 
   Lab.app({

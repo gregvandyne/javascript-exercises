@@ -115,7 +115,7 @@
       let lockSlope = false, lockB = false, noDrag = false, tableXs = null, answersNow = [];
       const tools = [[5, -6], [-6, 5]];
       let cursor = [0, 0];
-      const show = { triangle: true, numbers: true, tools: [kind !== 'slope', false], refs: false, eq: true, std: false, perp: false, table: mode === 'rate', edit: false, big: false };
+      const show = { triangle: true, numbers: true, tools: [kind !== 'slope', false], refs: false, eq: true, std: false, perp: false, table: mode === 'rate', edit: false, big: false, grid: true, lines: true };
       const big = { k: 2, at: null, hideRise: false };   // at: steps from the first point (null: start at the second point)
       let drag = null, sled = null, focus = 'h0';
       const geo = { w: 1, h: 1, cx: 0, cy: 0, s: 20, top: 0 };
@@ -266,9 +266,14 @@
         const s = geo.s;
         Lab.draw.rr(c, X(-N) - 6, Y(N) - 6, 2 * N * s + 12, 2 * N * s + 12, 10); c.fillStyle = Pc.card; c.fill();
         c.lineWidth = 1; c.strokeStyle = Pc.line;
+        // the grid lines (hidden: the axes alone, with small ticks to count by)
         for (let k = -N; k <= N; k++) {
-          c.beginPath(); c.moveTo(X(k), Y(N)); c.lineTo(X(k), Y(-N)); c.stroke();
-          c.beginPath(); c.moveTo(X(-N), Y(k)); c.lineTo(X(N), Y(k)); c.stroke();
+          if (show.grid) {
+            c.beginPath(); c.moveTo(X(k), Y(N)); c.lineTo(X(k), Y(-N)); c.stroke();
+            c.beginPath(); c.moveTo(X(-N), Y(k)); c.lineTo(X(N), Y(k)); c.stroke();
+          } else if (k) {
+            c.beginPath(); c.moveTo(X(k), Y(0) - 4); c.lineTo(X(k), Y(0) + 4); c.moveTo(X(0) - 4, Y(k)); c.lineTo(X(0) + 4, Y(k)); c.stroke();
+          }
         }
         c.lineWidth = 2; c.strokeStyle = Pc.text;
         c.beginPath(); c.moveTo(X(-N), Y(0)); c.lineTo(X(N), Y(0)); c.moveTo(X(0), Y(N)); c.lineTo(X(0), Y(-N)); c.stroke();
@@ -289,18 +294,19 @@
           Lab.draw.pill(c, X(N - 1.6), Y(-N + 0.6), t('ref.ynx'), Pc.muted, { size: 10 });
         }
         // kept lines, a challenge's target, then this screen's line
-        kept.forEach((Ln, i) => drawLine(c, Ln, KEPT[i % KEPT.length], 3, [10, 6]));
+        // (with the lines hidden, the points stay: say where the line will go, then show it)
+        if (show.lines) kept.forEach((Ln, i) => drawLine(c, Ln, KEPT[i % KEPT.length], 3, [10, 6]));
         if (target) { if (target.line) drawLine(c, target.line, TARGET, 4); (target.dots || []).forEach(p => dot(c, p, TARGET, 6)); }
         const Ln = current();
         if (!hideMine) {
-          if (show.perp && Ln && kind !== 'slope') drawLine(c, L.perpThrough(Ln, handles()[0]), PERP, 3, [8, 6]);
-          drawLine(c, Ln, MAIN, 4);
-          if (show.triangle && Ln && !Ln.vertical) {
+          if (show.lines && show.perp && Ln && kind !== 'slope') drawLine(c, L.perpThrough(Ln, handles()[0]), PERP, 3, [8, 6]);
+          if (show.lines) drawLine(c, Ln, MAIN, 4);
+          if (show.lines && show.triangle && Ln && !Ln.vertical) {
             const [p, q] = handles();
             drawTri(c, p, mode === 'slope' ? [q[0] - p[0], q[1] - p[1]] : [run, rise], '#3C7FC9', '#E9813A', false);
           }
           const bt = bigTri();
-          if (bt && bt.S) drawTri(c, bt.S, [bt.run, bt.rise], BIG, BIG, big.hideRise);
+          if (show.lines && bt && bt.S) drawTri(c, bt.S, [bt.run, bt.rise], BIG, BIG, big.hideRise);
           const hs = handles();
           hs.forEach((p, i) => {
             const isPoint = mode === 'slope' || i === 0;
@@ -330,7 +336,8 @@
           c.beginPath(); c.moveTo(X(tp[0]) - 16, Y(tp[1])); c.lineTo(X(tp[0]) + 16, Y(tp[1])); c.moveTo(X(tp[0]), Y(tp[1]) - 16); c.lineTo(X(tp[0]), Y(tp[1]) + 16); c.stroke(); c.restore();
           Lab.draw.pill(c, X(tp[0]), Y(tp[1]) + (tp[1] < -N + 2 ? -28 : 28), pt(tp) + (on ? ' ✓' : ''), col, { size: 12 });
         });
-        if (sled && Ln) drawSled(c, Ln, dt);
+        if (sled && Ln && show.lines) drawSled(c, Ln, dt);
+        if (!show.lines && !hideMine) Lab.draw.pill(c, X(N) - 52, Y(N) + 16, t('lines.hidden'), Pc.muted, { size: 11 });
       }
       /** A slope triangle: run along from p, then rise up or down. */
       function drawTri(c, p, r, runCol, riseCol, hideRise) {
@@ -472,6 +479,10 @@
           side.table = el('table', { class: 'ss-table' }); side.tableP.appendChild(side.table);
         }
         const sh = side.showP = ctx.panel(t('panel.show'));
+        side.gridCk = ctx.check(sh, t('ctl.grid'), show.grid, v => { show.grid = v; ctx.announce(t(v ? 'say.gridOn' : 'say.gridOff')); refresh(); });
+        side.gridCk.setAttribute('data-k', 'grid');
+        side.hideLinesCk = ctx.check(sh, t('ctl.hideLines'), !show.lines, v => { show.lines = !v; ctx.announce(t(v ? 'say.linesOff' : 'say.linesOn')); refresh(); });
+        side.hideLinesCk.setAttribute('data-k', 'hideLines');
         ctx.check(sh, t('ctl.hideEq'), !show.eq, v => { show.eq = !v; refresh(); });
         if (kind !== 'slope') ctx.check(sh, t('ctl.typeEq'), show.edit, v => { show.edit = v; refresh(); });
         ctx.check(sh, t('ctl.triangle'), show.triangle, v => { show.triangle = v; });
@@ -560,6 +571,7 @@
         if (side.marksOut) side.marksOut.textContent = marks.length ? t('marks.list', { list: marks.map(pt).join(', ') }) : t('marks.none');
         // the grid's words: what it is, how to use it, and the line on it now
         const lbl = [t(canMark ? 'grid.marks' : 'grid.' + kind)];
+        if (!show.lines) lbl.push(t('lines.hiddenSay'));
         if (vis && show.eq && Ln) lbl.push(t('grid.now', { eq: mode === 'point' ? sayPS(A, m()) : sayLine(Ln) }));
         if (side.targetText) lbl.push(side.targetText);
         if (ctx.stageEl) ctx.stageEl.canvas.setAttribute('aria-label', lbl.join(' '));

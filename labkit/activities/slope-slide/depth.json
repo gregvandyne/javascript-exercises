@@ -13,7 +13,9 @@
         "the reference lines y = x and y = -x",
         "hide the equation, to predict it from the graph",
         "standard form Ax + By = C",
-        "a sled that slides faster down steeper lines"
+        "a sled that slides faster down steeper lines",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
       ]
     },
     {
@@ -26,7 +28,9 @@
         "the reference lines y = x and y = -x",
         "the perpendicular line, its slope the negative reciprocal",
         "a table of values",
-        "hide the equation; standard form"
+        "hide the equation; standard form",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
       ]
     },
     {
@@ -34,7 +38,9 @@
       "items": [
         "a point and a slope, by handle, number box or typed into the equation",
         "the line y - y1 = m(x - x1), and the same line as y = mx + b",
-        "keep lines, two point checkers, y = x and y = -x, the perpendicular, a table of values"
+        "keep lines, two point checkers, y = x and y = -x, the perpendicular, a table of values",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
       ]
     },
     {
@@ -43,7 +49,9 @@
         "three stories (cost per item, a walk, a fare with a start fee)",
         "the unit rate as the slope and the start value as the intercept",
         "proportional or not: through (0, 0), y divided by x the same at every point",
-        "a table of values with y divided by x"
+        "a table of values with y divided by x",
+        "grid lines on or off (the axes keep a tick at each whole number)",
+        "hide the lines themselves, points still shown, to predict before looking"
       ]
     }
   ],

@@ -1,0 +1,190 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "pairs",
+      "items": [
+        "two crates with the same mass, the same volume or the same density",
+        "a slider for the shared amount",
+        "crates shaded by density once changed, and lettered",
+        "the basin's liquid: petrol, oil, fresh water, sea water, honey, mercury or your own",
+        "a floor scale on the quay and one on the basin's bottom, both movable, in newtons; the basin's scale raised on a post by a slider",
+        "a hanging spring scale to lower a crate in",
+        "arrows for weight, the buoyant force, the contact push and the string, each on or off, with a size zoom",
+        "each force's value",
+        "each crate's mass",
+        "depth marks on the basin wall",
+        "the basin's liquid level in liters",
+        "stack one crate on another; the push between them shown",
+        "the part under the surface, as a percent",
+        "describe the scene in words",
+        "start again"
+      ]
+    },
+    {
+      "id": "open",
+      "items": [
+        "one crate or two",
+        "a material for each: foam, cork, pine, oak, ice, wax, PVC, rubber, brick, aluminum, iron or your own",
+        "mystery materials R and S: mass and volume shown, density for you to find",
+        "set mass and volume, or set density and volume",
+        "moving density makes it your own material, shown plain gray",
+        "the basin's liquid, any listed, mystery liquids A and B, or any density from 0.5 to 15 kg/L by a slider",
+        "force arrows on or off, with a size zoom",
+        "each force's value",
+        "the net force arrow, and the crate speeding up or slowing as it rises or sinks",
+        "the part under the surface, as a percent",
+        "a density line with each crate and the liquid",
+        "both scales, the spring scale, the depth marks and the liquid level",
+        "icebergs: ice in fresh and in sea water",
+        "start again"
+      ]
+    },
+    {
+      "id": "overflow",
+      "items": [
+        "one crate: material, mass and volume",
+        "an overflow spout into a cup on its own scale",
+        "the volume and the weight of the liquid pushed aside",
+        "the buoyant force beside it, always equal",
+        "gravity: Moon, Mars, Earth, Jupiter, a mystery planet or your own from 0.1 to 25 m/s²",
+        "Earth's gravity as 9.8 or rounded to 10",
+        "the basin's liquid, mystery liquids A and B among them",
+        "force arrows and values",
+        "the spring scale reading the apparent weight",
+        "the dunk graph: buoyant force and apparent weight against depth, with a table to copy"
+      ]
+    },
+    {
+      "id": "shapes",
+      "items": [
+        "two objects of one material with different shapes",
+        "shapes: box, ball, egg shape, standing tube, lying tube, cone, upside-down cone, bowl and a toy duck",
+        "height and width for each, with the volume shown",
+        "the material: foam, pine, oak, ice, wax, PVC, rubber, brick, aluminum or iron",
+        "each object's density and the part under the surface",
+        "the liquid's density",
+        "force arrows and values, with a size zoom",
+        "a note that they stay upright, with the tipping view to turn on",
+        "depth marks"
+      ]
+    },
+    {
+      "id": "dive",
+      "items": [
+        "a bottle with a fill you choose (petrol, oil, water, sand, concrete, copper, your own density, mystery materials V and W) and how much, with the air left inside",
+        "the bottle and fill's mass, volume and density together",
+        "forces on the bottle",
+        "float, sink, or hover at a depth",
+        "a small submarine with ballast tanks: pump water in, blow it out",
+        "a depth gauge and a target depth to hold"
+      ]
+    },
+    {
+      "id": "cargo",
+      "items": [
+        "an aluminum boat carrying a crate",
+        "the crate's material (pine, PVC, brick, aluminum, pyrite, steel, silver, lead, gold, tantalum, platinum, your own, mystery materials X and Y), its mass and its volume",
+        "three boat sizes, or any hull volume from 5 to 30 L by a slider",
+        "forces on the boat and on the crate, with values and a zoom",
+        "the basin's liquid includes mystery liquids A and B",
+        "the boat floods and sinks when overloaded; pump it out, or lift the cargo out to empty it",
+        "the basin's liquid; a dense enough liquid floats even a flooded boat",
+        "load lines for fresh water and sea water",
+        "a crane to add cargo crates",
+        "the most cargo it can carry, once you have worked it out"
+      ]
+    },
+    {
+      "id": "pressure",
+      "items": [
+        "a pressure probe to lower, with a gauge in kilopascals",
+        "pressure growing with depth, the same in every direction",
+        "pressure arrows on each face of a crate",
+        "the push up from below minus the push down from above is the buoyant force",
+        "pressure in different liquids",
+        "the formula worked through with your numbers (grades 9-12)"
+      ]
+    },
+    {
+      "id": "sky",
+      "items": [
+        "air is a fluid: a helium balloon, a hot air balloon and a balloon of plain air",
+        "the air's buoyant push on each",
+        "heat the hot air balloon: its air gets lighter and it rises",
+        "add a load until it stops rising"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "a 3D view needing WebGL",
+      "why": "the basin is drawn in 2D with depth shading so it runs on every Chromebook; nothing the screens measure needs 3D"
+    },
+    {
+      "item": "a link option setting Earth's gravity to any value from 9 to 10",
+      "why": "covered by Earth's gravity as 9.8 or 10 on the Overflow screen, plus any gravity of your own there"
+    },
+    {
+      "item": "volume shown in cubic decimetres as well as liters",
+      "why": "a liter is a cubic decimetre; the activity uses liters throughout, the unit grades 6-8 use"
+    },
+    {
+      "item": "the word upthrust for UK English",
+      "why": "English (US) first in this wave, with every word in strings.js for the translations; a search for upthrust finds the activity"
+    },
+    {
+      "item": "objects turning over in the liquid",
+      "why": "forces stay vertical so the readouts stay clear; the Shapes screen's tipping view shows the center of mass and of buoyancy and says whether each would turn back upright or tip over"
+    },
+    {
+      "item": "panning and zooming the scene",
+      "why": "each screen fits itself to the phone, the Chromebook or the board, so nothing is off screen to pan to; the arrows have their own size control"
+    },
+    {
+      "item": "scales and the spring scale on the Shapes screen",
+      "why": "Shapes compares the part under and the forces, shown as arrows with values; weighing is on Pairs, Open water and Overflow"
+    },
+    {
+      "item": "a seeded mystery set chosen by the teacher, and a matching worksheet",
+      "why": "the shell's lesson step locks one challenge (?chapter=challenge&level=N&lock=1); the mystery liquid, the dunk crate and the which-floats pair are drawn fresh each time a challenge opens"
+    },
+    {
+      "item": "mystery liquids on the Shapes screen",
+      "why": "Shapes sets its liquid by a density slider so the shapes can be compared in any liquid; the lettered mystery liquids are on Open water, Overflow and Cargo, where a known crate finds their density"
+    },
+    {
+      "item": "a cargo crate of 1 to 10 L",
+      "why": "the cargo crate runs 0.05 to 3 L so the densest metals stay within what a 5 to 30 L boat can carry; the crane adds more cargo in 1 kg crates"
+    },
+    {
+      "item": "a 10 L bottle",
+      "why": "the bottle holds 1 L, a drink bottle a class can try in a sink; its fill runs 0 to 1000 mL"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    }
+  ],
+  "challenges": [
+    "predict which of two crates with the same mass floats, then test it",
+    "give two crates the same density so both sink, and say what decides it",
+    "weigh a brick on the quay and on the basin floor; type the buoyant force",
+    "lower a pine crate on the spring scale until it reads 0; what part is under?",
+    "set a crate's density so it floats three quarters under",
+    "find a material that sinks in water and floats in honey",
+    "draw the buoyant arrow for a floating crate",
+    "a new mystery liquid each time: find its density",
+    "show the liquid pushed aside weighs the buoyant force, for three materials",
+    "predict how a crate floats on the Moon, then test it",
+    "a new crate each time: read the dunk graph for the depth where it is fully under",
+    "a ball and a box of the same volume fully under: compare their buoyant forces",
+    "two pine shapes afloat: which has the biggest part under?",
+    "fill a bottle so it hovers mid-well",
+    "hold the submarine in a depth band for 5 seconds",
+    "the heaviest silver crate the medium boat carries; then the most in sea water",
+    "carry a 2 L platinum crate",
+    "read the pressure gauge at 1 m and 2 m",
+    "heat the hot air balloon until it lifts 200 kg"
+  ]
+}

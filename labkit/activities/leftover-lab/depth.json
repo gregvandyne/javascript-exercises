@@ -1,0 +1,124 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "bike-shop",
+      "items": [
+        "ready builds: a bike, a trike and a wagon",
+        "your own build: two to four kinds of part, up to four of each, starting at none, with no build until two kinds are used",
+        "parts: frames, wheels, seats and handlebars",
+        "set how many of each part you start with, 0 to 10",
+        "the parts on the bench, lined up by kind",
+        "what you built and what is left over",
+        "the count of each",
+        "the build written as a recipe with an arrow",
+        "which part ran out first, named",
+        "have and need bars: the shortest one runs out",
+        "guess first, then build",
+        "hide the parts, hide the numbers or hide the recipe",
+        "described in words",
+        "start again"
+      ]
+    },
+    {
+      "id": "reactions",
+      "items": [
+        "making water, making ammonia, burning methane, and more than thirty other reactions",
+        "reactions with three reactants",
+        "everyday reactions: baking soda and vinegar, rust, a gas grill, photosynthesis, breathing",
+        "set how many molecules of each reactant, 0 to 8",
+        "the molecules before, the molecules after, lined up by kind",
+        "products and leftovers counted",
+        "a leftover can be the reactant that ran out first, because molecules come whole",
+        "the balanced equation above",
+        "hide the molecules, hide the numbers or hide the equation",
+        "have and need bars for each reactant",
+        "guess first, then react",
+        "the atoms of each element before and after, always equal",
+        "described in words, the colors named",
+        "start again"
+      ]
+    },
+    {
+      "id": "watch-it",
+      "items": [
+        "react one at a time, or all at once",
+        "molecules break into atoms and join into products",
+        "leftovers slide aside",
+        "an atom counter for each element",
+        "pause and step"
+      ]
+    },
+    {
+      "id": "run-out",
+      "items": [
+        "hold one reactant, change the other",
+        "products made, graphed against the reactant you change",
+        "the point where the held reactant runs out, marked",
+        "leftovers graphed too",
+        "the numbers in a table you can copy"
+      ]
+    },
+    {
+      "id": "scale-up",
+      "items": [
+        "amounts in molecules, in moles or in grams",
+        "a molar mass card for each substance",
+        "the limiting reactant from grams",
+        "the most product you can make, in grams",
+        "the excess left, in grams",
+        "the mass before and after, on two scales",
+        "an actual amount you weigh and the percent yield"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "a separate scored game of three levels with five random questions each, a score and a star meter per level",
+      "why": "replaced by the shared Challenge flow: its three question kinds (find the starting amounts; products and leftovers with one product; with two products), the no-product case and its hide molecules / hide numbers options are all challenges, drawn fresh each time they open, with stars per challenge"
+    },
+    {
+      "item": "two tries per question, then the answer shown",
+      "why": "the shell's help modes do this job: Guided moves on by itself, On my own judges on Check as often as you like, and Hint gives the method; the answer is never shown, so a replay is still a question"
+    },
+    {
+      "item": "the reference's food analogy",
+      "why": "an original analogy (the bike shop) does the same job: a recipe, parts that run out, leftovers"
+    },
+    {
+      "item": "collapsing the Before and After boxes",
+      "why": "Hide the parts or molecules and Hide the numbers do what collapsing was for (thinking without the pictures), and the boxes keep their place so nothing jumps"
+    },
+    {
+      "item": "a teacher choosing which levels appear by link",
+      "why": "the shell's lesson step locks one challenge (?chapter=challenge&level=N&lock=1); a set is a lesson plan with one step per challenge"
+    },
+    {
+      "item": "sound for each change",
+      "why": "the kit's sound goes through the player's sound effects; every change is announced in words and Describe it reads the bench aloud"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    }
+  ],
+  "challenges": [
+    "count the bikes from a pile of parts (new parts each time)",
+    "set the parts so the seats run out first for a trike",
+    "design your own build that leaves nothing over",
+    "making water: products and leftovers (new amounts each time)",
+    "the reactant there is more of runs out first",
+    "some of each reactant, yet nothing made",
+    "work backward from the After to the Before (new each time)",
+    "two products (a new reaction each time)",
+    "numbers hidden: count the molecules",
+    "molecules hidden: use the numbers",
+    "three reactants",
+    "count the atoms after the reaction, then watch it",
+    "find on the graph where the held reactant runs out",
+    "grams to grams: the limiting reactant and the grams of water",
+    "percent yield from what you weigh",
+    "the excess left, in grams",
+    "molecules or moles: why a leftover vanishes"
+  ]
+}

@@ -1,6 +1,5 @@
 // Reaction Kitchen's words (labkit/build.mjs puts them in the page's I18N block). English.
 const en = {
-  'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
   title: 'Reaction Kitchen',
   lead: 'Chemical equations are recipes. Balance them so every atom you start with ends up in what you make, then watch the atoms swap partners.',
   'screen.first-dishes': 'First dishes', 'screen.first-dishes.d': 'Three starter recipes. Turn the dials in front of each substance until both trays have the same atoms of every element.',

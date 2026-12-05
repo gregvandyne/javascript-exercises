@@ -522,3 +522,34 @@ test('Pressure and Forces fit a Chromebook and a phone', { skip, timeout: 120_00
     await g.ctx.close();
   }
 });
+
+test('Normal or Slow on every particle screen (Forces moves a quarter as far); each substance has its small picture', { skip, timeout: 150_000 }, async () => {
+  for (const sc of ['states', 'curve', 'pressure', 'forces']) {
+    const g = await open(SLUG, { params: { chapter: sc } });
+    assert.equal(await g.frame.evaluate(() => window.__brbTest.labInst().sample().slow), false, `${sc} starts at normal speed`);
+    await g.frame.click('.side .seg button:text-is("Slow")');
+    assert.equal(await g.frame.evaluate(() => window.__brbTest.labInst().sample().slow), true, `${sc}: slow`);
+    assert.match(await g.frame.innerText('.live'), /Slow motion/);
+    if (sc !== 'forces') {
+      const shapes = await g.frame.$$eval('.side .ps-swatch', l => l.map(x => x.dataset.shape));
+      assert.ok(shapes.includes('bent') && shapes.includes('pair') && shapes.includes('atom'), `${sc}: ${shapes}`);
+    } else assert.ok((await g.frame.$$('.side .ps-swatch')).length >= 8, 'forces: an atom beside each choice');
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
+  // Forces: the free atom travels less in the same time when slow (let go from the same place)
+  const far = async slow => {
+    const g = await open(SLUG, { params: { chapter: 'forces' } });
+    if (slow) await g.frame.click('.side .seg button:text-is("Slow")');
+    await press(g, 'return');
+    // the path the free atom travels in about a second (summed, so a turn back still counts)
+    const path = await g.frame.evaluate(() => new Promise(res => {
+      const i = window.__brbTest.labInst(); let last = i.sample().r, sum = 0, k = 0;
+      const id = setInterval(() => { const r = i.sample().r; sum += Math.abs(r - last); last = r; if (++k >= 40) { clearInterval(id); res(sum); } }, 25);
+    }));
+    await g.ctx.close();
+    return path;
+  };
+  const n = await far(false), s = await far(true);
+  assert.ok(s < n, `slow ${s} < normal ${n}`);
+});

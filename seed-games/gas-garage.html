@@ -1,0 +1,2560 @@
+<!doctype html>
+<!-- Gas Garage. Built by labkit/build.mjs from labkit/activities/gas-garage: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gas Garage</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
+}
+.lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Gas Garage: the particle rows, the readouts, the data table and the answer boxes */
+.gg-prow { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.gg-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gg-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.gg-pname { min-width: 0; flex: 1; }
+.gg-pn { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.gg-step.btn { width: auto; min-width: 0; height: 44px; min-height: 44px; padding: 0 4px; font-size: .9rem; }
+/* a checkbox and its words on one line (the words wrap beside the box) */
+.side label.row { flex-wrap: nowrap; align-items: flex-start; }
+.side label.row input { margin-top: 4px; flex: none; }
+.gg-out { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gg-eq { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gg-note { min-height: 1.2em; }
+.gg-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.gg-table th, .gg-table td { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: end; }
+.gg-table th { font-weight: 800; color: var(--muted); }
+.gg-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.gg-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.gg-copy { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Gas Garage's words (en is the fallback for a missing key): labkit/activities/gas-garage/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Gas Garage","lead":"Pump, heat and squeeze a box of gas, and see what the particles do to the pressure, the temperature and the walls.","screen.garage":"Garage","screen.garage.d":"Pump big and small particles into the box, heat or cool them, move the wall and open the lid. The gauge, the thermometer, the ruler and the wall-hit counter show what changes.","screen.laws":"Gas laws","screen.laws.d":"Keep one thing steady and change another. Record points on the graph, find the best fit, and check PV = NkT with today’s numbers.","screen.push":"Push and pull","screen.push.d":"Here the wall pushes on the gas as it moves. Push it in and the gas warms; pull it out and the gas cools. The energy ledger shows where the energy went.","screen.speeds":"Speeds","screen.speeds.d":"Live bar charts of how fast the particles go and how much energy each has. Compare the big ones and the small ones at one temperature.","screen.mixing":"Mixing","screen.mixing.d":"Two gases with a divider between them. Choose how many, how heavy, how big and how hot on each side, take the divider out and watch them mix.","screen.workshop":"Workshop","screen.workshop.d":"Real things with gas inside: a tyre on a hot road, a syringe with a finger on the end, a balloon in the freezer and a hot-air balloon.","bench.garage":"The garage: a box of gas with two pumps on the left, a wall you can move on the right, a lid on top and a heater under it.","bench.laws":"The box of gas and a graph of two quantities.","bench.push":"The box of gas with a wall that pushes on the gas, and the energy ledger as a bar chart.","bench.speeds":"The box of gas and a bar chart of the particles’ speeds or energies.","bench.mixing":"A wide box with a divider in the middle: one gas on each side, and a graph of how mixed they are.","bench.workshop":"A real thing with gas inside, its pressure gauge and thermometer.","desc.box":"The box is {w} wide, with {big} big purple particles and {small} small orange ones.","desc.read":"Temperature {T}. Pressure {P}.","desc.lidShut":"The lid is shut.","desc.lidOpen":"The lid is open a little.","desc.lidBlown":"The lid has blown off.","desc.mix":"Left gas: {a} on the left side and {b} on the right. Right gas: {c} on the left side and {d} on the right.","desc.dividerIn":"The divider is in.","desc.dividerOut":"The divider is out.","kind.0":"Big ones","kind.1":"Small ones","kind.mystery":"Mystery gas","kind.side0":"Left gas (purple)","kind.side1":"Right gas (orange)","kind.about":"Big ones (purple): 28 u, like nitrogen. Small ones (orange): 4 u, like helium.","ins.hits":"Wall hits","ins.watch":"Stopwatch","panel.readouts":"Readings","panel.particles":"Particles","panel.box":"The box","panel.heat":"Heat and cool","panel.measure":"Measure","panel.units":"Units","panel.run":"Time","panel.hold":"Keep steady","panel.graph":"Graph","panel.table":"Data table","panel.equation":"PV = NkT","panel.predict":"Predict first","panel.wall":"The moving wall","panel.ledger":"Energy ledger","panel.charts":"Bar charts","panel.averages":"Averages","panel.inject":"Pump temperature","panel.divider":"Divider","panel.side0":"Left side (purple)","panel.side1":"Right side (orange)","panel.mixRead":"What the sides show","panel.show":"Show","panel.thing":"Choose a thing","panel.math":"The working","ctl.add":"Pump in {n} {what}","ctl.take":"Let out {n} {what}","ctl.empty":"Empty the box","ctl.oneSpeed":"All at one speed","ctl.narrower":"Narrower","ctl.wider":"Wider","ctl.lid":"Lid open","ctl.lidShut":"shut","ctl.lidBack":"Put the lid back","ctl.collide":"Particles bump into each other","ctl.ruler":"Ruler","ctl.heat":"Heater","ctl.heatOn":"heating {n}%","ctl.coolOn":"cooling {n}%","ctl.heatOff":"off","ctl.heatStop":"Heater off","ctl.hitsWindow":"Count wall hits for","ctl.hitsStart":"Count hits","ctl.watchStart":"Start stopwatch","ctl.watchStop":"Stop stopwatch","ctl.watchReset":"Reset stopwatch","ctl.pUnits":"Pressure in","ctl.tUnits":"Temperature in","unit.K":"kelvin","ctl.real":"Gauge from the wall hits (it wobbles)","ctl.describe":"Read the box aloud","ctl.pause":"Pause","ctl.play":"Play","ctl.step":"Step","ctl.speed":"Speed","speed.slow":"Slow","speed.normal":"Normal","speed.fast":"Fast","run.reduce":"Reduced motion is on, so the gas starts slow. Choose Normal to speed it up.","ctl.record":"Record a point","ctl.clear":"Clear the points","ctl.copy":"Copy the table","ctl.predict":"Cover the gauge until I predict","ctl.myPrediction":"My predicted pressure","ctl.reveal":"Show the pressure","ctl.pushIn":"Push in","ctl.pullOut":"Pull out","ctl.wallMax":"Top wall speed","ctl.arrow":"Arrow for the wall’s speed","ctl.sealed":"Heat in or out","push.sealed":"Sealed","push.held":"Held at one temperature","push.cap":"The wall never moves faster than {v} m/s, about the big ones’ average speed at room temperature, so the lid holds.","ctl.ledgerZero":"Start the ledger again","ctl.showKinds":"Show on the charts","show.all":"All","ctl.zoomIn":"Taller bars","ctl.zoomOut":"Shorter bars","ctl.curve":"The settled spread (dashed curve)","inject.box":"The box’s temperature","inject.set":"One I choose","inject.temp":"Pump them in at","ctl.dividerOut":"Take the divider out","ctl.dividerIn":"Put the divider back","mix.n":"How many","mix.m":"How heavy (mass)","mix.r":"How big (radius)","mix.T":"How hot","mix.set":"Set each side, then take the divider out.","mix.locked":"The gases have started to mix: press Reset to change the sides.","show.markers":"A marker at the middle of each gas","show.flow":"Arrows for the flow each way","show.trace":"Trace one particle’s path","show.scale":"A 1 nm scale bar","out.T":"Temperature: {T}","out.P":"Pressure: {P}","out.hidden":"covered","out.V":"Width {w}; volume {v} nm³ ({l} L)","out.N":"Particles: {n} ({big} big, {small} small)","out.width":"Width {w}","out.heating":"heating","out.cooling":"cooling","out.scale":"1 nm","out.hitsNone":"Press Count hits to count for a while.","out.hitsRun":"{n} hits so far (counting for {w} ps)","out.hitsDone":"{n} wall hits in {w} ps","out.watch":"Stopwatch: {t} ps","out.wall":"The wall is {dir} at {u} m/s","wall.in":"moving in","wall.out":"moving out","wall.still":"still","out.avg":"{what} (mass {m} u): average speed {v} m/s, average energy {e} zJ","out.avgNone":"{what}: none in the box","out.kT":"At {T}, kT = {e} zJ. In this flat box every kind’s average energy settles to kT (in a real gas, 3/2 kT). 1 zJ is 10⁻²¹ J.","out.half":"Half mixed after {t} ps","out.halfShort":"half at {t} ps","mix.count":"{what}: {l} on the left, {r} on the right","mix.temps":"Average temperature: left {l}, right {r}","mix.notYet":"Take the divider out to start mixing.","mix.mixing":"Mixing for {t} ps: {p}% of the way to even","mix.graham":"From the masses, the {light} should spread {r} times as fast (Graham: the square root of the heavier mass over the lighter).","mix.mfp":"Average distance between bumps: {m} nm measured, {e} nm expected","q.P":"Pressure","q.V":"Volume","q.T":"Temperature","q.N":"Number","q.count":"particles","q.P.s":"P","q.V.s":"V","q.T.s":"T","q.N.s":"N","graph.title":"{y} against {x}","graph.y":"Up the side","graph.x":"Along the bottom","fit.none":"Record two points or more for a best fit.","fit.same":"Choose two different quantities.","fit.prop":"Best fit: a straight line through zero, {y} = {a} × {x}","fit.inv":"Best fit: a curve, {y} × {x} = {a} (one goes up as the other goes down)","fit.line":"Best fit: a straight line, {y} = {a} × {x} {b}","fit.zero":"It would reach zero at {z} °C.","eq.line":"{P} × {V} nm³ = {N} × k × {T} K","eq.both":"P × V = {pv} J and N × k × T = {nkt} J (k = 1.38 × 10⁻²³ J/K).","eq.hidden":"The pressure is covered.","pred.none":"Type a prediction first. The gauge reads {p}.","pred.result":"You predicted {mine}; the gauge reads {p}: {off}% off.","hold.none":"Nothing","hold.V":"Volume","hold.T":"Temperature","hold.PV":"Pressure, by moving the wall","hold.PT":"Pressure, by heating or cooling","hold.note.none":"Nothing is kept steady: change anything.","hold.note.V":"The wall stays put, so the volume stays the same.","hold.note.T":"The temperature stays the same: the heater is off.","hold.note.PV":"The wall moves by itself to keep the pressure the same.","hold.note.PT":"The gas is heated or cooled by itself to keep the pressure the same.","hold.no.empty":"You can’t keep that steady with an empty box: pump some particles in first.","hold.no.cold":"You can’t keep that steady at 0 K: warm the gas first.","hold.broke.wide":"The box can’t get any wider, so the pressure can’t stay steady. Nothing is kept steady now.","hold.broke.narrow":"The box can’t get any narrower, so the pressure can’t stay steady. Nothing is kept steady now.","hold.broke.hot":"The gas would have to be hotter than the heater goes, so the pressure can’t stay steady. Nothing is kept steady now.","hold.broke.empty":"The box is empty, so nothing can be kept steady.","ledger.title":"Energy since the start (zJ)","ledger.work":"Work done by the wall: {e}","ledger.heat":"Heat in (or out, if less than 0): {e}","ledger.inout":"Carried in by the pump, less out through the lid: {e}","ledger.change":"Change in the gas’s energy: {e}","ledger.energy":"The gas’s energy now: {e}","ledger.work.s":"Work","ledger.heat.s":"Heat","ledger.inout.s":"In/out","ledger.change.s":"Change","ledger.note":"Work + heat + in/out = change, every time.","hist.speed":"How many at each speed","hist.energy":"How many with each energy","hist.speedS":"Speeds","hist.energyS":"Energies","hist.speedX":"speed (m/s)","hist.energyX":"energy (zJ)","hist.count":"how many","mixgraph.title":"How mixed","mixgraph.x":"ps since the divider came out","say.locked":"That is fixed in this challenge.","say.full":"The box holds 1000 particles at most.","say.pumped":"{n} {what} pumped in: {N} now.","say.emptied":"The box is empty.","say.wallHeld":"The wall is kept steady: choose Nothing under Keep steady to move it.","say.heaterLocked":"No heater in this challenge.","say.heatHeld":"The temperature is kept steady, so the heater is off.","say.lidBack":"The lid is back on.","say.blew":"Too much pressure: the lid blew off!","say.bumpOn":"The particles bump into each other.","say.bumpOff":"The particles pass through each other.","say.hitsStart":"Counting wall hits for {n} ps.","say.hitsDone":"{n} wall hits in {w} ps.","say.watchStop":"Stopwatch: {t} ps.","say.paused":"Paused","say.playing":"Playing","say.dividerIn":"The divider is back in.","say.dividerOut":"The divider is out: the gases can mix.","say.mixLocked":"Press Reset to change the sides.","say.half":"Half mixed after {t} ps.","say.oneSpeed":"Every particle now has one speed for its kind.","say.recorded":"Point {n} recorded.","say.emptyRecord":"Pump some particles in first.","say.coveredRecord":"The gauge is covered: show the pressure first.","say.copied":"Table copied.","say.copyNo":"Copying isn’t allowed here: select the table and copy it.","say.held":"The box is held at one temperature: heat goes in or out to keep it.","say.sealed":"The box is sealed: no heat in or out.","side.keys":"Keys on the box: Left and Right move the wall, B and S pump big and small ones in (Shift lets them out), H heats, C cools, O turns the heater off, L opens the lid (Shift closes it), T counts hits, W starts the stopwatch, E empties, Space pauses, full stop steps.","side.keysMix":"Keys on the box: D takes the divider out or puts it back, W starts the stopwatch, Space pauses, full stop steps.","side.keysWk":"Keys on the picture: Left and Right (Shift for ten at a time) change it.","wk.tyre":"A tyre","wk.syringe":"A syringe","wk.freezer":"A balloon in the freezer","wk.hot":"A hot-air balloon","wk.tyre.s":"Tyre","wk.syringe.s":"Syringe","wk.freezer.s":"Freezer","wk.hot.s":"Hot-air","wk.tyre.d":"The tyre’s volume hardly changes, so when the air inside warms, its pressure goes up.","wk.syringe.d":"A finger seals the end and the air stays at room temperature, so pushing the plunger in raises the pressure.","wk.freezer.d":"A balloon stretches to keep about the air’s pressure, so as it cools its volume shrinks.","wk.hot.d":"The balloon is open at the bottom: as the air inside warms, some of it leaves, and the lighter balloon lifts.","wk.tyre.ctl":"Change the temperature of the road and the tyre.","wk.syringe.ctl":"Push or pull the plunger.","wk.freezer.ctl":"Change the temperature around the balloon.","wk.hot.ctl":"Turn up the burner.","wk.change":"Change it","wk.desc":"Pressure inside {P}, temperature {T}.","wk.P":"Pressure inside: {P}","wk.V":"Volume: {v} L","wk.Vm":"Volume: {v} m³","wk.n":"Amount of air: {n} mol","wk.gauge":"A tyre gauge reads {g}: it measures the push above the air outside (101 kPa).","wk.air":"Air inside: {m} kg. It holds {lift} kg less than when cold, so it can lift {lift} kg.","wk.tyre.math":"The volume stays the same, so P ÷ T stays the same: {p1} × {t2} K ÷ {t1} K = {p2}. A tyre gauge would read {g}.","wk.syringe.math":"The temperature stays the same, so P × V stays the same: {p1} × 60 mL ÷ {v2} mL = {p2}.","wk.freezer.math":"The pressure stays the same, so V ÷ T stays the same: 3.00 L × {t2} K ÷ 293 K = {v2} L.","wk.hot.math":"The pressure and volume stay the same, so N × T stays the same: hotter air means fewer particles inside. At {t2} K the balloon holds {m} kg of air, {lift} kg less than at 288 K.","wk.road":"Road at {T}","wk.finger":"A finger seals the end","wk.inFreezer":"In the freezer: {T}","wk.inRoom":"In the room: {T}","wk.lift":"Can lift {kg} kg","ask.title":"Your answer","ask.halfP":"Predicted pressure at half the width ({u})","ask.times":"How many times","ask.temp":"The temperature you read ({u})","ask.faster":"Which are faster on average?","ask.energy":"Compare their average energies","ask.bumps":"What does the speed chart do?","ask.mass":"The mystery gas’s mass (u)","ask.tyreP":"Predicted pressure ({u})","energy.big":"Big ones’ is higher","energy.same":"About the same","energy.small":"Small ones’ is higher","bumps.one":"Stays in one bar","bumps.spread":"Spreads into a hump","bumps.stop":"They all slow down","level.double":"Twice the push","goal.double":"Pressure is particles hitting the walls. Double it, to about {p}, without heating or cooling the gas.","hint.double":"Twice as many particles, or half the room, means twice as many hits on each bit of wall.","ok.double":"Twice the hits on each bit of wall: twice the pressure, at the same temperature.","level.lid":"Keep the lid on","goal.lid":"Push the pressure above {lo} without blowing the lid off (it blows at {hi}).","hint.lid":"Add particles, heat the gas or narrow the box, but slow down as the needle nears the red.","ok.lid":"{p}, and the lid held.","level.half":"Half the room","goal.half":"The temperature is held steady and the gauge is covered. It reads {p} now. Predict the pressure when the box is half as wide, type it, then make the box half as wide.","hint.half":"Half the room: each bit of wall gets hit twice as often.","ok.half":"Half the volume, twice the pressure: {p}.","level.wide":"Warm and wide","goal.wide":"The pressure is held steady by the wall. Heat the gas from 300 K to 450 K. How many times wider does the box get? Type it.","hint.wide":"With the pressure steady, the volume goes up in step with the temperature in kelvin: 450 ÷ 300.","ok.wide":"1.5 times as hot in kelvin, 1.5 times as wide: {w}.","level.heat":"Heat only","goal.heat":"The volume is held steady. Heat the gas until the pressure reads {p}, then type the temperature you read.","hint.heat":"With the volume steady, the pressure goes up in step with the temperature in kelvin. Use a little heat near the end.","ok.heat":"Right: at {T} the pressure reached the target.","level.twice":"Twice the particles","goal.twice":"The temperature is held and the walls stay put. Double the pressure by pumping particles in.","hint.twice":"Pressure goes up in step with the number of particles. How many are in there now?","ok.twice":"{n} particles, twice as many, and twice the pressure.","level.squeeze":"Squeeze to warm","goal.squeeze":"No heater here. Warm the gas by 50 K, to 350 K or more, by pushing the wall in.","hint.squeeze":"A particle that hits a wall moving towards it bounces off faster, like a ball off a swinging bat.","ok.squeeze":"The moving wall did work on the gas: {T}. The Garage’s wall never moves while a particle hits it, so it does no work.","level.pull":"Cool by pulling","goal.pull":"No cooler here. Cool the gas below 250 K by pulling the wall out.","hint.pull":"A particle that hits a wall moving away from it bounces back slower.","ok.pull":"The gas did work on the wall as it moved out: {T}.","level.faster":"Who is faster?","goal.faster":"Big ones and small ones share one temperature. Which kind is faster on average, and about how many times faster?","hint.faster":"Read the averages. Mass 28 u against 4 u: the square root of 28 ÷ 4.","ok.faster":"The small ones are about 2.6 times faster: the square root of 7.","level.energy":"The same energy","goal.energy":"At one temperature, compare the average energy of the big ones with the small ones’.","hint.energy":"Read both averages under Averages. Temperature is the average energy.","ok.energy":"About the same: at one temperature every kind has the same average energy (kT here), so the light ones must go faster.","level.bumps":"Bumps on","goal.bumps":"Every particle starts at one speed and they pass through each other. Turn the bumps on and watch the speed chart: what happens?","hint.bumps":"Turn on Particles bump into each other, under The box.","ok.bumps":"Bumps share energy unevenly, so the speeds spread into a hump: a few slow, most middling, a few fast.","level.mystery":"Mystery gas","goal.mystery":"A mystery gas is at {T}. Find its mass from its average speed.","hint.mystery":"In this flat box the average speed is √(πkT ÷ 2m). A gas with 4 times the mass goes half as fast. The big ones (28 u) average about {v} m/s at 300 K.","ok.mystery":"The mystery gas is {m} u.","level.fast":"Mix it fast","goal.fast":"Change the sides so the two gases are half mixed less than 10 ps after the divider comes out.","hint.fast":"Fewer, smaller, lighter or hotter particles get across sooner. Change the sides first, then take the divider out.","ok.fast":"Half mixed in {t} ps.","level.slow":"Mix it slowly","goal.slow":"Change the sides so the two gases take more than 50 ps to get half mixed.","hint.slow":"Big, heavy, cold or crowded particles bump more often and spread more slowly.","ok.slow":"Slow mixing: the particles keep bumping each other back.","level.tyre":"Tyre on a hot road","goal.tyre":"A tyre holds air at {p} (measured from empty space) at {t1}. Predict the pressure at {t2}, type it, then warm the road to {t2} to test it.","hint.tyre":"The volume stays the same, so P ÷ T stays the same, with T in kelvin (add 273).","ok.tyre":"Right: {p}.","check.blown":"The lid blew off. Press Reset to try again.","check.keepT":"The temperature changed: keep it near {T}.","check.double":"The pressure is {p}: it needs to be about {want}.","check.lid":"The pressure is {p}: get it above {lo}.","check.typeP":"Type a pressure (a number).","check.typeT":"Type a temperature (a number).","check.typeX":"Type how many times (a number, like 1.5).","check.typeM":"Type a mass in u (a number).","check.halfP":"Not that pressure. Half the room: how often does each bit of wall get hit?","check.halfW":"Now make the box half as wide: 5.0 nm.","check.holdT":"Keep the temperature steady.","check.holdPV":"Keep the pressure steady by moving the wall.","check.holdV":"Keep the volume steady.","check.wideT":"The temperature is {T}: heat it to {want}.","check.wideX":"Not quite: compare the width now with the width at the start (8 nm).","check.heatP":"The pressure is {p}: it needs to be {want}.","check.readT":"Read the thermometer again.","check.twice":"The pressure is {p} with {n} particles: it needs to be {want}.","check.squeeze":"The gas is at {T}: warm it to {want}.","check.pull":"The gas is at {T}: cool it below {want}.","check.pickKind":"Choose a kind.","check.pickOne":"Choose an answer.","check.faster":"Look at the average speeds again.","check.fasterX":"Not quite: divide the faster average speed by the slower one.","check.energy":"Look at the average energies again, not the speeds.","check.bumpsOn":"Turn the bumps on first.","check.bumps":"Watch the speed chart for a few seconds after the bumps go on.","check.bumpsWait":"Give it a moment to spread.","check.massHigh":"Too heavy: a heavier gas would be slower than this.","check.massLow":"Too light: a lighter gas would be faster than this.","check.dividerOut":"Take the divider out to start the mixing.","check.notHalf":"Not half mixed yet.","check.tooSlow":"That took {t} ps. Press Reset, change the sides, and try again.","check.tooFast":"That took only {t} ps. Press Reset, change the sides, and try again.","check.waitSlow":"Keep watching: it has to stay less than half mixed for 50 ps.","check.tyreP":"Not that pressure. Work in kelvin: P ÷ T stays the same.","check.tyreT":"Now warm the road to {t} to test it.","about.topic.1":"Gas particles and pressure","about.topic.2":"Pressure, volume and temperature","about.topic.3":"How many particles","about.topic.4":"Gas laws","about.topic.5":"Pushing a wall does work","about.topic.6":"Speeds and energies of particles","about.topic.7":"Light and heavy gases","about.topic.8":"How gases mix","about.goal.1":"Explain pressure as particles hitting the walls, and predict how more particles, more heat or less room change it.","about.goal.2":"Keep one quantity steady and find how the other two change together, from a graph I make.","about.goal.3":"Use PV = NkT to predict a pressure, a volume or a temperature, then test it.","about.goal.4":"Explain why pushing a wall in warms a gas and letting it out cools it.","about.goal.5":"Describe the spread of particle speeds, and explain why light particles are faster than heavy ones at the same temperature.","about.goal.6":"Design an experiment to find what makes two gases mix faster."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Gas = (function () {
+'use strict';
+// Gas Garage's model (labkit/activities/gas-garage; docs/plans/lab-parity/gas-garage.md section 8): a flat box of hard
+// discs with real masses. No gravity and no attraction: an ideal gas, the particles only bump. The units are the ones the
+// particles live in: picometres (pm), picoseconds (ps), atomic mass units (u) and kelvin (K). One pm/ps is exactly one m/s,
+// so a speed reads in m/s as it is.
+//
+// The box is drawn flat (x across, y down from the lid), with a stated depth D, so its volume is W x H x D. In a flat box
+// each particle moves in two directions, so its average kinetic energy is kT (a real 3D gas has 3/2 kT; the numbers below
+// say which). Pressure is measured two ways: from the particles' hits on the walls (the impulse they give, per unit of
+// wall, per unit of time, divided by the depth), and from P = NkT/V. In a dilute gas the two agree (tested). A particle
+// turns at a wall when its centre reaches it (the walls are drawn one particle's radius further out), so the room the
+// gas has is the whole W x H, as P = NkT/V says; the particles bump each other as discs of their real radius.
+//
+// Real numbers and where they come from:
+// - Boltzmann's constant k = 1.380649e-23 J/K (exact, SI 2019); 1 u = 1.66053906660e-27 kg (CODATA 2018). In u, pm and ps,
+//   k = 1.380649e-23 / 1.66053906660e-27 = 8314.46 u·(pm/ps)²/K (the same digits as the gas constant R in J/(mol·K), x1000).
+// - Masses: nitrogen N₂ 28.0 u ("big ones"), helium He 4.0 u ("small ones"), from the standard atomic weights (IUPAC).
+// - Sizes: drawn radii 125 pm and 85 pm, chosen to tell the kinds apart (helium's van der Waals radius is 140 pm); the
+//   Mixing screen sets any size.
+// - 1 atm = 101.325 kPa; 1 kPa = 7.50062 mmHg = 0.145038 psi (definitions).
+// - The gas constant R = 8.314462618 J/(mol·K) = 8.314462618 L·kPa/(mol·K), for the Workshop's real objects.
+
+const KB = 1.380649e-23 / 1.66053906660e-27;    // u·(pm/ps)²/K
+const U_KG = 1.66053906660e-27;                  // one u in kg
+const R_GAS = 8.314462618;                       // L·kPa/(mol·K)
+const ATM = 101.325;                             // kPa
+const H = 8000;                                  // the box's height, pm
+const D = 10000;                                 // its depth (not drawn), pm
+const WMIN = 5000;                               // the box's narrowest, pm
+const WMAX = 15000;                              // its widest
+const W0 = 10000;                                // its width at the start
+const PMAX = 2000;                               // kPa: past this the lid blows off (the gauge's top)
+const CRACK = 1000;                              // pm: a lid open wider than this lets the gas out and never blows
+const TMAX = 2000;                               // K: the heater stops here
+const WALL_MAX = 400;                            // pm/ps: the fastest the wall can be pushed or pulled (about
+                                                        // the big ones' average speed at room temperature: so the lid holds)
+const KINDS = { heavy: { m: 28, r: 125 }, light: { m: 4, r: 85 } };
+const FLOW_WINDOW = 300;                         // ps: the flow arrows' average
+
+/** A seeded random number generator (mulberry32): the same seed, the same numbers. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rand) {
+  let u = 0; while (u === 0) u = rand();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
+}
+
+/**
+ * A new box. o: { W, kinds: [{ m, r }] (default heavy then light), collide, seed, divider, noBlow (a lid that never blows) }.
+ * Particles are kept in plain arrays: x, y (pm), vx, vy (pm/ps), k (kind index).
+ */
+function makeBox(o = {}) {
+  return {
+    W: o.W || W0, H: o.H || H, D: o.D || D,
+    kinds: (o.kinds || [KINDS.heavy, KINDS.light]).map(k => ({ m: k.m, r: k.r })),
+    x: [], y: [], vx: [], vy: [], k: [],
+    t: 0, collide: o.collide !== false, rand: rng(o.seed == null ? 1 : o.seed),
+    heater: 0, hold: { which: 'none' }, broke: null,
+    wallTarget: null, wallMax: WALL_MAX, u: 0,
+    lid: { gap: 0, blown: false },
+    divider: !!o.divider, thermostat: null, noBlow: !!o.noBlow,
+    hits: 0, everHit: false, pAvg: 0, Jtot: 0, Jlen: 0,
+    work: 0, heat: 0, pumped: 0, escaped: 0, escapedN: 0,
+    pp: 0, dist: 0, flow: [], removedAt: null,
+    track: { i: 0, path: [], last: -1 },
+  };
+}
+
+const count = (b, kind) => (kind == null || kind < 0 ? b.x.length : b.k.reduce((n, k) => n + (k === kind), 0));
+
+/** The particles' total kinetic energy (u·(pm/ps)²), all or one kind. */
+function kinetic(b, kind) {
+  let e = 0;
+  for (let i = 0; i < b.x.length; i++) if (kind == null || kind < 0 || b.k[i] === kind) e += 0.5 * b.kinds[b.k[i]].m * (b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i]);
+  return e;
+}
+/** The temperature: the average kinetic energy is kT in a flat box (two directions of motion). 0 for an empty box. */
+function temperature(b, kind) {
+  const n = count(b, kind);
+  return n ? kinetic(b, kind) / (n * KB) : 0;
+}
+/** Shown temperature: below 0.5 K it reads 0 (the reference gauge does too). */
+const shownT = T => (T < 0.5 ? 0 : T);
+const PA2D = (b) => U_KG * 1e33 / b.D;   // kPa per u/ps² of flat pressure, for this depth
+/** P = NkT/V, in kPa (the gauge). */
+function pressureIdeal(b) { return b.x.length ? count(b) * KB * temperature(b) / (b.W * b.H) * PA2D(b) : 0; }
+/** The pressure from the wall hits, in kPa: a running average over about 5 ps. */
+function pressureMeasured(b) { return b.pAvg * PA2D(b); }
+/** The pressure from every wall hit since resetMeasure, in kPa (for the tests and a long, steady reading). */
+function pressureLong(b) { return b.Jlen ? (b.Jtot / b.Jlen) * PA2D(b) : 0; }
+function resetMeasure(b) { b.Jtot = 0; b.Jlen = 0; }
+/** The volume in nm³ (1 nm = 1000 pm). */
+const volume = b => (b.W * b.H * b.D) / 1e9;
+/** nm³ to litres. */
+const litres = nm3 => nm3 * 1e-24;
+/** An energy in u·(pm/ps)² to zeptojoules (1 zJ = 10⁻²¹ J). */
+const zJ = e => e * U_KG * 1e21;
+
+const UNITS = { kPa: 1, atm: 1 / ATM, mmHg: 7.50062, psi: 0.145038 };
+/** kPa to atm, mmHg or psi. */
+const toUnit = (kPa, u) => kPa * (UNITS[u] || 1);
+const fromUnit = (v, u) => v / (UNITS[u] || 1);
+
+// ------------------------------------------------------------------------------------------------ adding and taking away
+/**
+ * Pump n particles of a kind in at the pump's mouth (the left wall, low down), moving into the box, with speeds from the
+ * spread at temperature T (default: the gas's own temperature, or 300 K in an empty box, so adding never changes T).
+ */
+function add(b, kind, n, T, at) {
+  const r = b.kinds[kind].r, m = b.kinds[kind].m;
+  if (T == null) T = b.x.length ? temperature(b) : 300;
+  if (!(T > 0)) T = 0;
+  const sd = Math.sqrt(KB * T / m);
+  let e = 0;
+  const lim = Math.max(0, 1000 - b.x.length);
+  n = Math.min(n, lim);
+  for (let j = 0; j < n; j++) {
+    const a = at || { x: r + 1 + b.rand() * Math.min(1500, b.W * 0.15), y: b.H * 0.62 + (b.rand() - 0.5) * b.H * 0.4 };
+    b.x.push(Math.min(b.W, Math.max(0, a.x + (at ? (b.rand() - 0.5) * 200 : 0))));
+    b.y.push(Math.min(b.H, Math.max(0, a.y + (at ? (b.rand() - 0.5) * 200 : 0))));
+    const vx = Math.abs(gauss(b.rand)) * sd, vy = gauss(b.rand) * sd;
+    b.vx.push(vx); b.vy.push(vy); b.k.push(kind);
+    e += 0.5 * m * (vx * vx + vy * vy);
+  }
+  b.pumped += e;
+  return n;
+}
+/** Put n particles of a kind anywhere in [x0, x1] (pm), at temperature T, moving any way (the Mixing screen's sides). */
+function scatter(b, kind, n, T, x0, x1) {
+  const r = b.kinds[kind].r, m = b.kinds[kind].m, sd = Math.sqrt(KB * T / m);
+  for (let j = 0; j < n; j++) {
+    b.x.push(x0 + r + b.rand() * Math.max(0, x1 - x0 - 2 * r)); b.y.push(r + b.rand() * (b.H - 2 * r));
+    b.vx.push(gauss(b.rand) * sd); b.vy.push(gauss(b.rand) * sd); b.k.push(kind);
+  }
+}
+function removeAt(b, i) {
+  const last = b.x.length - 1;
+  for (const a of ['x', 'y', 'vx', 'vy', 'k']) { b[a][i] = b[a][last]; b[a].pop(); }
+  if (b.track.i === i) { b.track.i = 0; b.track.path = []; }
+  else if (b.track.i === last) b.track.i = i;
+}
+/** Take away n particles of a kind (the last ones pumped in go first). */
+function remove(b, kind, n) {
+  let done = 0;
+  for (let i = b.x.length - 1; i >= 0 && done < n; i--) if (b.k[i] === kind) { b.pumped -= 0.5 * b.kinds[kind].m * (b.vx[i] ** 2 + b.vy[i] ** 2); removeAt(b, i); done++; }
+  return done;
+}
+function empty(b) { b.x = []; b.y = []; b.vx = []; b.vy = []; b.k = []; b.track = { i: 0, path: [], last: -1 }; b.everHit = false; b.pAvg = 0; }
+
+// ------------------------------------------------------------------------------------------------ changing the box
+/** Make the box W wide without pushing on the gas (no work: the particles are moved with it, their speeds kept). */
+function setWidth(b, W) {
+  W = Math.max(WMIN, Math.min(WMAX, W));
+  const f = W / b.W;
+  for (let i = 0; i < b.x.length; i++) b.x[i] = Math.max(0, Math.min(W, b.x[i] * f));
+  b.W = W; b.wallTarget = null; b.u = 0;
+  return W;
+}
+/** Move the wall towards width W at up to b.wallMax pm/ps: a moving wall pushes on the gas (does work). */
+function moveWall(b, W) { b.wallTarget = W == null ? null : Math.max(WMIN, Math.min(WMAX, W)); }
+/** Set the temperature by scaling every speed (or, from a standstill, giving each particle a random direction). */
+function setTemperature(b, T) {
+  T = Math.max(0, Math.min(TMAX, T));
+  const now = temperature(b);
+  if (!b.x.length) return 0;
+  if (now > 1e-9) { const f = Math.sqrt(T / now); for (let i = 0; i < b.x.length; i++) { b.vx[i] *= f; b.vy[i] *= f; } }
+  else {
+    for (let i = 0; i < b.x.length; i++) { const sd = Math.sqrt(KB * T / b.kinds[b.k[i]].m); b.vx[i] = gauss(b.rand) * sd; b.vy[i] = gauss(b.rand) * sd; }
+    const got = temperature(b); if (got > 0) setTemperature(b, T);
+  }
+  return T;
+}
+/** Every particle at one speed, each kind at the speed whose energy is kT (the temperature kept), in random directions. */
+function oneSpeed(b) {
+  const T = temperature(b);
+  for (let i = 0; i < b.x.length; i++) {
+    const v = Math.sqrt(2 * KB * T / b.kinds[b.k[i]].m), a = b.rand() * Math.PI * 2;
+    b.vx[i] = v * Math.cos(a); b.vy[i] = v * Math.sin(a);
+  }
+}
+
+/**
+ * Keep one thing steady: 'none', 'V' (the wall stays put), 'T' (the temperature), 'PV' (the pressure, by moving the
+ * wall), 'PT' (the pressure, by heating or cooling). -> { ok, why } (why: 'empty' or 'cold' when it can't be kept).
+ */
+function setHold(b, which) {
+  b.broke = null;
+  if (which === 'none' || which === 'V') { b.hold = { which }; return { ok: true }; }
+  if (!b.x.length) { b.hold = { which: 'none' }; return { ok: false, why: 'empty' }; }
+  const T = temperature(b);
+  if (T < 0.5) { b.hold = { which: 'none' }; return { ok: false, why: 'cold' }; }
+  if (which === 'T') b.hold = { which, T };
+  else b.hold = { which, P: pressureIdeal(b) };
+  return { ok: true };
+}
+function keepHold(b, h) {
+  const hd = b.hold;
+  if (hd.which === 'none' || hd.which === 'V') return;
+  const N = b.x.length;
+  if (!N) { b.hold = { which: 'none' }; b.broke = 'empty'; return; }
+  if (hd.which === 'T') { setTemperature(b, hd.T); return; }
+  const P2 = hd.P / PA2D(b), T = temperature(b);
+  if (hd.which === 'PV') {
+    const need = N * KB * T / (P2 * b.H);
+    if (need > WMAX || need < WMIN) { setWidth(b, need); b.hold = { which: 'none' }; b.broke = need > WMAX ? 'wide' : 'narrow'; return; }
+    const step = 4000 * h, d = need - b.W;
+    setWidth(b, Math.abs(d) <= step ? need : b.W + Math.sign(d) * step);
+  } else {
+    const need = P2 * b.W * b.H / (N * KB);
+    if (need > TMAX) { b.hold = { which: 'none' }; b.broke = 'hot'; return; }
+    setTemperature(b, need);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ time
+/** Move the box on by dt ps (in small steps: no particle moves more than 0.4 of the smallest radius in one). */
+function step(b, dt) {
+  const rmin = Math.min(...b.kinds.map(k => k.r));
+  while (dt > 1e-9) {
+    const chunk = Math.min(dt, 1);
+    let v2 = 0;
+    for (let i = 0; i < b.x.length; i++) v2 = Math.max(v2, b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i]);
+    const vmax = Math.sqrt(v2) + (b.wallTarget != null ? b.wallMax : 0);
+    const n = Math.max(1, Math.ceil(vmax * chunk / (0.4 * rmin)));
+    for (let s = 0; s < n; s++) sub(b, chunk / n);
+    dt -= chunk;
+  }
+}
+
+function sub(b, h) {
+  const N0 = b.x.length, mid = b.W / 2;
+  // the wall: towards its target, no faster than wallMax
+  b.u = 0;
+  if (b.wallTarget != null) {
+    const d = b.wallTarget - b.W;
+    if (Math.abs(d) < 0.5) { b.W = b.wallTarget; b.wallTarget = null; }
+    else b.u = Math.sign(d) * Math.min(b.wallMax, Math.abs(d) / Math.max(h, 0.05));
+    if (b.u && Math.abs(b.u * h) > Math.abs(d)) b.u = d / h;
+  }
+  // move
+  const side = b.divider || b.removedAt != null ? new Uint8Array(N0) : null;
+  for (let i = 0; i < N0; i++) {
+    if (side) side[i] = b.x[i] < mid ? 1 : 0;
+    const dx = b.vx[i] * h, dy = b.vy[i] * h;
+    b.x[i] += dx; b.y[i] += dy; b.dist += Math.hypot(dx, dy);
+  }
+  if (b.u) b.W = Math.max(WMIN, Math.min(WMAX, b.W + b.u * h));
+  // walls: the left and the moving right, the bottom, the top (with the lid's gap), the divider
+  let J = 0, hits = 0;
+  const gone = [];
+  for (let i = 0; i < N0; i++) {
+    const r = b.kinds[b.k[i]].r, m = b.kinds[b.k[i]].m;
+    if (b.x[i] < 0 && b.vx[i] < 0) { J += 2 * m * -b.vx[i]; b.vx[i] = -b.vx[i]; b.x[i] = -b.x[i]; hits++; }
+    if (b.x[i] > b.W) {
+      if (b.vx[i] > b.u) {
+        const v0 = b.vx[i], v1 = 2 * b.u - v0;
+        b.work += 0.5 * m * (v1 * v1 - v0 * v0);
+        J += m * (v0 - v1); b.vx[i] = v1; hits++;
+      }
+      b.x[i] = Math.min(b.x[i], b.W);
+    }
+    if (b.y[i] > b.H && b.vy[i] > 0) { J += 2 * m * b.vy[i]; b.vy[i] = -b.vy[i]; b.y[i] = 2 * b.H - b.y[i]; hits++; }
+    const open = b.lid.blown || b.x[i] < b.lid.gap || b.y[i] - b.vy[i] * h < 0;   // (one already in the gap goes on out)
+    if (open) { if (b.y[i] < -2 * r) gone.push(i); }
+    else if (b.y[i] < 0 && b.vy[i] < 0) { J += 2 * m * -b.vy[i]; b.vy[i] = -b.vy[i]; b.y[i] = -b.y[i]; hits++; }
+    if (side) {
+      if (b.divider) {
+        if (side[i] && b.x[i] > mid) { b.x[i] = 2 * mid - b.x[i]; if (b.vx[i] > 0) b.vx[i] = -b.vx[i]; }
+        else if (!side[i] && b.x[i] < mid) { b.x[i] = 2 * mid - b.x[i]; if (b.vx[i] < 0) b.vx[i] = -b.vx[i]; }
+      } else if (side[i] !== (b.x[i] < mid ? 1 : 0)) b.flow.push([b.t, b.k[i], side[i] ? 1 : -1]);
+    }
+  }
+  if (hits) { b.hits += hits; b.everHit = true; }
+  const perim = 2 * b.W + 2 * b.H - (b.lid.blown ? b.W : Math.min(b.lid.gap, b.W));
+  b.Jtot += J; b.Jlen += h * perim;
+  b.pAvg += (J / (h * perim) - b.pAvg) * Math.min(1, h / 5);
+  if (gone.length) {
+    gone.sort((a, c) => c - a).forEach(i => { b.escaped += 0.5 * b.kinds[b.k[i]].m * (b.vx[i] ** 2 + b.vy[i] ** 2); b.escapedN++; removeAt(b, i); });
+  }
+  // the particles bump (hard discs, elastic, the momentum shared by mass along the line between their centres)
+  if (b.collide && b.x.length > 1) collide(b);
+  // the heater: speeds scaled up or down smoothly (heat in or out)
+  if (b.heater && b.x.length && b.hold.which !== 'T' && b.hold.which !== 'PT') {
+    const T = temperature(b), e0 = kinetic(b);
+    const Tn = Math.max(0, Math.min(TMAX, T + b.heater * (0.03 * T + (b.heater > 0 ? 2 : 0)) * h));
+    setTemperature(b, Tn);
+    b.heat += kinetic(b) - e0;
+  }
+  // a thermostat (Push and pull: held at one temperature): the heat it takes or gives is counted
+  if (b.thermostat != null && b.x.length) { const e0 = kinetic(b); setTemperature(b, b.thermostat); b.heat += kinetic(b) - e0; }
+  if (b.hold.which !== 'none') { const e0 = kinetic(b); keepHold(b, h); b.heat += kinetic(b) - e0; }
+  // too much pressure: the lid blows off (unless it is open wider than a crack)
+  if (!b.noBlow && !b.lid.blown && b.lid.gap < CRACK && pressureIdeal(b) > PMAX) { b.lid.blown = true; b.blewAt = b.t; }
+  // one particle's path, for the Mixing screen's trace
+  const tr = b.track;
+  if (b.x.length && b.t - tr.last >= 0.25) { tr.path.push([b.x[tr.i], b.y[tr.i]]); if (tr.path.length > 160) tr.path.shift(); tr.last = b.t; }
+  b.t += h;
+  if (b.flow.length && b.flow[0][0] < b.t - FLOW_WINDOW) b.flow = b.flow.filter(f => f[0] >= b.t - FLOW_WINDOW);
+}
+
+function collide(b) {
+  const n = b.x.length, rmax = Math.max(...b.kinds.map(k => k.r)), cs = 2 * rmax;
+  const cols = Math.max(1, Math.ceil(b.W / cs)), rows = Math.max(1, Math.ceil(b.H / cs));
+  const head = new Int32Array(cols * rows).fill(-1), next = new Int32Array(n);
+  const cell = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const cx = Math.min(cols - 1, Math.max(0, Math.floor(b.x[i] / cs))), cy = Math.min(rows - 1, Math.max(0, Math.floor(b.y[i] / cs)));
+    const c = cy * cols + cx; cell[i] = c; next[i] = head[c]; head[c] = i;
+  }
+  for (let i = 0; i < n; i++) {
+    const cx = cell[i] % cols, cy = (cell[i] - cx) / cols, ri = b.kinds[b.k[i]].r, mi = b.kinds[b.k[i]].m;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const x = cx + ox, y = cy + oy;
+      if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+      for (let j = head[y * cols + x]; j !== -1; j = next[j]) {
+        if (j <= i) continue;
+        const dx = b.x[i] - b.x[j], dy = b.y[i] - b.y[j], rr = ri + b.kinds[b.k[j]].r, d2 = dx * dx + dy * dy;
+        if (d2 >= rr * rr || d2 === 0) continue;
+        const dvx = b.vx[i] - b.vx[j], dvy = b.vy[i] - b.vy[j], dot = dx * dvx + dy * dvy;
+        if (dot >= 0) continue;    // already moving apart
+        if (b.divider && (b.x[i] < b.W / 2) !== (b.x[j] < b.W / 2)) continue;   // not through the divider
+        const mj = b.kinds[b.k[j]].m, f = dot / d2;
+        b.vx[i] -= (2 * mj / (mi + mj)) * f * dx; b.vy[i] -= (2 * mj / (mi + mj)) * f * dy;
+        b.vx[j] += (2 * mi / (mi + mj)) * f * dx; b.vy[j] += (2 * mi / (mi + mj)) * f * dy;
+        b.pp++;
+      }
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ the spreads
+/** Speed (pm/ps = m/s) or energy (zJ) bar heights: counts in `bins` equal bins from 0 to max (the last takes the rest). */
+function histogram(b, what, kind, bins, max) {
+  const out = new Array(bins).fill(0);
+  for (let i = 0; i < b.x.length; i++) {
+    if (kind != null && kind >= 0 && b.k[i] !== kind) continue;
+    const v2 = b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i];
+    const val = what === 'energy' ? zJ(0.5 * b.kinds[b.k[i]].m * v2) : Math.sqrt(v2);
+    out[Math.min(bins - 1, Math.floor((val / max) * bins))]++;
+  }
+  return out;
+}
+/** The spread of speeds a flat gas settles into (2D Maxwell-Boltzmann): the share per m/s at speed v. */
+const speedSpread = (v, m, T) => (T > 0 ? (m * v / (KB * T)) * Math.exp(-m * v * v / (2 * KB * T)) : 0);
+/** The spread of energies (2D): the share per zJ at energy E (zJ). */
+const energySpread = (E, T) => { const kT = zJ(KB * T); return T > 0 ? Math.exp(-E / kT) / kT : 0; };
+/** The average speed a flat gas of mass m settles to at T: √(πkT / 2m). */
+const meanSpeed = (m, T) => Math.sqrt(Math.PI * KB * T / (2 * m));
+/** The mass whose average speed is v at T (the mystery gas): m = πkT / 2v². */
+const massFromSpeed = (v, T) => Math.PI * KB * T / (2 * v * v);
+/** Each kind's count, average speed (m/s) and average kinetic energy (zJ). */
+function averages(b) {
+  return b.kinds.map((_, k) => {
+    let n = 0, s = 0, e = 0;
+    for (let i = 0; i < b.x.length; i++) if (b.k[i] === k) { const v2 = b.vx[i] ** 2 + b.vy[i] ** 2; n++; s += Math.sqrt(v2); e += 0.5 * b.kinds[k].m * v2; }
+    return { n, speed: n ? s / n : 0, energy: n ? zJ(e / n) : 0 };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ two sides (Mixing)
+/** The divider out (it starts the clocks: flow and the time to half-mixed) or back in. */
+function setDivider(b, on) {
+  b.divider = !!on;
+  if (!on && b.removedAt == null) { b.removedAt = b.t; b.pp = 0; b.dist = 0; b.flow = []; }
+}
+/**
+ * Each side's count of each kind, each side's temperature, each kind's centre of mass (pm), and the flow across the
+ * middle per kind (particles per ps each way, averaged over the last FLOW_WINDOW ps, or since the divider came out).
+ */
+function sides(b) {
+  const mid = b.W / 2, K = b.kinds.length;
+  const left = new Array(K).fill(0), right = new Array(K).fill(0), comX = new Array(K).fill(0);
+  const e = [0, 0], n = [0, 0];
+  for (let i = 0; i < b.x.length; i++) {
+    const s = b.x[i] < mid ? 0 : 1, k = b.k[i];
+    if (s) right[k]++; else left[k]++;
+    comX[k] += b.x[i];
+    e[s] += 0.5 * b.kinds[k].m * (b.vx[i] ** 2 + b.vy[i] ** 2); n[s]++;
+  }
+  const span = b.removedAt == null ? 0 : Math.min(FLOW_WINDOW, b.t - b.removedAt);
+  const flow = b.kinds.map((_, k) => {
+    let lr = 0, rl = 0;
+    b.flow.forEach(f => { if (f[1] === k) { if (f[2] > 0) lr++; else rl++; } });
+    return { lr: span > 0 ? lr / span : 0, rl: span > 0 ? rl / span : 0 };
+  });
+  return {
+    left, right, flow,
+    com: comX.map((s, k) => { const c = left[k] + right[k]; return c ? s / c : null; }),
+    T: [n[0] ? e[0] / (n[0] * KB) : 0, n[1] ? e[1] / (n[1] * KB) : 0],
+  };
+}
+/** How mixed (0 to 1): for each kind, its share on the side it didn't start on, over a half; averaged over the kinds. */
+function mixedness(b) {
+  const s = sides(b), out = [];
+  s.left.forEach((l, k) => { const tot = l + s.right[k]; if (tot) out.push(Math.min(1, ((k === 0 ? s.right[k] : l) / tot) / 0.5)); });
+  return out.length ? out.reduce((a, c) => a + c, 0) / out.length : 0;
+}
+/** The mean free path (pm): measured (the distance moved over the bumps, each bump counted for both) and expected in
+ *  a flat gas, 1 / (2√2 n d), with n the particles per pm² and d the distance between centres when two touch (a particle
+ *  sweeps a strip 2d wide; √2 for the others moving too). */
+function meanFreePath(b) {
+  const N = b.x.length;
+  let rs = 0; for (let i = 0; i < N; i++) rs += b.kinds[b.k[i]].r;
+  const d = N ? 2 * rs / N : 0, n = N / (b.W * b.H);
+  return { measured: b.pp ? b.dist / (2 * b.pp) : null, expected: N && d ? 1 / (2 * Math.SQRT2 * n * d) : null };
+}
+/** How many times faster the light gas spreads than the heavy one (Graham): √(heavy mass / light mass). */
+const grahamRatio = (m1, m2) => Math.sqrt(Math.max(m1, m2) / Math.min(m1, m2));
+
+// ------------------------------------------------------------------------------------------------ real things (Workshop)
+/** PV = nRT for a real object: give three of P (kPa), V (L), n (mol), T (K) and get the fourth. */
+function ideal(o) {
+  if (o.P == null) return { ...o, P: o.n * R_GAS * o.T / o.V };
+  if (o.V == null) return { ...o, V: o.n * R_GAS * o.T / o.P };
+  if (o.n == null) return { ...o, n: o.P * o.V / (R_GAS * o.T) };
+  return { ...o, T: o.P * o.V / (o.n * R_GAS) };
+}
+/** The pressure in a tyre (its volume fixed) at T2 when it was P1 (kPa, measured from vacuum) at T1 (K). */
+const tyre = (P1, T1, T2) => P1 * T2 / T1;
+/** The air trapped in a syringe (temperature fixed) pushed from V1 to V2: its pressure. */
+const syringe = (P1, V1, V2) => P1 * V1 / V2;
+/** A balloon (its pressure about the air's) cooled or warmed from T1 to T2: its volume. */
+const balloon = (V1, T1, T2) => V1 * T2 / T1;
+/** A hot-air balloon open at the bottom: the mass of air it holds (kg) at T (K), volume V (m³), pressure P (kPa).
+ *  Air's molar mass 0.02896 kg/mol (dry air). */
+const airMass = (V, T, P = ATM) => (P * 1000 * V / (R_GAS * T)) * 0.02896;
+
+return { KB, U_KG, R_GAS, ATM, H, D, WMIN, WMAX, W0, PMAX, CRACK, TMAX, WALL_MAX, KINDS, FLOW_WINDOW, rng, makeBox, count, kinetic, temperature, shownT, pressureIdeal, pressureMeasured, pressureLong, resetMeasure, volume, litres, zJ, toUnit, fromUnit, add, scatter, remove, empty, setWidth, moveWall, setTemperature, oneSpeed, setHold, step, histogram, speedSpread, energySpread, meanSpeed, massFromSpeed, averages, setDivider, sides, mixedness, meanFreePath, grahamRatio, ideal, tyre, syringe, balloon, airMass };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          pass(r); return;
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      checkBtn.hidden = help === 'guided';
+      actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text, took) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7","about.topic.8"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"5-12","minutes":40};
+
+// Gas Garage (labkit/activities/gas-garage; docs/plans/lab-parity/gas-garage.md): a box of gas particles to pump, heat,
+// squeeze and measure. Screens: Garage (two pumps, the wall, the lid, the heater, a thermometer, a pressure gauge, a
+// ruler, a wall-hit counter and a stopwatch), Gas laws (keep one thing steady, a live graph of any two quantities with a
+// best fit, a data table to copy, PV = NkT with today's numbers, predict first), Push and pull (a moving wall does work:
+// the energy ledger, a sealed box or one held at one temperature), Speeds (live bar charts of speeds and energies, the
+// averages, the pump's temperature, bumps on or off), Mixing (two gases and a divider: each side's counts and
+// temperature, the middle of each gas, the flow each way, how mixed over time, the mean free path, Graham's ratio) and
+// Workshop (a tyre, a syringe, a balloon in the freezer, a hot-air balloon). Fifteen challenges.
+// Everything the pointer does, the side panel and the keys do too. Pause, Step and three speeds on every gas screen.
+// The physics is labkit/models/gas.js (Gas here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Gas, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const G = Gas;
+  const KC = ['#7B4FC9', '#E8833A'];               // big ones purple, small ones orange (said in words everywhere)
+  const KC2 = ['#B79BEB', '#F6B98A'];
+  const MINUS = '−';
+  const RATE = { slow: 3, normal: 10, fast: 30 };  // ps of the gas's time per second
+  const HIT_WINDOWS = [5, 10, 20, 50];             // ps
+
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    pal = { card: v('--card'), card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), bg: v('--bg') };
+    palAt = now;
+    return pal;
+  }
+
+  // ------------------------------------------------------------------------------------------------ units (kept per player)
+  const pref = { p: 'kPa', t: 'K', loaded: false };
+  function loadPref() {
+    if (pref.loaded) return;
+    pref.loaded = true;
+    const p = Lab.store.get('gg.pu', 'kPa'), tu = Lab.store.get('gg.tu', 'K');
+    if (['kPa', 'atm', 'mmHg', 'psi'].includes(p)) pref.p = p;
+    if (tu === 'C' || tu === 'K') pref.t = tu;
+  }
+  const neg = s => String(s).replace('-', MINUS);
+  const fix = (v, d) => neg((Math.round(v * 10 ** d) / 10 ** d).toFixed(d));
+  const pNum = kPa => { loadPref(); const v = G.toUnit(kPa, pref.p); return pref.p === 'atm' ? fix(v, v < 1 ? 3 : 2) : pref.p === 'psi' ? fix(v, 1) : pref.p === 'mmHg' ? fix(v, 0) : fix(v, v < 100 ? 1 : 0); };
+  const pText = kPa => pNum(kPa) + ' ' + pref.p;
+  const tIn = K => (loadPref(), pref.t === 'C' ? K - 273.15 : K);
+  const tFrom = v => (loadPref(), pref.t === 'C' ? v + 273.15 : v);
+  const tUnit = () => (loadPref(), pref.t === 'C' ? '°C' : 'K');
+  const tText = K => fix(tIn(G.shownT(K)), 0) + ' ' + tUnit();
+  const nm = pm => fix(pm / 1000, 1) + ' nm';
+  /** A number a student typed: 1.5, 1,5, −3; null for anything else (a half-typed "1." is not a number yet). */
+  function parseNum(s) {
+    const v = String(s == null ? '' : s).trim().replace(',', '.').replace(MINUS, '-');
+    return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null;
+  }
+  const sci = v => { if (!v) return '0'; const e = Math.floor(Math.log10(Math.abs(v))); return fix(v / 10 ** e, 2) + ' × 10' + sup(e); };
+  const SUPS = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  const sup = n => String(n).split('').map(c => SUPS[c] || c).join('');
+
+  // ------------------------------------------------------------------------------------------------ particle sprites
+  const sprites = new Map();
+  function sprite(color, r) {
+    const rr = Math.max(1.6, Math.round(r * 2) / 2), key = color + '|' + rr;
+    let s = sprites.get(key);
+    if (!s) {
+      const d = Math.min(2, window.devicePixelRatio || 1), size = Math.ceil(rr * 2 + 2);
+      s = document.createElement('canvas'); s.width = size * d; s.height = size * d;
+      const c = s.getContext('2d'); c.scale(d, d);
+      Lab.draw.sphere(c, size / 2, size / 2, rr, color, { shadow: false });
+      s.half = size / 2;
+      sprites.set(key, s);
+    }
+    return s;
+  }
+
+  // ------------------------------------------------------------------------------------------------ the hero
+  function hero(c, w, h, time) {
+    const g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#3A2A6B'); g.addColorStop(0.55, '#7B4FC9'); g.addColorStop(1, '#E8833A');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const bx = w > 560 ? w * 0.5 : w * 0.08, bw = w > 560 ? w * 0.42 : w * 0.84, by = h * 0.14, bh = h * 0.56;
+    c.save(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 5; Lab.draw.rr(c, bx, by, bw, bh, 14); c.stroke(); c.restore();
+    const r = Math.max(4, bh * 0.045);
+    for (let i = 0; i < 26; i++) {
+      const sp = (i % 2 ? 1.7 : 0.7) * 40, a = i * 2.4;
+      const px = Math.abs(((i * 53 + Math.cos(a) * sp * time) % (2 * (bw - 2 * r))) + 2 * (bw - 2 * r)) % (2 * (bw - 2 * r));
+      const py = Math.abs(((i * 37 + Math.sin(a) * sp * time) % (2 * (bh - 2 * r))) + 2 * (bh - 2 * r)) % (2 * (bh - 2 * r));
+      const x = bx + r + (px > bw - 2 * r ? 2 * (bw - 2 * r) - px : px), y = by + r + (py > bh - 2 * r ? 2 * (bh - 2 * r) - py : py);
+      Lab.draw.sphere(c, x, y, i % 2 ? r * 0.75 : r, i % 2 ? '#F6B98A' : '#CDB8F5', { shadow: false });
+    }
+    // a gauge on the lid
+    const gx = bx + bw * 0.8, gy = by - 2, gr = Math.min(28, h * 0.11);
+    c.beginPath(); c.arc(gx, gy, gr, 0, Math.PI * 2); c.fillStyle = '#FFFDF2'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#141414'; c.stroke();
+    const a = -Math.PI * 0.75 + (0.55 + 0.1 * Math.sin(time)) * Math.PI * 1.5 - Math.PI / 2;
+    c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + Math.cos(a) * gr * 0.8, gy + Math.sin(a) * gr * 0.8); c.lineWidth = 3; c.strokeStyle = '#D9503F'; c.stroke();
+    const shade = c.createLinearGradient(0, h * 0.5, 0, h);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.4)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+
+  // ------------------------------------------------------------------------------------------------ a graph and bars
+  /** Axes in a rect, with a title and axis names; returns the plot area and its mapping. */
+  function axes(c, R, o, P) {
+    const D = Lab.draw;
+    const L = 44, B = 30, T = 22;
+    const pl = { x: R.x + L, y: R.y + T, w: Math.max(10, R.w - L - 10), h: Math.max(10, R.h - T - B) };
+    c.fillStyle = P.card2; D.rr(c, R.x, R.y, R.w, R.h, 12); c.fill();
+    c.strokeStyle = P.line; c.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) {
+      const y = pl.y + pl.h * k / 4; c.beginPath(); c.moveTo(pl.x, y); c.lineTo(pl.x + pl.w, y); c.stroke();
+      D.text(c, o.yTick ? o.yTick(o.y0 + (o.y1 - o.y0) * (1 - k / 4)) : '', pl.x - 4, y, { size: 10, color: P.muted, align: 'right', weight: 600 });
+    }
+    for (let k = 0; k <= 4; k++) {
+      const x = pl.x + pl.w * k / 4;
+      D.text(c, o.xTick ? o.xTick(o.x0 + (o.x1 - o.x0) * k / 4) : '', x, pl.y + pl.h + 10, { size: 10, color: P.muted, align: 'center', weight: 600 });
+    }
+    c.strokeStyle = P.text; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(pl.x, pl.y); c.lineTo(pl.x, pl.y + pl.h); c.lineTo(pl.x + pl.w, pl.y + pl.h); c.stroke();
+    D.text(c, o.title || '', R.x + 10, R.y + 11, { size: 12, color: P.text, weight: 800 });
+    D.text(c, o.xName || '', pl.x + pl.w, pl.y + pl.h + 22, { size: 11, color: P.muted, align: 'right', weight: 700 });
+    const X = v => pl.x + ((v - o.x0) / (o.x1 - o.x0 || 1)) * pl.w, Y = v => pl.y + pl.h - ((v - o.y0) / (o.y1 - o.y0 || 1)) * pl.h;
+    return { pl, X, Y };
+  }
+  const niceMax = v => { if (!(v > 0)) return 1; const e = 10 ** Math.floor(Math.log10(v)), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+  const tick = v => (Math.abs(v) >= 100 ? fix(v, 0) : Math.abs(v) >= 10 ? fix(v, 0) : fix(v, 1));
+
+  /** Least squares: the line y = a x + b, the line through zero y = a x, and the curve y = a / x; the one that fits best. */
+  function bestFit(pts) {
+    const n = pts.length;
+    if (n < 2) return null;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    pts.forEach(([x, y]) => { sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y; });
+    const den = n * sxx - sx * sx, my = sy / n;
+    const ssTot = pts.reduce((s, p) => s + (p[1] - my) ** 2, 0) || 1e-12;
+    const r2 = f => 1 - pts.reduce((s, p) => s + (p[1] - f(p[0])) ** 2, 0) / ssTot;
+    const out = [];
+    if (Math.abs(den) > 1e-12) { const a = (n * sxy - sx * sy) / den, b0 = (sy - a * sx) / n; out.push({ kind: 'line', a, b: b0, f: x => a * x + b0 }); }
+    if (sxx > 0) { const a = sxy / sxx; out.push({ kind: 'prop', a, f: x => a * x }); }
+    if (pts.every(p => p[0] > 0)) { const s1 = pts.reduce((s, p) => s + p[1] / p[0], 0), s2 = pts.reduce((s, p) => s + 1 / (p[0] * p[0]), 0); const a = s1 / s2; out.push({ kind: 'inv', a, f: x => a / x }); }
+    out.forEach(o => { o.r2 = r2(o.f); });
+    // the simplest that fits: through zero, or the curve, unless the free line is clearly better
+    out.sort((p, q) => q.r2 - p.r2);
+    const best = out[0], simple = out.find(o => o.kind !== 'line' && o.r2 > best.r2 - 0.01);
+    return simple || best;
+  }
+
+  // ------------------------------------------------------------------------------------------------ the gas screens
+  const QTY = ['P', 'V', 'T', 'N'];
+  function gasScreen(mode) {
+    return function (ctx) {
+      loadPref();
+      const t = ctx.t, el = ctx.el, D = ctx.draw;
+      const isLaws = mode === 'laws', isPush = mode === 'push', isSpeeds = mode === 'speeds', isMix = mode === 'mixing';
+      const hasChart = isLaws || isPush || isSpeeds || isMix;
+      const seed = Math.floor(Math.random() * 4294967296);
+      // the mixing screen's two sides
+      const mix = { n: [100, 100], m: [28, 4], r: [125, 85], T: [300, 300] };
+      let b;
+      function newMixBox() {
+        b = G.makeBox({ W: 15000, seed, divider: true, noBlow: true, kinds: [{ m: mix.m[0], r: mix.r[0] }, { m: mix.m[1], r: mix.r[1] }] });
+        G.scatter(b, 0, mix.n[0], mix.T[0], 0, 7500); G.scatter(b, 1, mix.n[1], mix.T[1], 7500, 15000);
+        S.mixPts = []; S.half = null; S.nextMix = 0;
+      }
+      const S = {
+        paused: false, speed: ctx.reduce ? 'slow' : 'normal', ruler: true, real: false, arrow: true, held: false,
+        hits: { win: 10, start: null, h0: 0, count: 0, done: false },
+        watch: { on: false, t0: 0, acc: 0 },
+        lock: { heater: false, wall: false, lid: false, pump: false }, hidden: { P: false, mass: false },
+        inject: 'box', injectT: 300, show: 'all', zoom: 2, curve: true, chart: 'speed',
+        holdWhy: '', predictOn: false, predictShown: false, prediction: '',
+        gx: 'T', gy: 'P', rows: [], mixPts: [], half: null, nextMix: 0,
+        markers: true, flowArrows: true, trace: false, scale: true,
+        e0: 0, mystery: null, hist: null, histAt: -1, pumpAnim: [0, 0], lastBlown: false, lastBroke: null,
+      };
+      if (isMix) newMixBox();
+      else { b = G.makeBox({ seed }); G.add(b, 0, isSpeeds ? 60 : 0, 300); if (isSpeeds) G.add(b, 1, 60, 300); }
+      if (isPush) { G.setWidth(b, 12000); G.scatter(b, 0, 100, 300, 0, b.W); }
+      const zeroLedger = () => { S.e0 = G.kinetic(b); b.work = 0; b.heat = 0; b.pumped = 0; b.escaped = 0; };
+      zeroLedger();
+      const side = {};
+      let geo = null, drag = null, lastSide = 0, lastLabel = 0, goalEl = null;
+
+      // ---------------------------------------------------------------------------------- what is happening, in words
+      const nameOf = k => (S.mystery != null && k === 0 ? t('kind.mystery') : isMix ? t('kind.side' + k) : t('kind.' + k));
+      const P = () => (b.everHit || !b.x.length ? (S.real ? G.pressureMeasured(b) : G.pressureIdeal(b)) : 0);
+      function describe() {
+        const out = [];
+        if (isMix) {
+          const s = G.sides(b);
+          out.push(t('desc.mix', { a: s.left[0], b: s.right[0], c: s.left[1], d: s.right[1] }));
+          out.push(t(b.divider ? 'desc.dividerIn' : 'desc.dividerOut'));
+          return out.join(' ');
+        }
+        out.push(t('desc.box', { w: nm(b.W), big: G.count(b, 0), small: G.count(b, 1) }));
+        out.push(t('desc.read', { T: tText(G.temperature(b)), P: S.hidden.P || hideP() ? t('out.hidden') : pText(P()) }));
+        out.push(t(b.lid.blown ? 'desc.lidBlown' : b.lid.gap > 0 ? 'desc.lidOpen' : 'desc.lidShut'));
+        return out.join(' ');
+      }
+      const hideP = () => S.hidden.P || (S.predictOn && !S.predictShown);
+
+      // ---------------------------------------------------------------------------------- changing things
+      function pump(k, n) {
+        if (S.lock.pump || isMix) { ctx.toast(t('say.locked')); return; }
+        const T = isSpeeds && S.inject === 'set' ? S.injectT : undefined;
+        const got = G.add(b, k, n, T);
+        if (!got) { ctx.toast(t('say.full')); return; }
+        S.pumpAnim[k] = 1; ctx.sfx('click'); changed();
+        ctx.announce(t('say.pumped', { n: got, what: nameOf(k).toLowerCase(), N: G.count(b, k) }));
+      }
+      function takeAway(k, n) {
+        if (S.lock.pump || isMix) { ctx.toast(t('say.locked')); return; }
+        if (!G.remove(b, k, n)) return;
+        ctx.sfx('click'); changed();
+      }
+      function emptyBox() { if (S.lock.pump || isMix) { ctx.toast(t('say.locked')); return; } G.empty(b); zeroLedger(); changed(); ctx.announce(t('say.emptied')); }
+      function wallLocked() { return S.lock.wall || b.hold.which === 'V' || b.hold.which === 'PV' || isMix; }
+      function setW(W) {
+        if (wallLocked()) { ctx.toast(t(b.hold.which === 'V' || b.hold.which === 'PV' ? 'say.wallHeld' : 'say.locked')); return; }
+        if (isPush) G.moveWall(b, W); else G.setWidth(b, W);
+        changed();
+      }
+      function nudgeWall(d) { setW((isPush && b.wallTarget != null ? b.wallTarget : b.W) + d); }
+      function setLid(gap) {
+        if (S.lock.lid) { ctx.toast(t('say.locked')); return; }
+        if (b.lid.blown) return;
+        b.lid.gap = Math.max(0, Math.min(4000, gap));
+        if (side.lid) side.lid.set(b.lid.gap / 1000);
+      }
+      function lidBack() { b.lid.blown = false; b.lid.gap = 0; if (side.lid) side.lid.set(0); changed(); ctx.announce(t('say.lidBack')); }
+      function setHeat(v) {
+        if (S.lock.heater) { ctx.toast(t('say.heaterLocked')); v = 0; }
+        if (b.hold.which === 'T' || b.hold.which === 'PT') { if (v) ctx.toast(t('say.heatHeld')); v = 0; }
+        b.heater = Math.max(-1, Math.min(1, v));
+        if (side.heat) side.heat.set(Math.round(b.heater * 100));
+      }
+      function hold(which) {
+        const r = G.setHold(b, which);
+        S.holdWhy = r.ok ? '' : t('hold.no.' + r.why);
+        if (!r.ok) { if (side.hold) side.hold.set('none'); ctx.toast(S.holdWhy); ctx.announce(S.holdWhy); }
+        if (b.hold.which === 'T' || b.hold.which === 'PT') setHeat(0);
+        refreshSide();
+        return r;
+      }
+      function changed() { if (S.predictOn) S.predictShown = false; refreshSide(); }
+      function startHits() { S.hits = { win: S.hits.win, start: b.t, h0: b.hits, count: 0, done: false }; ctx.announce(t('say.hitsStart', { n: S.hits.win })); }
+      function watchToggle() {
+        const w = S.watch;
+        if (w.on) { w.acc += b.t - w.t0; w.on = false; ctx.announce(t('say.watchStop', { t: fix(w.acc, 1) })); }
+        else { w.t0 = b.t; w.on = true; }
+        refreshSide();
+      }
+      function watchReset() { S.watch = { on: false, t0: 0, acc: 0 }; refreshSide(); }
+      const watchTime = () => S.watch.acc + (S.watch.on ? b.t - S.watch.t0 : 0);
+      function setPaused(v) { S.paused = v; if (side.play) { side.play.textContent = t(v ? 'ctl.play' : 'ctl.pause'); side.play.setAttribute('aria-pressed', String(v)); } ctx.announce(t(v ? 'say.paused' : 'say.playing')); }
+      function stepOnce() { if (!S.paused) setPaused(true); advance(0.1, true); }
+      function setDivider(on) {
+        if (!isMix) return;
+        G.setDivider(b, on);
+        if (!on && S.half == null && !S.mixPts.length) S.nextMix = b.t;
+        ctx.sfx('click'); refreshSide();
+        ctx.announce(t(on ? 'say.dividerIn' : 'say.dividerOut'));
+      }
+      function setMix(k, what, v) {
+        if (b.removedAt != null) { ctx.toast(t('say.mixLocked')); refreshSide(); return; }
+        mix[what][k] = v; newMixBox(); refreshSide();
+      }
+
+      // ---------------------------------------------------------------------------------- time
+      function advance(sec, step) {
+        const ps = step ? sec : sec * RATE[S.speed];
+        G.step(b, ps);
+        afterStep();
+      }
+      function afterStep() {
+        const h = S.hits;
+        if (h.start != null && !h.done) { h.count = b.hits - h.h0; if (b.t - h.start >= h.win) { h.done = true; ctx.announce(t('say.hitsDone', { n: h.count, w: h.win })); } }
+        if (b.lid.blown && !S.lastBlown) { ctx.toast(t('say.blew')); ctx.announce(t('say.blew')); ctx.sfx('hit'); }
+        S.lastBlown = b.lid.blown;
+        if (b.broke && b.broke !== S.lastBroke) { S.holdWhy = t('hold.broke.' + b.broke); if (side.hold) side.hold.set('none'); ctx.toast(S.holdWhy); ctx.announce(S.holdWhy); }
+        S.lastBroke = b.broke;
+        if (isMix && b.removedAt != null) {
+          while (b.t >= S.nextMix && S.mixPts.length < 600) { S.mixPts.push([b.t - b.removedAt, G.mixedness(b)]); S.nextMix += 1; }
+          if (S.half == null && G.mixedness(b) >= 0.5) { S.half = b.t - b.removedAt; ctx.announce(t('say.half', { t: fix(S.half, 1) })); }
+        }
+        if (isSpeeds && (b.t - S.histAt >= 1 || !S.hist)) { S.hist = hists(); S.histAt = b.t; }
+        if (isSpeeds) smoothAvg();
+      }
+      /** The averages, smoothed over about 10 ps so they can be read (each kind's count is exact). */
+      function smoothAvg(reset) {
+        const now = G.averages(b), dtp = b.t - (S.avgAt == null ? b.t : S.avgAt);
+        if (reset || !S.avg || S.avg.some((a, k) => a.n !== now[k].n)) S.avg = now.map(a => ({ ...a }));
+        else { const f = Math.min(1, dtp / 10); S.avg.forEach((a, k) => { a.speed += (now[k].speed - a.speed) * f; a.energy += (now[k].energy - a.energy) * f; }); }
+        S.avgAt = b.t;
+      }
+      function hists() {
+        const out = {};
+        ['speed', 'energy'].forEach(w => { out[w] = [0, 1].map(k => G.histogram(b, w, k, 30, w === 'speed' ? 3000 : 40)); });
+        return out;
+      }
+
+      // ---------------------------------------------------------------------------------- layout
+      function goalBottom() {
+        if (!goalEl || !ctx.stageEl) return 0;
+        const g = goalEl.getBoundingClientRect(), s = ctx.stageEl.canvas.getBoundingClientRect();
+        return g.height ? Math.max(0, g.bottom - s.top + 6) : 0;
+      }
+      function layout(w, h) {
+        const top = goalBottom();
+        const R = { x: 8, y: top + 4, w: w - 16, h: h - top - 10 };
+        let boxR = R, chartR = null;
+        if (hasChart) {
+          if (R.w > R.h * 1.3) { const bw = Math.round(R.w * (isMix ? 0.62 : 0.58)); boxR = { x: R.x, y: R.y, w: bw, h: R.h }; chartR = { x: R.x + bw + 10, y: R.y + 4, w: R.w - bw - 10, h: R.h - 8 }; }
+          else { const bh = Math.round(R.h * 0.56); boxR = { x: R.x, y: R.y, w: R.w, h: bh }; chartR = { x: R.x, y: R.y + bh + 6, w: R.w, h: R.h - bh - 6 }; }
+        }
+        const instr = isMix ? ['watch'] : isSpeeds ? ['thermo', 'gauge'] : ['thermo', 'gauge', 'hits', 'watch'];
+        const iH = Math.max(40, Math.min(62, boxR.h * 0.2));
+        const left = isMix ? 8 : 46, right = isMix ? 8 : 40, below = 14 + (S.ruler || isMix ? 28 : 6);
+        const maxW = isMix ? 15000 : G.WMAX, pad = 125;
+        const s = Math.max(0.004, Math.min((boxR.w - left - right) / (maxW + 2 * pad), (boxR.h - iH - below - 6) / (G.H + 2 * pad)));
+        const extra = Math.max(0, boxR.w - left - right - (maxW + 2 * pad) * s);
+        const x0 = boxR.x + left + pad * s + extra / 2, y0 = boxR.y + iH + pad * s;
+        const ins = instr.map((k, i) => ({ k, x: boxR.x + (boxR.w / instr.length) * (i + 0.5), y: boxR.y + iH / 2 - 2, w: boxR.w / instr.length - 8, h: iH - 8 }));
+        const pumps = isMix ? [] : [0, 1].map(k => ({ k, x: x0 - pad * s - 26, y: y0 + G.H * s * (k ? 0.78 : 0.36), w: 20, h: G.H * s * 0.36 }));
+        return { w, h, s, x0, y0, pad: pad * s, boxR, chartR, ins, pumps, iH, maxW };
+      }
+      const X = x => geo.x0 + x * geo.s, Y = y => geo.y0 + y * geo.s;
+      const wallX = () => X(b.W) + geo.pad;
+      const handle = () => ({ x: wallX() + 16, y: Y(G.H / 2) });
+
+      // ---------------------------------------------------------------------------------- drawing
+      function draw(c, w, h, dt) {
+        if (w < 120 || h < 120) return;
+        if (!S.paused && !drag) advance(Math.min(dt, 0.05));
+        S.pumpAnim = S.pumpAnim.map(a => Math.max(0, a - dt * 3));
+        geo = layout(w, h);
+        const Pc = colors();
+        c.fillStyle = Pc.card; c.fillRect(0, 0, w, h);
+        drawBox(c, Pc);
+        drawInstruments(c, Pc);
+        if (isLaws) drawGraph(c, geo.chartR, Pc);
+        if (isPush) drawLedger(c, geo.chartR, Pc);
+        if (isSpeeds) drawHist(c, geo.chartR, Pc);
+        if (isMix) drawMixGraph(c, geo.chartR, Pc);
+        if (S.paused) D.pill(c, X(b.W / 2), Y(G.H) - 14, t('say.paused'), Pc.text, { size: 12 });
+        const now = performance.now();
+        if (now - lastSide > 250) { lastSide = now; refreshSide(); }
+        if (now - lastLabel > 1000) { lastLabel = now; ctx.stageEl.canvas.setAttribute('aria-label', t('bench.' + mode) + ' ' + describe()); }
+      }
+      function drawBox(c, Pc) {
+        const s = geo.s, pad = geo.pad, L = X(0) - pad, T0 = Y(0) - pad, R = wallX(), B = Y(G.H) + pad;
+        // the inside
+        c.fillStyle = Pc.card2; c.fillRect(L, T0, R - L, B - T0);
+        // the trace of one particle (Mixing)
+        if (isMix && S.trace && b.track.path.length > 1) {
+          c.save(); c.strokeStyle = Pc.muted; c.lineWidth = 1.5; c.beginPath();
+          b.track.path.forEach((p, i) => { if (i) c.lineTo(X(p[0]), Y(p[1])); else c.moveTo(X(p[0]), Y(p[1])); });
+          c.lineTo(X(b.x[b.track.i]), Y(b.y[b.track.i])); c.stroke(); c.restore();
+        }
+        // the particles
+        for (let i = 0; i < b.x.length; i++) {
+          const k = b.k[i], sp = sprite(KC[k], b.kinds[k].r * s);
+          c.drawImage(sp, X(b.x[i]) - sp.half, Y(b.y[i]) - sp.half, sp.half * 2, sp.half * 2);
+        }
+        if (isMix && S.trace && b.x.length) { c.beginPath(); c.arc(X(b.x[b.track.i]), Y(b.y[b.track.i]), b.kinds[b.k[b.track.i]].r * s + 4, 0, Math.PI * 2); c.lineWidth = 2.5; c.strokeStyle = Pc.text; c.stroke(); }
+        // the walls: left, bottom, the moving right wall
+        c.lineWidth = 5; c.strokeStyle = Pc.text; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(L, T0); c.lineTo(L, B); c.lineTo(R, B); c.stroke();
+        c.beginPath(); c.moveTo(R, T0 - 4); c.lineTo(R, B); c.stroke();
+        if (!isMix) {
+          // the piston's rod and handle
+          const hd = handle();
+          c.lineWidth = 6; c.strokeStyle = '#8C8C86'; c.beginPath(); c.moveTo(R, hd.y); c.lineTo(hd.x, hd.y); c.stroke();
+          c.fillStyle = wallLocked() ? '#8C8C86' : '#1F9D63'; D.rr(c, hd.x - 6, hd.y - 26, 14, 52, 6); c.fill();
+          c.lineWidth = 2; c.strokeStyle = Pc.text; c.stroke();
+          if (isPush && S.arrow && Math.abs(b.u) > 1) D.arrow(c, hd.x + 4, hd.y - 40, hd.x + 4 + Math.sign(b.u) * (10 + 40 * Math.abs(b.u) / G.WALL_MAX), hd.y - 40, '#D9503F', 5);
+        }
+        // the lid (slides right to open a gap at the left; off and tilted when it blew)
+        c.lineWidth = 6; c.strokeStyle = Pc.text;
+        if (b.lid.blown) {
+          c.save(); c.translate(L + 30, T0 - 20); c.rotate(-0.35); c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.min(120, (R - L) * 0.5), 0); c.stroke(); c.restore();
+        } else {
+          const gx = X(b.lid.gap);
+          c.beginPath(); c.moveTo(Math.max(L, gx), T0); c.lineTo(R + 2, T0); c.stroke();
+          if (!isMix) { c.fillStyle = S.lock.lid ? '#8C8C86' : '#3C7FC9'; D.rr(c, Math.max(L, gx) + 4, T0 - 12, 26, 8, 4); c.fill(); }
+        }
+        // the divider (Mixing)
+        if (isMix) {
+          const mx = X(b.W / 2);
+          c.save(); c.strokeStyle = b.divider ? Pc.text : Pc.line; c.lineWidth = b.divider ? 5 : 2; if (!b.divider) c.setLineDash([6, 6]);
+          c.beginPath(); c.moveTo(mx, T0); c.lineTo(mx, B); c.stroke(); c.restore();
+          c.fillStyle = '#1F9D63'; D.rr(c, mx - 12, T0 - 16, 24, 14, 6); c.fill();
+          const sd = G.sides(b);
+          if (S.markers) [0, 1].forEach(k => { if (sd.com[k] == null) return; const x = X(sd.com[k]); c.save(); c.strokeStyle = KC[k]; c.lineWidth = 2; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, T0); c.lineTo(x, B); c.stroke(); c.restore(); c.fillStyle = KC[k]; c.beginPath(); c.moveTo(x, B + 2); c.lineTo(x - 7, B + 13); c.lineTo(x + 7, B + 13); c.closePath(); c.fill(); });
+          if (S.flowArrows && b.removedAt != null) [0, 1].forEach(k => {
+            const f = sd.flow[k], y = Y(G.H * (k ? 0.62 : 0.38)), len = v => Math.min(80, 8 + v * 120);
+            if (f.lr > 0) D.arrow(c, mx + 4, y - 8, mx + 4 + len(f.lr), y - 8, KC[k], 5);
+            if (f.rl > 0) D.arrow(c, mx - 4, y + 8, mx - 4 - len(f.rl), y + 8, KC[k], 5);
+          });
+          if (S.scale) { const y = B + 22, x = L + 8; c.lineWidth = 3; c.strokeStyle = Pc.text; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 1000 * s, y); c.stroke(); D.text(c, t('out.scale'), x + 1000 * s + 6, y, { size: 11, color: Pc.muted }); }
+        }
+        // the heater plate
+        if (!isMix) {
+          const hy = B + 4, glow = b.heater;
+          c.fillStyle = glow > 0 ? `rgba(217,80,63,${0.25 + 0.6 * glow})` : glow < 0 ? `rgba(60,127,201,${0.25 - 0.6 * glow})` : Pc.line;
+          D.rr(c, L, hy, R - L, 10, 5); c.fill();
+          if (glow) D.text(c, t(glow > 0 ? 'out.heating' : 'out.cooling'), (L + R) / 2, hy + 5, { size: 10, color: Pc.text, align: 'center' });
+          // the ruler
+          if (S.ruler) {
+            const ry = hy + 20; c.strokeStyle = Pc.text; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(X(0), ry); c.lineTo(X(b.W), ry); c.stroke();
+            for (let k = 0; k * 1000 <= b.W + 1; k++) { const x = X(k * 1000); c.beginPath(); c.moveTo(x, ry - (k % 5 ? 4 : 7)); c.lineTo(x, ry); c.stroke(); }
+            D.text(c, t('out.width', { w: nm(b.W) }), X(b.W / 2), ry + 9, { size: 11, color: Pc.text, align: 'center' });
+          }
+          // the pumps
+          geo.pumps.forEach(p => {
+            const a = S.pumpAnim[p.k];
+            c.fillStyle = S.lock.pump ? '#8C8C86' : KC[p.k]; D.rr(c, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, 6); c.fill();
+            c.lineWidth = 2; c.strokeStyle = Pc.text; c.stroke();
+            const hy2 = p.y - p.h / 2 - 8 + a * p.h * 0.4;
+            c.lineWidth = 4; c.beginPath(); c.moveTo(p.x, hy2); c.lineTo(p.x, p.y - p.h / 2); c.stroke();
+            c.beginPath(); c.moveTo(p.x - 10, hy2); c.lineTo(p.x + 10, hy2); c.stroke();
+            c.lineWidth = 3; c.strokeStyle = Pc.muted; c.beginPath(); c.moveTo(p.x + p.w / 2, p.y + p.h / 4); c.quadraticCurveTo(L - 4, p.y + p.h / 4, L, Y(G.H * 0.62)); c.stroke();
+          });
+        }
+      }
+      function drawInstruments(c, Pc) {
+        geo.ins.forEach(g => {
+          const x = g.x, y = g.y, wd = g.w, ht = g.h, fs = Math.max(10, Math.min(13, wd / 9));
+          if (g.k === 'gauge') {
+            const r = Math.min(ht * 0.42, wd * 0.22), cx = x - wd * 0.22, kPa = P();
+            c.beginPath(); c.arc(cx, y, r, 0, Math.PI * 2); c.fillStyle = Pc.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = Pc.text; c.stroke();
+            c.beginPath(); c.arc(cx, y, r - 3, Math.PI * 0.25 - 0.4, Math.PI * 0.25); c.lineWidth = 3; c.strokeStyle = '#D9503F'; c.stroke();
+            if (!hideP()) {
+              const a = Math.PI * 0.75 + Math.min(1.02, kPa / G.PMAX) * Math.PI * 1.5;
+              c.beginPath(); c.moveTo(cx, y); c.lineTo(cx + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85); c.lineWidth = 2.5; c.strokeStyle = '#D9503F'; c.stroke();
+            }
+            D.text(c, hideP() ? '?' : pText(kPa), cx + r + 6, y, { size: fs + 1, color: Pc.text, weight: 800 });
+          } else if (g.k === 'thermo') {
+            const T = G.temperature(b), tx = x - wd * 0.3;
+            c.fillStyle = Pc.card2; D.rr(c, tx - 4, y - ht * 0.42, 8, ht * 0.7, 4); c.fill(); c.lineWidth = 1.5; c.strokeStyle = Pc.text; c.stroke();
+            const fh = Math.min(1, T / 1000) * ht * 0.66;
+            c.fillStyle = '#D9503F'; c.fillRect(tx - 2, y + ht * 0.26 - fh, 4, fh);
+            c.beginPath(); c.arc(tx, y + ht * 0.32, 6, 0, Math.PI * 2); c.fill();
+            D.text(c, tText(T), tx + 12, y, { size: fs + 1, color: Pc.text, weight: 800 });
+          } else if (g.k === 'hits') {
+            const hb = S.hits;
+            c.fillStyle = Pc.card2; D.rr(c, x - wd / 2, y - ht / 2, wd, ht, 10); c.fill();
+            D.text(c, t('ins.hits'), x, y - ht * 0.22, { size: fs - 1, color: Pc.muted, align: 'center' });
+            D.text(c, hb.start == null ? '—' : String(hb.count) + (hb.done ? '' : ' …'), x, y + ht * 0.18, { size: fs + 2, color: Pc.text, align: 'center', weight: 800 });
+          } else if (g.k === 'watch') {
+            c.fillStyle = Pc.card2; D.rr(c, x - wd / 2, y - ht / 2, wd, ht, 10); c.fill();
+            D.text(c, t('ins.watch'), x, y - ht * 0.22, { size: fs - 1, color: Pc.muted, align: 'center' });
+            D.text(c, fix(watchTime(), 1) + ' ps', x, y + ht * 0.18, { size: fs + 2, color: S.watch.on ? '#1F9D63' : Pc.text, align: 'center', weight: 800 });
+          }
+        });
+      }
+      /** Gas laws: a live point, the recorded points and the best fit. */
+      function val(q) {
+        if (q === 'P') return G.toUnit(G.pressureIdeal(b), pref.p);
+        if (q === 'V') return G.volume(b);
+        if (q === 'T') return tIn(G.shownT(G.temperature(b)));
+        return b.x.length;
+      }
+      const qName = q => t('q.' + q) + ' (' + (q === 'P' ? pref.p : q === 'V' ? 'nm³' : q === 'T' ? tUnit() : t('q.count')) + ')';
+      const rowVal = (r, q) => (q === 'P' ? G.toUnit(r.P, pref.p) : q === 'V' ? r.V : q === 'T' ? tIn(r.T) : r.N);
+      function graphData() {
+        const pts = S.rows.map(r => [rowVal(r, S.gx), rowVal(r, S.gy)]);
+        return { pts, fit: S.gx !== S.gy ? bestFit(pts) : null };
+      }
+      function drawGraph(c, R, Pc) {
+        const { pts, fit } = graphData(), live = [val(S.gx), val(S.gy)], hy = hideP() && (S.gx === 'P' || S.gy === 'P');
+        const all = pts.concat([live]);
+        const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+        const x0 = Math.min(0, ...xs), y0 = Math.min(0, ...ys), x1 = niceMax(Math.max(...xs) * 1.15), y1 = niceMax(Math.max(...ys) * 1.15);
+        const A = axes(c, R, { title: t('graph.title', { y: t('q.' + S.gy), x: t('q.' + S.gx) }), xName: qName(S.gx), x0, x1, y0, y1, xTick: tick, yTick: tick }, Pc);
+        D.text(c, qName(S.gy), A.pl.x + 4, A.pl.y + 8, { size: 11, color: Pc.muted });
+        c.save(); c.beginPath(); c.rect(A.pl.x, A.pl.y, A.pl.w, A.pl.h); c.clip();
+        if (fit) {
+          c.strokeStyle = '#1F9D63'; c.lineWidth = 2.5; c.beginPath();
+          for (let k = 0; k <= 60; k++) { const x = x0 + (x1 - x0) * k / 60; const y = fit.f(x); if (!isFinite(y)) continue; const px = A.X(x), py = A.Y(y); if (k) c.lineTo(px, py); else c.moveTo(px, py); }
+          c.stroke();
+        }
+        pts.forEach(p => { c.beginPath(); c.arc(A.X(p[0]), A.Y(p[1]), 5, 0, Math.PI * 2); c.fillStyle = '#7B4FC9'; c.fill(); });
+        if (!hy) { c.beginPath(); c.arc(A.X(live[0]), A.Y(live[1]), 7, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = '#D9503F'; c.stroke(); }
+        c.restore();
+      }
+      function drawLedger(c, R, Pc) {
+        const L = ledger(), items = [['work', L.work, '#D9503F'], ['heat', L.heat, '#E8A33D'], ['inout', L.inout, '#3C7FC9'], ['change', L.change, '#1F9D63']];
+        const m = niceMax(Math.max(1, ...items.map(i => Math.abs(i[1]))));
+        const A = axes(c, R, { title: t('ledger.title'), x0: 0, x1: 1, y0: -m, y1: m, yTick: tick }, Pc);
+        const bw = A.pl.w / items.length;
+        c.strokeStyle = Pc.text; c.lineWidth = 1.5; c.beginPath(); c.moveTo(A.pl.x, A.Y(0)); c.lineTo(A.pl.x + A.pl.w, A.Y(0)); c.stroke();
+        items.forEach((it, i) => {
+          const x = A.pl.x + bw * i + bw * 0.18, y = A.Y(Math.max(0, it[1])), hgt = Math.abs(A.Y(it[1]) - A.Y(0));
+          c.fillStyle = it[2]; c.fillRect(x, y, bw * 0.64, Math.max(1, hgt));
+          D.text(c, t('ledger.' + it[0] + '.s'), x + bw * 0.32, A.pl.y + A.pl.h + 10, { size: 10, color: Pc.text, align: 'center' });
+        });
+        D.text(c, 'zJ', A.pl.x + 4, A.pl.y + 8, { size: 11, color: Pc.muted });
+      }
+      function ledger() {
+        const ke = G.kinetic(b);
+        return { work: G.zJ(b.work), heat: G.zJ(b.heat), inout: G.zJ(b.pumped - b.escaped), change: G.zJ(ke - S.e0), energy: G.zJ(ke) };
+      }
+      function drawHist(c, R, Pc) {
+        if (!S.hist) S.hist = hists();
+        const what = S.chart, data = S.hist[what], max = what === 'speed' ? 3000 : 40, ymax = [5, 10, 20, 50, 100, 200][S.zoom];
+        const kinds = S.show === 'all' ? [0, 1] : [S.show === 'big' ? 0 : 1];
+        const A = axes(c, R, { title: t('hist.' + what), xName: what === 'speed' ? t('hist.speedX') : t('hist.energyX'), x0: 0, x1: max, y0: 0, y1: ymax, xTick: tick, yTick: v => fix(v, 0) }, Pc);
+        D.text(c, t('hist.count'), A.pl.x + 4, A.pl.y + 8, { size: 11, color: Pc.muted });
+        const bw = A.pl.w / 30;
+        c.save(); c.beginPath(); c.rect(A.pl.x, A.pl.y - 2, A.pl.w, A.pl.h + 2); c.clip();
+        for (let i = 0; i < 30; i++) {
+          let acc = 0;
+          kinds.forEach(k => { const v = data[k][i]; if (!v) return; const y0 = A.Y(acc), y1 = A.Y(acc + v); c.fillStyle = KC[k]; c.fillRect(A.pl.x + i * bw + 1, y1, bw - 2, y0 - y1); acc += v; });
+        }
+        if (S.curve) {
+          const T = G.temperature(b);
+          c.strokeStyle = Pc.text; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath();
+          for (let k = 0; k <= 80; k++) {
+            const v = max * k / 80;
+            let y = 0; kinds.forEach(kk => { const n = G.count(b, kk); y += n * (what === 'speed' ? G.speedSpread(v, b.kinds[kk].m, T) : G.energySpread(v, T)) * (max / 30); });
+            if (k) c.lineTo(A.X(v), A.Y(y)); else c.moveTo(A.X(v), A.Y(y));
+          }
+          c.stroke(); c.setLineDash([]);
+        }
+        c.restore();
+      }
+      function drawMixGraph(c, R, Pc) {
+        const span = Math.max(20, niceMax(((S.mixPts.length ? S.mixPts[S.mixPts.length - 1][0] : 0) + 1) * 1.1));
+        const A = axes(c, R, { title: t('mixgraph.title'), xName: t('mixgraph.x'), x0: 0, x1: span, y0: 0, y1: 1, xTick: tick, yTick: v => fix(v * 100, 0) + '%' }, Pc);
+        c.strokeStyle = Pc.line; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(A.pl.x, A.Y(0.5)); c.lineTo(A.pl.x + A.pl.w, A.Y(0.5)); c.stroke(); c.setLineDash([]);
+        if (S.mixPts.length > 1) { c.strokeStyle = '#1F9D63'; c.lineWidth = 2.5; c.beginPath(); S.mixPts.forEach((p, i) => { if (i) c.lineTo(A.X(p[0]), A.Y(p[1])); else c.moveTo(A.X(p[0]), A.Y(p[1])); }); c.stroke(); }
+        if (S.half != null) { const x = A.X(S.half); c.strokeStyle = '#D9503F'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, A.pl.y); c.lineTo(x, A.pl.y + A.pl.h); c.stroke(); D.pill(c, Math.min(x, A.pl.x + A.pl.w - 50), A.pl.y + 12, t('out.halfShort', { t: fix(S.half, 1) }), '#D9503F', { size: 11 }); }
+      }
+
+      // ---------------------------------------------------------------------------------- the pointer and keys
+      function down(x, y) {
+        if (!geo) return;
+        if (isMix) {
+          const mx = X(b.W / 2);
+          if (Math.abs(x - mx) < 18 && y < Y(0) + 10 && y > Y(0) - geo.pad - 26) setDivider(!b.divider);
+          return;
+        }
+        const p = geo.pumps.find(q => Math.abs(x - q.x) < q.w && Math.abs(y - q.y) < q.h / 2 + 14);
+        if (p) { drag = { kind: 'pump', k: p.k, y0: y, done: false }; return; }
+        const hd = handle();
+        if (Math.abs(x - hd.x) < 26 && Math.abs(y - hd.y) < 40) { drag = { kind: 'wall', dx: x - wallX() }; return; }
+        const T0 = Y(0) - geo.pad;
+        if (Math.abs(y - T0) < 18 && x > X(b.lid.gap) - 10 && x < wallX()) { drag = { kind: 'lid', x0: x, g0: b.lid.gap }; }
+      }
+      function move(x, y) {
+        if (!drag || !geo) return;
+        if (drag.kind === 'wall') { const W = (x - drag.dx - geo.pad - geo.x0) / geo.s; setW(Math.round(W / 50) * 50); }
+        else if (drag.kind === 'lid') setLid(drag.g0 + (x - drag.x0) / geo.s);
+        else if (drag.kind === 'pump' && !drag.done && y - drag.y0 > 16) { drag.done = true; pump(drag.k, 10); }
+      }
+      function up() {
+        if (drag && drag.kind === 'pump' && !drag.done) pump(drag.k, 10);
+        if (drag && drag.kind === 'wall' && isPush) { /* the wall goes on to where it was dragged */ }
+        drag = null;
+      }
+      function key(ev) {
+        const k = ev.key.toLowerCase();
+        let used = true;
+        if (ev.key === ' ') setPaused(!S.paused);
+        else if (ev.key === '.') stepOnce();
+        else if (isMix) {
+          if (k === 'd') setDivider(!b.divider);
+          else if (k === 'w') watchToggle();
+          else used = false;
+        } else if (ev.key === 'ArrowLeft') nudgeWall(ev.shiftKey ? -100 : -500);
+        else if (ev.key === 'ArrowRight') nudgeWall(ev.shiftKey ? 100 : 500);
+        else if (k === 'b') { if (ev.shiftKey) takeAway(0, 10); else pump(0, 10); }
+        else if (k === 's') { if (ev.shiftKey) takeAway(1, 10); else pump(1, 10); }
+        else if (k === 'h') setHeat(b.heater + 0.25);
+        else if (k === 'c') setHeat(b.heater - 0.25);
+        else if (k === 'o') setHeat(0);
+        else if (k === 'l') setLid(b.lid.gap + (ev.shiftKey ? -500 : 500));
+        else if (k === 't') startHits();
+        else if (k === 'w') watchToggle();
+        else if (k === 'e') emptyBox();
+        else used = false;
+        if (used) { ev.preventDefault(); refreshSide(); }
+      }
+
+      // ---------------------------------------------------------------------------------- the side panel
+      const dk = (e, k) => { e.setAttribute('data-k', k); return e; };
+      function build() {
+        if (isLaws) buildLaws();
+        if (isPush) buildPush();
+        if (isSpeeds) buildSpeeds();
+        if (isMix) { buildMix(); buildRun(); return; }
+        buildReadouts();
+        buildParticles();
+        buildBox();
+        buildHeat();
+        if (!isSpeeds) buildMeasure();
+        buildUnits();
+        buildRun();
+        ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keys') }));
+      }
+      function buildReadouts() {
+        const p = ctx.panel(t('panel.readouts'));
+        side.read = {};
+        ['T', 'P', 'V', 'N'].forEach(q => { const e = el('p', { class: 'gg-out', 'data-r': q }); p.appendChild(e); side.read[q] = e; });
+        side.real = dk(ctx.check(p, t('ctl.real'), S.real, v => { S.real = v; refreshSide(); }), 'real');
+        dk(ctx.button(p, t('ctl.describe'), () => { const s = describe(); ctx.say(s); ctx.announce(s); side.said.textContent = s; }), 'describe');
+        side.said = el('p', { class: 'meta', style: 'margin:0' }); p.appendChild(side.said);
+      }
+      function buildParticles() {
+        const p = ctx.panel(t('panel.particles'));
+        side.counts = [0, 1].map(k => {
+          const out = el('b', { class: 'gg-pn' });
+          const btn = (txt, lbl, fn, key) => dk(el('button', { type: 'button', class: 'btn btn-icon gg-step', 'aria-label': lbl, text: txt, onclick: fn }), key);
+          const what = () => nameOf(k).toLowerCase();
+          p.appendChild(el('p', { class: 'gg-prow' }, [el('span', { class: 'gg-dot', style: 'background:' + KC[k] }), el('span', { class: 'gg-pname', text: nameOf(k) }), out]));
+          p.appendChild(el('div', { class: 'gg-steps' }, [
+            btn(MINUS + '50', t('ctl.take', { n: 50, what: what() }), () => takeAway(k, 50), 'minus50-' + k),
+            btn(MINUS + '1', t('ctl.take', { n: 1, what: what() }), () => takeAway(k, 1), 'minus-' + k),
+            btn('+1', t('ctl.add', { n: 1, what: what() }), () => pump(k, 1), 'plus-' + k),
+            btn('+50', t('ctl.add', { n: 50, what: what() }), () => pump(k, 50), 'plus50-' + k)]));
+          return out;
+        });
+        side.about = el('p', { class: 'meta', style: 'margin:0', text: t('kind.about') }); p.appendChild(side.about);
+        const r = el('div', { class: 'row' }); p.appendChild(r);
+        dk(ctx.button(r, t('ctl.empty'), emptyBox), 'empty');
+        if (isSpeeds) dk(ctx.button(r, t('ctl.oneSpeed'), () => { G.oneSpeed(b); S.hist = hists(); ctx.announce(t('say.oneSpeed')); }), 'one-speed');
+      }
+      function buildBox() {
+        const p = ctx.panel(t('panel.box'));
+        const r = el('div', { class: 'row' }); p.appendChild(r);
+        dk(ctx.button(r, t('ctl.narrower'), () => nudgeWall(-1000)), 'narrower');
+        dk(ctx.button(r, t('ctl.wider'), () => nudgeWall(1000)), 'wider');
+        side.lid = ctx.slider(p, { label: t('ctl.lid'), min: 0, max: 4, step: 0.5, value: 0, format: v => (v ? fix(v, 1) + ' nm' : t('ctl.lidShut')), change: v => setLid(v * 1000) });
+        dk(side.lid.input, 'lid');
+        side.lidBack = dk(ctx.button(p, t('ctl.lidBack'), lidBack), 'lid-back');
+        side.collide = dk(ctx.check(p, t('ctl.collide'), b.collide, v => { b.collide = v; ctx.announce(t(v ? 'say.bumpOn' : 'say.bumpOff')); }), 'collide');
+        if (!isSpeeds) side.rulerBox = dk(ctx.check(p, t('ctl.ruler'), S.ruler, v => { S.ruler = v; }), 'ruler');
+      }
+      function buildHeat() {
+        const p = ctx.panel(t('panel.heat'));
+        side.heat = ctx.slider(p, { label: t('ctl.heat'), min: -100, max: 100, step: 5, value: 0, format: v => (v > 0 ? t('ctl.heatOn', { n: v }) : v < 0 ? t('ctl.coolOn', { n: -v }) : t('ctl.heatOff')), change: v => setHeat(v / 100) });
+        dk(side.heat.input, 'heat');
+        dk(ctx.button(p, t('ctl.heatStop'), () => setHeat(0)), 'heat-off');
+      }
+      function buildMeasure() {
+        const p = ctx.panel(t('panel.measure'));
+        p.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ctl.hitsWindow') }));
+        ctx.seg(p, { label: t('ctl.hitsWindow'), value: S.hits.win, items: HIT_WINDOWS.map(n => ({ id: n, text: n + ' ps' })), change: v => { S.hits.win = v; } });
+        const r = el('div', { class: 'row' }); p.appendChild(r);
+        dk(ctx.button(r, t('ctl.hitsStart'), startHits), 'hits');
+        side.hitsOut = el('p', { class: 'gg-out', 'data-r': 'hits' }); p.appendChild(side.hitsOut);
+        const r2 = el('div', { class: 'row' }); p.appendChild(r2);
+        side.watch = dk(ctx.button(r2, t('ctl.watchStart'), watchToggle), 'watch');
+        dk(ctx.button(r2, t('ctl.watchReset'), watchReset), 'watch-reset');
+        side.watchOut = el('p', { class: 'gg-out', 'data-r': 'watch' }); p.appendChild(side.watchOut);
+      }
+      function buildUnits() {
+        const p = ctx.panel(t('panel.units'));
+        side.pu = ctx.seg(p, { label: t('ctl.pUnits'), value: pref.p, items: ['kPa', 'atm', 'mmHg', 'psi'].map(u => ({ id: u, text: u })), change: v => { pref.p = v; ctx.store.set('gg.pu', v); refreshSide(); } });
+        side.tu = ctx.seg(p, { label: t('ctl.tUnits'), value: pref.t, items: [{ id: 'K', text: t('unit.K') }, { id: 'C', text: '°C' }], change: v => { pref.t = v; ctx.store.set('gg.tu', v); refreshSide(); } });
+      }
+      function buildRun() {
+        const p = ctx.panel(t('panel.run'));
+        const r = el('div', { class: 'row' }); p.appendChild(r);
+        side.play = dk(ctx.button(r, t('ctl.pause'), () => setPaused(!S.paused)), 'play'); side.play.setAttribute('aria-pressed', 'false');
+        dk(ctx.button(r, t('ctl.step'), stepOnce), 'step');
+        side.speed = ctx.seg(p, { label: t('ctl.speed'), value: S.speed, items: ['slow', 'normal', 'fast'].map(s => ({ id: s, text: t('speed.' + s) })), change: v => { S.speed = v; } });
+        if (ctx.reduce) p.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('run.reduce') }));
+      }
+      // Gas laws
+      function buildLaws() {
+        const p = ctx.panel(t('panel.hold'));
+        // what to hold steady: a list (five long choices would not fit a row of buttons on a phone or a Chromebook)
+        const holdSel = el('select', { id: 'gg-hold', 'data-k': 'hold', style: 'width:100%;min-height:44px;font:inherit;font-weight:700;padding:0 10px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:inherit' },
+          ['none', 'V', 'T', 'PV', 'PT'].map(h => el('option', { value: h, text: t('hold.' + h) })));
+        holdSel.addEventListener('change', () => hold(holdSel.value));
+        p.appendChild(el('label', { for: 'gg-hold', class: 'sr-only', style: 'position:absolute;left:-9999px', text: t('panel.hold') }));
+        p.appendChild(holdSel);
+        side.hold = { set: id => { holdSel.value = id; } };
+        side.holdNote = el('p', { class: 'meta gg-note', style: 'margin:0', role: 'status' }); p.appendChild(side.holdNote);
+        const g = ctx.panel(t('panel.graph'));
+        g.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('graph.y') }));
+        side.gy = ctx.seg(g, { label: t('graph.y'), value: S.gy, items: QTY.map(q => ({ id: q, text: t('q.' + q + '.s') })), change: v => { S.gy = v; refreshSide(); } });
+        g.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('graph.x') }));
+        side.gx = ctx.seg(g, { label: t('graph.x'), value: S.gx, items: QTY.map(q => ({ id: q, text: t('q.' + q + '.s') })), change: v => { S.gx = v; refreshSide(); } });
+        const r = el('div', { class: 'row' }); g.appendChild(r);
+        dk(ctx.button(r, t('ctl.record'), record), 'record');
+        dk(ctx.button(r, t('ctl.clear'), () => { S.rows = []; refreshSide(); }), 'clear');
+        side.fit = el('p', { class: 'gg-out', 'data-r': 'fit' }); g.appendChild(side.fit);
+        const tb = ctx.panel(t('panel.table'));
+        side.table = el('table', { class: 'gg-table' }); tb.appendChild(side.table);
+        dk(ctx.button(tb, t('ctl.copy'), copyTable), 'copy');
+        const eq = ctx.panel(t('panel.equation'));
+        side.eq = el('p', { class: 'gg-eq', 'data-r': 'eq' }); eq.appendChild(side.eq);
+        side.eq2 = el('p', { class: 'meta', style: 'margin:0' }); eq.appendChild(side.eq2);
+        const pr = ctx.panel(t('panel.predict'));
+        side.predict = dk(ctx.check(pr, t('ctl.predict'), S.predictOn, v => { S.predictOn = v; S.predictShown = false; refreshSide(); }), 'predict');
+        const id = 'pr-' + Math.random().toString(36).slice(2, 7);
+        side.predIn = el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'gg-ans', 'data-k': 'prediction' });
+        side.predIn.addEventListener('input', () => { S.prediction = side.predIn.value; });
+        pr.appendChild(el('label', { for: id, class: 'gg-field' }, [el('span', { text: t('ctl.myPrediction') }), side.predIn]));
+        dk(ctx.button(pr, t('ctl.reveal'), reveal), 'reveal');
+        side.predOut = el('p', { class: 'gg-out', 'data-r': 'pred' }); pr.appendChild(side.predOut);
+      }
+      function record() {
+        if (!b.x.length) { ctx.toast(t('say.emptyRecord')); return; }
+        if (hideP()) { ctx.toast(t('say.coveredRecord')); return; }
+        S.rows.push({ P: G.pressureIdeal(b), V: G.volume(b), T: G.shownT(G.temperature(b)), N: b.x.length });
+        ctx.sfx('click'); refreshSide();
+        ctx.announce(t('say.recorded', { n: S.rows.length }));
+      }
+      function tableText() {
+        const head = QTY.map(qName).join('\t');
+        return [head].concat(S.rows.map(r => QTY.map(q => fix(rowVal(r, q), q === 'N' ? 0 : 2)).join('\t'))).join('\n');
+      }
+      function copyTable() {
+        const text = tableText();
+        const done = () => { ctx.toast(t('say.copied')); ctx.announce(t('say.copied')); };
+        const fallback = () => {
+          const ta = el('textarea', { class: 'gg-copy', 'aria-hidden': 'true' }); ta.value = text; document.body.appendChild(ta); ta.select();
+          let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          ta.remove();
+          if (ok) done(); else ctx.toast(t('say.copyNo'));
+        };
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback(); } catch (e) { fallback(); }
+        S.copied = text;
+      }
+      function reveal() {
+        S.predictShown = true;
+        const v = parseNum(S.prediction), now = G.pressureIdeal(b);
+        const msg = v == null ? t('pred.none', { p: pText(now) }) : t('pred.result', { mine: pNum(G.fromUnit(v, pref.p)) + ' ' + pref.p, p: pText(now), off: fix(Math.abs(G.fromUnit(v, pref.p) - now) / (now || 1) * 100, 0) });
+        side.predOut.textContent = msg; ctx.announce(msg); ctx.say(msg);
+        refreshSide();
+      }
+      // Push and pull
+      function buildPush() {
+        const p = ctx.panel(t('panel.wall'));
+        const r = el('div', { class: 'row' }); p.appendChild(r);
+        dk(ctx.button(r, t('ctl.pushIn'), () => nudgeWall(-1000)), 'push-in');
+        dk(ctx.button(r, t('ctl.pullOut'), () => nudgeWall(1000)), 'pull-out');
+        side.wallMax = ctx.slider(p, { label: t('ctl.wallMax'), min: 50, max: G.WALL_MAX, step: 25, value: G.WALL_MAX, format: v => v + ' m/s', change: v => { b.wallMax = v; } });
+        dk(side.wallMax.input, 'wall-max');
+        p.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('push.cap', { v: G.WALL_MAX }) }));
+        side.arrow = dk(ctx.check(p, t('ctl.arrow'), S.arrow, v => { S.arrow = v; }), 'arrow');
+        side.held = ctx.seg(p, { label: t('ctl.sealed'), value: 'sealed', items: [{ id: 'sealed', text: t('push.sealed') }, { id: 'held', text: t('push.held') }], change: v => setHeld(v === 'held') });
+        side.wallOut = el('p', { class: 'gg-out', 'data-r': 'wall' }); p.appendChild(side.wallOut);
+        const e = ctx.panel(t('panel.ledger'));
+        side.ledger = {};
+        ['work', 'heat', 'inout', 'change', 'energy'].forEach(k => { const o = el('p', { class: 'gg-out', 'data-r': 'ledger-' + k }); e.appendChild(o); side.ledger[k] = o; });
+        e.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ledger.note') }));
+        dk(ctx.button(e, t('ctl.ledgerZero'), () => { zeroLedger(); refreshSide(); }), 'ledger-zero');
+      }
+      function setHeld(on) {
+        S.held = on; b.thermostat = on && b.x.length ? G.temperature(b) : null;
+        if (on) setHeat(0);
+        ctx.announce(t(on ? 'say.held' : 'say.sealed'));
+      }
+      // Speeds
+      function buildSpeeds() {
+        const p = ctx.panel(t('panel.charts'));
+        ctx.seg(p, { label: t('panel.charts'), value: S.chart, items: [{ id: 'speed', text: t('hist.speedS') }, { id: 'energy', text: t('hist.energyS') }], change: v => { S.chart = v; } });
+        p.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('ctl.showKinds') }));
+        side.show = ctx.seg(p, { label: t('ctl.showKinds'), value: S.show, items: [{ id: 'big', text: t('kind.0') }, { id: 'small', text: t('kind.1') }, { id: 'all', text: t('show.all') }], change: v => { S.show = v; } });
+        const r = el('div', { class: 'row' }); p.appendChild(r);
+        dk(ctx.button(r, t('ctl.zoomIn'), () => { S.zoom = Math.max(0, S.zoom - 1); refreshSide(); }), 'zoom-in');
+        dk(ctx.button(r, t('ctl.zoomOut'), () => { S.zoom = Math.min(5, S.zoom + 1); refreshSide(); }), 'zoom-out');
+        side.curve = dk(ctx.check(p, t('ctl.curve'), S.curve, v => { S.curve = v; }), 'curve');
+        const a = ctx.panel(t('panel.averages'));
+        side.avg = [0, 1].map(k => { const o = el('p', { class: 'gg-out', 'data-r': 'avg-' + k }); a.appendChild(o); return o; });
+        side.kT = el('p', { class: 'meta', style: 'margin:0', 'data-r': 'kT' }); a.appendChild(side.kT);
+        const pi = ctx.panel(t('panel.inject'));
+        ctx.seg(pi, { label: t('panel.inject'), value: S.inject, items: [{ id: 'box', text: t('inject.box') }, { id: 'set', text: t('inject.set') }], change: v => { S.inject = v; refreshSide(); } });
+        side.injectT = ctx.slider(pi, { label: t('inject.temp'), min: 50, max: 1000, step: 25, value: S.injectT, format: v => tText(v), change: v => { S.injectT = v; } });
+        dk(side.injectT.input, 'inject-t');
+      }
+      // Mixing
+      function buildMix() {
+        const p = ctx.panel(t('panel.divider'));
+        side.divider = dk(ctx.button(p, t('ctl.dividerOut'), () => setDivider(!b.divider), 'btn-go'), 'divider');
+        side.mixLock = el('p', { class: 'meta', style: 'margin:0' }); p.appendChild(side.mixLock);
+        side.mixSl = [0, 1].map(k => {
+          const q = ctx.panel(t('panel.side' + k));
+          const mk = (what, lbl, min, max, step, fmt) => dk(ctx.slider(q, { label: lbl, min, max, step, value: mix[what][k], format: fmt, change: v => setMix(k, what, v) }).input, what + '-' + k);
+          return [mk('n', t('mix.n'), 0, 200, 10, v => String(v)), mk('m', t('mix.m'), 4, 64, 1, v => v + ' u'), mk('r', t('mix.r'), 50, 250, 25, v => v + ' pm'), mk('T', t('mix.T'), 50, 1000, 25, v => tText(v))];
+        });
+        const o = ctx.panel(t('panel.mixRead'));
+        side.mix = {};
+        ['count0', 'count1', 'temps', 'half', 'graham', 'mfp'].forEach(k => { const e = el('p', { class: 'gg-out', 'data-r': 'mix-' + k }); o.appendChild(e); side.mix[k] = e; });
+        const s = ctx.panel(t('panel.show'));
+        dk(ctx.check(s, t('show.markers'), S.markers, v => { S.markers = v; }), 'markers');
+        dk(ctx.check(s, t('show.flow'), S.flowArrows, v => { S.flowArrows = v; }), 'flow');
+        dk(ctx.check(s, t('show.trace'), S.trace, v => { S.trace = v; }), 'trace');
+        dk(ctx.check(s, t('show.scale'), S.scale, v => { S.scale = v; }), 'scale');
+        const w = ctx.panel(t('ins.watch'));
+        const r = el('div', { class: 'row' }); w.appendChild(r);
+        side.watch = dk(ctx.button(r, t('ctl.watchStart'), watchToggle), 'watch');
+        dk(ctx.button(r, t('ctl.watchReset'), watchReset), 'watch-reset');
+        side.watchOut = el('p', { class: 'gg-out', 'data-r': 'watch' }); w.appendChild(side.watchOut);
+        buildUnitsT();
+        ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keysMix') }));
+      }
+      function buildUnitsT() {
+        const p = ctx.panel(t('panel.units'));
+        side.tu = ctx.seg(p, { label: t('ctl.tUnits'), value: pref.t, items: [{ id: 'K', text: t('unit.K') }, { id: 'C', text: '°C' }], change: v => { pref.t = v; ctx.store.set('gg.tu', v); refreshSide(); } });
+      }
+
+      function refreshSide() {
+        const T = G.temperature(b);
+        if (side.read) {
+          side.read.T.textContent = t('out.T', { T: tText(T) });
+          side.read.P.textContent = t('out.P', { P: hideP() ? t('out.hidden') : pText(P()) });
+          side.read.V.textContent = t('out.V', { w: nm(b.W), v: fix(G.volume(b), 0), l: sci(G.litres(G.volume(b))) });
+          side.read.N.textContent = t('out.N', { big: G.count(b, 0), small: G.count(b, 1), n: b.x.length });
+        }
+        if (side.counts) side.counts.forEach((o, k) => { o.textContent = G.count(b, k); });
+        if (side.lidBack) { side.lidBack.hidden = !b.lid.blown; side.lid.input.disabled = b.lid.blown || S.lock.lid; }
+        if (side.heat) side.heat.input.disabled = S.lock.heater || b.hold.which === 'T' || b.hold.which === 'PT' || (isPush && S.held);
+        if (side.hitsOut) side.hitsOut.textContent = S.hits.start == null ? t('out.hitsNone') : t(S.hits.done ? 'out.hitsDone' : 'out.hitsRun', { n: S.hits.count, w: S.hits.win });
+        if (side.watchOut) { side.watchOut.textContent = t('out.watch', { t: fix(watchTime(), 1) }); side.watch.textContent = t(S.watch.on ? 'ctl.watchStop' : 'ctl.watchStart'); }
+        if (side.holdNote) side.holdNote.textContent = S.holdWhy || t('hold.note.' + b.hold.which);
+        if (side.fit) {
+          const { fit } = graphData();
+          side.fit.textContent = S.rows.length < 2 ? t('fit.none') : !fit ? t('fit.same') : fitText(fit);
+          const head = el('tr', {}, QTY.map(q => el('th', { scope: 'col', text: qName(q) })));
+          side.table.replaceChildren(el('thead', {}, [head]), el('tbody', {}, S.rows.map(r => el('tr', {}, QTY.map(q => el('td', { text: fix(rowVal(r, q), q === 'N' ? 0 : q === 'P' && pref.p === 'atm' ? 2 : 1) }))))));
+        }
+        if (side.eq) {
+          const Pk = G.pressureIdeal(b), V = G.volume(b), N = b.x.length;
+          side.eq.textContent = hideP() ? t('eq.hidden') : t('eq.line', { P: pText(Pk), V: fix(V, 0), N, T: fix(G.shownT(T), 0) });
+          side.eq2.textContent = hideP() ? '' : t('eq.both', { pv: sci(Pk * 1000 * V * 1e-27), nkt: sci(N * 1.380649e-23 * T) });
+        }
+        if (side.ledger) {
+          const L = ledger(), z = v => (v > 0 ? '+' : '') + fix(v, 1) + ' zJ';
+          ['work', 'heat', 'inout', 'change'].forEach(k => { side.ledger[k].textContent = t('ledger.' + k, { e: z(L[k]) }); });
+          side.ledger.energy.textContent = t('ledger.energy', { e: fix(L.energy, 1) + ' zJ' });
+          side.wallOut.textContent = t('out.wall', { u: fix(Math.abs(b.u), 0), dir: t(b.u < -1 ? 'wall.in' : b.u > 1 ? 'wall.out' : 'wall.still') });
+        }
+        if (side.avg) {
+          if (!S.avg) smoothAvg(true);
+          const av = S.avg;
+          side.avg.forEach((o, k) => { o.textContent = av[k].n ? t('out.avg', { what: nameOf(k), v: fix(av[k].speed, 0), e: fix(av[k].energy, 2), m: S.hidden.mass && k === 0 ? '?' : b.kinds[k].m }) : t('out.avgNone', { what: nameOf(k) }); });
+          side.kT.textContent = t('out.kT', { e: fix(G.zJ(G.KB * T), 2), T: tText(T) });
+          side.injectT.input.disabled = S.inject !== 'set';
+        }
+        if (side.mix) {
+          const s = G.sides(b);
+          [0, 1].forEach(k => { side.mix['count' + k].textContent = t('mix.count', { what: nameOf(k), l: s.left[k], r: s.right[k] }); });
+          side.mix.temps.textContent = t('mix.temps', { l: tText(s.T[0]), r: tText(s.T[1]) });
+          side.mix.half.textContent = b.removedAt == null ? t('mix.notYet') : S.half != null ? t('out.half', { t: fix(S.half, 1) }) : t('mix.mixing', { t: fix(b.t - b.removedAt, 0), p: fix(G.mixedness(b) * 100, 0) });
+          side.mix.graham.textContent = t('mix.graham', { r: fix(G.grahamRatio(b.kinds[0].m, b.kinds[1].m), 2), light: nameOf(b.kinds[0].m < b.kinds[1].m ? 0 : 1) });
+          const f = G.meanFreePath(b);
+          side.mix.mfp.textContent = t('mix.mfp', { m: f.measured ? fix(f.measured / 1000, 2) : '—', e: f.expected ? fix(f.expected / 1000, 2) : '—' });
+          side.divider.textContent = t(b.divider ? 'ctl.dividerOut' : 'ctl.dividerIn');
+          const locked = b.removedAt != null;
+          side.mixLock.textContent = locked ? t('mix.locked') : t('mix.set');
+          side.mixSl.forEach(list => list.forEach(i => { i.disabled = locked; }));
+        }
+      }
+      function fitText(f) {
+        const y = t('q.' + S.gy + '.s'), x = t('q.' + S.gx + '.s'), a = Math.abs(f.a) >= 100 ? fix(f.a, 0) : Math.abs(f.a) >= 1 ? fix(f.a, 2) : fix(f.a, 4);
+        if (f.kind === 'inv') return t('fit.inv', { y, x, a });
+        if (f.kind === 'prop') return t('fit.prop', { y, x, a });
+        const zero = f.a ? -f.b / f.a : null;
+        return t('fit.line', { y, x, a, b: (f.b < 0 ? MINUS + ' ' : '+ ') + fix(Math.abs(f.b), 1) }) + (zero != null && S.gx === 'T' && pref.t === 'C' ? ' ' + t('fit.zero', { z: fix(zero, 0) }) : '');
+      }
+
+      build();
+      goalEl = ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal');
+      ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.' + mode) });
+      refreshSide();
+
+      const inst = {
+        stop() { ctx.stageEl.stop(); },
+        box: () => b,
+        advance(ps) { for (let left = ps; left > 1e-9; left -= 0.5) { G.step(b, Math.min(0.5, left)); afterStep(); } refreshSide(); },
+        /** A challenge's setup: { W, big, small, T, hold, lock: {heater, wall, lid, pump}, hide: {P, mass}, collide, oneSpeed, mystery, kinds, held, mix } */
+        set(o) {
+          if (o.mix) { Object.assign(mix, o.mix); newMixBox(); }
+          if (o.mystery) { S.mystery = o.mystery; b.kinds[0].m = o.mystery; if (side.about) side.about.hidden = true; }
+          if (o.W) G.setWidth(b, o.W);
+          // a challenge starts with its gas already spread through the box (not just pumped in at the left wall)
+          if (o.big != null || o.small != null) { G.empty(b); if (o.big) G.scatter(b, 0, o.big, 300, 0, b.W); if (o.small) G.scatter(b, 1, o.small, 300, 0, b.W); }
+          if (o.T != null) G.setTemperature(b, o.T);
+          if (o.collide != null) { b.collide = o.collide; if (side.collide) side.collide.checked = o.collide; }
+          if (o.settle) G.step(b, o.settle);
+          if (o.oneSpeed) G.oneSpeed(b);
+          if (isSpeeds) { S.hist = hists(); smoothAvg(true); }
+          if (o.hold) { hold(o.hold); if (side.hold) side.hold.set(o.hold); }
+          Object.assign(S.lock, o.lock || {});
+          Object.assign(S.hidden, o.hide || {});
+          b.everHit = true; zeroLedger(); refreshSide();
+        },
+        ask(fields) {
+          const pnl = el('section', { class: 'panel' }, [el('h3', { text: t('ask.title') })]);
+          const get = fields.map(f => {
+            if (f.choices) {
+              let v = '';
+              const wrap = el('div', { class: 'gg-field', role: 'group', 'aria-label': f.label }, [el('span', { text: f.label })]);
+              pnl.appendChild(wrap);
+              ctx.seg(wrap, { label: f.label, value: null, items: f.choices, change: id => { v = id; } });
+              return () => v;
+            }
+            const id = 'a-' + Math.random().toString(36).slice(2, 7);
+            const i = el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'gg-ans', 'data-ask': f.key || '' });
+            pnl.appendChild(el('label', { for: id, class: 'gg-field' }, [el('span', { text: f.label }), i]));
+            return () => i.value.trim();
+          });
+          ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+          this.answers = () => get.map(g => g());
+        },
+        answers: () => [],
+        state() {
+          return { T: G.temperature(b), P: G.pressureIdeal(b), W: b.W, N: b.x.length, big: G.count(b, 0), small: G.count(b, 1), blown: b.lid.blown, hold: b.hold.which, collide: b.collide,
+            half: S.half, removedAt: b.removedAt, t: b.t, mixed: isMix ? G.mixedness(b) : 0, watch: watchTime(), watchOn: S.watch.on, av: S.avg || G.averages(b),
+            spread: G.histogram(b, 'speed', -1, 30, 3000).filter(Boolean).length };
+        },
+        debug: () => ({ mode, ...inst.state(), u: b.u, heater: b.heater, lid: { ...b.lid }, paused: S.paused, speed: S.speed, units: { p: pref.p, t: pref.t }, hits: { ...S.hits }, rows: S.rows.length,
+          gx: S.gx, gy: S.gy, fit: graphData().fit && graphData().fit.kind, show: S.show, chart: S.chart, zoom: S.zoom, curve: S.curve, inject: S.inject, injectT: S.injectT,
+          hidden: { ...S.hidden }, lock: { ...S.lock }, predict: S.predictOn, predictShown: S.predictShown, held: S.held, thermostat: b.thermostat, wallMax: b.wallMax, arrow: S.arrow, ruler: S.ruler, real: S.real,
+          ledger: isPush ? ledger() : null, mix: isMix ? { ...mix, divider: b.divider, pts: S.mixPts.length, markers: S.markers, flowArrows: S.flowArrows, trace: S.trace, scale: S.scale, sides: G.sides(b), mfp: G.meanFreePath(b), track: b.track.path.length } : null,
+          described: describe(), copied: S.copied || '',
+          geo: geo && { s: geo.s, box: { l: X(0) - geo.pad, t: Y(0) - geo.pad, r: wallX(), b: Y(G.H) + geo.pad }, handle: isMix ? null : handle(), pumps: geo.pumps.map(p => ({ k: p.k, x: p.x, y: p.y })), lid: { x: X(b.lid.gap) + 16, y: Y(0) - geo.pad }, divider: isMix ? { x: X(b.W / 2), y: Y(0) - geo.pad - 9 } : null, chart: geo.chartR, ins: geo.ins.map(g => ({ k: g.k, x: g.x, y: g.y, w: g.w, h: g.h })), w: geo.w, h: geo.h } }),
+      };
+      return inst;
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the Workshop
+  const THINGS = ['tyre', 'syringe', 'freezer', 'hot'];
+  // each real thing: the quantity you change (its slider, in its own units), what stays, and the answer from PV = nRT
+  const WK = {
+    tyre: { min: -10, max: 60, step: 1, start: 10, unit: '°C' },
+    syringe: { min: 5, max: 60, step: 1, start: 60, unit: 'mL' },
+    freezer: { min: -25, max: 30, step: 1, start: 20, unit: '°C' },
+    hot: { min: 15, max: 120, step: 1, start: 15, unit: '°C' },
+  };
+  function workshop(ctx) {
+    loadPref();
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    const W = { thing: 'tyre', v: { tyre: 10, syringe: 60, freezer: 20, hot: 15 }, P1: 220, T1: 10, lock: false };
+    const side = {};
+    let geo = null, time = 0, goalEl = null, lastLabel = 0, drag = null;
+    const dots = Array.from({ length: 40 }, (_, i) => ({ x: (i * 0.618) % 1, y: (i * 0.377) % 1, a: i * 2.4 }));
+    const K = c => c + 273.15;
+    /** The numbers for the thing now: inside pressure (kPa), volume, temperature (K), and the working. */
+    function now() {
+      const v = W.v[W.thing];
+      if (W.thing === 'tyre') { const P = G.tyre(W.P1, K(W.T1), K(v)); return { P, T: K(v), V: 2.0, n: G.ideal({ P, V: 2.0, T: K(v) }).n, gauge: P - G.ATM }; }
+      if (W.thing === 'syringe') { const P = G.syringe(G.ATM, 60, v); return { P, T: K(20), V: v / 1000, n: G.ideal({ P: G.ATM, V: 0.06, T: K(20) }).n }; }
+      if (W.thing === 'freezer') { const V = G.balloon(3.0, K(20), K(v)); return { P: G.ATM, T: K(v), V, n: G.ideal({ P: G.ATM, V: 3.0, T: K(20) }).n }; }
+      const Vb = 2800, m = G.airMass(Vb, K(v)), mOut = G.airMass(Vb, K(15));
+      return { P: G.ATM, T: K(v), V: Vb * 1000, n: G.ideal({ P: G.ATM, V: Vb * 1000, T: K(v) }).n, air: m, lift: mOut - m };
+    }
+    function working() {
+      const v = W.v[W.thing], n = now();
+      if (W.thing === 'tyre') return t('wk.tyre.math', { p1: pText(W.P1), t1: fix(K(W.T1), 0), t2: fix(K(v), 0), p2: pText(n.P), g: pText(Math.max(0, n.gauge)) });
+      if (W.thing === 'syringe') return t('wk.syringe.math', { p1: pText(G.ATM), v2: fix(v, 0), p2: pText(n.P) });
+      if (W.thing === 'freezer') return t('wk.freezer.math', { t2: fix(K(v), 0), v2: fix(n.V, 2) });
+      return t('wk.hot.math', { t2: fix(K(v), 0), m: fix(n.air, 0), lift: fix(n.lift, 0) });
+    }
+    function describe() { const n = now(); return t('wk.' + W.thing) + '. ' + t('wk.desc', { P: pText(n.P), T: tText(n.T) }) + ' ' + working(); }
+    function setThing(k) {
+      if (W.lock) return;
+      W.thing = k; side.slider.input.min = WK[k].min; side.slider.input.max = WK[k].max; side.slider.input.step = WK[k].step;
+      side.slider.set(W.v[k]); side.label.textContent = t('wk.' + k + '.ctl'); refresh(); ctx.announce(describe());
+    }
+    function setV(v) { const o = WK[W.thing]; W.v[W.thing] = Math.max(o.min, Math.min(o.max, Math.round(v))); side.slider.set(W.v[W.thing]); refresh(); }
+
+    function draw(c, w, h, dt) {
+      if (w < 120 || h < 120) return;
+      time += ctx.reduce ? 0 : dt;
+      const Pc = colors();
+      const top = goalEl && ctx.stageEl ? Math.max(0, goalEl.getBoundingClientRect().bottom - ctx.stageEl.canvas.getBoundingClientRect().top + 6) : 0;
+      geo = { w, h, top, cx: w / 2, cy: top + (h - top) * 0.5, R: Math.min(w * 0.36, (h - top) * 0.36) };
+      const n = now(), warm = Math.max(-1, Math.min(1, (n.T - 293) / 60));
+      const bg = c.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, warm > 0 ? `rgba(232,131,58,${0.15 + 0.3 * warm})` : `rgba(60,127,201,${0.15 - 0.3 * warm})`); bg.addColorStop(1, Pc.card);
+      c.fillStyle = Pc.card; c.fillRect(0, 0, w, h); c.fillStyle = bg; c.fillRect(0, 0, w, h);
+      const { cx, cy, R } = geo, sp = Math.sqrt(n.T / 293) * 0.25;
+      let inside;   // a function: is (u, v) in 0..1 inside the shape → its point on screen
+      c.lineWidth = 4; c.strokeStyle = Pc.text;
+      if (W.thing === 'tyre') {
+        c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fillStyle = '#2B2B2B'; c.fill();
+        c.beginPath(); c.arc(cx, cy, R * 0.62, 0, Math.PI * 2); c.fillStyle = Pc.card2; c.fill(); c.stroke();
+        c.beginPath(); c.arc(cx, cy, R * 0.18, 0, Math.PI * 2); c.fillStyle = '#8C8C86'; c.fill();
+        for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; c.beginPath(); c.moveTo(cx + Math.cos(a) * R * 0.18, cy + Math.sin(a) * R * 0.18); c.lineTo(cx + Math.cos(a) * R * 0.6, cy + Math.sin(a) * R * 0.6); c.lineWidth = 1.5; c.strokeStyle = '#8C8C86'; c.stroke(); }
+        inside = (u, v) => { const a = u * Math.PI * 2, r = R * (0.68 + 0.26 * v); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+        drawDots(c, inside, 40, sp, '#F6B98A');
+        D.pill(c, cx, cy + R + 22, t('wk.road', { T: tText(n.T) }), '#E8833A', { size: 13 });
+      } else if (W.thing === 'syringe') {
+        const L = R * 2.4, x0 = cx - L / 2, bh = R * 0.55, frac = W.v.syringe / 60, px = x0 + 20 + (L - 40) * frac;
+        c.fillStyle = Pc.card2; D.rr(c, x0, cy - bh / 2, L, bh, 10); c.fill(); c.lineWidth = 3; c.strokeStyle = Pc.text; c.stroke();
+        c.fillStyle = '#F2B5A0'; c.beginPath(); c.ellipse(x0 - 10, cy, 16, bh * 0.4, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#8C8C86'; c.fillRect(px, cy - bh / 2 + 4, 10, bh - 8); c.fillRect(px + 10, cy - 4, L * 0.5, 8);
+        c.fillRect(px + 10 + L * 0.5, cy - bh * 0.4, 8, bh * 0.8);
+        inside = (u, v) => [x0 + 8 + u * (px - x0 - 14), cy - bh / 2 + 8 + v * (bh - 16)];
+        drawDots(c, inside, 30, sp, '#B79BEB');
+        D.pill(c, cx, cy + bh / 2 + 24, t('wk.finger'), Pc.text, { size: 12 });
+      } else if (W.thing === 'freezer') {
+        const rr = R * 0.75 * Math.cbrt(now().V / 3);
+        c.fillStyle = '#D9503F'; c.beginPath(); c.ellipse(cx, cy - 10, rr * 0.9, rr, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(cx, cy - 10 + rr); c.lineTo(cx - 6, cy + rr + 2); c.lineTo(cx + 6, cy + rr + 2); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(cx, cy + rr + 2); c.quadraticCurveTo(cx + 20, cy + rr + 30, cx, cy + rr + 60); c.lineWidth = 2; c.stroke();
+        inside = (u, v) => { const a = u * Math.PI * 2, r = Math.sqrt(v) * rr * 0.8; return [cx + Math.cos(a) * r * 0.9, cy - 10 + Math.sin(a) * r]; };
+        drawDots(c, inside, 30, sp, '#FFFDF2');
+        D.pill(c, cx, Math.min(h - 16, cy + rr + 70), t(W.v.freezer < 0 ? 'wk.inFreezer' : 'wk.inRoom', { T: tText(n.T) }), '#3C7FC9', { size: 13 });
+      } else {
+        const ew = R * 0.9, eh = R * 1.05, ey = cy - R * 0.25;
+        c.fillStyle = '#E8833A'; c.beginPath(); c.moveTo(cx - ew * 0.35, ey + eh * 0.85); c.bezierCurveTo(cx - ew * 1.2, ey + eh * 0.2, cx - ew, ey - eh, cx, ey - eh); c.bezierCurveTo(cx + ew, ey - eh, cx + ew * 1.2, ey + eh * 0.2, cx + ew * 0.35, ey + eh * 0.85); c.closePath(); c.fill(); c.lineWidth = 3; c.stroke();
+        c.fillStyle = '#8A5A2B'; c.fillRect(cx - ew * 0.2, ey + eh * 1.05, ew * 0.4, eh * 0.22);
+        c.strokeStyle = Pc.text; c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx - ew * 0.35, ey + eh * 0.85); c.lineTo(cx - ew * 0.2, ey + eh * 1.05); c.moveTo(cx + ew * 0.35, ey + eh * 0.85); c.lineTo(cx + ew * 0.2, ey + eh * 1.05); c.stroke();
+        const flame = (W.v.hot - 15) / 105;
+        if (flame > 0) { c.fillStyle = '#FFD23F'; c.beginPath(); c.ellipse(cx, ey + eh * 0.9, 6 + 8 * flame, 10 + 18 * flame, 0, 0, Math.PI * 2); c.fill(); }
+        const count = Math.round(40 * K(15) / n.T);
+        inside = (u, v) => [cx + (u - 0.5) * ew * 1.3 * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, v + 0.15))), ey - eh * 0.8 + v * eh * 1.55];
+        drawDots(c, inside, count, sp, '#FFFDF2');
+        D.pill(c, cx, Math.min(h - 14, ey + eh * 1.45), t('wk.lift', { kg: fix(Math.max(0, n.lift), 0) }), '#1F9D63', { size: 13 });
+      }
+      // the gauge and thermometer, the same as the gas screens'
+      const gx = 44, gy = top + 40, gr = 28;
+      c.beginPath(); c.arc(gx, gy, gr, 0, Math.PI * 2); c.fillStyle = Pc.card2; c.fill(); c.lineWidth = 2; c.strokeStyle = Pc.text; c.stroke();
+      const a = Math.PI * 0.75 + Math.min(1.02, n.P / 400) * Math.PI * 1.5;
+      c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + Math.cos(a) * gr * 0.85, gy + Math.sin(a) * gr * 0.85); c.lineWidth = 2.5; c.strokeStyle = '#D9503F'; c.stroke();
+      D.text(c, pText(n.P), gx + gr + 8, gy - 8, { size: 13, color: Pc.text, weight: 800 });
+      D.text(c, tText(n.T), gx + gr + 8, gy + 10, { size: 13, color: '#D9503F', weight: 800 });
+      const nowT = performance.now();
+      if (nowT - lastLabel > 1000) { lastLabel = nowT; ctx.stageEl.canvas.setAttribute('aria-label', t('bench.workshop') + ' ' + describe()); }
+    }
+    function drawDots(c, at, n, sp, color) {
+      for (let i = 0; i < n; i++) {
+        const d = dots[i % dots.length], u = (d.x + Math.cos(d.a) * sp * time + 10) % 1, v0 = Math.abs(((d.y + Math.sin(d.a) * sp * time) % 2 + 2) % 2), v = v0 > 1 ? 2 - v0 : v0;
+        const p = at((u + i * 0.031) % 1, v);
+        D.sphere(c, p[0], p[1], 4, color, { shadow: false });
+      }
+    }
+    function down(x) { drag = { x0: x, v0: W.v[W.thing] }; }
+    function move(x) { if (!drag || W.lock2) return; const o = WK[W.thing]; setV(drag.v0 + (x - drag.x0) / (geo ? geo.w : 400) * (o.max - o.min)); }
+    function up() { drag = null; }
+    function key(ev) {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); setV(W.v[W.thing] + (ev.shiftKey ? 10 : 1)); }
+      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { ev.preventDefault(); setV(W.v[W.thing] - (ev.shiftKey ? 10 : 1)); }
+    }
+    function refresh() {
+      const n = now(), v = W.v[W.thing];
+      side.read.P.textContent = t('wk.P', { P: pText(n.P) });
+      side.read.V.textContent = W.thing === 'hot' ? t('wk.Vm', { v: fix(n.V / 1000, 0) }) : t('wk.V', { v: fix(n.V, n.V < 1 ? 3 : 2) });
+      side.read.T.textContent = t('out.T', { T: tText(n.T) });
+      side.read.n.textContent = t('wk.n', { n: n.n >= 100 ? fix(n.n, 0) : fix(n.n, 3) });
+      side.read.extra.textContent = W.thing === 'tyre' ? t('wk.gauge', { g: pText(Math.max(0, n.gauge)) }) : W.thing === 'hot' ? t('wk.air', { m: fix(n.air, 0), lift: fix(n.lift, 0) }) : '';
+      side.math.textContent = working();
+      side.slider.set(v);
+      side.what.textContent = t('wk.' + W.thing + '.d');
+    }
+    // side panel
+    const p = ctx.panel(t('panel.thing'));
+    side.thing = ctx.seg(p, { label: t('panel.thing'), value: W.thing, items: THINGS.map(k => ({ id: k, text: t('wk.' + k + '.s') })), change: setThing });
+    side.what = el('p', { class: 'meta', style: 'margin:0' }); p.appendChild(side.what);
+    side.label = el('p', { class: 'meta', style: 'margin:0', text: t('wk.tyre.ctl') }); p.appendChild(side.label);
+    side.slider = ctx.slider(p, { label: t('wk.change'), min: WK.tyre.min, max: WK.tyre.max, step: 1, value: W.v.tyre, format: v => v + ' ' + WK[W.thing].unit, change: v => { W.v[W.thing] = v; refresh(); } });
+    side.slider.input.setAttribute('data-k', 'wk-value');
+    const r = ctx.panel(t('panel.readouts'));
+    side.read = {};
+    ['P', 'V', 'T', 'n', 'extra'].forEach(k => { const e = el('p', { class: 'gg-out', 'data-r': 'wk-' + k }); r.appendChild(e); side.read[k] = e; });
+    const m = ctx.panel(t('panel.math'));
+    side.math = el('p', { class: 'gg-eq', 'data-r': 'wk-math' }); m.appendChild(side.math);
+    const u = ctx.panel(t('panel.units'));
+    ctx.seg(u, { label: t('ctl.pUnits'), value: pref.p, items: ['kPa', 'atm', 'mmHg', 'psi'].map(x => ({ id: x, text: x })), change: v => { pref.p = v; ctx.store.set('gg.pu', v); refresh(); } });
+    ctx.seg(u, { label: t('ctl.tUnits'), value: pref.t, items: [{ id: 'K', text: t('unit.K') }, { id: 'C', text: '°C' }], change: v => { pref.t = v; ctx.store.set('gg.tu', v); refresh(); } });
+    ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keysWk') }));
+    goalEl = ctx.side.parentElement && ctx.side.parentElement.querySelector('.stage .goal');
+    ctx.stageEl = ctx.stage({ draw, down, move, up, key, label: t('bench.workshop') });
+    refresh();
+    return {
+      stop() { ctx.stageEl.stop(); },
+      set(o) { if (o.thing) setThing(o.thing); if (o.P1) W.P1 = o.P1; if (o.T1 != null) { W.T1 = o.T1; W.v.tyre = o.T1; } if (o.lock) { W.lock = true; side.thing.set(W.thing); } refresh(); },
+      ask(fields) {
+        const pnl = el('section', { class: 'panel' }, [el('h3', { text: t('ask.title') })]);
+        const get = fields.map(f => {
+          const id = 'a-' + Math.random().toString(36).slice(2, 7);
+          const i = el('input', { id, type: 'text', inputmode: 'decimal', autocomplete: 'off', class: 'gg-ans', 'data-ask': f.key || '' });
+          pnl.appendChild(el('label', { for: id, class: 'gg-field' }, [el('span', { text: f.label }), i]));
+          return () => i.value.trim();
+        });
+        ctx.side.insertBefore(pnl, ctx.side.children[1] || null);
+        this.answers = () => get.map(g => g());
+      },
+      answers: () => [],
+      state: () => ({ thing: W.thing, v: W.v[W.thing], ...now() }),
+      debug: () => ({ mode: 'workshop', thing: W.thing, v: { ...W.v }, P1: W.P1, T1: W.T1, units: { p: pref.p, t: pref.t }, now: now(), described: describe(), geo }),
+    };
+  }
+
+  // ------------------------------------------------------------------------------------------------ challenges
+  const randFor = () => G.rng(Math.floor(Math.random() * 4294967296));
+  const pick = (rand, list) => list[Math.floor(rand() * list.length)];
+  const num = s => parseNum(s);
+  const ok = text => ({ ok: true, text });
+  const no = text => ({ ok: false, text });
+  /** A typed pressure, read in the player's units, back to kPa (null if not a number yet). */
+  const typedP = s => { const v = num(s); return v == null ? null : G.fromUnit(v, pref.p); };
+  const typedT = s => { const v = num(s); return v == null ? null : tFrom(v); };
+  const P0 = 100 * G.KB * 300 / (G.W0 * G.H) * (G.U_KG * 1e33 / G.D);   // 100 big ones at 300 K in the 10 nm box: 517.7 kPa
+
+  const LEVELS = [
+    { id: 'double', screen: 'garage',
+      goal: t => t('goal.double', { p: pText(2 * P0) }),
+      setup: (ctx, i) => i.set({ big: 100, W: 10000, T: 300 }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.blown) return no(t('check.blown'));
+        if (Math.abs(s.T - 300) > 30) return no(t('check.keepT', { T: tText(300) }));
+        if (s.P < 1.9 * P0 || s.P > 2.1 * P0) return no(t('check.double', { p: pText(s.P), want: pText(2 * P0) }));
+        return ok(t('ok.double'));
+      } },
+    { id: 'lid', screen: 'garage',
+      goal: t => t('goal.lid', { lo: pText(1600), hi: pText(G.PMAX) }),
+      setup: (ctx, i) => i.set({ big: 100, W: 10000, T: 300 }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.blown) return no(t('check.blown'));
+        if (s.P < 1600) return no(t('check.lid', { p: pText(s.P), lo: pText(1600) }));
+        return ok(t('ok.lid', { p: pText(s.P) }));
+      } },
+    { id: 'half', screen: 'laws',
+      setup: (ctx, i) => { i.set({ big: 100, W: 10000, T: 300, hold: 'T', hide: { P: true } }); i.ask([{ label: ctx.t('ask.halfP', { u: pref.p }), key: 'p' }]); },
+      goal: t => t('goal.half', { p: pText(P0) }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t, p = typedP(i.answers()[0]);
+        if (p == null) return no(t('check.typeP'));
+        if (Math.abs(p - 2 * P0) > 0.08 * 2 * P0) return no(t('check.halfP'));
+        if (Math.abs(s.W - 5000) > 150) return no(t('check.halfW'));
+        if (s.hold !== 'T') return no(t('check.holdT'));
+        return ok(t('ok.half', { p: pText(s.P) }));
+      } },
+    { id: 'wide', screen: 'laws',
+      setup: (ctx, i) => { i.set({ big: 100, W: 8000, T: 300, hold: 'PV' }); i.ask([{ label: ctx.t('ask.times'), key: 'x' }]); },
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t, x = num(i.answers()[0]);
+        if (s.hold !== 'PV') return no(t('check.holdPV'));
+        if (s.T < 440 || s.T > 460) return no(t('check.wideT', { T: tText(s.T), want: tText(450) }));
+        if (x == null) return no(t('check.typeX'));
+        if (Math.abs(x - 1.5) > 0.06) return no(t('check.wideX'));
+        return ok(t('ok.wide', { w: nm(s.W) }));
+      } },
+    (function () {
+      const L = { id: 'heat', screen: 'laws', target: 0 };
+      L.goal = t => { const T = pick(randFor(), [450, 500, 540, 600]); L.T = T; L.target = Math.round(P0 * T / 300 / 10) * 10; return t('goal.heat', { p: pText(L.target) }); };
+      L.setup = (ctx, i) => { i.set({ big: 100, W: 10000, T: 300, hold: 'V' }); i.ask([{ label: ctx.t('ask.temp', { u: tUnit() }), key: 't' }]); };
+      L.check = (ctx, i) => {
+        const s = i.state(), t = ctx.t, T = typedT(i.answers()[0]);
+        if (s.hold !== 'V') return no(t('check.holdV'));
+        if (Math.abs(s.P - L.target) > 0.03 * L.target) return no(t('check.heatP', { p: pText(s.P), want: pText(L.target) }));
+        if (T == null) return no(t('check.typeT'));
+        if (Math.abs(T - s.T) > 0.03 * s.T + 2) return no(t('check.readT'));
+        return ok(t('ok.heat', { T: tText(s.T) }));
+      };
+      return L;
+    })(),
+    { id: 'twice', screen: 'laws',
+      setup: (ctx, i) => i.set({ big: 50, W: 10000, T: 300, hold: 'T', lock: { wall: true } }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.hold !== 'T') return no(t('check.holdT'));
+        if (s.P < 0.97 * P0 || s.P > 1.03 * P0) return no(t('check.twice', { p: pText(s.P), want: pText(P0), n: s.N }));
+        return ok(t('ok.twice', { n: s.N }));
+      } },
+    { id: 'squeeze', screen: 'push',
+      setup: (ctx, i) => i.set({ big: 100, W: 12000, T: 300, lock: { heater: true, lid: true, pump: true } }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.blown) return no(t('check.blown'));
+        if (s.T < 350) return no(t('check.squeeze', { T: tText(s.T), want: tText(350) }));
+        return ok(t('ok.squeeze', { T: tText(s.T) }));
+      } },
+    { id: 'pull', screen: 'push',
+      setup: (ctx, i) => i.set({ big: 100, W: 6000, T: 300, lock: { heater: true, lid: true, pump: true } }),
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.T >= 250) return no(t('check.pull', { T: tText(s.T), want: tText(250) }));
+        return ok(t('ok.pull', { T: tText(s.T) }));
+      } },
+    { id: 'faster', screen: 'speeds',
+      setup: (ctx, i) => { i.set({ big: 100, small: 100, T: 300, settle: 60 }); const t = ctx.t; i.ask([{ label: t('ask.faster'), choices: [{ id: 'big', text: t('kind.0') }, { id: 'small', text: t('kind.1') }] }, { label: t('ask.times'), key: 'x' }]); },
+      check: (ctx, i) => {
+        const [k, xs] = i.answers(), x = num(xs), t = ctx.t;
+        if (!k) return no(t('check.pickKind'));
+        if (k !== 'small') return no(t('check.faster'));
+        if (x == null) return no(t('check.typeX'));
+        if (x < 2.2 || x > 3.0) return no(t('check.fasterX'));
+        return ok(t('ok.faster'));
+      } },
+    { id: 'energy', screen: 'speeds',
+      setup: (ctx, i) => { i.set({ big: 100, small: 100, T: 300, settle: 60 }); const t = ctx.t; i.ask([{ label: t('ask.energy'), choices: [{ id: 'big', text: t('energy.big') }, { id: 'same', text: t('energy.same') }, { id: 'small', text: t('energy.small') }] }]); },
+      check: (ctx, i) => {
+        const k = i.answers()[0], t = ctx.t;
+        if (!k) return no(t('check.pickOne'));
+        if (k !== 'same') return no(t('check.energy'));
+        return ok(t('ok.energy'));
+      } },
+    { id: 'bumps', screen: 'speeds',
+      setup: (ctx, i) => { i.set({ big: 150, T: 300, collide: false, oneSpeed: true }); const t = ctx.t; i.ask([{ label: t('ask.bumps'), choices: [{ id: 'one', text: t('bumps.one') }, { id: 'spread', text: t('bumps.spread') }, { id: 'stop', text: t('bumps.stop') }] }]); },
+      check: (ctx, i) => {
+        const s = i.state(), k = i.answers()[0], t = ctx.t;
+        if (!s.collide) return no(t('check.bumpsOn'));
+        if (!k) return no(t('check.pickOne'));
+        if (k !== 'spread') return no(t('check.bumps'));
+        if (s.spread < 5) return no(t('check.bumpsWait'));
+        return ok(t('ok.bumps'));
+      } },
+    (function () {
+      const L = { id: 'mystery', screen: 'speeds', m: 32 };
+      L.goal = t => { L.m = pick(randFor(), [16, 20, 32, 40, 44]); return t('goal.mystery', { T: tText(300) }); };
+      L.setup = (ctx, i) => { i.set({ mystery: L.m, big: 150, T: 300, hide: { mass: true } }); i.ask([{ label: ctx.t('ask.mass'), key: 'm' }]); };
+      L.check = (ctx, i) => {
+        const m = num(i.answers()[0]), t = ctx.t;
+        if (m == null) return no(t('check.typeM'));
+        if (Math.abs(m - L.m) > 0.12 * L.m) return no(t(m > L.m ? 'check.massHigh' : 'check.massLow'));
+        return ok(t('ok.mystery', { m: L.m }));
+      };
+      L.hint = (t) => t('hint.mystery', { v: fix(G.meanSpeed(28, 300), 0) });
+      return L;
+    })(),
+    { id: 'fast', screen: 'mixing',
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.removedAt == null) return no(t('check.dividerOut'));
+        if (s.half == null) return no(t('check.notHalf'));
+        if (s.half >= 10) return no(t('check.tooSlow', { t: fix(s.half, 1) }));
+        return ok(t('ok.fast', { t: fix(s.half, 1) }));
+      } },
+    { id: 'slow', screen: 'mixing',
+      check: (ctx, i) => {
+        const s = i.state(), t = ctx.t;
+        if (s.removedAt == null) return no(t('check.dividerOut'));
+        if (s.half != null && s.half <= 50) return no(t('check.tooFast', { t: fix(s.half, 1) }));
+        if (s.half == null && s.t - s.removedAt <= 50) return no(t('check.waitSlow'));
+        return ok(t('ok.slow'));
+      } },
+    (function () {
+      const L = { id: 'tyre', screen: 'workshop' };
+      L.goal = t => { const r = randFor(); L.P1 = pick(r, [200, 220, 240, 260]); L.T2 = pick(r, [40, 50, 60]); L.P2 = G.tyre(L.P1, 283.15, L.T2 + 273.15); return t('goal.tyre', { p: pText(L.P1), t1: '10 °C', t2: L.T2 + ' °C' }); };
+      L.setup = (ctx, i) => { i.set({ thing: 'tyre', P1: L.P1, T1: 10, lock: true }); i.ask([{ label: ctx.t('ask.tyreP', { u: pref.p }), key: 'p' }]); };
+      L.check = (ctx, i) => {
+        const s = i.state(), t = ctx.t, p = typedP(i.answers()[0]);
+        if (p == null) return no(t('check.typeP'));
+        if (Math.abs(p - L.P2) > 0.02 * L.P2) return no(t('check.tyreP'));
+        if (s.v !== L.T2) return no(t('check.tyreT', { t: L.T2 + ' °C' }));
+        return ok(t('ok.tyre', { p: pText(L.P2) }));
+      };
+      return L;
+    })(),
+  ];
+
+  Lab.app({
+    id: 'gas-garage',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'garage', icon: '🔧', mount: gasScreen('garage') },
+      { id: 'laws', icon: '📈', mount: gasScreen('laws') },
+      { id: 'push', icon: '↔️', mount: gasScreen('push') },
+      { id: 'speeds', icon: '📊', mount: gasScreen('speeds') },
+      { id: 'mixing', icon: '🌀', mount: gasScreen('mixing') },
+      { id: 'workshop', icon: '🛠️', mount: workshop },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

@@ -41,7 +41,7 @@ test('One molecule: drag atoms out of the jars into water, then drop it on its b
   await g.drag(...centre(jar('H')), 350, 330);
   d = await g.inst();
   assert.deepEqual(d.made, ['water']);
-  assert.equal(jar('H').n, 3);
+  assert.equal(jar('H').n, 1, 'the first atom kit had three hydrogens');
   // water is bent on the bench, not straight
   const o = d.atoms.find(a => a.el === 'O'), hs = d.atoms.filter(a => a.el === 'H');
   let ang = Math.abs(Math.atan2(hs[0].y - o.y, hs[0].x - o.x) - Math.atan2(hs[1].y - o.y, hs[1].x - o.x)) * 180 / Math.PI;
@@ -60,18 +60,25 @@ test('One molecule: drag atoms out of the jars into water, then drop it on its b
   assert.match(await g.frame.evaluate(() => document.querySelector('.toast').textContent), /Oxygen/);
   d = await g.inst();
   assert.deepEqual(d.made, ['hydrogen']);
-  // dropping it on the jars puts its atoms back
+  // dropping it on the jars puts its atoms back, each in the kit it came from (the side panel took the second from kit 2)
+  assert.deepEqual(d.trays.map(k => k.H), [0, 1, undefined]);
   await g.drag(d.atoms[0].x, d.atoms[0].y, ...centre(d.jars[0]));
   d = await g.inst();
   assert.equal(d.atoms.length, 0);
-  assert.equal(d.jars.find(j => j.e === 'H').n, 3);
+  assert.equal(d.jars.find(j => j.e === 'H').n, 1);
+  assert.deepEqual(d.trays.map(k => k.H), [1, 2, undefined]);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });
 
-test('the side panel builds too: O₂ with a double bond, into its box; a kit with every box full', { skip, timeout: 120_000 }, async () => {
+test('the side panel builds too: O₂ with a double bond, into its box; a collection with every box full', { skip, timeout: 120_000 }, async () => {
   const g = await open(SLUG);
   await g.frame.click('[data-screen="one"]');
+  // the first collection: five boxes (CO₂ and N₂ filled here by the instance)
+  assert.deepEqual((await g.inst()).boxes.map(b => b.key), ['water', 'oxygen', 'hydrogen', 'co2', 'nitrogen']);
+  await g.frame.evaluate(() => { const i = window.__brbTest.labInst(); i.debugFill(3); i.debugFill(4); });
+  // (the boxes grow to show Tap to take out: wait for the bench to lay them out again)
+  await g.until(() => window.__brbTest.labInst().debug().boxes[0].h === 76);
   await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addO"]');
   let d = await g.inst();
   assert.deepEqual(d.made, []);
@@ -90,7 +97,7 @@ test('the side panel builds too: O₂ with a double bond, into its box; a kit wi
   await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
   await g.frame.click('[data-k^="pb"]');
   d = await g.inst();
-  assert.deepEqual(d.boxes.map(b => b.have), [1, 1, 1]);
+  assert.deepEqual(d.boxes.map(b => b.have), [1, 1, 1, 1, 1]);
   assert.match(await g.frame.evaluate(() => document.querySelector('.toast').textContent), /Every box is full/);
   await g.frame.click('[data-k="kn"]');
   d = await g.inst();
@@ -145,7 +152,7 @@ test('cutting: one bond cut by tap and by the side panel; a filled box gives its
   assert.equal(d.boxes.find(x => x.key === 'water').have, 0);
   assert.deepEqual(d.made, ['water']);
   await g.frame.click('[data-k^="pb"]');
-  await g.frame.click('[data-k="bo2"]');
+  await g.frame.click('[data-k="bo0"]');
   d = await g.inst();
   assert.deepEqual(d.made, ['water']);
   assert.deepEqual(g.errors, []);
@@ -210,11 +217,11 @@ test('hold to edit in a kit: Copy needs atoms left in the jars; Put in box from 
   await g.p.mouse.click(s.x + o.x, s.y + o.y, { button: 'right' });
   const keys = await g.frame.$$eval('.lab-wheel .lab-wbtn', b => b.map(x => x.dataset.wk));
   assert.ok(keys.includes('box'), keys.join());
-  const jarsBefore = d.jars.map(j => j.n);
+  const jarsBefore = JSON.stringify(d.trays);
   await g.frame.click('.lab-wbtn[data-wk="copy"]');
   d = await g.inst();
   if (d.made.length === 1) assert.match(await g.frame.innerText('.toast'), /Not enough atoms/);
-  else assert.notDeepEqual(d.jars.map(j => j.n), jarsBefore);
+  else assert.notEqual(JSON.stringify(d.trays), jarsBefore);
   await g.p.mouse.click(s.x + o.x, s.y + o.y, { button: 'right' });
   await g.frame.click('.lab-wbtn[data-wk="box"]');
   d = await g.inst();
@@ -319,6 +326,54 @@ test('a lesson that locks a screen: no Home, no tabs; a phone has no sideways sc
 const check = async g => { await g.frame.click('.side button:text-is("Check")'); return g.frame.evaluate(() => document.querySelector('.feedback').className + ' | ' + document.querySelector('.feedback').textContent); };
 const quiz = g => g.frame.evaluate(() => window.__brbTest.labInst().quizState());
 
+test('a collection’s atoms come in kits: arrows and dots on the bench, ‹ › in the side panel; the first collections are big', { skip, timeout: 120_000 }, async () => {
+  for (const [width, height] of [[390, 844], [1366, 671]]) {
+    const g = await open(SLUG, { width, height, params: { chapter: 'one' } });
+    let d = await g.inst();
+    assert.equal(d.trays.length, 3);
+    assert.deepEqual(d.jars.map(j => j.e), ['H', 'O']);
+    // the boxes all on the bench, none over another (two rows on a phone)
+    const s = await g.frame.evaluate(() => { const r = document.querySelector('.stage canvas').getBoundingClientRect(); return { w: r.width, h: r.height }; });
+    for (const b of d.boxes) assert.ok(b.x >= 0 && b.x + b.w <= s.w + 1 && b.w >= 90, `${width}: box ${b.key} ${b.w}`);
+    assert.equal(new Set(d.boxes.map(b => b.y)).size, width < 700 ? 2 : 1, 'rows of boxes');
+    // the bench's › and a dot
+    const nx = d.btns.find(b => b.k === 'trayNext');
+    await g.click(nx.x + nx.w / 2, nx.y + nx.h / 2);
+    d = await g.inst();
+    assert.equal(d.tray, 1);
+    const dot = d.btns.find(b => b.k === 'dot2');
+    await g.click(dot.x + dot.w / 2, dot.y + dot.h / 2);
+    d = await g.inst();
+    assert.equal(d.tray, 2);
+    assert.deepEqual(d.jars.map(j => j.e), ['C', 'O', 'N']);
+    assert.match(await g.frame.evaluate(() => document.querySelector('.live').textContent), /Atom kit 3 of 3/);
+    // the side panel's ‹ ›
+    await g.frame.click('[data-k="tp"]');
+    assert.equal((await g.inst()).tray, 1);
+    assert.match(await g.frame.innerText('.side'), /Atom kit 2 of 3/);
+    // a carbon dragged from kit 3 goes back to kit 3, whichever kit is on show
+    await g.frame.click('[data-k="tn"]');
+    d = await g.inst();
+    const cj = d.jars.find(j => j.e === 'C');
+    await g.drag(cj.x + cj.w / 2, cj.y + cj.h / 2, s.w / 2, (d.boxes[d.boxes.length - 1].y + d.boxes[d.boxes.length - 1].h + d.jars[0].y) / 2);
+    d = await g.inst();
+    assert.equal(d.trays[2].C, 0);
+    await g.frame.click('[data-k="tp"]');
+    await g.frame.click('[data-k="clear"]');
+    d = await g.inst();
+    assert.equal(d.trays[2].C, 1);
+    assert.equal(d.trays[1].C, undefined);
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
+  const g = await open(SLUG, { params: { chapter: 'many' } });
+  const d = await g.inst();
+  assert.deepEqual(d.boxes.map(b => [b.key, b.need]), [['co2', 2], ['oxygen', 2], ['hydrogen', 4], ['ammonia', 2]]);
+  assert.equal(d.trays.length, 3);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
 test('every screen opens clean on a phone and a Chromebook; every atom fits (two rows of jars on a phone)', { skip, timeout: 150_000 }, async () => {
   for (const [width, height] of [[390, 844], [1366, 671]]) for (const sc of ['one', 'many', 'free']) {
     const g = await open(SLUG, { width, height, params: { chapter: sc } });
@@ -347,25 +402,25 @@ test('a finished molecule that fits an open box is pointed to; a full kit offers
   await g.frame.click('[data-k^="pb"]');
   // the on-bench Take apart button under the selected molecule
   await g.frame.click('[data-k="addH"]'); await g.frame.click('[data-k="addH"]');
-  await g.until(() => window.__brbTest.labInst().debug().btns.length > 0);
+  await g.until(() => window.__brbTest.labInst().debug().btns.some(b => b.k === 'apart'));
   d = await g.inst();
   assert.deepEqual(d.made, ['hydrogen']);
-  const b = d.btns[0];
+  const b = d.btns.find(x => x.k === 'apart');
   await g.click(b.x + b.w / 2, b.y + b.h / 2);
   d = await g.inst();
   assert.equal(d.bonds.length, 0, 'taken apart');
   // fill the rest by the instance's own boxes, then the bench's Next kit button
-  await g.frame.evaluate(() => { const i = window.__brbTest.labInst(); i.debugFill(0); i.debugFill(1); i.debugFill(2); });
-  await g.until(() => window.__brbTest.labInst().debug().btns.length > 0);
+  await g.frame.evaluate(() => { const i = window.__brbTest.labInst(); for (let k = 0; k < 5; k++) i.debugFill(k); });
+  await g.until(() => window.__brbTest.labInst().debug().btns.some(b => b.k === 'next'));
   d = await g.inst();
-  assert.ok(await g.frame.$('[data-k="kx"]'), 'Next kit in the side panel');
-  const nb = d.btns[d.btns.length - 1];
+  assert.ok(await g.frame.$('[data-k="kx"]'), 'Next collection in the side panel');
+  const nb = d.btns.find(x => x.k === 'next');
   await g.click(nb.x + nb.w / 2, nb.y + nb.h / 2);
   assert.equal((await g.inst()).kit, 1);
   // past the nine fixed kits: a new kit each time, the same for its number
   await g.frame.evaluate(() => window.__brbTest.labInst().setKit(9));
   const k9 = (await g.inst()).boxes.map(x => x.key);
-  assert.match(await g.frame.innerText('.side'), /Kit 10 \(new\)/);
+  assert.match(await g.frame.innerText('.side'), /Collection 10 \(new\)/);
   await g.frame.click('[data-k="kn"]'); await g.frame.click('[data-k="kp"]');
   assert.deepEqual((await g.inst()).boxes.map(x => x.key), k9);
   await g.frame.click('[data-k="ks"]');

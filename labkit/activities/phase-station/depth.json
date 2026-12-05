@@ -19,7 +19,8 @@
         "water and oxygen drawn as molecules (H₂O bent, O₂ two atoms), the others as atoms",
         "ice with room between its molecules, and the room each state takes (ice 109 mL, liquid water 100 mL)",
         "cooling all the way to absolute zero, where the particles stop",
-        "pause and step"
+        "pause and step, at normal speed or slow motion",
+        "a small picture of each substance's particle beside its name (one atom, an O₂ pair, a bent H₂O)"
       ]
     },
     {
@@ -32,7 +33,7 @@
         "where the sample is now on the curve",
         "the energy added",
         "freezing and condensing named while it cools",
-        "pause and step"
+        "pause and step, at normal speed or slow motion"
       ]
     },
     {
@@ -62,7 +63,9 @@
         "the supercritical region, the everyday-pressure line and the melting and boiling points on it",
         "the energy between two of these particles",
         "open and close the diagrams",
-        "pause and step"
+        "pause and step, at normal speed or slow motion",
+        "a small picture of each substance's particle beside its name (one atom, an O₂ pair, a bent H₂O)",
+        "the phase diagram stays for the made-up substance, its point still read from what the particles are doing"
       ]
     },
     {
@@ -87,7 +90,8 @@
         "let it settle (a little friction)",
         "with reduced motion, let go and it goes to rest",
         "a deeper well means a higher boiling point",
-        "pause and step"
+        "pause and step, at normal speed or slow motion",
+        "a coloured atom beside each choice"
       ]
     }
   ],
@@ -119,6 +123,10 @@
     {
       "item": "words in other languages",
       "why": "English only for now; the strings are in one file, ready for translation"
+    },
+    {
+      "item": "hiding the phase diagram when the made-up substance is chosen (the reference shows only the energy graph then)",
+      "why": "kept on purpose: our diagram is a schematic whose regions are scaled to each substance's own pull, and the box's point comes from what the particles are actually doing (solid, liquid, gas, two sharing the box), not from a table of real numbers. So for the made-up substance it is just as true as for neon: drag the attraction slider and the point moves the same way, which is the lesson (a stronger pull stays solid or liquid to a higher temperature)."
     }
   ]
 }

@@ -1,0 +1,19 @@
+/* Gas Garage: the particle rows, the readouts, the data table and the answer boxes */
+.gg-prow { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.gg-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gg-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.gg-pname { min-width: 0; flex: 1; }
+.gg-pn { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.gg-step.btn { width: auto; min-width: 0; height: 44px; min-height: 44px; padding: 0 4px; font-size: .9rem; }
+/* a checkbox and its words on one line (the words wrap beside the box) */
+.side label.row { flex-wrap: nowrap; align-items: flex-start; }
+.side label.row input { margin-top: 4px; flex: none; }
+.gg-out { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gg-eq { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gg-note { min-height: 1.2em; }
+.gg-table { width: 100%; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.gg-table th, .gg-table td { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: end; }
+.gg-table th { font-weight: 800; color: var(--muted); }
+.gg-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.gg-ans { width: 9em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.gg-copy { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; }

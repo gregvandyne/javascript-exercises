@@ -1,4 +1,4 @@
 {
-  "science": ["molecule-workshop", "atom-forge", "isotope-island", "phase-station", "gas-garage", "reaction-kitchen", "density-dock", "dissolve-diner", "salt-and-sugar-splash", "spring-street"],
+  "science": ["molecule-workshop", "atom-forge", "isotope-island", "phase-station", "gas-garage", "reaction-kitchen", "leftover-lab", "density-dock", "buoyancy-bay", "dissolve-diner", "salt-and-sugar-splash", "ph-patrol", "spring-street", "energy-workshop"],
   "math-lab": ["slope-slide"]
 }

@@ -33,16 +33,19 @@ const SPRING = await official('spring-street', 'Spring Street', JSON.parse(fs.re
 
 test('Start at: the whole activity, each screen, all the challenges and each challenge, as the shell reads them', () => {
   const c = LS.startChoices(t, SPRING);
-  assert.deepEqual(c.slice(0, 6).map(x => [x.value, x.label, x.opts]), [
+  assert.deepEqual(c.slice(0, 8).map(x => [x.value, x.label, x.opts]), [
     ['', 'The whole activity', ''],
     ['screen:intro', 'Intro screen', 'chapter=intro&lock=1'],
     ['screen:forces', 'Forces screen', 'chapter=forces&lock=1'],
     ['screen:energy', 'Energy screen', 'chapter=energy&lock=1'],
     ['screen:lab', 'Lab screen', 'chapter=lab&lock=1'],
+    ['screen:stretch', 'Stretch screen', 'chapter=stretch&lock=1'],
+    ['screen:teams', 'Teams screen', 'chapter=teams&lock=1'],
     ['challenges', 'All the challenges', 'chapter=challenge&lock=1'],
   ]);
-  assert.deepEqual(c.slice(6).map(x => x.value), [1, 2, 3, 4, 5, 6, 7, 8].map(n => `challenge:${n}`));
-  assert.equal(c[7].label, 'Challenge 2: Mystery crate');
+  const levels = JSON.parse(fs.readFileSync('seed-games/spring-street.json', 'utf8')).lab.challenges.length;
+  assert.deepEqual(c.slice(8).map(x => x.value), Array.from({ length: levels }, (_, i) => `challenge:${i + 1}`));
+  assert.equal(c[9].label, 'Challenge 2: Mystery crate');
   assert.deepEqual(LS.startOf(t, SPRING, 'challenge:2'), { opts: 'chapter=challenge&level=2&lock=1', title: 'Spring Street: Challenge 2: Mystery crate' });
   assert.deepEqual(LS.startOf(t, SPRING, ''), { opts: '', title: '' });
   assert.equal(LS.startOf(t, SPRING, 'challenge:99'), null);
@@ -84,7 +87,7 @@ test('Assign after a handout to one student widens it to the whole class (once);
 test('the chat: a lab activity comes with its about and every standard; the prompt says to name standards only from it', async () => {
   const hit = (await CO.searchGames({ topic: 'springs forces', grade: '8' })).find(x => x.id === 'spring-street');
   assert.ok(hit, 'found by topic');
-  assert.deepEqual(hit.standards, ['MS-PS2-2', 'MS-PS3-1', 'MS-PS3-2', 'MS-PS3-5']);
+  assert.deepEqual(hit.standards, ['MS-PS2-2', 'MS-PS3-1', 'MS-PS3-2', 'MS-PS3-5', 'HS-PS2-1', 'HS-PS3-1', 'HS-PS3-2']);
   assert.ok(hit.about.goals.length >= 3 && hit.about.topics.includes('Forces and balance'));
   assert.match(hit.lab, /challenges/);
   assert.deepEqual(CO.labAbout('sum-racer'), {}, 'nothing for any other activity');

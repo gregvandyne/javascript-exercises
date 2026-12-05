@@ -1,0 +1,75 @@
+{
+  "title": "Buoyancy Bay",
+  "models": [
+    "fluids"
+  ],
+  "emoji": "🛟",
+  "short": "weight, the buoyant force, apparent weight, Archimedes' principle, pressure, boats, submarines and balloons",
+  "teaches": [
+    "Buoyant force and weight",
+    "Archimedes' principle",
+    "Apparent weight",
+    "Floating, sinking and hovering",
+    "Pressure and depth",
+    "Boats, submarines and balloons"
+  ],
+  "search": [
+    "buoyancy",
+    "buoyant force",
+    "upthrust",
+    "floating",
+    "sinking",
+    "Archimedes",
+    "apparent weight",
+    "displacement",
+    "density",
+    "forces",
+    "balanced forces",
+    "net force",
+    "fluids",
+    "pressure",
+    "water pressure",
+    "boats",
+    "submarine",
+    "hot air balloon",
+    "load line",
+    "physics"
+  ],
+  "standards": [
+    "MS-PS2-2",
+    "HS-PS2-1",
+    "MS-ETS1-1",
+    "MS-ETS1-3",
+    "HS-ETS1-2",
+    "7.RP.A.2",
+    "7.EE.B.4",
+    "8.F.B.4",
+    "HSA-CED.A.4",
+    "HSN-Q.A.1"
+  ],
+  "aloud": "each screen's description, Describe it, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Weight, buoyant force and contact force",
+      "Archimedes' principle",
+      "Apparent weight",
+      "Floating, sinking and hovering",
+      "Net force and motion in a liquid",
+      "Shape and volume",
+      "Pressure and depth",
+      "Boats, submarines and balloons"
+    ],
+    "goals": [
+      "Name the forces on an object in a liquid and show that they balance when it floats at rest.",
+      "Predict whether an object floats or sinks from its density and the liquid's, and how much of it sits under the surface.",
+      "Measure the buoyant force as the difference between an object's weight out of the liquid and in it.",
+      "Show that the buoyant force equals the weight of the liquid pushed aside (Archimedes' principle).",
+      "Explain why shape does not change the buoyant force on an object that is fully under, and how a boat of dense metal floats.",
+      "Make an object float, sink or hover by changing what is inside it, as a submarine does.",
+      "Work out the most cargo a boat can carry before it floods.",
+      "Explain the buoyant force from pressure growing with depth (P = ρ g h, grades 9-12)."
+    ],
+    "grades": "6-12",
+    "minutes": 45
+  }
+}

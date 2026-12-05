@@ -7,6 +7,7 @@
         "a bucket of protons",
         "a bucket of neutrons",
         "a bucket of electrons",
+        "each count drawn as dots beside its number (a toggle)",
         "drag a particle in and out of the atom",
         "the nucleus",
         "electrons in shells",
@@ -15,8 +16,9 @@
         "the periodic table with the element lit",
         "the net charge, with a meter",
         "the mass number",
+        "the mass number on a balance: the nucleus on one pan, that many mass units on the other",
         "stable or unstable nucleus",
-        "neutral atom or ion",
+        "neutral atom or ion, in the side panel and written at the atom (a toggle)",
         "empty the atom",
         "show or hide each readout",
         "the element's name under the atom",
@@ -25,7 +27,8 @@
         "show the math: mass number and net charge worked out, mass in atomic mass units",
         "describe the atom in words",
         "words to know, read aloud",
-        "charges written 2+ or +2"
+        "charges written 2+ or +2",
+        "a list of keyboard shortcuts in the side panel"
       ]
     },
     {
@@ -74,6 +77,7 @@
     "count the particles with the counts hidden",
     "name the element from its protons (typed or tapped on the periodic table)",
     "a new atom each time: name the element, ignoring electrons and neutrons",
+    "a new atom each time: name the element and say whether it is a neutral atom, a positive ion or a negative ion",
     "a new atom each time: work out the mass number and the net charge",
     "a new atom each time: predict what one more or one fewer particle changes",
     "a new atom each time: fill in the missing parts of its symbol",

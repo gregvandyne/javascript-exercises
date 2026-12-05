@@ -49,6 +49,9 @@ button, input, select { font: inherit; color: inherit; }
   .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
 }
 .lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
@@ -176,6 +179,13 @@ button, input, select { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
 
 /* Atom Forge: the particle rows, the charge meter, the periodic table, the words and the answer boxes */
+.af-pdots { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding-left: 22px; }
+.af-pdots i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.af-scale { max-width: 260px; }
+.af-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; font-size: .88rem; align-items: baseline; }
+.af-keys dt { font-weight: 700; white-space: nowrap; }
+.af-keys dd { margin: 0; }
+.af-keys kbd { font: inherit; font-size: .8rem; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--card-2); }
 .af-prow { display: grid; grid-template-columns: 14px 1fr auto 2.2em auto; align-items: center; gap: 8px; font-weight: 700; }
 .af-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .af-pn { text-align: center; font-size: 1.15rem; }
@@ -210,7 +220,7 @@ button, input, select { font: inherit; color: inherit; }
 // ==== I18N START ====
 // Atom Forge's words (en is the fallback for a missing key): labkit/activities/atom-forge/strings.js and activity.json.
 var I18N = {
-  "en": {"title":"Atom Forge","lead":"Build atoms from protons, neutrons and electrons, and see which element you made, its charge and its mass.","screen.atom":"Atom","screen.atom.d":"Drag protons, neutrons and electrons into the atom. The protons decide the element; see its charge, its mass number and whether its nucleus is stable.","screen.symbol":"Symbol","screen.symbol.d":"Build an atom and watch its symbol: the mass number at the top left, the atomic number at the bottom left and the charge at the top right.","bench.atom":"The atom and three buckets: protons, neutrons and electrons. Drag one from a bucket into the atom, or out of the atom to take it away. Keys: P, N or E adds one, Shift with P, N or E takes one away, 0 empties the atom.","bench.symbol":"The atom, its symbol card and three buckets. Drag one from a bucket into the atom, or out of the atom to take it away. Keys: P, N or E adds one, Shift with P, N or E takes one away, 0 empties the atom.","p.one":"Proton","n.one":"Neutron","e.one":"Electron","p.many":"Protons","n.many":"Neutrons","e.many":"Electrons","bucket.left":"{n} left","bucket.empty":"none left","bucket.some":"take one","stable":"Stable","unstable":"Unstable","nucleus.none":"No nucleus yet","symbol.title":"Symbol","symbol.none":"Add a proton to make an element.","panel.particles":"Particles","panel.atom":"Your atom","panel.show":"Show","panel.model":"Electrons","panel.table":"Periodic table","panel.words":"Words to know","ctl.add":"Add a {what}","ctl.remove":"Take away a {what}","ctl.empty":"Empty the atom","ctl.describe":"Describe the atom","model.shells":"Shells","model.cloud":"Cloud","show.element":"Element name","show.charge":"Net charge","show.mass":"Mass number","show.stable":"Stable or unstable","show.math":"Show the math","show.notation":"Charges on a symbol are written","out.count":"{p} protons, {n} neutrons, {e} electrons","out.element":"Element: {name} ({sym})","out.noElement":"Element: none yet (no protons)","out.charge":"Net charge: {q}","out.mass":"Mass number: {a}","out.atom":"A neutral atom: as many electrons as protons.","out.positive":"A positive ion: fewer electrons than protons.","out.negative":"A negative ion: more electrons than protons.","out.shells":"Electron shells: {s}","out.shellNote":"(From potassium on, the fourth shell starts filling before the third holds all it can: a deeper model of the shells explains why.)","out.outer":"Outer shell: {n} electrons","out.outer1":"Outer shell: 1 electron","out.chargeMath":"{p} protons − {e} electrons = {q}","out.massMath":"{p} protons + {n} neutrons = {a}","out.amu":"Its mass is about {a} u (atomic mass units: a proton or a neutron is about 1 u, an electron almost nothing). {name} in nature averages {w} u.","out.isotopes":"{name} found in nature, not decaying:","desc.empty":"The atom is empty.","desc.element":"This is {name}","desc.countsHidden":"The particle counts are hidden in this challenge: count them in the picture","desc.stable":"The nucleus is stable","desc.unstable":"The nucleus is unstable","out.hidden":"hidden in this challenge","table.here":"{name}, atomic number {z}","table.pick":"Tap an element to answer with it.","side.keys":"Keys on the atom: P, N or E adds one; Shift with P, N or E takes one away; 0 empties it.","full":"The bucket is empty.","say.made":"{name}","word.read":"Read aloud: {what}","word.proton":"Proton","word.proton.d":"a particle with a charge of +1 in the nucleus. The number of protons is the atomic number, and it decides the element.","word.neutron":"Neutron","word.neutron.d":"a particle with no charge in the nucleus. It adds mass, and it helps hold the nucleus together.","word.electron":"Electron","word.electron.d":"a tiny particle with a charge of −1 that moves around the nucleus. It has almost no mass.","word.nucleus":"Nucleus","word.nucleus.d":"the small center of an atom, made of protons and neutrons. Almost all the mass is there.","word.atom":"Atom","word.atom.d":"the smallest piece of an element. A neutral atom has as many electrons as protons.","word.ion":"Ion","word.ion.d":"an atom that has gained or lost electrons, so it has a charge: fewer electrons make it positive, more make it negative.","word.isotope":"Isotope","word.isotope.d":"atoms of the same element with different numbers of neutrons, so different mass numbers (carbon-12 and carbon-13).","word.shell":"Outer shell","word.shell.d":"the electrons farthest from the nucleus. They decide how an atom joins with others.","el.1":"Hydrogen","el.2":"Helium","el.3":"Lithium","el.4":"Beryllium","el.5":"Boron","el.6":"Carbon","el.7":"Nitrogen","el.8":"Oxygen","el.9":"Fluorine","el.10":"Neon","el.11":"Sodium","el.12":"Magnesium","el.13":"Aluminum","el.14":"Silicon","el.15":"Phosphorus","el.16":"Sulfur","el.17":"Chlorine","el.18":"Argon","el.19":"Potassium","el.20":"Calcium","level.hydrogen":"Hydrogen","goal.hydrogen":"Make a neutral hydrogen atom with mass number 1.","hint.hydrogen":"Hydrogen has one proton. Mass number 1 means no neutrons. A neutral atom has as many electrons as protons.","ok.hydrogen":"One proton and one electron: the simplest atom there is.","level.helium":"Helium","goal.helium":"Make a neutral helium atom with a stable nucleus and mass number 4.","hint.helium":"Helium has two protons. The mass number is protons plus neutrons, so 4 needs two neutrons.","ok.helium":"Two protons, two neutrons, two electrons: helium-4.","level.count":"Count the particles","goal.count":"This is a neutral atom of lithium-7. How many protons, neutrons and electrons does it have?","hint.count":"Lithium is atomic number 3, so 3 protons. The mass number 7 is protons plus neutrons. Neutral means as many electrons as protons.","ok.count":"3 protons, 4 neutrons and 3 electrons.","level.which":"Which element?","goal.which":"The element name is hidden. Count the protons and type the element: its name or its symbol.","hint.which":"Only the protons decide the element. Count the red particles in the nucleus, then find that atomic number.","ok.which":"Sodium: 11 protons, so atomic number 11.","level.carbon13":"Carbon-13","goal.carbon13":"Make a neutral atom of carbon-13.","hint.carbon13":"Carbon has 6 protons. Carbon-13 has mass number 13, so 13 minus 6 neutrons.","ok.carbon13":"Carbon-13: 6 protons and 7 neutrons. Same element as carbon-12, one more neutron.","level.fluoride":"A negative ion","goal.fluoride":"Make the ion {sym}: fluorine with mass number 19 and one extra electron.","hint.fluoride":"F is fluorine, 9 protons. Mass number 19 means 10 neutrons. The minus sign means one more electron than protons.","ok.fluoride":"Fluoride: 9 protons, 10 electrons, so a charge of minus 1.","level.magnesium":"A positive ion","goal.magnesium":"Make the ion {sym}: magnesium with mass number 24 and a charge of {q}.","hint.magnesium":"Mg is magnesium, 12 protons. {q} means two fewer electrons than protons.","ok.magnesium":"Magnesium 2+: 12 protons and 10 electrons.","level.stable":"A stable boron","goal.stable":"Make a neutral boron atom with a stable nucleus.","hint.stable":"Boron has 5 protons. Try 5 or 6 neutrons and watch Stable or Unstable under the nucleus.","ok.stable":"A stable boron atom. Boron-10 and boron-11 are both found in nature.","check.protons":"Not that element yet: it needs {n} protons. The protons decide the element.","check.neutrons":"The right element. Now the mass number: it needs {n} neutrons (protons plus neutrons is {a}).","check.electrons":"Count the electrons: this needs {n}.","check.neutral":"Almost: a neutral atom has as many electrons as protons.","check.unstable":"That nucleus is unstable. Try another number of neutrons.","check.answer":"Type a number in each box.","check.countP":"Not quite. The protons are the atomic number.","check.countN":"Not quite. The neutrons are the mass number minus the protons.","check.countE":"Not quite. A neutral atom has as many electrons as protons.","check.which":"Not that one. Count the protons again: that is the atomic number.","check.whichEmpty":"Type the element’s name or symbol.","check.byElectrons":"That element has as many protons as this has electrons. The electrons don’t decide the element: count the protons.","check.byNeutrons":"That comes from the neutrons or the mass number. Only the protons decide the element.","check.answerAll":"Fill in every box.","check.mass":"Not quite: the mass number is protons plus neutrons.","check.charge":"Not quite: the net charge is protons minus electrons.","check.z":"Not quite: the atomic number is the number of protons.","check.sym":"Not that element: the atomic number (the protons) decides it. Find it on the periodic table.","check.pickAll":"Choose an answer for all three.","check.predEl":"Look at the element again: only a change in the protons changes the element.","check.predQ":"Look at the charge again: it is protons minus electrons. Neutrons have no charge.","check.predA":"Look at the mass number again: it is protons plus neutrons. Electrons add almost nothing.","ask.title":"Your answer","ask.p":"Protons","ask.n":"Neutrons","ask.e":"Electrons","ask.element":"Element (name or symbol)","ask.mass":"Mass number","ask.charge":"Net charge (0 if neutral)","ask.a":"Mass number (top left)","ask.z":"Atomic number (bottom left)","ask.sym":"Element symbol","ask.q":"Charge (top right, 0 if neutral)","ask.predEl":"The element","ask.predQ":"The net charge","ask.predA":"The mass number","pred.stays":"Stays the same","pred.changes":"Changes","pred.up":"Up 1","pred.same":"Same","pred.down":"Down 1","change.add":"add one {what}","change.take":"take away one {what}","level.qelement":"Name that element","goal.q.element":"Which element is this? Its name is hidden. Type its name or symbol, or tap it on the periodic table.","hint.q.element":"Only the protons decide the element: not the neutrons, not the electrons. Find that atomic number on the table.","ok.q.element":"{name}: {p} protons, so atomic number {p}.","level.qmass":"Mass and charge","goal.q.masscharge":"The mass number and the net charge are hidden. Work them out from the particles.","hint.q.masscharge":"Mass number = protons + neutrons. Net charge = protons − electrons.","ok.q.masscharge":"Mass number {p} + {n} = {a}. Net charge {p} − {e} = {q}.","level.qpredict":"Predict the change","goal.q.predict":"Here is {name}-{a}. Predict: if you {change}, what happens to the element, the net charge and the mass number?","hint.q.predict":"Protons decide the element. Net charge = protons − electrons. Mass number = protons + neutrons (electrons add almost nothing).","ok.q.predict":"Right: {change} and {from} becomes {to}.","level.qfill":"Fill in the symbol","goal.q.fill":"Some parts of this atom’s symbol are missing. Use the particles to fill them in.","hint.q.fill":"Atomic number = protons, and it names the element. Mass number = protons + neutrons. Charge = protons − electrons.","ok.q.fill":"The whole symbol: {sym}.","level.qwrite":"Write the symbol","goal.q.write":"Write this atom’s whole symbol: its mass number, atomic number, element symbol and charge.","level.qbuild":"Build from a symbol","goal.q.build":"Build {sym}: mass number {a}, atomic number {z}, charge {q}. The readouts are hidden: work it out from the symbol.","hint.q.build":"The atomic number is the protons. Neutrons = mass number − atomic number. Electrons = protons − charge.","ok.q.build":"{sym}: {p} protons, {n} neutrons and {e} electrons.","level.qmixed":"Mixed review","about.topic.1":"Protons, neutrons and electrons","about.topic.2":"The nucleus and electron shells","about.topic.3":"Elements and the periodic table","about.topic.4":"Ions and net charge","about.topic.5":"Mass number","about.topic.6":"Stable and unstable nuclei","about.topic.7":"Isotope and ion symbols","about.topic.8":"Outer-shell electrons","about.goal.1":"Build an atom from protons, neutrons and electrons, and name the element from its protons.","about.goal.2":"Predict how adding or taking away a proton, a neutron or an electron changes the element, the net charge and the mass number.","about.goal.3":"Find the net charge of an atom or ion, and make a positive or a negative ion.","about.goal.4":"Work out the mass number from the protons and neutrons, and read it from a symbol.","about.goal.5":"Write an atom's or ion's symbol from its particles, and build the atom a symbol describes.","about.goal.6":"Count the electrons in the outer shell, and use the words proton, neutron, electron, nucleus, ion and isotope correctly."}
+  "en": {"title":"Atom Forge","lead":"Build atoms from protons, neutrons and electrons, and see which element you made, its charge and its mass.","screen.atom":"Atom","screen.atom.d":"Drag protons, neutrons and electrons into the atom. The protons decide the element; see its charge, its mass number and whether its nucleus is stable.","screen.symbol":"Symbol","screen.symbol.d":"Build an atom and watch its symbol: the mass number at the top left, the atomic number at the bottom left and the charge at the top right.","bench.atom":"The atom and three buckets: protons, neutrons and electrons. Drag one from a bucket into the atom, or out of the atom to take it away. Keys: P, N or E adds one, Shift with P, N or E takes one away, 0 empties the atom.","bench.symbol":"The atom, its symbol card and three buckets. Drag one from a bucket into the atom, or out of the atom to take it away. Keys: P, N or E adds one, Shift with P, N or E takes one away, 0 empties the atom.","p.one":"Proton","n.one":"Neutron","e.one":"Electron","p.many":"Protons","n.many":"Neutrons","e.many":"Electrons","bucket.left":"{n} left","bucket.empty":"none left","bucket.some":"take one","stable":"Stable","unstable":"Unstable","nucleus.none":"No nucleus yet","symbol.title":"Symbol","symbol.none":"Add a proton to make an element.","panel.particles":"Particles","panel.atom":"Your atom","panel.show":"Show","panel.model":"Electrons","panel.table":"Periodic table","panel.words":"Words to know","ctl.add":"Add a {what}","ctl.remove":"Take away a {what}","ctl.empty":"Empty the atom","ctl.describe":"Describe the atom","model.shells":"Shells","model.cloud":"Cloud","show.element":"Element name","show.charge":"Net charge","show.mass":"Mass number","show.stable":"Stable or unstable","show.kind":"Neutral atom or ion","show.dots":"Counts as dots","kind.atom":"Neutral atom","kind.positive":"Positive ion","kind.negative":"Negative ion","scale.say":"A balance: the nucleus ({p} protons and {n} neutrons) on one side weighs the same as {a} mass units on the other. Electrons add almost nothing.","panel.keys":"Keyboard shortcuts","key.add":"P / N / E","key.add.d":"add a proton, a neutron or an electron (on the atom: Tab to it first)","key.take":"Shift + P","key.take.d":"take one away (Shift with P, N or E)","key.empty":"0","key.empty.d":"empty the atom","key.move":"Tab","key.move.d":"move between the atom, the buttons and the answer boxes","key.press":"Enter / Space","key.press.d":"press the button or choice in focus","key.table":"Enter","key.table.d":"on an element of the periodic table, when a question asks for one: answer with it","show.math":"Show the math","show.notation":"Charges on a symbol are written","out.count":"{p} protons, {n} neutrons, {e} electrons","out.element":"Element: {name} ({sym})","out.noElement":"Element: none yet (no protons)","out.charge":"Net charge: {q}","out.mass":"Mass number: {a}","out.atom":"A neutral atom: as many electrons as protons.","out.positive":"A positive ion: fewer electrons than protons.","out.negative":"A negative ion: more electrons than protons.","out.shells":"Electron shells: {s}","out.shellNote":"(From potassium on, the fourth shell starts filling before the third holds all it can: a deeper model of the shells explains why.)","out.outer":"Outer shell: {n} electrons","out.outer1":"Outer shell: 1 electron","out.chargeMath":"{p} protons − {e} electrons = {q}","out.massMath":"{p} protons + {n} neutrons = {a}","out.amu":"Its mass is about {a} u (atomic mass units: a proton or a neutron is about 1 u, an electron almost nothing). {name} in nature averages {w} u.","out.isotopes":"{name} found in nature, not decaying:","desc.empty":"The atom is empty.","desc.element":"This is {name}","desc.countsHidden":"The particle counts are hidden in this challenge: count them in the picture","desc.stable":"The nucleus is stable","desc.unstable":"The nucleus is unstable","out.hidden":"hidden in this challenge","table.here":"{name}, atomic number {z}","table.pick":"Tap an element to answer with it.","full":"The bucket is empty.","say.made":"{name}","word.read":"Read aloud: {what}","word.proton":"Proton","word.proton.d":"a particle with a charge of +1 in the nucleus. The number of protons is the atomic number, and it decides the element.","word.neutron":"Neutron","word.neutron.d":"a particle with no charge in the nucleus. It adds mass, and it helps hold the nucleus together.","word.electron":"Electron","word.electron.d":"a tiny particle with a charge of −1 that moves around the nucleus. It has almost no mass.","word.nucleus":"Nucleus","word.nucleus.d":"the small center of an atom, made of protons and neutrons. Almost all the mass is there.","word.atom":"Atom","word.atom.d":"the smallest piece of an element. A neutral atom has as many electrons as protons.","word.ion":"Ion","word.ion.d":"an atom that has gained or lost electrons, so it has a charge: fewer electrons make it positive, more make it negative.","word.isotope":"Isotope","word.isotope.d":"atoms of the same element with different numbers of neutrons, so different mass numbers (carbon-12 and carbon-13).","word.shell":"Outer shell","word.shell.d":"the electrons farthest from the nucleus. They decide how an atom joins with others.","el.1":"Hydrogen","el.2":"Helium","el.3":"Lithium","el.4":"Beryllium","el.5":"Boron","el.6":"Carbon","el.7":"Nitrogen","el.8":"Oxygen","el.9":"Fluorine","el.10":"Neon","el.11":"Sodium","el.12":"Magnesium","el.13":"Aluminum","el.14":"Silicon","el.15":"Phosphorus","el.16":"Sulfur","el.17":"Chlorine","el.18":"Argon","el.19":"Potassium","el.20":"Calcium","level.hydrogen":"Hydrogen","goal.hydrogen":"Make a neutral hydrogen atom with mass number 1.","hint.hydrogen":"Hydrogen has one proton. Mass number 1 means no neutrons. A neutral atom has as many electrons as protons.","ok.hydrogen":"One proton and one electron: the simplest atom there is.","level.helium":"Helium","goal.helium":"Make a neutral helium atom with a stable nucleus and mass number 4.","hint.helium":"Helium has two protons. The mass number is protons plus neutrons, so 4 needs two neutrons.","ok.helium":"Two protons, two neutrons, two electrons: helium-4.","level.count":"Count the particles","goal.count":"This is a neutral atom of lithium-7. How many protons, neutrons and electrons does it have?","hint.count":"Lithium is atomic number 3, so 3 protons. The mass number 7 is protons plus neutrons. Neutral means as many electrons as protons.","ok.count":"3 protons, 4 neutrons and 3 electrons.","level.which":"Which element?","goal.which":"The element name is hidden. Count the protons and type the element: its name or its symbol.","hint.which":"Only the protons decide the element. Count the red particles in the nucleus, then find that atomic number.","ok.which":"Sodium: 11 protons, so atomic number 11.","level.carbon13":"Carbon-13","goal.carbon13":"Make a neutral atom of carbon-13.","hint.carbon13":"Carbon has 6 protons. Carbon-13 has mass number 13, so 13 minus 6 neutrons.","ok.carbon13":"Carbon-13: 6 protons and 7 neutrons. Same element as carbon-12, one more neutron.","level.fluoride":"A negative ion","goal.fluoride":"Make the ion {sym}: fluorine with mass number 19 and one extra electron.","hint.fluoride":"F is fluorine, 9 protons. Mass number 19 means 10 neutrons. The minus sign means one more electron than protons.","ok.fluoride":"Fluoride: 9 protons, 10 electrons, so a charge of minus 1.","level.magnesium":"A positive ion","goal.magnesium":"Make the ion {sym}: magnesium with mass number 24 and a charge of {q}.","hint.magnesium":"Mg is magnesium, 12 protons. {q} means two fewer electrons than protons.","ok.magnesium":"Magnesium 2+: 12 protons and 10 electrons.","level.stable":"A stable boron","goal.stable":"Make a neutral boron atom with a stable nucleus.","hint.stable":"Boron has 5 protons. Try 5 or 6 neutrons and watch Stable or Unstable under the nucleus.","ok.stable":"A stable boron atom. Boron-10 and boron-11 are both found in nature.","check.protons":"Not that element yet: it needs {n} protons. The protons decide the element.","check.neutrons":"The right element. Now the mass number: it needs {n} neutrons (protons plus neutrons is {a}).","check.electrons":"Count the electrons: this needs {n}.","check.neutral":"Almost: a neutral atom has as many electrons as protons.","check.unstable":"That nucleus is unstable. Try another number of neutrons.","check.answer":"Type a number in each box.","check.countP":"Not quite. The protons are the atomic number.","check.countN":"Not quite. The neutrons are the mass number minus the protons.","check.countE":"Not quite. A neutral atom has as many electrons as protons.","check.which":"Not that one. Count the protons again: that is the atomic number.","check.whichEmpty":"Type the element’s name or symbol.","check.byElectrons":"That element has as many protons as this has electrons. The electrons don’t decide the element: count the protons.","check.byNeutrons":"That comes from the neutrons or the mass number. Only the protons decide the element.","check.answerAll":"Fill in every box.","check.mass":"Not quite: the mass number is protons plus neutrons.","check.charge":"Not quite: the net charge is protons minus electrons.","check.z":"Not quite: the atomic number is the number of protons.","check.sym":"Not that element: the atomic number (the protons) decides it. Find it on the periodic table.","check.pickAll":"Choose an answer for all three.","check.pickKind":"Choose: neutral atom, positive ion or negative ion.","check.ionKind":"The right element. Now compare the electrons with the protons: as many makes a neutral atom, fewer a positive ion, more a negative ion.","check.predEl":"Look at the element again: only a change in the protons changes the element.","check.predQ":"Look at the charge again: it is protons minus electrons. Neutrons have no charge.","check.predA":"Look at the mass number again: it is protons plus neutrons. Electrons add almost nothing.","ask.title":"Your answer","ask.p":"Protons","ask.n":"Neutrons","ask.e":"Electrons","ask.element":"Element (name or symbol)","ask.kind":"Neutral atom or ion?","ask.mass":"Mass number","ask.charge":"Net charge (0 if neutral)","ask.a":"Mass number (top left)","ask.z":"Atomic number (bottom left)","ask.sym":"Element symbol","ask.q":"Charge (top right, 0 if neutral)","ask.predEl":"The element","ask.predQ":"The net charge","ask.predA":"The mass number","pred.stays":"Stays the same","pred.changes":"Changes","pred.up":"Up 1","pred.same":"Same","pred.down":"Down 1","change.add":"add one {what}","change.take":"take away one {what}","level.qelement":"Name that element","goal.q.element":"Which element is this? Its name is hidden. Type its name or symbol, or tap it on the periodic table.","hint.q.element":"Only the protons decide the element: not the neutrons, not the electrons. Find that atomic number on the table.","ok.q.element":"{name}: {p} protons, so atomic number {p}.","level.qion":"Atom or ion?","goal.q.ion":"Which element is this, and is it a neutral atom or an ion? Its name and charge are hidden: count the particles.","hint.q.ion":"The protons name the element. Then compare: electrons equal to the protons is a neutral atom, fewer is a positive ion, more is a negative ion.","ok.q.ion":"{name}: {p} protons and {e} electrons, so a {kind}.","level.qmass":"Mass and charge","goal.q.masscharge":"The mass number and the net charge are hidden. Work them out from the particles.","hint.q.masscharge":"Mass number = protons + neutrons. Net charge = protons − electrons.","ok.q.masscharge":"Mass number {p} + {n} = {a}. Net charge {p} − {e} = {q}.","level.qpredict":"Predict the change","goal.q.predict":"Here is {name}-{a}. Predict: if you {change}, what happens to the element, the net charge and the mass number?","hint.q.predict":"Protons decide the element. Net charge = protons − electrons. Mass number = protons + neutrons (electrons add almost nothing).","ok.q.predict":"Right: {change} and {from} becomes {to}.","level.qfill":"Fill in the symbol","goal.q.fill":"Some parts of this atom’s symbol are missing. Use the particles to fill them in.","hint.q.fill":"Atomic number = protons, and it names the element. Mass number = protons + neutrons. Charge = protons − electrons.","ok.q.fill":"The whole symbol: {sym}.","level.qwrite":"Write the symbol","goal.q.write":"Write this atom’s whole symbol: its mass number, atomic number, element symbol and charge.","level.qbuild":"Build from a symbol","goal.q.build":"Build {sym}: mass number {a}, atomic number {z}, charge {q}. The readouts are hidden: work it out from the symbol.","hint.q.build":"The atomic number is the protons. Neutrons = mass number − atomic number. Electrons = protons − charge.","ok.q.build":"{sym}: {p} protons, {n} neutrons and {e} electrons.","level.qmixed":"Mixed review","about.topic.1":"Protons, neutrons and electrons","about.topic.2":"The nucleus and electron shells","about.topic.3":"Elements and the periodic table","about.topic.4":"Ions and net charge","about.topic.5":"Mass number","about.topic.6":"Stable and unstable nuclei","about.topic.7":"Isotope and ion symbols","about.topic.8":"Outer-shell electrons","about.goal.1":"Build an atom from protons, neutrons and electrons, and name the element from its protons.","about.goal.2":"Predict how adding or taking away a proton, a neutron or an electron changes the element, the net charge and the mass number.","about.goal.3":"Find the net charge of an atom or ion, and make a positive or a negative ion.","about.goal.4":"Work out the mass number from the protons and neutrons, and read it from a symbol.","about.goal.5":"Write an atom's or ion's symbol from its particles, and build the atom a symbol describes.","about.goal.6":"Count the electrons in the outer shell, and use the words proton, neutron, electron, nucleus, ion and isotope correctly."}
 };
 // ==== I18N END ====
 </script>
@@ -973,7 +983,7 @@ var Lab = (function () {
     'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
     'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
     'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
-    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next level', 'lab.allLevels': 'All levels',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
     'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
     'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
     'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
@@ -988,8 +998,8 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
 // Screens: Atom (three buckets, the nucleus and electron shells or a cloud, the element, net charge, mass number, stable
 // or unstable, neutral atom or ion, the outer shell, the isotopes found in nature, the math behind the readouts, a few words
 // to know, and the periodic table) and Symbol (the same, with the symbol card: the mass number, atomic number and charge
-// around the element's symbol, the charge written 2+ or +2). Fifteen challenges: eight fixed ones (build, count, name),
-// then seven drawn at random each time they open (name the element, mass and charge, predict a change, fill in or write
+// around the element's symbol, the charge written 2+ or +2). Sixteen challenges: eight fixed ones (build, count, name),
+// then eight drawn at random each time they open (name the element, atom or ion, mass and charge, predict a change, fill in or write
 // the symbol, build from a symbol, a mixed one). A challenge hides whatever it asks for. Everything the pointer does, the side panel
 // does too, and the bench takes keys (P, N, E add one; Shift takes one away; 0 empties it).
 // The chemistry is labkit/models/atoms.js (Atoms here); the shell is labkit/core/lab.js (Lab).
@@ -1072,7 +1082,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       let p = 0, n = 0, e = 0, order = [];
       let model = 'shells';
       let style = prefStyle();
-      const show = { element: true, charge: true, mass: true, stable: true, math: false };
+      const show = { element: true, kind: true, charge: true, mass: true, stable: true, dots: true, math: false };
       // what a challenge hides (it asks for it): the element, the charge, the mass number, the atomic number on the card,
       // the particle counts, the periodic table
       const hidden = { element: false, charge: false, mass: false, z: false, counts: false, table: false };
@@ -1193,9 +1203,11 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         // the element's name and stable or unstable, under the atom
         const name = show.element && !hidden.element && p ? nameOf(p) : '';
         const stab = show.stable && (p || n) ? t(d.stable ? 'stable' : 'unstable') : '';
-        if (name || stab) {
+        // neutral atom or ion, at the atom (never while a challenge hides the charge)
+        const kind = show.kind && !hidden.charge && p && d.kind ? t('kind.' + d.kind) : '';
+        if (name || stab || kind) {
           const y = Math.min(geo.cy + geo.R + 4, geo.buckets[0].y - geo.buckets[0].h / 2 - 20);
-          D.pill(c, geo.cx, y, [name, stab].filter(Boolean).join(' · '), !stab ? '#2B3A67' : d.stable ? '#1F9D63' : '#C0392B');
+          D.pill(c, geo.cx, y, [name, kind, stab].filter(Boolean).join(' · '), !stab ? '#2B3A67' : d.stable ? '#1F9D63' : '#C0392B');
         }
         // the symbol card
         if (geo.card) drawCard(c, geo.card, d, P);
@@ -1296,8 +1308,10 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           const out = el('b', { class: 'af-pn' });
           const minus = el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t('ctl.remove', { what: nameKey(k) }), 'data-k': 'minus-' + k, text: MINUS, onclick: () => remove(k) });
           const plus = el('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t('ctl.add', { what: nameKey(k) }), 'data-k': 'plus-' + k, text: '+', onclick: () => add(k) });
-          row.append(dot, name, minus, out, plus); pp.appendChild(row);
-          side.counts[k] = { out, minus, plus };
+          // the count drawn as dots too (one dot a particle), on a line of its own under the row
+          const dots = el('span', { class: 'af-pdots', 'aria-hidden': 'true', 'data-dots': k });
+          row.append(dot, name, minus, out, plus, dots); pp.appendChild(row);
+          side.counts[k] = { out, minus, plus, dots };
         });
         const er = el('div', { class: 'row' }); pp.appendChild(er);
         side.empty = ctx.button(er, t('ctl.empty'), empty); side.empty.setAttribute('data-k', 'empty');
@@ -1314,20 +1328,22 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         side.chargeMath = el('p', { class: 'meta af-math', style: 'margin:0' });
         side.chargeRow.append(side.chargeText, side.meter, side.chargeMath);
         side.mass = el('p', { class: 'af-out' });
+        // the mass number on a balance: the nucleus on one pan, that many mass units on the other
+        side.scale = el('div', { class: 'af-scale', role: 'img', 'data-k': 'scale' });
         side.massMath = el('p', { class: 'meta af-math', style: 'margin:0' });
         side.amu = el('p', { class: 'meta af-math', style: 'margin:0' });
         side.kind = el('p', { class: 'meta', style: 'margin:0' });
         side.shells = el('p', { class: 'meta', style: 'margin:0' });
         side.outer = el('p', { class: 'meta af-outer', style: 'margin:0' });
         side.iso = el('p', { class: 'meta af-iso', style: 'margin:0' });
-        pa.append(side.element, side.chargeRow, side.mass, side.massMath, side.amu, side.kind, side.shells, side.outer, side.iso);
+        pa.append(side.element, side.chargeRow, side.mass, side.scale, side.massMath, side.amu, side.kind, side.shells, side.outer, side.iso);
 
         const pm = ctx.panel(t('panel.model'));
         side.model = ctx.seg(pm, { label: t('panel.model'), value: model, items: [{ id: 'shells', text: t('model.shells') }, { id: 'cloud', text: t('model.cloud') }], change: v => { model = v; refresh(); } });
 
         const ps = ctx.panel(t('panel.show'));
         side.toggles = {};
-        ['element', 'charge', 'mass', 'stable', 'math'].forEach(k => { side.toggles[k] = ctx.check(ps, t('show.' + k), show[k], v => { show[k] = v; refresh(); }); });
+        ['element', 'kind', 'charge', 'mass', 'stable', 'dots', 'math'].forEach(k => { side.toggles[k] = ctx.check(ps, t('show.' + k), show[k], v => { show[k] = v; refresh(); }); });
         ps.appendChild(el('p', { class: 'meta', style: 'margin:4px 0 0', text: t('show.notation') }));
         side.notation = ctx.seg(ps, { label: t('show.notation'), value: style, items: [{ id: 'last', text: '2+' }, { id: 'first', text: '+2' }], change: v => { style = v; ctx.store.set('af.charge', v); refresh(); } });
 
@@ -1350,7 +1366,9 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           const text = t('word.' + w) + ': ' + t('word.' + w + '.d');
           pw.appendChild(el('button', { type: 'button', class: 'af-word', 'data-word': w, 'aria-label': t('word.read', { what: text }), onclick: () => { ctx.say(text); ctx.announce(text); } }, [el('b', { text: t('word.' + w) }), ' ' + t('word.' + w + '.d')]));
         });
-        ctx.side.appendChild(el('p', { class: 'meta', style: 'margin:0', text: t('side.keys') }));
+        // the keyboard shortcuts, listed
+        const pk = ctx.panel(t('panel.keys'));
+        pk.appendChild(el('dl', { class: 'af-keys' }, KEYS.flatMap(k => [el('dt', {}, t('key.' + k).split(' ').map(x => (x === '+' || x === '/' ? ' ' + x + ' ' : el('kbd', { text: x })))), el('dd', { text: t('key.' + k + '.d') })])));
       }
       /** A tap on the periodic table: while a challenge asks for an element, it writes that element's symbol. */
       function pickCell(z) {
@@ -1360,6 +1378,27 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         side.cells.forEach((c, i) => { if (c) c.classList.toggle('picked', i === z); });
         ctx.sfx('click');
       }
+      /** The balance: the nucleus' protons and neutrons as dots on the left pan, a weight marked with the mass number on
+       *  the right, the beam level (electrons add almost nothing). */
+      function drawScale(d) {
+        const key = p + ',' + n;
+        if (side.scale.dataset.at === key) return;
+        side.scale.dataset.at = key;
+        side.scale.setAttribute('aria-label', t('scale.say', { p, n, a: d.mass }));
+        const dots = [], per = 6, r = 4.2;
+        order.forEach((k, i) => { const row = Math.floor(i / per), col = i % per; dots.push(`<circle cx="${34 + col * 9 + (row % 2) * 4}" cy="${58 - row * 7.5}" r="${r}" fill="${COLOR[k]}"/>`); });
+        const top = 58 - Math.floor((order.length - 1) / per) * 7.5 - r - 4;
+        side.scale.innerHTML = `<svg viewBox="0 0 200 104" width="100%" height="104" aria-hidden="true" focusable="false">
+          <path d="M100 30 L88 96 L112 96 Z" fill="var(--line)"/><rect x="70" y="94" width="60" height="6" rx="3" fill="var(--line)"/>
+          <rect x="20" y="27" width="160" height="5" rx="2.5" fill="var(--muted)"/><circle cx="100" cy="29" r="5" fill="var(--text)"/>
+          <path d="M28 32 L22 64 M72 32 L78 64 M128 32 L122 64 M172 32 L178 64" stroke="var(--muted)" stroke-width="1.5"/>
+          <path d="M16 64 H84 Q80 74 50 74 Q20 74 16 64 Z" fill="var(--card-2)" stroke="var(--muted)" stroke-width="2"/>
+          <path d="M116 64 H184 Q180 74 150 74 Q120 74 116 64 Z" fill="var(--card-2)" stroke="var(--muted)" stroke-width="2"/>
+          ${dots.join('')}
+          <path d="M134 62 L138 ${Math.max(36, top)} H162 L166 62 Z" fill="#7B4FC9"/>
+          <text x="150" y="${Math.max(36, top) + (62 - Math.max(36, top)) / 2 + 6}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">${d.mass}</text>
+        </svg>`;
+      }
       function refresh() {
         if (!side.counts) return;
         const d = A.describe(p, n, e);
@@ -1367,6 +1406,9 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
           const have = k === 'p' ? p : k === 'n' ? n : e;
           side.counts[k].out.textContent = hidden.counts ? '?' : have;
           side.counts[k].minus.disabled = locked || !have; side.counts[k].plus.disabled = locked || have >= A.MAX[k];
+          const dd = side.counts[k].dots;
+          dd.hidden = !show.dots || hidden.counts || !have;
+          if (!dd.hidden && dd.childElementCount !== have) dd.replaceChildren(...Array.from({ length: have }, () => el('i', { style: 'background:' + COLOR[k] })));
         });
         side.empty.disabled = locked;
         const hid = t('out.hidden');
@@ -1383,6 +1425,8 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
         side.mass.hidden = !show.mass;
         side.mass.textContent = t('out.mass', { a: hidden.mass ? hid : d.mass });
         side.massMath.hidden = !(show.mass && math && !hidden.mass && (p || n));
+        side.scale.hidden = !show.mass || hidden.mass || hidden.counts || !(p || n);
+        if (!side.scale.hidden) drawScale(d);
         side.massMath.textContent = t('out.massMath', { p, n, a: d.mass });
         side.amu.hidden = !(show.mass && show.math && !hidden.mass && !hidden.element && p);
         side.amu.textContent = p ? t('out.amu', { a: d.mass, name: nameOf(p), w: A.ELEMENTS[p].weight }) : '';
@@ -1452,6 +1496,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
       };
     };
   }
+  const KEYS = ['add', 'take', 'empty', 'move', 'press', 'table'];
   const WORDS = ['proton', 'neutron', 'electron', 'nucleus', 'atom', 'ion', 'isotope', 'shell'];
 
   // ------------------------------------------------------------------------------------------------ challenges
@@ -1482,6 +1527,8 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
   function makeQ(kind, rand, o) {
     if (kind === 'element') return { kind, atom: A.randomAtom(rand, { zMax: o.zMax || 12, maxQ: o.maxQ == null ? 1 : o.maxQ }) };
     if (kind === 'masscharge') return { kind, atom: A.randomAtom(rand, { zMax: 20, maxQ: 2 }) };
+    // neutral atom or ion: as likely neutral as either ion (maxQ 1 draws −1, 0 or +1 evenly)
+    if (kind === 'ion') return { kind, atom: A.randomAtom(rand, { zMax: 18, maxQ: 1 }) };
     if (kind === 'fill') {
       const pool = PARTS.slice(), blanks = [];
       const k = o.all ? 4 : 1 + Math.floor(rand() * 2);
@@ -1498,6 +1545,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
   function goalOf(q, t) {
     if (q.kind === 'element') return t('goal.q.element');
     if (q.kind === 'masscharge') return t('goal.q.masscharge');
+    if (q.kind === 'ion') return t('goal.q.ion');
     if (q.kind === 'fill') return t(q.all ? 'goal.q.write' : 'goal.q.fill');
     if (q.kind === 'build') return t('goal.q.build', { sym: symText(q.atom), a: q.atom.p + q.atom.n, z: q.atom.p, q: qWord(q.atom.p - q.atom.e) });
     return t('goal.q.predict', { change: changeWords(t, q), name: t('el.' + q.atom.p), a: q.atom.p + q.atom.n });
@@ -1507,6 +1555,10 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     if (q.kind === 'element') {
       i.set({ atom: q.atom, lock: true, q, hide: { element: true } });
       i.ask([{ label: t('ask.element'), element: true, key: 'element' }]);
+    } else if (q.kind === 'ion') {
+      i.set({ atom: q.atom, lock: true, q, hide: { element: true, charge: true } });
+      i.ask([{ label: t('ask.element'), element: true, key: 'element' },
+        { label: t('ask.kind'), choices: [{ id: 'atom', text: t('kind.atom') }, { id: 'positive', text: t('kind.positive') }, { id: 'negative', text: t('kind.negative') }] }]);
     } else if (q.kind === 'masscharge') {
       i.set({ atom: q.atom, lock: true, q, hide: { mass: true, charge: true } });
       i.ask([{ label: t('ask.mass'), key: 'a' }, { label: t('ask.charge'), key: 'q' }]);
@@ -1529,10 +1581,15 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
   const WAY = { 1: 'up', 0: 'same', '-1': 'down' };
   function checkOf(q, ctx, i) {
     const t = ctx.t, a = q.atom, A0 = a.p + a.n, Q0 = a.p - a.e;
-    if (q.kind === 'element') {
-      const s = i.answers()[0] || '';
+    if (q.kind === 'element' || q.kind === 'ion') {
+      const [s, kind] = i.answers();
       if (!s) return { ok: false, text: t('check.whichEmpty') };
+      if (q.kind === 'ion' && !kind) return { ok: false, text: t('check.pickKind') };
       const z = A.parseElement(s, names(t));
+      if (z === a.p && q.kind === 'ion') {
+        const right = Q0 > 0 ? 'positive' : Q0 < 0 ? 'negative' : 'atom';
+        return kind === right ? { ok: true, text: t('ok.q.ion', { name: t('el.' + a.p), p: a.p, e: a.e, kind: t('kind.' + right).toLowerCase() }) } : { ok: false, text: t('check.ionKind') };
+      }
       if (z === a.p) return { ok: true, text: t('ok.q.element', { name: t('el.' + a.p), p: a.p }) };
       if (z && z === a.e) return { ok: false, text: t('check.byElectrons') };
       if (z && (z === a.n || z === A0)) return { ok: false, text: t('check.byNeutrons') };
@@ -1579,7 +1636,7 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     L.hint = (t) => hintOf(L.q, t);
     return L;
   }
-  const MIXED = ['element', 'masscharge', 'fill', 'build', 'predict'];
+  const MIXED = ['element', 'ion', 'masscharge', 'fill', 'build', 'predict'];
 
   const LEVELS = [
     { id: 'hydrogen', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'hydrogen', p: 1, n: 0, e: 1 }) },
@@ -1607,12 +1664,13 @@ var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.to
     { id: 'magnesium', screen: 'symbol', goal: t => t('goal.magnesium', { sym: symText({ p: 12, n: 12, e: 10 }), q: qWord(2) }), hint: t => t('hint.magnesium', { q: qWord(2) }), setup: builds, check: (ctx, i) => want(ctx, i, { id: 'magnesium', p: 12, n: 12, e: 10 }) },
     { id: 'stable', screen: 'atom', setup: builds, check: (ctx, i) => want(ctx, i, { id: 'stable', p: 5, n: [5, 6], e: 5, stable: true }) },
     questionLevel('qelement', 'atom', 9, { kind: 'element', o: { zMax: 20, maxQ: 2 } }),
-    questionLevel('qmass', 'atom', 10, { kind: 'masscharge' }),
-    questionLevel('qpredict', 'atom', 11, { kind: 'predict' }),
-    questionLevel('qfill', 'symbol', 12, { kind: 'fill' }),
-    questionLevel('qwrite', 'symbol', 13, { kind: 'fill', o: { all: true } }),
-    questionLevel('qbuild', 'symbol', 14, { kind: 'build' }),
-    questionLevel('qmixed', 'symbol', 15, rand => MIXED[Math.floor(rand() * MIXED.length)]),
+    questionLevel('qion', 'atom', 10, { kind: 'ion' }),
+    questionLevel('qmass', 'atom', 11, { kind: 'masscharge' }),
+    questionLevel('qpredict', 'atom', 12, { kind: 'predict' }),
+    questionLevel('qfill', 'symbol', 13, { kind: 'fill' }),
+    questionLevel('qwrite', 'symbol', 14, { kind: 'fill', o: { all: true } }),
+    questionLevel('qbuild', 'symbol', 15, { kind: 'build' }),
+    questionLevel('qmixed', 'symbol', 16, rand => MIXED[Math.floor(rand() * MIXED.length)]),
   ];
 
   Lab.app({

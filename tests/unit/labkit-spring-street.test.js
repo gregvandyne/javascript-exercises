@@ -191,7 +191,7 @@ test('challenges: at rest (Check says what is missing, then stars and progress),
   const sent = (await g.msgs('brb:progress')).length + (await g.msgs('brb:gameover')).length + (await g.msgs('brb:game-over')).length;
   assert.ok(sent > 0, 'progress reached the page');
   // level 8: the stiffness is hidden; the answer box
-  await g.frame.evaluate(() => [...document.querySelectorAll('.done button')].find(b => /All levels/.test(b.textContent)).click());
+  await g.frame.evaluate(() => [...document.querySelectorAll('.done button')].find(b => /All (challenges|levels)/.test(b.textContent)).click());
   await g.frame.click('[data-level="8"]');
   assert.match(await g.frame.innerText('.side'), /\?/);
   assert.ok([12, 14, 16, 18, 20, 22].includes((await g.inst()).springs[0].k), 'a hidden stiffness, new each time');
@@ -264,7 +264,7 @@ test('progress: one challenge passed is 1 of 20 and does not end the activity; a
   await pass1(one);
   assert.deepEqual((await one.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 1, 1]]);
   assert.equal(await ends(one), 1, 'the step is done');
-  assert.equal(await one.frame.evaluate(() => [...document.querySelectorAll('.done button')].some(b => /Next|All levels/.test(b.textContent))), false, 'nowhere else to go');
+  assert.equal(await one.frame.evaluate(() => [...document.querySelectorAll('.done button')].some(b => /Next|All (challenges|levels)/.test(b.textContent))), false, 'nowhere else to go');
   assert.deepEqual(one.errors, []);
   await one.ctx.close();
 });
@@ -595,6 +595,91 @@ test('Guided: a challenge passes by itself once the goal is met, never on the wa
   assert.equal(await g.frame.evaluate(() => !!document.querySelector('.done')), false, '6 N at 20 N/m is not it');
   await slide(g, 'Stiffness', 40);
   await g.until(() => !!document.querySelector('.done'), null, 5000);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('a stopwatch on every street screen: shown by its box, started and stopped by a tap, the panel and the W key, dragged anywhere', { skip, timeout: 150_000 }, async () => {
+  for (const sc of ['intro', 'forces', 'energy']) {
+    const g = await open(SLUG, { params: { chapter: sc } });
+    let d = await g.inst();
+    assert.equal(d.show.watch, false, `${sc}: hidden at the start`);
+    await check(g, 'Stopwatch', true);
+    // the side panel's Start, then Stop
+    await g.frame.click('.side [data-k="watchGo"]');
+    await g.frame.waitForTimeout(300);
+    await g.frame.click('.side [data-k="watchGo"]');
+    d = await g.inst();
+    assert.equal(d.watch.on, false); assert.ok(d.watch.t > 0.1, `${sc}: it ran ${d.watch.t}`);
+    assert.match(await g.frame.innerText('.side'), /Stopwatch: \d+\.\d\d s/);
+    await g.frame.click('.side [data-k="watchReset"]');
+    assert.equal((await g.inst()).watch.t, 0);
+    // a tap on it starts it; a drag moves it without starting or stopping
+    const r = d.geo.watch;
+    await g.click(r.x + r.w / 2, r.y + r.h / 2);
+    assert.equal((await g.inst()).watch.on, true);
+    await g.drag(r.x + r.w / 2, r.y + r.h / 2, r.x + r.w / 2 + 120, r.y + r.h / 2 + 80);
+    d = await g.inst();
+    assert.equal(d.watch.on, true, 'a drag does not stop it');
+    near(d.geo.watch.x, r.x + 120, 2, 'moved');
+    // the W key on the street
+    await g.frame.focus('.stage canvas');
+    await g.p.keyboard.press('w');
+    assert.equal((await g.inst()).watch.on, false);
+    assert.match(await g.frame.innerText('.live'), /Stopwatch stopped/);
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  }
+});
+
+test('Intro: when a length changes, keep the wire (softer) or keep the stiffness (thicker wire)', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'intro' } });
+  assert.equal((await g.inst()).lenKeep, 'wire');
+  // the words sit over their choice
+  assert.equal(await g.frame.evaluate(() => { const b = [...document.querySelectorAll('.side .seg button')].find(x => x.textContent === 'Wire'); const p = b.closest('.seg').previousElementSibling; return p && p.textContent; }), 'When a spring’s length changes, keep the same:');
+  await slideN(g, 'Natural length', 0, 40);
+  near((await g.inst()).springs[0].k, 3.5, 0.51, 'same wire, longer: softer');
+  await choose(g, 'Stiffness');
+  await slideN(g, 'Natural length', 0, 30);
+  await slideN(g, 'Stiffness', 0, 10);
+  await slideN(g, 'Natural length', 0, 20);
+  let d = await g.inst();
+  assert.equal(d.lenKeep, 'k');
+  assert.equal(d.springs[0].k, 10, 'kept'); near(d.springs[0].L, 0.2, 1e-9, 'shorter');
+  assert.match(await g.frame.innerText('.live'), /still 10\.0 N\/m/);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
+});
+
+test('Stretch: one or two systems, each its own spring and hand; the bar graph of the forces and the energy', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'stretch' } });
+  // the keep choice's words sit over it
+  assert.equal(await g.frame.evaluate(() => { const b = [...document.querySelectorAll('.side .seg button')].find(x => x.textContent === 'Force'); const p = b.closest('.seg').previousElementSibling; return p && p.textContent; }), 'When the stiffness changes, keep the same:');
+  await choose(g, 'Two systems');
+  let d = await g.inst();
+  assert.equal(d.two, true);
+  assert.equal(d.sys2.k, 60);
+  // each hand by its own slider
+  await slideN(g, 'Hand’s force', 0, 4); await slideN(g, 'Hand’s force', 1, 6);
+  d = await g.inst();
+  near(d.x, 0.1, 1e-9, 'system 1: 4 N on 40 N/m'); near(d.sys2.x, 0.1, 1e-9, 'system 2: 6 N on 60 N/m');
+  assert.match(d.sys2.text, /Stretched 10\.0 cm: the hand pulls 6\.0 N/);
+  // system 2's stiffness, keep the force
+  await slideN(g, 'Stiffness', 1, 30);
+  near((await g.inst()).sys2.x, 0.2, 1e-9, 'softer: twice the stretch');
+  // drag system 2's hand; keys 2 then the arrow move it
+  d = await g.inst();
+  await g.drag(d.sys2.end + 14, d.sys2.sy, d.sys2.end + 14 - 0.1 * d.geo.ppm, d.sys2.sy);
+  near((await g.inst()).sys2.x, 0.1, 0.006, 'dragged back 10 cm');
+  near((await g.inst()).x, 0.1, 1e-9, 'system 1 did not move');
+  await g.frame.focus('.stage canvas');
+  await g.p.keyboard.press('2'); await g.p.keyboard.press('ArrowRight');
+  assert.equal((await g.inst()).pick, 1);
+  // the bar graph
+  await check(g, 'Bar graph', true);
+  assert.equal((await g.inst()).show.bars, true);
+  await choose(g, 'One system');
+  assert.equal((await g.inst()).two, false);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });

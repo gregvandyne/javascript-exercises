@@ -182,11 +182,11 @@ test('challenges: ions and a stable boron', { skip, timeout: 150_000 }, async ()
 
 // The pilot's lessons (plan 5a): progress counts challenges passed, never stars; a step locked to one challenge is 1 of
 // 1 and ends there; a locked screen has no Home and no tabs; it fits a Chromebook in the desk player and a phone.
-test('progress: one challenge is 1 of 15 and does not end it; locked to one it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
+test('progress: one challenge is 1 of 16 and does not end it; locked to one it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
   const pass1 = async g => { await press(g, 'plus-p'); await press(g, 'plus-e'); await g.frame.click('.side .btn-go'); await g.until(() => !!document.querySelector('.done')); };
   const free = await open(SLUG, { params: { chapter: 'challenge', level: 1 } });
   await pass1(free);
-  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 15, 1]]);
+  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 16, 1]]);
   assert.equal((await free.msgs('brb:gameover')).length, 0);
   await free.ctx.close();
   const one = await open(SLUG, { params: { chapter: 'challenge', level: 1, lock: 1 } });
@@ -253,6 +253,15 @@ async function solve(g) {
     await checkNow(g); assert.match(await fb(g), /Not that one|protons/);
     await g.frame.click(`.af-cell[data-z="${a.p}"]`);
     assert.equal(await (await field(g, 'element')).inputValue(), d.d.sym, 'the table writes the symbol');
+  } else if (q.kind === 'ion') {
+    assert.match(await side(g), /Element: \? \(\?\)/);
+    assert.match(await side(g), /Net charge: hidden/);
+    const right = a.p > a.e ? 'Positive ion' : a.p < a.e ? 'Negative ion' : 'Neutral atom';
+    await g.frame.click(`.af-cell[data-z="${a.p}"]`);
+    await checkNow(g); assert.match(await fb(g), /Choose: neutral atom/, 'the element alone is half done');
+    await choose(g, 0, right === 'Neutral atom' ? 'Positive ion' : 'Neutral atom');
+    await checkNow(g); assert.match(await fb(g), /compare the electrons/);
+    await choose(g, 0, right);
   } else if (q.kind === 'masscharge') {
     assert.match(await side(g), /Mass number: hidden/);
     await (await field(g, 'a')).fill(String(A0));
@@ -283,13 +292,13 @@ async function solve(g) {
   await g.until(() => !!document.querySelector('.done'));
 }
 
-for (const [level, kind] of [[9, 'element'], [10, 'masscharge'], [11, 'predict'], [12, 'fill'], [13, 'fill'], [14, 'build']]) {
+for (const [level, kind] of [[9, 'element'], [10, 'ion'], [11, 'masscharge'], [12, 'predict'], [13, 'fill'], [14, 'fill'], [15, 'build']]) {
   test(`challenge ${level} (${kind}): a new question, wrong then right`, { skip, timeout: 120_000 }, async () => {
     const g = await open(SLUG, { params: { chapter: 'challenge', level } });
     const q = (await g.inst()).q;
     assert.equal(q.kind, kind);
-    if (level === 13) assert.deepEqual(q.blanks, ['a', 'z', 'sym', 'q'], 'write: every part');
-    if (level === 12) assert.ok(q.blanks.length >= 1 && q.blanks.length <= 2, 'fill: one or two parts');
+    if (level === 14) assert.deepEqual(q.blanks, ['a', 'z', 'sym', 'q'], 'write: every part');
+    if (level === 13) assert.ok(q.blanks.length >= 1 && q.blanks.length <= 2, 'fill: one or two parts');
     await solve(g);
     assert.deepEqual(g.errors, []);
     await g.ctx.close();
@@ -299,7 +308,7 @@ for (const [level, kind] of [[9, 'element'], [10, 'masscharge'], [11, 'predict']
 test('mixed review: it draws different kinds of question, each passable', { skip, timeout: 240_000 }, async () => {
   const kinds = new Set();
   for (let i = 0; i < 12 && kinds.size < 3; i++) {
-    const g = await open(SLUG, { params: { chapter: 'challenge', level: 15 } });
+    const g = await open(SLUG, { params: { chapter: 'challenge', level: 16 } });
     const k = (await g.inst()).q.kind;
     if (!kinds.has(k)) { kinds.add(k); await solve(g); }
     assert.deepEqual(g.errors, []);
@@ -311,7 +320,7 @@ test('mixed review: it draws different kinds of question, each passable', { skip
 test('a question challenge draws a new atom each time it opens', { skip, timeout: 120_000 }, async () => {
   const seen = new Set();
   for (let i = 0; i < 4; i++) {
-    const g = await open(SLUG, { params: { chapter: 'challenge', level: 10 } });
+    const g = await open(SLUG, { params: { chapter: 'challenge', level: 11 } });
     seen.add(JSON.stringify((await g.inst()).q.atom));
     await g.ctx.close();
   }
@@ -356,7 +365,7 @@ test('the outer shell, show the math, the isotopes, describe the atom, the words
 
 test('every challenge opens without errors on a phone and a Chromebook, nothing scrolling sideways', { skip, timeout: 240_000 }, async () => {
   for (const [width, height] of [[390, 844], [1366, 671]]) {
-    for (let level = 1; level <= 15; level++) {
+    for (let level = 1; level <= 16; level++) {
       const g = await open(SLUG, { width, height, params: { chapter: 'challenge', level } });
       assert.equal((await g.state()).view, 'level');
       assert.equal(await g.noSideScroll(), true, `challenge ${level} at ${width}`);
@@ -364,4 +373,31 @@ test('every challenge opens without errors on a phone and a Chromebook, nothing 
       await g.ctx.close();
     }
   }
+});
+
+test('counts as dots, neutral atom or ion at the atom, the mass number on a balance, and the keyboard shortcuts', { skip, timeout: 120_000 }, async () => {
+  const g = await open(SLUG, { params: { chapter: 'atom' } });
+  for (let i = 0; i < 3; i++) { await press(g, 'plus-p'); await press(g, 'plus-n'); }
+  await press(g, 'plus-n'); await press(g, 'plus-e'); await press(g, 'plus-e');
+  // the dots: one a particle
+  assert.deepEqual(await g.frame.$$eval('.af-pdots', l => l.map(x => x.hidden ? -1 : x.children.length)), [3, 4, 2]);
+  await check(g, 'Counts as dots', false);
+  assert.deepEqual(await g.frame.$$eval('.af-pdots', l => l.map(x => x.hidden)), [true, true, true]);
+  // the balance: the nucleus against 7 mass units, said in words
+  assert.match(await g.frame.getAttribute('[data-k="scale"]', 'aria-label'), /3 protons and 4 neutrons.*7 mass units/);
+  assert.equal(await g.frame.$eval('[data-k="scale"] text', x => x.textContent), '7');
+  assert.equal(await g.frame.$$eval('[data-k="scale"] circle[r]', l => l.length), 1 + 7, 'the pivot and seven nucleons');
+  await check(g, 'Mass number', false);
+  assert.equal(await g.frame.$eval('[data-k="scale"]', x => x.hidden), true);
+  // the shortcuts list
+  const keys = await g.frame.innerText('.af-keys');
+  assert.match(keys, /Shift/); assert.match(keys, /empty the atom/);
+  assert.ok(await g.frame.$$eval('.af-keys kbd', l => l.length) >= 6);
+  // Neutral atom or ion is a toggle (the words drawn at the atom; the side panel says it too)
+  assert.equal((await g.inst()).show.kind, true);
+  assert.match(await side(g), /A positive ion/);
+  await check(g, 'Neutral atom or ion', false);
+  assert.equal((await g.inst()).show.kind, false);
+  assert.deepEqual(g.errors, []);
+  await g.ctx.close();
 });

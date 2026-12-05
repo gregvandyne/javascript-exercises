@@ -1,0 +1,2534 @@
+<!doctype html>
+<!-- Energy Workshop. Built by labkit/build.mjs from labkit/activities/energy-workshop: do not edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Energy Workshop</title>
+<style>
+/* The Lab kit's look (labkit/core): the Oomba palette, one shell for every Science and Math Lab activity. */
+:root {
+  --ink: #141414; --cream: #FFFDF2; --mint: #66C792; --leaf: #1F9D63; --spark: #FFD23F; --coral: #FF7A59; --sky: #5FB8F0;
+  --bg: #F4F1E6; --card: #FFFDF2; --card-2: #F9F6EB; --line: #E2DDCB; --text: #141414; --muted: #5B584F;
+  --accent: #66C792; --accent-ink: #0F5A37; --ok: #14744A; --ok-bg: #E1F1E1; --bad: #BE3329; --bad-bg: #F9E3DC;
+  --shadow: 0 1px 0 rgba(20,20,20,.05), 0 6px 20px rgba(20,20,20,.08);
+  --r: 20px; --r-sm: 12px;
+  --font: "Bricolage Grotesque", ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+  --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141414; --card: #1E1E1B; --card-2: #262622; --line: #36352F; --text: #FFFDF2; --muted: #B8B3A1;
+    --accent-ink: #9EDDBA; --ok: #7BD3A3; --ok-bg: #1E3326; --bad: #FF8A7A; --bad-bg: #3B201C;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 6px 20px rgba(0,0,0,.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.big-text { font-size: 125%; }
+
+/* the shell */
+.lab { display: flex; flex-direction: column; height: 100%; }
+.lab-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 56px; }
+.lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lab-body { flex: 1; min-height: 0; position: relative; }
+.lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+@media (max-width: 700px) {
+  .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
+}
+.lab-screen[hidden] { display: none; }
+/* five or more screens: the tabs go in rows of three, each the same width (tests/unit/lab-even-choices.test.js) */
+.lab-top > .seg:has(> button:nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; border-radius: 18px; }
+.lab-top > .seg:has(> button:nth-child(5)) > button { min-height: 36px; padding: 2px 10px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; min-width: 48px; padding: 0 18px;
+  border-radius: 999px; border: 2px solid var(--ink); background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink); transition: transform .08s, box-shadow .08s; touch-action: manipulation; }
+:root[data-theme="dark"] .btn { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .tile:focus-visible, .mode:focus-visible { outline: 3px solid var(--spark); outline-offset: 3px; }
+.btn-go { background: var(--mint); color: var(--ink); }
+.btn-warn { background: var(--coral); color: var(--ink); }
+.btn-spark { background: var(--spark); color: var(--ink); }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; }
+.btn-icon { padding: 0; width: 48px; }
+.btn[disabled] { opacity: .45; cursor: default; }
+.btn svg { width: 22px; height: 22px; }
+
+/* home */
+.home { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: grid; gap: 18px; }
+.home-hero { position: relative; border-radius: var(--r); overflow: hidden; min-height: 220px; box-shadow: var(--shadow); background: #CFEFE0; }
+.home-hero canvas { display: block; width: 100%; height: 260px; }
+.home-name { position: absolute; left: 20px; bottom: 18px; right: 20px; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.home-name h1 { margin: 0; font-size: clamp(28px, 6vw, 46px); font-weight: 800; letter-spacing: -.02em; }
+.home-name p { margin: 4px 0 0; font-size: 17px; font-weight: 600; max-width: 640px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mode { text-align: start; display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; align-items: center; padding: 16px 18px; border-radius: var(--r);
+  border: 2px solid var(--ink); background: var(--card); box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+:root[data-theme="dark"] .mode { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.mode .ico { grid-row: span 2; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; }
+.mode b { font-size: 20px; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode-explore .ico { background: #DDF3E6; }
+.mode-challenge .ico { background: #FFF3C4; }
+
+.about { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); display: grid; gap: 14px; }
+.about h2 { margin: 0; font-size: 20px; }
+.about h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.about-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 18px; }
+@media (max-width: 640px) { .about-cols { grid-template-columns: 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.chip { padding: 6px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+.goals { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; }
+.meta { color: var(--muted); font-size: 14px; }
+
+/* the levels */
+.levels { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+.levels h2 { margin: 0 0 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.tile { text-align: start; padding: 14px 16px; border-radius: var(--r-sm); border: 2px solid var(--ink); background: var(--card); box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: grid; gap: 6px; }
+:root[data-theme="dark"] .tile { border-color: var(--line); box-shadow: 0 3px 0 #000; }
+.tile .n { font-weight: 800; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.tile b { font-size: 17px; }
+.stars { color: #C99A00; letter-spacing: 2px; font-size: 18px; }
+.stars .off { color: var(--line); }
+
+/* the work screen: a stage and a side panel (a bottom panel on a phone) */
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100%; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .work { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+.stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; }
+.stage canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.stage canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--spark); }
+.side { background: var(--card); border-inline-start: 1px solid var(--line); overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+@media (max-width: 760px), (max-height: 480px) and (max-width: 1000px) { .side { border-inline-start: 0; border-top: 1px solid var(--line); max-height: 30vh; } }
+.panel { background: var(--card-2); border-radius: var(--r-sm); padding: 12px; display: grid; gap: 8px; }
+.panel h3 { margin: 0; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.slider { display: grid; gap: 4px; }
+.slider label { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+.slider input[type=range] { width: 100%; accent-color: var(--leaf); height: 32px; }
+.seg { display: inline-flex; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+:root[data-theme="dark"] .seg { border-color: var(--line); }
+.seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
+.readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
+
+/* the goal card (Challenge) */
+.goal { position: absolute; top: 12px; left: 12px; right: 12px; max-width: 640px; margin: 0 auto; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r);
+  box-shadow: 0 4px 0 var(--ink); padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 10px; z-index: 2; }
+:root[data-theme="dark"] .goal { border-color: var(--line); box-shadow: 0 4px 0 #000; }
+.goal p { margin: 0; flex: 1; font-weight: 700; font-size: 17px; }
+.goal .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); display: block; }
+.feedback { border-radius: var(--r-sm); padding: 10px 12px; font-weight: 700; }
+.feedback.ok { background: var(--ok-bg); color: var(--ok); }
+.feedback.no { background: var(--bad-bg); color: var(--bad); }
+.feedback.hint { background: #FFF3C4; color: #6B4C00; }
+:root[data-theme="dark"] .feedback.hint { background: #352E14; color: var(--spark); }
+
+/* the end of a level */
+.done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20,20,20,.35); z-index: 5; padding: 16px; }
+.done-card { background: var(--card); border-radius: var(--r); padding: 22px 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: grid; gap: 10px; }
+.done-card h2 { margin: 0; font-size: 26px; }
+.done-card .stars { font-size: 36px; }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--cream); padding: 10px 16px; border-radius: 999px; font-weight: 700; z-index: 6; max-width: 90%; text-align: center; }
+.toast[hidden] { display: none; }
+.live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* hold to edit: the Manipulatives' wheel (public/css/manipulatives.css .mp-wheel), the same look */
+.lab-wheel { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.lab-wbtn { position: fixed; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.9);
+  background: #141414; color: #fff; display: grid; place-items: center; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); animation: labwIn .16s ease-out both; touch-action: manipulation; }
+.lab-wbtn svg { width: 22px; height: 22px; }
+.lab-wbtn.bad { background: #D93A2B; }
+.lab-wbtn:hover, .lab-wbtn:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.lab-wbtn:active { scale: .92; }
+@keyframes labwIn { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+.lab-wtip { position: fixed; transform: translate(-50%,-100%); background: #141414; color: #fff; font: 700 .82rem var(--font); padding: 4px 10px;
+  border-radius: 999px; white-space: nowrap; pointer-events: none; z-index: 1001; }
+.lab-press { position: fixed; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; z-index: 900; opacity: 0; transition: opacity .1s; }
+.lab-press.on { opacity: 1; }
+.lab-press circle { fill: none; stroke: var(--leaf); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; transform: rotate(-90deg); transform-origin: 32px 32px; }
+.lab-press.on circle { transition: stroke-dashoffset .33s linear; stroke-dashoffset: 0; }
+.lab-undo { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 1002; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 32px); background: #141414; color: #fff; border-radius: 999px; padding: 6px 6px 6px 16px; font: 700 .9rem var(--font); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.lab-undobtn { min-height: 40px; border: 0; border-radius: 999px; padding: 6px 16px; background: var(--spark); color: #141414; font: 800 .9rem var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .lab-wbtn { animation: none; } .lab-press.on circle { transition: none; } }
+
+/* Energy Workshop: the side panel's fields, readings, colour key and cards */
+.ew-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
+.ew-select, .ew-ans { min-height: 44px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); width: 100%; }
+.ew-ans { max-width: 12em; }
+.ew-reads { display: grid; gap: 2px; }
+.ew-read { margin: 0; font-weight: 700; font-size: .9rem; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ew-said { margin: 0; font-size: .9rem; }
+.ew-said:empty { display: none; }
+.ew-sub { margin: 4px 0 0; font-weight: 800; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ew-swatch { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.2); }
+.ew-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-weight: 700; font-size: .88rem; }
+.ew-key li { display: flex; gap: 8px; align-items: center; }
+.ew-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ew-card { padding: 0 6px; min-height: 44px; font-size: .85rem; border-width: 3px; box-shadow: none; }
+.ew-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ew-three .btn { padding: 0 6px; min-height: 44px; }
+.ew-col { display: grid; gap: 8px; }
+
+</style>
+</head>
+<body>
+<script>
+// ==== I18N START ====
+// Energy Workshop's words (en is the fallback for a missing key): labkit/activities/energy-workshop/strings.js and activity.json.
+var I18N = {
+  "en": {"title":"Energy Workshop","lead":"Heat things up, cool them down and follow the energy: from hot to cold, from the sun to a light bulb, and through everyday stories.","screen.warm":"Warm up","screen.warm.d":"Put blocks and pots on two hot-and-cold plates. Stack them, drop a block in a pot, and watch heat move from the hotter thing to the cooler one.","screen.chains":"Chains","screen.chains.d":"Pick a source, a changer and a user. Follow the energy dots as the energy changes form, and see how much reaches the job and how much warms the air.","screen.story":"Stories","screen.story.d":"Pick an everyday scene and put the energy cards in the order the energy goes. Then hear your energy story.","screen.lab":"Lab","screen.lab.d":"One plate and one object of any material and mass. Count the joules you add, graph the temperature, and work out how much energy one degree takes.","panel.time":"Time","ctl.pause":"Pause","ctl.play":"Play","ctl.step":"Step","ctl.speed":"Speed","speed.normal":"Normal","speed.fast":"Fast","say.paused":"Paused","say.playing":"Playing","say.step":"One step on.","say.locked":"That answer is locked in now.","panel.describe":"In words","ctl.describe":"Describe now","form.motion":"motion","form.light":"light","form.electrical":"electrical","form.heat":"heat","form.sound":"sound","form.chemical":"chemical","form.elastic":"elastic","bench.warm":"The bench: a shelf with a metal block, a stone block, a wooden block, a pot of water, a pot of cooking oil and four thermometers, and two hot-and-cold plates below. Drag a thing onto a plate, onto another block or into a pot. Keys: 1 to 5 pick a thing; A or B puts it on plate 1 or 2; W or O puts it in the water or the oil; H puts it back on the shelf; T puts a thermometer on it; Up and Down change plate 1 (with Shift, plate 2); Space pauses; full stop steps; D describes.","obj.metal":"Metal block","obj.stone":"Stone block","obj.wood":"Wooden block","obj.water":"Pot of water","obj.oil":"Pot of oil","rack":"Thermometers","short.metal":"Metal","short.stone":"Stone","short.wood":"Wood","short.water":"Water","short.oil":"Oil","plate.name":"Plate {n}","plate.heat":"heat {n}%","plate.cool":"cool {n}%","plate.off":"off","clock":"Clock: {s} s","panel.plates":"Hot-and-cold plates","ctl.heat":"Heat","ctl.off":"Off","ctl.cool":"Cool","ctl.link":"Move both plates together","panel.move":"Move a thing","ctl.what":"Thing","ctl.where":"Put it","ctl.move":"Move it","dest.plate":"on plate {n}","dest.water":"in the pot of water","dest.oil":"in the pot of oil","dest.bench":"back on the shelf","keys.warm":"Keys on the bench: 1 to 5 pick, A and B plates, W and O pots, H shelf, T thermometer, Up and Down heat or cool.","panel.therms":"Thermometers","therm.name":"Thermometer {n} ({color} tag)","therm.rack":"In the rack","therm.reads":"{n} ({color}): {what}, {T}","therm.free":"{n} ({color}): in the rack","color.red":"red","color.blue":"blue","color.green":"green","color.purple":"purple","panel.show":"Show","show.dots":"Energy dots","show.arrows":"Heat-flow arrows","ctl.units":"Temperature in","ctl.size":"Blocks and pots","size.size":"Same size","size.mass":"Same mass","note.size":"Same size: every block is a 5 cm cube and every pot holds 250 mL. Same mass: each is 0.25 kg, so the sizes change.","place.onPlate":"on plate {n}","place.onTop":"on top of the {what}","place.inPot":"in the {what}","place.bench":"on the shelf","say.moved":"{what} is now {where}.","say.picked":"{what}, {where}, {T}.","say.therm":"Thermometer {n} ({color}) reads the {what}: {T}.","say.thermBack":"Thermometer {n} is back in the rack.","why.potInPot":"A pot does not fit inside a pot.","why.same":"That is the same pot.","why.potFull":"That pot already has a block in it.","why.onPot":"A pot can only go straight onto a plate or the shelf.","why.potOnTop":"A pot goes straight onto an empty plate.","why.tall":"Three things is as high as a plate can stack.","why.locked":"In this challenge the blocks stay where they are.","desc.obj":"{what}: {where}, {T}.","desc.flow":"Heat is moving from the {from} to the {to}.","bench.chains":"An energy chain: a source on the left, a changer in the middle and a user on the right, with energy dots moving between them. Keys: S, C and U change the source, the changer and the user; Up and Down change the strength; F feeds the rider or puts in a new battery; Space pauses; D describes.","panel.shelves":"Build a chain","shelf.source":"Source","shelf.changer":"Changer","shelf.user":"User","src.stream":"Stream","src.sun":"Sunshine","src.kettle":"Steam kettle","src.rider":"Bike rider","src.wind":"Wind","src.battery":"Battery","chg.generator":"Generator","chg.panel":"Solar panel","chg.wire":"Plain wire","usr.bulb":"Old bulb","usr.cfl":"Spiral bulb","usr.led":"LED bulb","usr.heater":"Pot heater","usr.fan":"Fan","usr.speaker":"Speaker","panel.source":"The source","ctl.strength":"Strength","ctl.clouds":"Clouds","clouds.few":"a few","clouds.some":"some","clouds.lots":"lots","ctl.snack":"Give the rider a snack","ctl.battery":"Put in a new battery","out.food":"Rider’s food energy left: {p}%","out.charge":"Battery left: {p}%","say.snack":"The rider eats a snack: more chemical energy.","say.battery":"A new battery.","say.chain":"{a}, then {b}, then {c}.","why.needsMotion":"A {changer} needs motion energy to turn it, and the {source} gives {form} energy.","why.needsLight":"A {changer} needs light energy, and the {source} gives {form} energy.","why.needsElectrical":"A {changer} only carries electrical energy, and the {source} gives {form} energy.","why.short.needsMotion":"needs motion","why.short.needsLight":"needs light","why.short.needsElectrical":"needs electrical","air.heat":"heat to air {W} W","meter":"Reached the job: {p}%","bar.key":"green: the job · orange: heat · grey: other","fan.still":"too slow to turn","panel.where":"Where the energy goes","out.in":"In: {W} W of {form} energy","out.job":"To the job: {W} W of {form} energy","out.air":"Heat to the air: {W} W","out.eff":"Efficiency: {p}% reaches the job","out.shares":"Of every 100: {j} to the job, {h} heat, {o} other","panel.key":"Colour key","key.motion":"Blue: motion","key.light":"Yellow: light","key.electrical":"Purple: electrical","key.heat":"Orange-red: heat","key.sound":"Green: sound","key.chemical":"Brown: chemical (food, fuel, batteries)","keys.chains":"Keys on the chain: S, C, U change parts; Up and Down strength; F snack or battery.","desc.chain":"The chain: {a}, then {b}, then {c}.","desc.forms":"The energy starts as {a} energy, leaves the source as {b} energy, leaves the changer as {c} energy and comes out as {d}.","desc.eff":"{p}% reaches the job; {h}% becomes heat in the air.","bench.story":"An energy story: a picture of the scene, a line of five places for cards, and seven energy cards below. Drag a card onto the line, or off it to take it away. Keys: 1 to 7 add a card (1 light, 2 chemical, 3 electrical, 4 motion, 5 heat, 6 sound, 7 elastic); Backspace takes the last one back; Delete clears; R reads the story.","panel.scene":"Scene","scene.toast":"Toast","scene.bike":"Bike ride","scene.calculator":"Solar calculator","scene.campfire":"Campfire","scene.windup":"Wind-up toy","scene.toast.d":"A toaster plugged into the wall makes toast.","scene.bike.d":"A rider eats breakfast and pedals to school.","scene.calculator.d":"A calculator with a solar strip shows numbers in the light.","scene.campfire.d":"Wood from a tree burns in a campfire.","scene.windup.d":"You wind up a toy’s spring, let go, and it rolls.","scene.sun":"the sun","panel.cards":"Energy cards","card.light":"Light","card.chemical":"Chemical","card.electrical":"Electrical","card.motion":"Motion","card.heat":"Heat","card.sound":"Sound","card.elastic":"Elastic","ctl.back":"Take the last back","ctl.clear":"Clear the line","ctl.read":"Read my story","ctl.isRight":"Is it right?","keys.story":"Keys on the picture: 1 to 7 add a card, Backspace takes one back, R reads.","panel.story":"Your story","line.label":"The energy goes:","story.none":"No cards yet.","story.empty":"Add cards to tell the story.","story.sun":"It starts with light from the sun: plants store it as chemical energy, in food and in wood.","story.first":"First there is {form} energy{where}.","story.then":"Then {from} energy changes into {to} energy{where}.","story.right":"Yes: that is the way the energy goes.","story.short":"Good so far, but the story is not finished: what does the energy change into next?","story.wrong":"Card {n} ({form}) is not where the energy goes at that point. Look at the picture again.","say.added":"{form} card in place {n}.","say.removed":"{form} card taken away.","say.cleared":"The line is clear.","say.moved2":"{form} card moved to place {n}.","why.full":"The line holds five cards.","story.toast.light":", from the glowing wires","story.toast.chemical":"","story.toast.electrical":", from the wall socket","story.toast.motion":"","story.toast.heat":" in the toaster’s hot wires, browning the bread","story.toast.sound":", the pop as it finishes","story.toast.elastic":", in the spring that pops the toast up","story.bike.light":" from the sun, falling on the wheat and fruit","story.bike.chemical":" stored in the rider’s breakfast","story.bike.electrical":"","story.bike.motion":" as the legs push the pedals and the wheels turn","story.bike.heat":", warming the rider and the brakes","story.bike.sound":", the whirr of the chain","story.bike.elastic":"","story.calculator.light":" falling on the solar strip","story.calculator.chemical":"","story.calculator.electrical":" from the solar strip","story.calculator.motion":"","story.calculator.heat":", a tiny bit of warmth","story.calculator.sound":"","story.calculator.elastic":"","story.campfire.light":" from the sun, that the tree used to grow","story.campfire.chemical":" stored in the wood","story.campfire.electrical":"","story.campfire.motion":"","story.campfire.heat":" in the flames","story.campfire.sound":", the crackle","story.campfire.elastic":"","story.windup.light":"","story.windup.chemical":" in your muscles, from your food","story.windup.electrical":"","story.windup.motion":" as the toy rolls","story.windup.heat":", warming the gears a little","story.windup.sound":", the whirring gears","story.windup.elastic":" stored in the wound-up spring","bench.lab":"The lab bench: one object on a plate, a picture of its particles and a graph of its temperature against time. Keys: Up and Down change the plate; G gives 1000 joules (with Shift, 10 000); K keeps the run on the graph; W starts or stops the stopwatch; F wraps it in foam; Space pauses; D describes.","panel.object":"The object","mat.metal":"Metal","mat.stone":"Stone","mat.wood":"Wood","mat.water":"Water","mat.oil":"Oil","mat.ice":"Ice","mat.mystery":"Mystery block","ctl.mass":"Mass","ctl.foam":"Wrap it in foam","show.parts":"Particles","panel.plate":"The plate","ctl.power":"Plate","lab.heatW":"heat {W} W","lab.coolW":"cool {W} W","ctl.give1":"Give 1 000 J","ctl.give10":"Give 10 000 J","note.plateLocked":"The plate is off for this challenge.","panel.numbers":"The numbers","lab.T":"Temperature: {T} °C","lab.addedLine":"Energy added by the plate: {J} J","lab.airLine":"Lost to the air: {J} J","lab.perDegree":"To warm it 1 °C: {m} kg × {c} J per kg per °C = {J} J","lab.ice":"As ice, to warm it 1 °C: {m} kg × {c} = {J} J. To melt it all at 0 °C: {melt} J more.","lab.mystery":"A mystery block of {m} kg: give it a known amount of energy and read how much warmer it gets.","lab.boiling":"Boiling: the extra energy makes steam, and the temperature stays at 100 °C.","lab.added":"Energy added: {J} J","lab.clock":"Clock: {s} s","lab.watch":"stopwatch {s} s","lab.parts":"Its particles","lab.power":"Plate: {W} W","panel.graph":"Graph","ctl.keep":"Keep this run","ctl.clearRuns":"Clear kept runs","ctl.newRun":"Start a new run","graph.x":"time (s)","graph.y":"temperature (°C)","run.foam":"in foam","runs.kept":"Kept: {list}","runs.none":"No runs kept yet.","panel.watch":"Stopwatch","ctl.watchStart":"Start","ctl.watchStop":"Stop","ctl.watchReset":"Reset the stopwatch","keys.lab":"Keys: Up and Down plate, G give 1 000 J, K keep run, W stopwatch, F foam.","say.lab":"{what}, {m} kg.","say.give":"Giving {J} joules.","say.foamOn":"Wrapped in foam.","say.foamOff":"The foam is off.","say.kept":"Run kept on the graph.","say.runsCleared":"Kept runs cleared.","say.newRun":"A new run.","say.watchOn":"Stopwatch started.","say.watchOff":"Stopwatch stopped.","why.noRun":"Run it for a moment first.","desc.lab":"{what}, {m} kg, at {T} °C. The plate has added {J} joules and {air} joules went to the air, in {s} seconds.","level.race":"Which warms first?","goal.race":"The metal and the stone blocks are the same size. Predict which will be hotter after 20 seconds on linked plates, then heat them together for 20 seconds.","hint.race":"The same size, but the stone block has much less mass, and stone needs only about twice the energy per kilogram that metal does. Fewer joules for each degree means it warms faster.","ask.race":"Hotter after 20 s?","ask.same":"The same","check.predict":"Pick your prediction first.","check.race":"Heat both plates together for 20 seconds ({s} s so far).","check.raceWrong":"Look at the thermometers: the stone block got hotter. It has less mass to warm, so each joule warms it more.","ok.race":"Right: the stone block warmed faster. The same size of metal holds more energy for each degree.","level.boil":"Boil it","goal.boil":"Bring the pot of water to the boil and keep it boiling for 5 seconds on the clock.","hint.boil":"Put the pot of water on a plate and turn it to full heat. Fast speed helps.","check.boilT":"The water is at {T} °C: it boils at 100 °C.","check.boilRun":"Keep it boiling: {s} of 5 seconds so far.","ok.boil":"It boils! Its temperature stays at 100 °C while the extra energy turns water into steam.","level.middle":"Meet in the middle","goal.middle":"The metal block is at {T} °C. Pick the temperature it and the water will end at, then put it in the pot of water and watch.","hint.middle":"Heat leaves the metal and goes into the water until they are the same temperature. The water needs about twice the energy for each degree that the metal does, so the end is closer to the water’s start.","ask.middle":"They will end at","ask.about":"About {T} °C","check.inWater":"Put the metal block in the pot of water.","check.settle":"Wait until they are the same: metal {a} °C, water {b} °C.","check.middleWrong":"They met at about {T} °C. The water takes more energy for each degree, so it changes less.","ok.middle":"They met at about {T} °C: the heat the metal lost is the heat the water gained.","level.cool":"Cool it fast","goal.cool":"The stone block is at 150 °C. Get it below 40 °C within 60 seconds on the clock. The clock starts when you press Play.","hint.cool":"The air takes heat away slowly. Something cold touching it works much faster: a cold plate, or the water with a cold plate under it.","check.cool":"The stone is at {T} °C after {s} seconds.","check.coolSlow":"Over 60 seconds. Reset, set things up while it is paused, then press Play.","ok.cool":"Below 40 °C in {s} seconds: touching something cold moves heat out fast.","level.sunlight":"Light it with the sun","goal.sunlight":"Build a chain that lights a bulb with energy from sunshine.","hint.sunlight":"Sunshine gives light energy. Which changer takes light and gives electrical energy?","check.sun":"Start the chain with sunshine.","check.bulb":"End the chain with a bulb (old, spiral or LED).","check.sunChanger":"That changer can’t take light energy. Try another.","check.dim":"Nothing lights yet: turn the strength up, or clear some clouds.","ok.sunlight":"Light to electrical to light: the sun lights the bulb.","level.fix":"Fix the chain","goal.fix":"This chain doesn’t work. Change one part so the old bulb lights.","hint.fix":"A generator needs something turning it. Change the source to something that moves, or the changer to one that takes light.","check.keepBulb":"Keep the old bulb: change the source or the changer.","check.fix":"It still doesn’t work: the changer can’t take what the source gives.","ok.fix":"Fixed: now each part takes the form of energy the one before it gives.","level.waste":"Less waste","goal.waste":"Light a bulb so that at least 30 out of every 100 joules put in end up as light.","hint.waste":"An old bulb turns most of its energy into heat. A spiral bulb wastes less, and an LED bulb less again. Every step loses some heat, so a short chain helps.","check.waste":"Only {p}% ends up as light. Look at the efficiency meter.","ok.waste":"{p}% ends up as light: less is lost as heat.","level.rider":"Keep the rider going","goal.rider":"Keep the fan turning for 30 seconds with the bike rider. Watch the rider’s food energy.","hint.rider":"Pedalling uses the chemical energy in the rider’s food. Give a snack before it runs out, or pedal more gently.","check.riderChain":"Keep the rider, the generator and the fan.","check.rider":"The fan has turned for {s} of 30 seconds.","check.hungry":"The rider ran out of food energy. Give a snack!","ok.rider":"30 seconds: food energy to motion, to electrical, to the fan’s motion.","level.toast":"Toast story","goal.toast":"Put the energy cards in order for the toaster: where does its energy start, and what does it become?","hint.toast":"The toaster is plugged into the wall, and its wires get hot.","level.bike":"Bike story","goal.bike":"Tell the energy story of the bike ride, starting with where the energy in the rider’s breakfast came from.","hint.bike":"Food grows in sunlight. Plants store light energy as chemical energy; the rider’s legs turn it into motion.","check.cards":"Put some cards on the line.","ok.story":"That’s the energy story!","level.samemass":"Same mass, different stuff","goal.samemass":"A quarter kilogram of water and a quarter kilogram of oil. Which needs more energy to warm by 10 °C? Try it in the lab if you like.","hint.samemass":"Look at the line \"To warm it 1 °C\" for water and for oil. The bigger number needs more energy.","ask.samemass":"Needs more energy","ask.sameJ":"The same","check.samemass":"Try them: warming the water 1 °C takes 1 045 J, the oil 493 J. Which takes more?","ok.samemass":"Water: it needs about twice the energy of oil for each degree. That is why water is slow to warm and slow to cool.","level.joules":"How many joules?","goal.joules":"Warm 1 kg of water by 10 °C. How many joules does it take? Type your answer.","hint.joules":"Energy = mass × energy per kilogram per degree × degrees. Water needs 4 180 J per kilogram per degree. Or measure it: note the energy added before and after.","ask.joules":"Energy to warm 1 kg of water by 10 °C","ask.joulesUnit":"Joules","check.number":"Type a number of joules.","check.joulesLow":"Too few: 1 kg of water needs 4 180 J for one degree.","check.joulesHigh":"Too many: check the degrees and the mass.","ok.joules":"About 41 800 J: 1 kg × 4 180 J per kg per °C × 10 °C.","level.mystery":"Mystery block","goal.mystery":"A 0.5 kg block of an unknown material. Give it a known amount of energy, read how much warmer it gets, and pick what it is made of.","hint.mystery":"Energy per kg per °C = energy ÷ (mass × rise). Give it 10 000 J: metal rises about 44 °C, stone about 24 °C, wood about 12 °C.","ask.mystery":"It is made of (J per kg per °C)","check.heatFirst":"Give it some energy first and watch the temperature.","check.mystery":"Not that one: work out energy ÷ (mass × rise) and compare.","ok.mystery":"It is {what}: its energy per kg per degree matches.","level.keepwarm":"Keep it warm","goal.keepwarm":"The water is at 70 °C and the plate is off. Keep it above 65 °C for 300 seconds on the clock. It starts paused: press Play when you are ready.","hint.keepwarm":"Heat leaks to the air all the time. Something that slows heat down, wrapped around it, keeps the energy in.","check.fell":"It cooled below 65 °C. Reset and try something that slows the heat down before you press Play.","check.keepwarm":"{s} of 300 seconds above 65 °C (now {T} °C).","ok.keepwarm":"Still warm after 300 seconds: the foam slowed the heat leaking to the air.","about.topic.1":"Heat moves from hot to cold","about.topic.2":"Temperature and heat","about.topic.3":"Forms of energy","about.topic.4":"Energy changes form","about.topic.5":"Energy chains: sources, changers and users","about.topic.6":"Saving energy and wasted heat","about.topic.7":"Energy for each degree (specific heat)","about.topic.8":"Keeping heat in","about.goal.1":"Predict which way heat moves when objects at different temperatures touch, and what temperature they end at.","about.goal.2":"Explain why the same size of two materials warms at different rates, using mass and the energy each needs per degree.","about.goal.3":"Name the forms of energy in everyday things and put them in the order the energy goes.","about.goal.4":"Build a chain from a source, a changer and a user, and explain why some parts don't fit together.","about.goal.5":"Compare how much of the energy reaches the job and how much becomes heat, and choose the chain that wastes less.","about.goal.6":"Work out the energy to warm an object from its mass, material and temperature change, and design a way to keep it warm."}
+};
+// ==== I18N END ====
+</script>
+<script>
+var Energy = (function () {
+'use strict';
+// Energy Workshop's model (labkit/activities/energy-workshop; docs/plans/lab-parity/energy-workshop.md section 5): heat
+// that moves between objects, plates and the room, and energy chains (a source, a changer, a user). Pure: no page, no
+// drawing. The activity reads it as Energy.
+//
+// Numbers (SI, rounded; specific heats and densities from standard tables, e.g. the CRC Handbook of Chemistry and
+// Physics and the Engineering ToolBox):
+//   iron c 450 J/(kg·°C), ρ 7870 kg/m³; brick/stone c 840, ρ 1900; dry pine wood c 1700, ρ 600 (softwoods 1600-2000);
+//   water c 4180, ρ 1000, boils at 100 °C (latent heat of boiling 2.26 MJ/kg), freezes at 0 °C (latent heat of melting
+//   334 kJ/kg), ice c 2100; vegetable (cooking) oil c 1970, ρ 910.
+// Contact and air constants are rough sizes for small kitchen objects (a 5 cm block, a 250 mL pot), chosen so a plate
+// of 1500 W (a kitchen hot plate) changes them in tens of seconds: what matters here is direction and comparison.
+//
+// Energy is kept exactly: every joule that leaves one place (an object, a plate, the room) arrives in another, and the
+// ledger (plates in, room out, steam out) lets a test add it all up.
+
+const ROOM = 20;            // °C: the room is large, so its temperature stays put
+const BOIL = 100;           // °C, water at sea level
+const MAX_T = 250;          // °C: a hot plate's thermostat stops heating an object at this
+const L_BOIL = 2.26e6;      // J/kg, water
+const L_MELT = 3.34e5;      // J/kg, ice
+const C_ICE = 2100;         // J/(kg·°C)
+const PLATE_W = 1500;       // W, a plate at full heat or full cold
+const K_TOUCH = 20;         // W/°C between two touching objects
+const K_AIR = { block: 0.3, pot: 1.2 };   // W/°C to the room (an open pot also loses heat by evaporation)
+const FOAM = 8;             // a foam wrap cuts the heat to the air this many times
+const BLOCK_V = 1.25e-4;    // m³: a 5 cm cube
+const POT_V = 2.5e-4;       // m³: 250 mL
+const SAME_MASS = 0.25;     // kg each with "same mass" on
+const DOT_J = 2000;         // J of thermal energy (above 0 °C) per energy dot: a picture only
+
+const MATERIALS = {
+  metal: { c: 450, rho: 7870, kind: 'block', color: '#8D96A3' },
+  stone: { c: 840, rho: 1900, kind: 'block', color: '#C0674B' },
+  wood: { c: 1700, rho: 600, kind: 'block', color: '#C99A5B' },
+  water: { c: 4180, rho: 1000, kind: 'pot', color: '#4C9BE0', boils: BOIL },
+  oil: { c: 1970, rho: 910, kind: 'pot', color: '#E5B83A' },
+  ice: { c: 4180, rho: 917, kind: 'block', color: '#BFE6F5', ice: true },   // water that can be frozen (Lab screen)
+};
+
+/** Mass of an object of this material: the same size (a 5 cm block, a 250 mL pot) or the same mass. */
+function massOf(mat, same) {
+  if (same === 'mass') return SAME_MASS;
+  const M = MATERIALS[mat];
+  return +(M.rho * (M.kind === 'pot' ? POT_V : BLOCK_V)).toFixed(4);
+}
+
+/** A new object at temperature T (°C). Q is its thermal energy measured from 0 °C liquid water/solid. */
+function makeObj(id, mat, m, T = ROOM) {
+  const o = { id, mat, m, Q: 0, steam: 0 };
+  setT(o, T);
+  return o;
+}
+
+/** Heat capacity m·c (J/°C) of an object (as a liquid, for water and ice). */
+const capacity = o => o.m * MATERIALS[o.mat].c;
+
+/** The temperature of an object from its energy. Water stays at 100 °C while it boils; ice stays at 0 °C while it melts. */
+function tempOf(o) {
+  const M = MATERIALS[o.mat];
+  if (M.ice && o.Q < 0) {
+    const melt = o.m * L_MELT;
+    if (o.Q >= -melt) return 0;
+    return (o.Q + melt) / (o.m * C_ICE);
+  }
+  return o.Q / (o.m * M.c);
+}
+
+/** For ice: the fraction melted (1 when all water, 0 when all ice). Others: 1. */
+function meltedOf(o) {
+  if (!MATERIALS[o.mat].ice) return 1;
+  if (o.Q >= 0) return 1;
+  return Math.max(0, 1 + o.Q / (o.m * L_MELT));
+}
+
+/** Sets an object's energy so it reads T (ice below 0 °C is solid; at 0 °C exactly it is all ice). */
+function setT(o, T) {
+  const M = MATERIALS[o.mat];
+  if (M.ice && T <= 0) o.Q = -o.m * L_MELT + o.m * C_ICE * T;
+  else o.Q = o.m * M.c * T;
+  if (M.boils && o.Q > o.m * M.c * M.boils) o.Q = o.m * M.c * M.boils;
+}
+
+/** Energy dots for an object: one per DOT_J of thermal energy above 0 °C (a picture, never used for numbers). */
+const dotsOf = o => Math.max(0, Math.round(o.Q / DOT_J));
+
+/** Adds energy E (J, may be negative) to an object; water past boiling makes steam instead (o.steam, J). -> energy used */
+function addTo(o, E) {
+  o.Q += E;
+  const M = MATERIALS[o.mat];
+  if (M.boils) {
+    const top = o.m * M.c * M.boils;
+    if (o.Q > top) { o.steam += o.Q - top; o.Q = top; }
+  }
+}
+
+/** True when water is at its boiling point (more heat makes steam). */
+const boiling = o => !!MATERIALS[o.mat].boils && o.Q >= o.m * MATERIALS[o.mat].c * MATERIALS[o.mat].boils - 1e-6;
+
+/**
+ * One step of heat flow, dt seconds (call with small steps, 0.05 s or less).
+ * sys: {
+ *   objs:     { id: obj }                            the objects
+ *   plates:   [{ on: id|null, s: -1..1, budget? }]   each plate, the object on it, its setting (+ heat, - cool);
+ *                                                     budget (J, optional): heat exactly this much more then stop
+ *   touches:  [[a, b, k?]]                           touching objects (k: the contact constant, default K_TOUCH)
+ *   air:      { id: W/°C }                           each object's loss to the room (default by kind)
+ *   ledger:   { plates: J in, room: J out }          added to here
+ * }
+ * Returns the powers this step: { plate: [W], touch: [W from a to b], air: { id: W } }.
+ */
+function stepHeat(sys, dt) {
+  const T = {};
+  for (const id in sys.objs) T[id] = tempOf(sys.objs[id]);
+  const out = { plate: [], touch: [], air: {} };
+  const dE = {};
+  for (const id in sys.objs) dE[id] = 0;
+  (sys.plates || []).forEach((p, i) => {
+    let P = 0;
+    const o = p.on != null ? sys.objs[p.on] : null;
+    if (o) {
+      const s = p.budget != null && p.budget > 0 ? 1 : p.s;
+      if (s > 0 && T[o.id] < MAX_T) P = PLATE_W * s;
+      if (s < 0 && T[o.id] > 0) P = PLATE_W * s;   // a cold plate is ice-cooled: it cannot take an object below 0 °C
+      if (p.budget != null && p.budget > 0) { P = Math.min(P, p.budget / dt); p.budget = Math.max(0, p.budget - P * dt); }
+    }
+    out.plate[i] = P;
+    if (o) dE[o.id] += P * dt;
+    if (sys.ledger) sys.ledger.plates += P * dt;
+  });
+  (sys.touches || []).forEach(([a, b, k], i) => {
+    const P = (k == null ? K_TOUCH : k) * (T[a] - T[b]);
+    // never overshoot: the most that can move in one step is what brings the two level
+    const ca = effCap(sys.objs[a]), cb = effCap(sys.objs[b]);
+    const most = Math.abs(T[a] - T[b]) / (1 / ca + 1 / cb);
+    const E = Math.sign(P) * Math.min(Math.abs(P) * dt, most * 0.5);
+    dE[a] -= E; dE[b] += E;
+    out.touch[i] = E / dt;
+  });
+  for (const id in sys.objs) {
+    const o = sys.objs[id];
+    const k = sys.air && sys.air[id] != null ? sys.air[id] : K_AIR[MATERIALS[o.mat].kind];
+    const E = k * (T[id] - ROOM) * dt;
+    dE[id] -= E;
+    out.air[id] = E / dt;
+    if (sys.ledger) sys.ledger.room += E;
+  }
+  for (const id in sys.objs) addTo(sys.objs[id], dE[id]);
+  return out;
+}
+/** Heat capacity used to stop a step overshooting (melting ice and boiling water take heat without warming: large). */
+function effCap(o) {
+  if (boiling(o) || (MATERIALS[o.mat].ice && tempOf(o) === 0 && o.Q < 0)) return 1e9;
+  return MATERIALS[o.mat].ice && o.Q < 0 ? o.m * C_ICE : capacity(o);
+}
+
+/** Every joule in the system: what the objects hold, the steam made and the room's gain, less what the plates put in. */
+function totalEnergy(sys) {
+  let s = 0;
+  for (const id in sys.objs) s += sys.objs[id].Q + sys.objs[id].steam;
+  return s + sys.ledger.room - sys.ledger.plates;
+}
+
+/** The temperature two objects end at when they only share heat with each other (no air): the weighted mean. */
+function shareTemp(a, b) {
+  const ca = capacity(a), cb = capacity(b);
+  return (ca * tempOf(a) + cb * tempOf(b)) / (ca + cb);
+}
+
+/** The energy to warm m kg of a material by dT °C (no change of state): Q = m·c·ΔT. */
+const heatFor = (mat, m, dT) => m * MATERIALS[mat].c * dT;
+
+/** Specific heat from a measurement: c = Q / (m·ΔT). */
+const specificHeat = (Q, m, dT) => (m > 0 && dT ? Q / (m * dT) : null);
+
+/** The block material whose specific heat is closest to c. */
+function closestMaterial(c, among = ['metal', 'stone', 'wood']) {
+  return among.reduce((best, k) => (Math.abs(MATERIALS[k].c - c) < Math.abs(MATERIALS[best].c - c) ? k : best), among[0]);
+}
+
+const toF = T => T * 9 / 5 + 32;
+
+// ------------------------------------------------------------------------------------------------ energy chains
+const FORMS = ['motion', 'light', 'electrical', 'heat', 'sound', 'chemical', 'elastic'];
+
+/**
+ * Sources: what they give out (form), the most they put in at full strength (W), and how much of that comes out as
+ * the form (the rest is heat, at the source). The rider and battery run from a store (J) that drains.
+ * Sizes: a person pedalling hard puts out about 100 W of motion at about 25 % efficiency (so 400 W of food energy);
+ * a kettle's burner turns roughly 40 % of its fuel into the steam's push here (the rest heats the air); a battery
+ * gives about 95 % of its chemical energy as electrical energy. The rider's food store is shrunk so a ride lasts
+ * seconds (depth.json leftOut).
+ */
+const SOURCES = {
+  stream: { out: 'motion', inForm: 'motion', max: 100, eff: 1 },
+  sun: { out: 'light', inForm: 'light', max: 100, eff: 1, clouds: true },
+  kettle: { out: 'motion', inForm: 'chemical', max: 250, eff: 0.4 },
+  rider: { out: 'motion', inForm: 'chemical', max: 400, eff: 0.25, store: 1200, snack: 1200, most: 2400 },
+  wind: { out: 'motion', inForm: 'motion', max: 100, eff: 1 },
+  battery: { out: 'electrical', inForm: 'chemical', max: 100, eff: 0.95, store: 60000, most: 60000 },
+};
+/** Changers: the one form they take, what they give and how much of it (the rest is heat). A generator is about 80 %
+ *  efficient at this size; a household solar panel turns about 20 % of the light on it into electrical energy; a wire
+ *  loses a little as heat. */
+const CHANGERS = {
+  generator: { needs: 'motion', out: 'electrical', eff: 0.8 },
+  panel: { needs: 'light', out: 'electrical', eff: 0.2 },
+  wire: { needs: 'electrical', out: 'electrical', eff: 0.98 },
+};
+/** Users: they take electrical energy and give out forms; job is the form they are for. An old glowing-wire bulb gives
+ *  about 10 % light (the rest heat); a spiral (compact fluorescent) bulb about 20 %; an LED bulb about 40 %; a fan's motor about 70 % motion; a loudspeaker turns about 1 %
+ *  of its electrical energy into sound; a heater is all heat, into the pot of water it sits under (the job). */
+const USERS = {
+  bulb: { out: { light: 0.1, heat: 0.9 }, job: 'light' },
+  cfl: { out: { light: 0.2, heat: 0.8 }, job: 'light' },
+  led: { out: { light: 0.4, heat: 0.6 }, job: 'light' },
+  heater: { out: { heat: 1 }, job: 'heat' },
+  fan: { out: { motion: 0.7, heat: 0.25, sound: 0.05 }, job: 'motion' },
+  speaker: { out: { sound: 0.01, heat: 0.99 }, job: 'sound' },
+};
+
+/** What the source puts in (W) at strength s (0..1), clouds (0..1, the sun only) and its store (J, when it has one). */
+function sourceIn(src, s, o = {}) {
+  const S = SOURCES[src];
+  let P = S.max * Math.max(0, Math.min(1, s));
+  if (S.clouds) P *= 1 - 0.85 * Math.max(0, Math.min(1, o.clouds || 0));
+  if (S.store != null && o.store != null && o.store <= 0) P = 0;
+  return P;
+}
+
+/**
+ * The energy flowing through a chain each second.
+ * chain: { source, changer, user, s (0..1), clouds (0..1), store (J) }
+ * -> { ok, reason ('needsMotion'|'needsLight'|'needsElectrical'|null), input (W), stages: [{ form, P }] (after the
+ *      source, after the changer), waste: [W at the source, the changer, the user], outs: { form: W } (the user's),
+ *      job (W), efficiency (0..1), toAir (W) }
+ * Every watt in comes out somewhere: input = toAir + every out (heat counted once: wasted heat goes to the air, the
+ * user's heat is in outs.heat).
+ */
+function flow(chain) {
+  const S = SOURCES[chain.source], C = CHANGERS[chain.changer], U = USERS[chain.user];
+  const input = sourceIn(chain.source, chain.s, chain);
+  const fromSource = input * S.eff;
+  const res = { ok: true, reason: null, input, stages: [{ form: S.out, P: fromSource }], waste: [input - fromSource, 0, 0], outs: {}, job: 0, efficiency: 0, toAir: 0 };
+  if (C.needs !== S.out) {
+    // the changer cannot take this form: the energy goes nowhere useful (the stream runs past, the sun warms the panel...)
+    res.ok = false;
+    res.reason = C.needs === 'motion' ? 'needsMotion' : C.needs === 'light' ? 'needsLight' : 'needsElectrical';
+    res.waste[1] = fromSource;   // it ends up as heat in the surroundings
+    res.stages.push({ form: C.out, P: 0 });
+    res.toAir = res.waste[0] + res.waste[1];
+    return res;
+  }
+  const fromChanger = fromSource * C.eff;
+  res.waste[1] = fromSource - fromChanger;
+  res.stages.push({ form: C.out, P: fromChanger });
+  for (const f in U.out) res.outs[f] = fromChanger * U.out[f];
+  res.job = res.outs[U.job] || 0;
+  res.efficiency = input > 0 ? res.job / input : 0;
+  res.toAir = res.waste[0] + res.waste[1];
+  return res;
+}
+
+/** Where the energy went, as shares of what went in (0..1 each): { job, heat, other }; the three add to 1. */
+function shares(f, user) {
+  if (!f.input) return { job: 0, heat: 0, other: 0 };
+  const job = f.job / f.input;
+  let heat = f.toAir;
+  for (const k in f.outs) if (k === 'heat' && USERS[user].job !== 'heat') heat += f.outs[k];
+  heat /= f.input;
+  return { job, heat, other: Math.max(0, 1 - job - heat) };
+}
+
+// ------------------------------------------------------------------------------------------------ energy stories
+/** Everyday scenes: the forms in order (need) and forms that may come after (also). The sun starts food and fuel. */
+const STORIES = {
+  toast: { need: ['electrical', 'heat'], also: ['light'] },
+  bike: { need: ['light', 'chemical', 'motion'], also: ['heat', 'sound'], sun: true },
+  calculator: { need: ['light', 'electrical'], also: ['light', 'heat'] },
+  campfire: { need: ['light', 'chemical', 'heat'], also: ['light', 'sound'], sun: true },
+  windup: { need: ['chemical', 'elastic', 'motion'], also: ['sound', 'heat'], sun: false },
+};
+
+/** Judges an energy story: -> { ok, wrongAt (the first card out of place, or -1), short (true when cards are missing) } */
+function judgeStory(scene, cards) {
+  const S = STORIES[scene];
+  for (let i = 0; i < S.need.length; i++) {
+    if (i >= cards.length) return { ok: false, wrongAt: -1, short: true };
+    if (cards[i] !== S.need[i]) return { ok: false, wrongAt: i, short: false };
+  }
+  for (let i = S.need.length; i < cards.length; i++) if (!S.also.includes(cards[i]) || cards.indexOf(cards[i], S.need.length) !== i) return { ok: false, wrongAt: i, short: false };
+  return { ok: true, wrongAt: -1, short: false };
+}
+
+/** A small seeded random number source (the same seed gives the same setup). */
+function rng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+
+return { ROOM, BOIL, MAX_T, L_BOIL, L_MELT, C_ICE, PLATE_W, K_TOUCH, K_AIR, FOAM, BLOCK_V, POT_V, SAME_MASS, DOT_J, MATERIALS, massOf, makeObj, capacity, tempOf, meltedOf, setT, dotsOf, boiling, stepHeat, totalEnergy, shareTemp, heatFor, specificHeat, closestMaterial, toF, FORMS, SOURCES, CHANGERS, USERS, sourceIn, flow, shares, STORIES, judgeStory, rng };
+})();
+
+// The Lab kit's shell (labkit/core; docs/plans/science-and-math-lab.md section 2a): one home, one way through screens and
+// challenges, for every Science and Math Lab activity. An activity calls Lab.app({...}) with its screens and levels; the
+// shell gives it the home page (its hero art, the screens, Challenges, and About: Topics, Sample learning goals),
+// screen tabs, the challenge flow (goal card, Check, Hint, stars, saved progress), read aloud and drawing helpers.
+//
+// Lessons: BRB.params.chapter is a screen id or "challenge" (with level = its number); lock = 1 keeps the student there;
+// mode = guided or own picks the challenge help mode (Guided moves on by itself; On my own judges only on Check).
+// Saved per player (BRB.storage): stars per level, and the last screen.
+/* global BRB */
+var Lab = (function () {
+  'use strict';
+  var SDK = typeof BRB !== 'undefined' ? BRB : null;
+  var P = (SDK && SDK.params) || {};
+  var reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ------------------------------------------------------------------------------------------------ small helpers
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function fill(s, vars) { return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; }); }
+  var store = {
+    get: function (k, d) { try { var v = SDK ? SDK.storage.get(k) : JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { if (SDK) SDK.storage.set(k, v); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } },
+    // (sent at once: a passed challenge's stars are kept even when the player leaves straight away)
+    flush: function () { try { if (SDK && SDK.storage && SDK.storage.flush) SDK.storage.flush(); } catch (e) { /* older page */ } },
+  };
+  var sfx = function (name) { try { if (SDK && SDK.sfx) SDK.sfx.play(name); } catch (e) { /* no sound */ } };
+
+  // ------------------------------------------------------------------------------------------------ drawing
+  var draw = {
+    /** A rounded rectangle path. */
+    rr: function (c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+    },
+    /** Mixes a hex color toward white (t > 0) or black (t < 0). */
+    shade: function (hex, t) {
+      var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, to = t < 0 ? 0 : 255, a = Math.abs(t);
+      return 'rgb(' + Math.round(r + (to - r) * a) + ',' + Math.round(g + (to - g) * a) + ',' + Math.round(b + (to - b) * a) + ')';
+    },
+    /** A glossy, lit ball: a soft shadow under it, a body lit from the top left, a rim light and a highlight. */
+    sphere: function (c, x, y, r, color, opt) {
+      opt = opt || {};
+      if (opt.shadow !== false) {
+        c.save(); c.globalAlpha = 0.22; c.fillStyle = '#000';
+        c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.95, r * 0.85, r * 0.28, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      }
+      var g = c.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r);
+      g.addColorStop(0, draw.shade(color, 0.55)); g.addColorStop(0.35, color); g.addColorStop(1, draw.shade(color, -0.45));
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      var rim = c.createRadialGradient(x + r * 0.3, y + r * 0.35, r * 0.6, x, y, r * 1.02);
+      rim.addColorStop(0, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(255,255,255,0.18)');
+      c.fillStyle = rim; c.fill();
+      c.beginPath(); c.ellipse(x - r * 0.35, y - r * 0.42, r * 0.32, r * 0.2, -0.6, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      if (opt.ring) { c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = opt.ring; c.stroke(); }
+    },
+    /** A rod between two points, shaded like a cylinder. */
+    rod: function (c, x1, y1, x2, y2, w, color) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      var g = c.createLinearGradient(x1 + nx * w / 2, y1 + ny * w / 2, x1 - nx * w / 2, y1 - ny * w / 2);
+      g.addColorStop(0, draw.shade(color, -0.35)); g.addColorStop(0.45, draw.shade(color, 0.45)); g.addColorStop(1, draw.shade(color, -0.4));
+      c.save(); c.lineCap = 'round'; c.strokeStyle = g; c.lineWidth = w;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.restore();
+    },
+    /** An arrow from (x1, y1) to (x2, y2) with a label. */
+    arrow: function (c, x1, y1, x2, y2, color, width, label) {
+      var dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy);
+      if (l < 2) return;
+      var ux = dx / l, uy = dy / l, head = Math.min(18, l * 0.5), w = width || 6;
+      c.save(); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = w; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2 - ux * head * 0.8, y2 - uy * head * 0.8); c.stroke();
+      c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - ux * head - uy * head * 0.6, y2 - uy * head + ux * head * 0.6);
+      c.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6); c.closePath(); c.fill();
+      if (label) draw.pill(c, x2 + uy * 0 + ux * 8, y2 + uy * 14, label, color);
+      c.restore();
+    },
+    /** A small label on a rounded pill, centred at (x, y). */
+    pill: function (c, x, y, text, color, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 13) + 'px ' + FONT;
+      var w = c.measureText(text).width + 16, h = (opt.size || 13) + 10;
+      draw.rr(c, x - w / 2, y - h / 2, w, h, h / 2);
+      c.fillStyle = opt.bg || 'rgba(255,253,242,0.94)'; c.fill();
+      if (color) { c.lineWidth = 2; c.strokeStyle = color; c.stroke(); }
+      c.fillStyle = opt.ink || '#141414'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y + 0.5);
+      c.restore();
+      return w;
+    },
+    /** Text with the font of the shell. */
+    text: function (c, s, x, y, opt) {
+      opt = opt || {};
+      c.save(); c.font = (opt.weight || 700) + ' ' + (opt.size || 14) + 'px ' + FONT;
+      c.fillStyle = opt.color || '#141414'; c.textAlign = opt.align || 'left'; c.textBaseline = opt.base || 'middle';
+      c.fillText(s, x, y); c.restore();
+    },
+  };
+  var FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+
+  /**
+   * A canvas filling a box, crisp on every screen, redrawn every frame while it is on screen. opt: { draw(c, w, h, dt,
+   * time), down(x, y, e), move(x, y, e), up(x, y, e), key(e), context(x, y, e) (a right-click), label }. -> { canvas, redraw(), size: { w, h }, stop() }
+   */
+  function stage(box, opt) {
+    var cv = el('canvas', { tabindex: '0', role: 'application', 'aria-label': opt.label || '' });
+    box.appendChild(cv);
+    var c = cv.getContext('2d'), size = { w: 1, h: 1 }, live = true, last = 0, dpr = 1;
+    function fit() {
+      var r = box.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.w = Math.max(1, r.width); size.h = Math.max(1, r.height);
+      cv.width = Math.round(size.w * dpr); cv.height = Math.round(size.h * dpr);
+    }
+    fit();
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(box); else window.addEventListener('resize', fit);
+    function frame(now) {
+      if (!live) return;
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      opt.draw && opt.draw(c, size.w, size.h, dt, now / 1000);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    var dragging = false;
+    cv.addEventListener('pointerdown', function (e) { dragging = true; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } var p = at(e); opt.down && opt.down(p[0], p[1], e); });
+    cv.addEventListener('pointermove', function (e) { var p = at(e); opt.move && opt.move(p[0], p[1], e, dragging); });
+    var end = function (e) { if (!dragging) return; dragging = false; var p = at(e); opt.up && opt.up(p[0], p[1], e); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    if (opt.key) cv.addEventListener('keydown', opt.key);
+    // a right-click is the hold wheel's (opt.context), never the browser's menu
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); if (opt.context) { var p = at(e); opt.context(p[0], p[1], e); } });
+    return { canvas: cv, size: size, stop: function () { live = false; if (ro) ro.disconnect(); } };
+  }
+
+  // ------------------------------------------------------------------------------------------------ the app
+  /**
+   * def: { id, title, strings: { en: {...} }, about: { topics, goals (string keys), grades, minutes }, hero(c, w, h, time),
+   *        screens: [{ id, icon, mount(ctx) }], levels: [{ id, screen, goal, setup(ctx), check(ctx), hint }] }
+   * A screen's mount(ctx) gets ctx = { t, say, sfx, toast, stage, side (the side panel), panel(title), slider(...),
+   * seg(...), button(...), readout(...), level (in a challenge), store, draw, el } and returns { stop() } (optional).
+   */
+  function app(def) {
+    var lang = (SDK && SDK.user && SDK.user.lang) || 'en';
+    var S = def.strings[lang] || def.strings[lang.split('-')[0]] || {};
+    var EN = def.strings.en;
+    function t(k, vars) { return fill(S[k] != null ? S[k] : EN[k] != null ? EN[k] : WORDS[k] != null ? WORDS[k] : k, vars); }
+    document.documentElement.lang = lang;
+    var theme = SDK && SDK.theme;
+    if (theme) document.documentElement.setAttribute('data-theme', theme);
+    if (SDK && SDK.support && SDK.support.big) document.body.classList.add('big-text');
+
+    var readAloud = store.get('lab.read', true);
+    function say(text) {
+      if (!readAloud || !SDK || !SDK.speak) return false;
+      try { SDK.stopSpeaking && SDK.stopSpeaking(); return SDK.speak(text); } catch (e) { return false; }
+    }
+    var stars = store.get('lab.stars', {}) || {};
+    // The optional timer (off unless the student turns it on): the time a challenge took and the best time, per player.
+    // It never changes stars or progress (asked 5 Dec 2026).
+    var timerOn = store.get('lab.timer', false) === true, best = store.get('lab.best', {}) || {};
+    function clock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    // the frame
+    var root = el('div', { class: 'lab' });
+    var title = el('h1', { class: 'lab-title', text: def.title });
+    var back = el('button', { class: 'btn btn-ghost btn-icon', 'aria-label': t('lab.home'), onclick: function () { go('home'); } }, [icon('home')]);
+    var tabs = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.screens') });
+    var speaker = el('button', { class: 'btn btn-ghost btn-icon', 'aria-pressed': String(readAloud), 'aria-label': t('lab.readAloud'), onclick: function () {
+      readAloud = !readAloud; store.set('lab.read', readAloud); speaker.setAttribute('aria-pressed', String(readAloud)); speaker.replaceChildren(icon(readAloud ? 'sound' : 'mute'));
+      if (!readAloud && SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    } }, [icon(readAloud ? 'sound' : 'mute')]);
+    // Reset: the screen or challenge back to how it opened (the screen mounted afresh, a challenge's setup again)
+    var resetBtn = el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'data-k': 'reset', 'aria-label': t('lab.reset'), title: t('lab.reset'), hidden: true, onclick: function () {
+      if (view.name === 'screen' || view.name === 'level') { go(view.name, view.arg); toast(t('lab.resetDone')); }
+    } }, [icon('reset')]);
+    var top = el('header', { class: 'lab-top' }, [back, title, tabs, resetBtn, speaker]);
+    var body = el('main', { class: 'lab-body' });
+    var toastEl = el('div', { class: 'toast', role: 'status', hidden: true });
+    var liveEl = el('div', { class: 'live', 'aria-live': 'polite' });
+    root.append(top, body, toastEl, liveEl);
+    document.body.appendChild(root);
+    var toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.hidden = false; liveEl.textContent = msg;
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    }
+    var lock = P.lock === 1;
+    var ch = String(P.chapter || '');
+    var current = null;
+
+    function ctxFor(screen, level, work) {
+      var side = work.querySelector('.side');
+      var ctx = {
+        t: t, say: say, sfx: sfx, toast: toast, store: store, draw: draw, el: el, level: level || null, reduce: reduce,
+        side: side,
+        stage: function (opt) { return stage(work.querySelector('.stage'), opt); },
+        panel: function (heading) { var p = el('section', { class: 'panel' }, heading ? [el('h3', { text: heading })] : []); side.appendChild(p); return p; },
+        slider: function (into, o) {
+          var id = 'sl-' + Math.random().toString(36).slice(2, 8), out = el('span', { class: 'readout-sm' });
+          var input = el('input', { type: 'range', id: id, min: o.min, max: o.max, step: o.step || 1, value: o.value });
+          function show() { out.textContent = o.format ? o.format(+input.value) : input.value; }
+          input.addEventListener('input', function () { show(); o.change && o.change(+input.value); });
+          show();
+          var w = el('div', { class: 'slider' }, [el('label', { for: id }, [el('span', { text: o.label }), out]), input]);
+          into.appendChild(w);
+          return { input: input, set: function (v) { input.value = v; show(); }, get: function () { return +input.value; } };
+        },
+        seg: function (into, o) {
+          var g = el('div', { class: 'seg', role: 'group', 'aria-label': o.label || '' });
+          var bs = o.items.map(function (it) {
+            var b = el('button', { type: 'button', 'aria-pressed': String(it.id === o.value), text: it.text, onclick: function () {
+              bs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); o.change && o.change(it.id);
+            } });
+            return b;
+          });
+          bs.forEach(function (b) { g.appendChild(b); });
+          into.appendChild(g);
+          return { set: function (id) { bs.forEach(function (b, i) { b.setAttribute('aria-pressed', String(o.items[i].id === id)); }); } };
+        },
+        button: function (into, text, onclick, cls) { var b = el('button', { type: 'button', class: 'btn ' + (cls || ''), text: text, onclick: onclick }); into.appendChild(b); return b; },
+        check: function (into, text, value, change) {
+          var id = 'ck-' + Math.random().toString(36).slice(2, 8);
+          var i = el('input', { type: 'checkbox', id: id }); i.checked = !!value;
+          i.addEventListener('change', function () { change(i.checked); });
+          var w = el('label', { class: 'row', for: id, style: 'font-weight:700;min-height:40px' }, [i, el('span', { text: text })]);
+          into.appendChild(w); return i;
+        },
+        announce: function (msg) { liveEl.textContent = msg; },
+      };
+      return ctx;
+    }
+
+    function workView() {
+      return el('div', { class: 'work' }, [el('div', { class: 'stage' }), el('aside', { class: 'side' })]);
+    }
+
+    function clear() {
+      if (current && current.stop) try { current.stop(); } catch (e) { /* gone */ }
+      current = null; body.replaceChildren(); tabs.replaceChildren(); tabs.hidden = true; resetBtn.hidden = true;
+      if (SDK && SDK.stopSpeaking) SDK.stopSpeaking();
+    }
+
+    // ---------------------------------------------------------------------------------------------- home
+    function home() {
+      clear(); back.hidden = true; title.textContent = def.title;
+      var screen = el('div', { class: 'lab-screen' });
+      var hero = el('div', { class: 'home-hero' });
+      var heroCv = el('canvas', { 'aria-hidden': 'true' });
+      hero.append(heroCv, el('div', { class: 'home-name' }, [el('h1', { text: def.title }), el('p', { text: t('lead') })]));
+      var modes = el('div', { class: 'modes' });
+      def.screens.forEach(function (s) {
+        modes.appendChild(el('button', { class: 'mode mode-explore', type: 'button', 'data-screen': s.id, onclick: function () { go('screen', s.id); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: s.icon }), el('b', { text: t('screen.' + s.id) }), el('span', { text: t('screen.' + s.id + '.d') }),
+        ]));
+      });
+      if (def.levels && def.levels.length) {
+        var got = def.levels.reduce(function (n, l) { return n + (stars[l.id] || 0); }, 0);
+        modes.appendChild(el('button', { class: 'mode mode-challenge', type: 'button', 'data-screen': 'challenge', onclick: function () { go('levels'); } }, [
+          el('span', { class: 'ico', 'aria-hidden': 'true', text: '⭐' }), el('b', { text: t('lab.challenges') }),
+          el('span', { text: t('lab.starsOf', { n: got, of: def.levels.length * 3 }) }),
+        ]));
+      }
+      var a = def.about;
+      var about = el('section', { class: 'about', 'aria-labelledby': 'about-h' }, [
+        el('h2', { id: 'about-h', text: t('lab.about') }),
+        el('div', { class: 'about-cols' }, [
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🧭' }), t('lab.topics')]),
+            el('ul', { class: 'chips' }, a.topics.map(function (x) { return el('li', { class: 'chip', text: t(x) }); }))]),
+          el('div', {}, [el('h3', {}, [el('span', { 'aria-hidden': 'true', text: '🎯' }), t('lab.goals')]),
+            el('ul', { class: 'goals' }, a.goals.map(function (x) { return el('li', { text: t(x) }); }))]),
+        ]),
+        el('p', { class: 'meta', text: t('lab.meta', { grades: a.grades, minutes: a.minutes }) }),
+      ]);
+      screen.append(el('div', { class: 'home' }, [hero, modes, about]));
+      body.appendChild(screen);
+      var hc = heroCv.getContext('2d'), live = true;
+      function frame(now) {
+        if (!live) return;
+        var r = heroCv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+        if (heroCv.width !== Math.round(r.width * d)) { heroCv.width = Math.round(r.width * d); heroCv.height = Math.round(r.height * d); }
+        hc.setTransform(d, 0, 0, d, 0, 0);
+        def.hero(hc, r.width, r.height, reduce ? 0 : now / 1000);
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+      current = { stop: function () { live = false; } };
+      say(def.title + '. ' + t('lead'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- a screen
+    function showScreen(id) {
+      clear(); back.hidden = lock;
+      var s = def.screens.find(function (x) { return x.id === id; }) || def.screens[0];
+      title.textContent = def.title;
+      if (!lock && def.screens.length > 1) {
+        tabs.hidden = false;
+        def.screens.forEach(function (x) {
+          tabs.appendChild(el('button', { type: 'button', 'aria-pressed': String(x.id === s.id), 'data-tab': x.id, onclick: function () { go('screen', x.id); } }, [
+            el('span', { 'aria-hidden': 'true', text: x.icon + ' ' }), t('screen.' + x.id),
+          ]));
+        });
+      }
+      var work = workView();
+      body.appendChild(work);
+      store.set('lab.last', s.id);
+      current = s.mount(ctxFor(s, null, work)) || null;
+      resetBtn.hidden = false;
+      say(t('screen.' + s.id + '.d'));
+    }
+
+    // ---------------------------------------------------------------------------------------------- challenges
+    function levels() {
+      clear(); back.hidden = lock; title.textContent = def.title + ' · ' + t('lab.challenges');
+      var tiles = el('div', { class: 'tiles' });
+      def.levels.forEach(function (l, i) {
+        var n = stars[l.id] || 0;
+        tiles.appendChild(el('button', { class: 'tile', type: 'button', 'data-level': String(i + 1), onclick: function () { go('level', i); } }, [
+          el('span', { class: 'n', text: t('lab.level', { n: i + 1 }) }), el('b', { text: t('level.' + l.id) }), starsEl(n),
+          timerOn && best[l.id] ? el('span', { class: 'n', 'data-best': l.id, text: t('lab.bestTime', { t: clock(best[l.id]) }) }) : null,
+        ]));
+      });
+      body.appendChild(el('div', { class: 'lab-screen' }, [el('div', { class: 'levels' }, [el('h2', { text: t('lab.challenges') }), tiles])]));
+      say(t('lab.challenges'));
+    }
+    function starsEl(n) {
+      var s = el('span', { class: 'stars', 'aria-label': t('lab.stars', { n: n }) });
+      for (var i = 0; i < 3; i++) s.appendChild(el('span', { class: i < n ? '' : 'off', text: '★' }));
+      return s;
+    }
+
+    function level(i) {
+      var l = def.levels[i];
+      if (!l) return levels();
+      clear(); back.hidden = lock; title.textContent = t('lab.level', { n: i + 1 }) + ' · ' + t('level.' + l.id);
+      var work = workView();
+      body.appendChild(work);
+      var screen = def.screens.find(function (x) { return x.id === l.screen; });
+      var ctx = ctxFor(screen, l, work);
+      var misses = 0, hinted = false, passed = false;
+      // The help modes every Oomba activity shares: Guided watches as you work and moves on by itself the moment the
+      // goal is met, never counting a wrong try (at most 2 stars: it helped); On my own judges only on Check.
+      var help = P.mode === 'guided' || P.mode === 'own' ? P.mode : store.get('lab.help', 'own');   // a lesson step's ?mode=guided|own
+      var goalText = typeof l.goal === 'function' ? l.goal(t) : t('goal.' + l.id);
+      var fb = el('div', { class: 'feedback', role: 'status', hidden: true });
+      var goal = el('div', { class: 'goal' }, [
+        el('p', {}, [el('span', { class: 'tag', text: t('lab.goal') }), goalText]),
+        el('button', { class: 'btn btn-ghost btn-icon', type: 'button', 'aria-label': t('lab.readGoal'), onclick: function () { say(goalText); } }, [icon('sound')]),
+      ]);
+      work.querySelector('.stage').appendChild(goal);
+      var actions = el('section', { class: 'panel' }, [el('h3', { text: t('lab.goal') }), el('p', { style: 'margin:0', text: goalText }), fb]);
+      var row = el('div', { class: 'row' });
+      function pass(r) {
+        passed = true; clearInterval(watch);
+        fb.hidden = false; fb.className = 'feedback ok'; fb.textContent = r.text || t('lab.right'); sfx('win');
+        var got = help === 'guided' ? (hinted ? 1 : 2) : misses === 0 && !hinted ? 3 : misses <= 2 ? 2 : 1;
+        stars[l.id] = Math.max(stars[l.id] || 0, got); store.set('lab.stars', stars); store.flush();
+        report();
+        var took = null;
+        if (timerOn) { took = Date.now() - started; if (!best[l.id] || took < best[l.id]) { best[l.id] = took; store.set('lab.best', best); store.flush(); } }
+        finish(i, got, r.text, took);
+      }
+      var started = Date.now();
+      var timeEl = el('p', { class: 'readout-sm', 'data-k': 'timer-show', style: 'margin:4px 0 0', hidden: !timerOn });
+      function tick() { if (!passed) timeEl.textContent = t('lab.time', { t: clock(Date.now() - started) }) + (best[l.id] ? ' · ' + t('lab.bestTime', { t: clock(best[l.id]) }) : ''); }
+      tick();
+      var timerBox = ctx.check(el('div'), t('lab.timer'), timerOn, function (on) {
+        timerOn = on; store.set('lab.timer', on); timeEl.hidden = !on; if (on) { started = Date.now(); tick(); }
+      });
+      timerBox.dataset.k = 'timer';
+      var helpSeg = el('div', { class: 'seg', role: 'group', 'aria-label': t('lab.help') });
+      [['guided', t('lab.guided')], ['own', t('lab.own')]].forEach(function (m) {
+        helpSeg.appendChild(el('button', { type: 'button', 'data-help': m[0], 'aria-pressed': String(help === m[0]), text: m[1], onclick: function () {
+          help = m[0]; store.set('lab.help', help);
+          helpSeg.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.help === help)); });
+          checkBtn.hidden = help === 'guided'; helpNote.textContent = t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote');
+        } }));
+      });
+      var helpNote = el('p', { class: 'readout-sm', style: 'margin:4px 0 0', text: t(help === 'guided' ? 'lab.guidedNote' : 'lab.ownNote') });
+      var checkBtn = ctx.button(row, t('lab.check'), function () {
+        if (passed) return;
+        var r = l.check(ctx, inst);
+        fb.hidden = false;
+        if (r && r.ok) {
+          pass(r); return;
+        } else {
+          misses++; fb.className = 'feedback no'; fb.textContent = (r && r.text) || t('lab.notYet'); sfx('hit');
+          say(fb.textContent);
+        }
+      }, 'btn-go');
+      ctx.button(row, t('lab.hint'), function () {
+        hinted = true; fb.hidden = false; fb.className = 'feedback hint';
+        fb.textContent = typeof l.hint === 'function' ? l.hint(t, ctx, inst) : t('hint.' + l.id); say(fb.textContent);
+      });
+      checkBtn.hidden = help === 'guided';
+      actions.appendChild(row);
+      actions.appendChild(el('div', { class: 'help-mode', style: 'margin-top:10px' }, [helpSeg, helpNote, timerBox.parentElement, timeEl]));
+      ctx.side.appendChild(actions);
+      var inst = screen.mount(ctx) || {};
+      if (l.setup) l.setup(ctx, inst);
+      var watch = setInterval(function () {
+        if (timerOn) tick();
+        if (passed || help !== 'guided' || !root.isConnected) return;
+        var r; try { r = l.check(ctx, inst); } catch (e) { r = null; }
+        if (r && r.ok) pass(r);
+      }, 500);
+      var stopInst = inst.stop;
+      current = Object.assign(inst, { stop: function () { clearInterval(watch); if (stopInst) stopInst.call(inst); } });
+      resetBtn.hidden = false;
+      say(goalText);
+    }
+    // The lesson step's progress (docs/sdk.md BRB.setProgress): the challenges passed, out of how many there are, the
+    // score the number passed (never the stars: 3 stars on one of 8 is 1 of 8, not 3 of 8). The activity ends
+    // (BRB.gameOver, the step done) only once every challenge is passed, or, for a step locked to one challenge
+    // (?chapter=challenge&level=N&lock=1), once that one is: then it is 1 of 1.
+    function report() {
+      var one = lock && ch === 'challenge' && P.level ? def.levels[Math.max(0, Math.min(def.levels.length - 1, P.level - 1))] : null;
+      var total = one ? 1 : def.levels.length;
+      var passed = one ? (stars[one.id] ? 1 : 0) : def.levels.filter(function (l) { return stars[l.id]; }).length;
+      if (!passed) return;
+      try { if (SDK && SDK.setProgress) SDK.setProgress({ done: passed, total: total, score: passed }); } catch (e) { /* older page */ }
+      if (passed >= total) try { if (SDK && SDK.gameOver) SDK.gameOver({ won: true, score: passed }); } catch (e) { /* older page */ }
+    }
+    function finish(i, got, text, took) {
+      if (SDK && SDK.fx && !reduce) try { SDK.fx.confetti(); } catch (e) { /* fine */ }
+      var next = i + 1 < def.levels.length && !(lock && P.level);   // (a step locked to one challenge has no next one)
+      var card = el('div', { class: 'done', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'done-h' }, [el('div', { class: 'done-card' }, [
+        el('h2', { id: 'done-h', text: t('lab.wellDone') }), starsEl(got), el('p', { text: text || t('lab.right') }),
+        took != null ? el('p', { 'data-k': 'took', text: t('lab.time', { t: clock(took) }) + ' · ' + t('lab.bestTime', { t: clock(best[def.levels[i].id]) }) }) : null,
+        el('div', { class: 'row', style: 'justify-content:center' }, [
+          next ? el('button', { class: 'btn btn-go', type: 'button', text: t('lab.next'), onclick: function () { go('level', i + 1); } }) : null,
+          lock ? null : el('button', { class: 'btn', type: 'button', text: t('lab.allLevels'), onclick: function () { go('levels'); } }),
+        ]),
+      ])]);
+      body.appendChild(card);
+      var f = card.querySelector('button'); if (f) f.focus();
+      say(t('lab.wellDone') + ' ' + (text || '') + (took != null ? ' ' + t('lab.time', { t: clock(took) }) : ''));
+    }
+
+    // ---------------------------------------------------------------------------------------------- routing
+    var view = { name: '', arg: null };
+    function go(where, arg) {
+      view = { name: where, arg: arg == null ? null : arg };
+      if (where === 'home') return lock ? null : home();
+      if (where === 'screen') return showScreen(arg);
+      if (where === 'levels') return levels();
+      if (where === 'level') return level(arg);
+    }
+    if (ch === 'challenge') { if (P.level) go('level', Math.max(0, Math.min(def.levels.length - 1, P.level - 1))); else go('levels'); }
+    else if (ch && def.screens.some(function (s) { return s.id === ch; })) go('screen', ch);
+    else go('home');
+    if (SDK && SDK.ready) try { SDK.ready(); } catch (e) { /* older page */ }
+    // the tests' view (window.__brbTest, which the SDK makes): where we are, the stars, the screen's own instance
+    if (typeof window !== 'undefined') window.__brbTest = Object.assign(window.__brbTest || {}, {
+      labState: function () { return { view: view.name, arg: view.arg, stars: stars, title: title.textContent }; },
+      labInst: function () { return current; },
+    });
+    return { go: go, t: t };
+  }
+
+  // ------------------------------------------------------------------------------------------------ hold to edit
+  /*
+   * The Manipulatives' hold-to-edit wheel (public/js/manip-wheel.js; docs/decisions.md "Virtual math manipulatives: hold
+   * to edit"), the same look and timing for Lab activities: hold a thing about 450 ms (a ring fills from 120 ms) and a
+   * ring of 48 px dark icon buttons opens around the finger. Right-click and, from the keyboard, Enter, Shift+F10 or the
+   * ContextMenu key open the same wheel. A fixed overlay on <body>; near an edge it moves inward up to 36 px, else it
+   * opens as a half wheel away from the edge. It closes on a tap outside (that tap is used up), Esc, resizing or the
+   * mouse wheel; the activity closes it after an action that is done. A copy, not an import: an activity is one
+   * self-contained page (labkit/build.mjs).
+   */
+  var HOLD_MS = 450, RING_MS = 120, SLOP = 10, WB = 48, WM = 8;
+  function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wheelLayout(fx, fy, n, w, h) {
+    if (n === 1) { var y1 = fy - 70; if (y1 - WB / 2 < WM) y1 = fy + 70; return { mode: 'single', pts: [{ x: clampN(fx, WM + WB / 2, w - WM - WB / 2), y: clampN(y1, WM + WB / 2, h - WM - WB / 2) }] }; }
+    var R = n <= 4 ? 60 : n <= 5 ? 64 : 70, ext = R + WB / 2, i, pts = [];
+    var sx = Math.max(0, WM + ext - fx) - Math.max(0, fx + ext - (w - WM)), sy = Math.max(0, WM + ext - fy) - Math.max(0, fy + ext - (h - WM));
+    if (Math.hypot(sx, sy) <= 36) {
+      for (i = 0; i < n; i++) { var a = -Math.PI / 2 + (i * 2 * Math.PI) / n; pts.push({ x: fx + sx + R * Math.cos(a), y: fy + sy + R * Math.sin(a) }); }
+      return { mode: 'ring', pts: pts };
+    }
+    var dir = Math.atan2(Math.sign(sy), Math.sign(sx)), R2 = n > 5 ? 96 : 86, step = Math.PI / (n - 1);
+    var cx = clampN(fx, WM + 4, w - WM - 4), cy = clampN(fy, WM + 4, h - WM - 4);
+    for (i = 0; i < n; i++) { var b = dir - Math.PI / 2 + i * step; pts.push({ x: cx + R2 * Math.cos(b), y: cy + R2 * Math.sin(b) }); }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pts.forEach(function (p) { minX = Math.min(minX, p.x - WB / 2); maxX = Math.max(maxX, p.x + WB / 2); minY = Math.min(minY, p.y - WB / 2); maxY = Math.max(maxY, p.y + WB / 2); });
+    var ox = Math.max(0, WM - minX) - Math.max(0, maxX - (w - WM)), oy = Math.max(0, WM - minY) - Math.max(0, maxY - (h - WM));
+    return { mode: 'arc', pts: pts.map(function (p) { return { x: p.x + ox, y: p.y + oy }; }) };
+  }
+  var ring = null;
+  function hideRing() { if (ring) ring.classList.remove('on'); }
+  /** A hold at screen point (x, y): the ring shows after RING_MS, onHold runs after HOLD_MS. -> { cancel() } */
+  function startHold(x, y, onHold) {
+    var done = false;
+    var t1 = setTimeout(function () {
+      if (done) return;
+      if (!ring || !ring.isConnected) {
+        ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ring.setAttribute('class', 'lab-press'); ring.setAttribute('viewBox', '0 0 64 64'); ring.setAttribute('aria-hidden', 'true');
+        ring.innerHTML = '<circle cx="32" cy="32" r="28"/>';
+        document.body.appendChild(ring);
+      }
+      ring.style.left = x + 'px'; ring.style.top = y + 'px'; ring.classList.remove('on'); void ring.getBoundingClientRect(); ring.classList.add('on');
+    }, RING_MS);
+    var t2 = setTimeout(function () {
+      if (done) return; done = true; hideRing();
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics */ }
+      onHold();
+    }, HOLD_MS);
+    return { cancel: function () { done = true; clearTimeout(t1); clearTimeout(t2); hideRing(); } };
+  }
+  var W = null, swallow = 0;
+  /**
+   * Open the wheel at screen point (x, y). items: [{ k, label, icon, bad }] in ring order (the first at the top,
+   * clockwise). onPick(k) runs on a button; focusBack: the element focus goes back to after a keyboard wheel.
+   */
+  function openWheel(o) {
+    closeWheel(false);
+    var vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    var L = wheelLayout(o.x, o.y, o.items.length, vw, vh);
+    var box = el('div', { class: 'lab-wheel', role: 'menu', 'aria-label': o.label || '', 'data-mode': L.mode });
+    var tip = el('div', { class: 'lab-wtip', 'aria-hidden': 'true', hidden: true });
+    o.items.forEach(function (it, i) {
+      var b = el('button', { type: 'button', role: 'menuitem', class: 'lab-wbtn' + (it.bad ? ' bad' : ''), 'data-wk': it.k, 'aria-label': it.label,
+        style: 'left:' + Math.round(L.pts[i].x) + 'px;top:' + Math.round(L.pts[i].y) + 'px;animation-delay:' + (i * 18) + 'ms' }, [icon(it.icon || it.k)]);
+      b.dataset.name = it.label;
+      box.appendChild(b);
+    });
+    document.body.append(box, tip);
+    W = { el: box, tip: tip, keyboard: !!o.keyboard, focusBack: o.focusBack, at: Date.now() };
+    function show(b) {
+      tip.textContent = b.dataset.name; tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, ty = r.top - 6;
+      tip.style.left = clampN(r.left + r.width / 2, tw / 2 + 6, vw - tw / 2 - 6) + 'px';
+      if (ty - 30 < 4) ty = r.bottom + 34;
+      tip.style.top = ty + 'px';
+    }
+    box.addEventListener('pointerover', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('pointerout', function (e) { if (e.target.closest('.lab-wbtn')) tip.hidden = true; });
+    box.addEventListener('focusin', function (e) { var b = e.target.closest('.lab-wbtn'); if (b) show(b); });
+    box.addEventListener('click', function (e) { var b = e.target.closest('.lab-wbtn'); if (b && W && W.el === box) o.onPick(b.dataset.wk); });
+    box.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    box.addEventListener('keydown', function (e) {
+      var btns = [].slice.call(box.querySelectorAll('.lab-wbtn')), i = btns.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeWheel(); return; }
+      var next = e.key === 'ArrowRight' || e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey), prev = e.key === 'ArrowLeft' || e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey);
+      if (next || prev) { e.preventDefault(); btns[((i < 0 ? 0 : i) + (next ? 1 : -1) + btns.length) % btns.length].focus({ preventScroll: true }); }
+    });
+    if (o.keyboard) { var f = box.querySelector('.lab-wbtn'); if (f) f.focus({ preventScroll: true }); }
+    return box;
+  }
+  /** Close the wheel (focus goes back where it came from when it was opened from the keyboard). */
+  function closeWheel(focus) {
+    if (!W) return;
+    var w = W; W = null;
+    w.el.remove(); w.tip.remove();
+    if (focus !== false && w.keyboard && w.focusBack) { var f = w.focusBack(); if (f) f.focus({ preventScroll: true }); }
+  }
+  if (typeof document !== 'undefined') {
+    // a press outside the open wheel only closes it: the press and the click after it are used up
+    document.addEventListener('pointerdown', function (e) {
+      swallow = 0;
+      if (!W || e.target.closest('.lab-wheel')) return;
+      e.preventDefault(); e.stopPropagation(); closeWheel(false); swallow = Date.now();
+    }, true);
+    var eat = function (e) { if (swallow && Date.now() - swallow < 900) { e.stopPropagation(); if (e.type === 'click') { e.preventDefault(); swallow = 0; } } };
+    document.addEventListener('pointerup', eat, true); document.addEventListener('click', eat, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && W) { e.preventDefault(); closeWheel(); } });
+    window.addEventListener('resize', function () { closeWheel(false); });
+    window.addEventListener('wheel', function () { if (W) closeWheel(false); }, { passive: true, capture: true });
+  }
+  var undoEl = null, undoTimer = 0;
+  function hideUndo() { if (undoEl) undoEl.hidden = true; clearTimeout(undoTimer); }
+  /** "<thing> deleted" with an Undo button, for 5 seconds. */
+  function undoToast(msg, undoLabel, onUndo) {
+    if (!undoEl || !undoEl.isConnected) { undoEl = el('div', { class: 'lab-undo', role: 'status' }); document.body.appendChild(undoEl); }
+    var b = el('button', { type: 'button', class: 'lab-undobtn', text: undoLabel });
+    undoEl.replaceChildren(el('span', { text: msg }), b);
+    undoEl.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(hideUndo, 5000);
+    b.onclick = function () { hideUndo(); onUndo(); };
+  }
+  var wheel = { HOLD_MS: HOLD_MS, SLOP: SLOP, layout: wheelLayout, startHold: startHold, open: openWheel, close: closeWheel, isOpen: function () { return !!W; }, undo: undoToast, hideUndo: hideUndo };
+
+  // ------------------------------------------------------------------------------------------------ icons
+  var ICONS = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>',
+    mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+    reset: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7"/><path d="M4 4v5h5"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    rotate: '<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/>',
+    flip: '<path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
+    delete: '<path d="M3.5 6h17"/><path d="M9 6V4h6v2"/><path d="M18.5 6l-.9 13.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8L5.5 6"/><path d="M10 10.5v6M14 10.5v6"/>',
+    apart: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M10 9l1.5 3L10 15M14 9l-1.5 3L14 15"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+  };
+  function icon(name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ICONS[name] || '';
+    return s;
+  }
+
+  /** The shell's own words (an activity's strings add to these and may change them). */
+  var WORDS = {
+    'lab.home': 'Home', 'lab.screens': 'Screens', 'lab.readAloud': 'Read aloud', 'lab.challenges': 'Challenges',
+    'lab.starsOf': '{n} of {of} stars', 'lab.about': 'About this activity', 'lab.topics': 'Topics', 'lab.goals': 'Sample learning goals',
+    'lab.meta': 'Grades {grades} · about {minutes} minutes', 'lab.level': 'Challenge {n}', 'lab.stars': '{n} stars',
+    'lab.goal': 'Your goal', 'lab.readGoal': 'Read the goal aloud', 'lab.check': 'Check', 'lab.hint': 'Hint', 'lab.right': 'That’s it!',
+    'lab.notYet': 'Not yet. Look again and try once more.', 'lab.wellDone': 'Well done!', 'lab.next': 'Next challenge', 'lab.allLevels': 'All challenges',
+    'lab.reset': 'Reset', 'lab.resetDone': 'Back to the start.',
+    'lab.timer': 'Time me', 'lab.time': 'Time: {t}', 'lab.bestTime': 'Best: {t}',
+    'lab.help': 'Help', 'lab.guided': 'Guided', 'lab.own': 'On my own',
+    'lab.guidedNote': 'Guided: it moves on by itself as soon as you reach the goal.', 'lab.ownNote': 'On my own: press Check when you think you have it.',
+  };
+  return { app: app, draw: draw, stage: stage, el: el, icon: icon, wheel: wheel, store: store, sfx: sfx, WORDS: WORDS, FONT: FONT, reduce: reduce };
+})();
+
+var ABOUT = {"topics":["about.topic.1","about.topic.2","about.topic.3","about.topic.4","about.topic.5","about.topic.6","about.topic.7","about.topic.8"],"goals":["about.goal.1","about.goal.2","about.goal.3","about.goal.4","about.goal.5","about.goal.6"],"grades":"4-8","minutes":35};
+
+// Energy Workshop (labkit/activities/energy-workshop; docs/plans/lab-parity/energy-workshop.md): heat and energy changes.
+// Screens: Warm up (blocks of metal, stone and wood and pots of water and oil on two hot-and-cold plates; stack them,
+// put a block in a pot, three thermometers, energy dots, heat arrows, °C or °F, same size or same mass), Chains (a
+// source, a changer and a user; energy dots coloured by form, heat to the air, an efficiency meter and where the energy
+// went), Stories (everyday scenes: put the energy form cards in order and hear the story) and Lab (one plate, one object
+// of any material and mass, the joules added, a temperature graph with runs kept, m × c worked out, ice, a foam wrap,
+// particles and a stopwatch). Fourteen challenges. Everything the pointer does, the side panel and the keys do too.
+// The physics is labkit/models/energy.js (Energy here); the shell is labkit/core/lab.js (Lab).
+/* global Lab, Energy, I18N, ABOUT, BRB */
+(function () {
+  'use strict';
+  const E = Energy;
+  const MINUS = '−';
+  const IDS = ['metal', 'stone', 'wood', 'water', 'oil'];
+  const FORM_COLOR = { motion: '#2F7FD8', light: '#E8B500', electrical: '#8E5BD9', heat: '#E4572E', sound: '#1F9D63', chemical: '#8A5A2B', elastic: '#D9539B' };
+  const THERMS = [{ color: '#D9503F', word: 'red' }, { color: '#2F7FD8', word: 'blue' }, { color: '#1F9D63', word: 'green' }, { color: '#8E5BD9', word: 'purple' }];
+  const SPEED = { normal: 4, fast: 16 };
+
+  let palAt = 0, pal = null;
+  function colors() {
+    const now = performance.now();
+    if (pal && now - palAt < 500) return pal;
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+    pal = { card: v('--card'), card2: v('--card-2'), line: v('--line'), text: v('--text'), muted: v('--muted'), bg: v('--bg'), ok: v('--ok'), bad: v('--bad') };
+    pal.dark = document.documentElement.getAttribute('data-theme') === 'dark' || (document.documentElement.getAttribute('data-theme') !== 'light' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+    palAt = now;
+    return pal;
+  }
+  const num = (v, d = 0) => { const r = (+v).toFixed(d); return r.charAt(0) === '-' && +r !== 0 ? MINUS + r.slice(1) : r.replace(/^-/, ''); };
+  const big = v => { const r = Math.round(v); const s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (r < 0 ? MINUS : '') + s; };
+  const tempText = (T, units) => (units === 'F' ? num(E.toF(T)) + ' °F' : num(T) + ' °C');
+  const hash = (a, b) => { let x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  // ------------------------------------------------------------------------------------------------ shared pieces
+  /** Pause, Step and the speed for a screen: { paused(), set(v), fast() }. */
+  function timeControls(ctx, onStep, o = {}) {
+    const t = ctx.t, p = ctx.panel(t('panel.time')), row = ctx.el('div', { class: 'row' }); p.appendChild(row);
+    let paused = !!o.paused, speed = 'normal';
+    const play = ctx.button(row, t(paused ? 'ctl.play' : 'ctl.pause'), () => set(!paused));
+    play.setAttribute('data-k', 'play'); play.setAttribute('aria-pressed', String(paused));
+    const st = ctx.button(row, t('ctl.step'), () => { if (!paused) set(true); onStep(); ctx.announce(t('say.step')); });
+    st.setAttribute('data-k', 'step');
+    const sg = ctx.seg(p, { label: t('ctl.speed'), value: 'normal', items: [{ id: 'normal', text: t('speed.normal') }, { id: 'fast', text: t('speed.fast') }], change: id => { speed = id; ctx.announce(t('speed.' + id)); } });
+    p.querySelector('.seg').setAttribute('data-k', 'speed');
+    function set(v) { paused = v; play.textContent = t(paused ? 'ctl.play' : 'ctl.pause'); play.setAttribute('aria-pressed', String(paused)); ctx.announce(t(paused ? 'say.paused' : 'say.playing')); }
+    return { paused: () => paused, set, fast: () => speed === 'fast', speed: () => speed, setSpeed: id => { speed = id; sg.set(id); }, panel: p };
+  }
+  /** A question with choices in the side panel (a challenge's prediction): { get(), lock(v), el } */
+  function choices(ctx, label, items, onPick) {
+    const p = ctx.panel(label);
+    let value = null, locked = false;
+    const g = ctx.el('div', { class: 'seg ew-pick', role: 'group', 'aria-label': label });
+    const bs = items.map(it => {
+      const b = ctx.el('button', { type: 'button', 'data-k': 'pick-' + it.id, 'aria-pressed': 'false', text: it.text, onclick: () => {
+        if (locked) { ctx.toast(ctx.t('say.locked')); return; }
+        value = it.id; bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (onPick) onPick(it.id);
+      } });
+      g.appendChild(b); return b;
+    });
+    p.appendChild(g);
+    return { get: () => value, lock: v => { locked = v; bs.forEach(b => { b.disabled = v && b.getAttribute('aria-pressed') !== 'true'; }); }, el: p };
+  }
+  /** Draws an energy dot. */
+  function dot(c, x, y, r, color, a = 1) {
+    c.save(); c.globalAlpha = a; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = color; c.fill();
+    c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,255,255,0.85)'; c.stroke(); c.restore();
+  }
+  /** A select in the side panel. */
+  function select(ctx, into, label, items, value, change, k) {
+    const id = 'se-' + Math.random().toString(36).slice(2, 8);
+    const s = ctx.el('select', { id, class: 'ew-select', 'data-k': k || null });
+    items.forEach(it => { const o = ctx.el('option', { value: it.id, text: it.text }); if (it.id === value) o.selected = true; s.appendChild(o); });
+    s.addEventListener('change', () => change(s.value));
+    into.appendChild(ctx.el('label', { class: 'ew-field', for: id }, [ctx.el('span', { text: label }), s]));
+    return s;
+  }
+
+  // ------------------------------------------------------------------------------------------------ the hero
+  function hero(c, w, h, time) {
+    const g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#F28C38'); g.addColorStop(0.55, '#E4572E'); g.addColorStop(1, '#7A3FA0');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const u = Math.min(w / 10, h / 4.5), x0 = w > 560 ? w * 0.52 : w * 0.18, base = h * 0.78;
+    // the sun
+    const sx = x0 + u * 4.2, sy = h * 0.22;
+    c.save(); c.globalAlpha = 0.9; c.fillStyle = '#FFE27A'; c.beginPath(); c.arc(sx, sy, u * 0.55, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#FFE27A'; c.lineWidth = 3;
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + time * 0.3; c.beginPath(); c.moveTo(sx + Math.cos(a) * u * 0.7, sy + Math.sin(a) * u * 0.7); c.lineTo(sx + Math.cos(a) * u * 0.95, sy + Math.sin(a) * u * 0.95); c.stroke(); }
+    c.restore();
+    // a plate with a pot of water on it, steaming
+    c.fillStyle = '#2B2B2B'; Lab.draw.rr(c, x0, base, u * 2, u * 0.4, 8); c.fill();
+    c.fillStyle = '#FF6A3D'; Lab.draw.rr(c, x0 + u * 0.2, base - 4, u * 1.6, 6, 3); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)'; Lab.draw.rr(c, x0 + u * 0.25, base - u * 1.25, u * 1.5, u * 1.2, 10); c.fill();
+    c.fillStyle = '#4C9BE0'; Lab.draw.rr(c, x0 + u * 0.3, base - u * 0.85, u * 1.4, u * 0.78, 8); c.fill();
+    for (let i = 0; i < 4; i++) {
+      const k = (time * 0.5 + i / 4) % 1;
+      c.fillStyle = 'rgba(255,255,255,' + (0.6 * (1 - k)) + ')';
+      c.beginPath(); c.arc(x0 + u * (0.6 + 0.3 * i) + Math.sin(time * 2 + i) * 6, base - u * 1.3 - k * u * 1.4, u * 0.15 * (0.6 + k), 0, Math.PI * 2); c.fill();
+    }
+    // a glowing bulb
+    const bx = x0 + u * 3.3, by = base - u * 1.4;
+    const gl = c.createRadialGradient(bx, by, 2, bx, by, u * 1.2);
+    gl.addColorStop(0, 'rgba(255,240,150,0.9)'); gl.addColorStop(1, 'rgba(255,240,150,0)');
+    c.fillStyle = gl; c.beginPath(); c.arc(bx, by, u * 1.2, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#FFF4B8'; c.beginPath(); c.arc(bx, by, u * 0.4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#9A9A9A'; c.fillRect(bx - u * 0.18, by + u * 0.35, u * 0.36, u * 0.35);
+    // energy dots rising
+    for (let i = 0; i < 14; i++) {
+      const k = (time * 0.25 + i / 14) % 1, col = [FORM_COLOR.heat, FORM_COLOR.light, FORM_COLOR.electrical, FORM_COLOR.motion][i % 4];
+      dot(c, x0 - u * 0.6 + hash(i, 1) * u * 5.5, base - k * h * 0.7, 5, col, 1 - k);
+    }
+    const shade = c.createLinearGradient(0, h * 0.5, 0, h);
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.35)');
+    c.fillStyle = shade; c.fillRect(0, 0, w, h);
+  }
+
+  // ------------------------------------------------------------------------------------------------ drawing objects
+  /** A block of a material (or a pot of a liquid) with its bottom centre at (x, y). */
+  function drawObj(c, o, r, P, opt = {}) {
+    const M = E.MATERIALS[o.mat], T = E.tempOf(o);
+    const { x, y, w, h } = r, L = x - w / 2, top = y - h;
+    c.save();
+    if (M.kind === 'pot' && !opt.mystery) {
+      // a glass pot with the liquid in it
+      c.fillStyle = 'rgba(255,255,255,0.35)'; c.strokeStyle = P.dark ? '#9AA4B0' : '#6E7B88'; c.lineWidth = 2.5;
+      Lab.draw.rr(c, L, top, w, h, Math.min(10, w * 0.15)); c.fill();
+      const lh = h * 0.78;
+      const lg = c.createLinearGradient(0, y - lh, 0, y);
+      lg.addColorStop(0, Lab.draw.shade(M.color, 0.25)); lg.addColorStop(1, Lab.draw.shade(M.color, -0.2));
+      c.fillStyle = lg; Lab.draw.rr(c, L + 3, y - lh, w - 6, lh - 3, Math.min(8, w * 0.12)); c.fill();
+      if (T > 40) { c.fillStyle = 'rgba(228,87,46,' + Math.min(0.45, (T - 40) / 160) + ')'; Lab.draw.rr(c, L + 3, y - lh, w - 6, lh - 3, 8); c.fill(); }
+      Lab.draw.rr(c, L, top, w, h, Math.min(10, w * 0.15)); c.stroke();
+      // a lip
+      c.beginPath(); c.moveTo(L - 3, top + 2); c.lineTo(L + w + 3, top + 2); c.stroke();
+    } else {
+      const base = opt.mystery ? '#9C9C9C' : M.color;
+      const g = c.createLinearGradient(L, top, L + w, y);
+      g.addColorStop(0, Lab.draw.shade(base, 0.3)); g.addColorStop(1, Lab.draw.shade(base, -0.25));
+      c.fillStyle = g; Lab.draw.rr(c, L, top, w, h, 6); c.fill();
+      c.save(); Lab.draw.rr(c, L, top, w, h, 6); c.clip();
+      if (o.mat === 'stone' && !opt.mystery) {
+        c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1.5;
+        for (let i = 1; i < 3; i++) { c.beginPath(); c.moveTo(L, top + h * i / 3); c.lineTo(L + w, top + h * i / 3); c.stroke(); }
+        for (let i = 0; i < 3; i++) { const xx = L + w * (i % 2 ? 0.3 : 0.65); c.beginPath(); c.moveTo(xx, top + h * i / 3); c.lineTo(xx, top + h * (i + 1) / 3); c.stroke(); }
+      } else if (o.mat === 'wood' && !opt.mystery) {
+        c.strokeStyle = 'rgba(90,55,20,0.35)'; c.lineWidth = 1.5;
+        for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(L, top + h * i / 5); c.bezierCurveTo(L + w * 0.3, top + h * i / 5 - 4, L + w * 0.6, top + h * i / 5 + 4, L + w, top + h * i / 5); c.stroke(); }
+      } else if (o.mat === 'metal' && !opt.mystery) {
+        c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(L, top); c.lineTo(L + w * 0.35, top); c.lineTo(L, top + h * 0.6); c.fill();
+      } else if (o.mat === 'ice') {
+        c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(L + w * 0.15, top + h * 0.15, w * 0.2, h * 0.5);
+      }
+      c.restore();
+      if (T > 40) { c.fillStyle = 'rgba(228,87,46,' + Math.min(0.3, (T - 40) / 300) + ')'; Lab.draw.rr(c, L, top, w, h, 6); c.fill(); }
+      if (T < 15) { c.fillStyle = 'rgba(80,160,255,' + Math.min(0.5, (15 - T) / 30) + ')'; Lab.draw.rr(c, L, top, w, h, 6); c.fill(); }
+      c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.5; Lab.draw.rr(c, L, top, w, h, 6); c.stroke();
+      if (opt.mystery) Lab.draw.text(c, '?', x, y - h / 2, { size: Math.max(14, h * 0.5), weight: 800, color: '#fff', align: 'center' });
+    }
+    c.restore();
+  }
+  /** The energy dots inside an object (one per Energy.DOT_J joules above 0 °C, at most 60 drawn). */
+  function drawDots(c, o, r) {
+    const n = Math.min(60, E.dotsOf(o));
+    const M = E.MATERIALS[o.mat];
+    const top = r.y - (M.kind === 'pot' ? r.h * 0.74 : r.h) + 5, hh = (M.kind === 'pot' ? r.h * 0.74 : r.h) - 10;
+    const s = Math.max(2.4, Math.min(4.5, r.w / 18));
+    for (let i = 0; i < n; i++) dot(c, r.x - r.w / 2 + 5 + hash(i, o.id.length + o.mat.charCodeAt(0)) * (r.w - 10), top + hash(o.mat.charCodeAt(1), i) * hh, s, FORM_COLOR.heat);
+  }
+  /** A thermometer standing at (x, y) (its bulb at the bottom), with its coloured tag. */
+  function drawTherm(c, x, y, s, th, P) {
+    c.save();
+    c.fillStyle = P.dark ? '#EDEDED' : '#FFFFFF'; c.strokeStyle = '#555'; c.lineWidth = 1.5;
+    Lab.draw.rr(c, x - s * 0.12, y - s * 1.3, s * 0.24, s * 1.2, s * 0.12); c.fill(); c.stroke();
+    c.beginPath(); c.arc(x, y - s * 0.1, s * 0.2, 0, Math.PI * 2); c.fillStyle = '#D9503F'; c.fill(); c.stroke();
+    c.fillStyle = '#D9503F'; c.fillRect(x - s * 0.05, y - s * 0.9, s * 0.1, s * 0.75);
+    c.fillStyle = th.color; Lab.draw.rr(c, x - s * 0.22, y - s * 1.5, s * 0.44, s * 0.28, 5); c.fill();
+    Lab.draw.text(c, th.name, x, y - s * 1.36, { size: Math.max(10, s * 0.22), weight: 800, color: '#fff', align: 'center' });
+    c.restore();
+  }
+
+  // ================================================================================================ Warm up
+  function mountWarm(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let size = 'size', units = 'C', showDots = true, showArrows = true, linked = false, time = 0;
+    const objs = {};
+    IDS.forEach(id => { objs[id] = E.makeObj(id, id, E.massOf(id, size)); });
+    const stacks = [[], []];
+    const inPot = { water: null, oil: null };
+    const plates = [{ s: 0 }, { s: 0 }];
+    const therms = THERMS.map((x, i) => ({ on: null, color: x.color, name: 'ABCD'[i], word: t('color.' + x.word) }));
+    const st = { raceTime: 0, boilRun: 0, steamWas: 0, power: null, lockMove: false };
+    let geo = null, drag = null, sel = 0, airDots = [], steamPuffs = [];
+    const side = {};
+    const name = id => t('obj.' + id);
+
+    // ---------------------------------------------------------------------------------- where things are
+    function where(id) {
+      for (let i = 0; i < 2; i++) { const k = stacks[i].indexOf(id); if (k >= 0) return { plate: i, level: k }; }
+      for (const p in inPot) if (inPot[p] === id) return { pot: p };
+      return { bench: true };
+    }
+    const isPot = id => E.MATERIALS[objs[id].mat].kind === 'pot';
+    function detach(id) {
+      const w = where(id);
+      if (w.plate != null) stacks[w.plate].splice(w.level, 1);
+      if (w.pot) inPot[w.pot] = null;
+    }
+    /** Moves id to dest ('bench', 'plate0', 'plate1', 'pot:water', 'pot:oil'). -> null, or the reason it can't */
+    function move(id, dest, quiet) {
+      if (st.lockMove) return 'locked';
+      const here = where(id);
+      if (dest === 'bench') { detach(id); return done(); }
+      if (dest.startsWith('pot:')) {
+        const p = dest.slice(4);
+        if (isPot(id)) return no('why.potInPot');
+        if (p === id) return no('why.same');
+        if (inPot[p] && inPot[p] !== id) return no('why.potFull');
+        detach(id); inPot[p] = id; return done();
+      }
+      const i = +dest.slice(5);
+      const s = stacks[i];
+      if (here.plate === i && s[s.length - 1] === id) return done();
+      const top = s.filter(x => x !== id);
+      const last = top[top.length - 1];
+      if (last && isPot(last)) {
+        if (isPot(id)) return no('why.onPot');
+        if (inPot[last] && inPot[last] !== id) return no('why.potFull');
+        detach(id); inPot[last] = id; return done();
+      }
+      if (isPot(id) && top.length) return no('why.potOnTop');
+      if (top.length >= 3) return no('why.tall');
+      detach(id); stacks[i].push(id); return done();
+      function no(k) { if (!quiet) { ctx.toast(t(k)); ctx.announce(t(k)); } return k; }
+      function done() { if (!quiet) { ctx.sfx('click'); ctx.announce(t('say.moved', { what: name(id), where: placeText(id) })); } wire(); return null; }
+    }
+    function placeText(id) {
+      const w = where(id);
+      if (w.plate != null) return w.level === 0 ? t('place.onPlate', { n: w.plate + 1 }) : t('place.onTop', { what: name(stacks[w.plate][w.level - 1]) });
+      if (w.pot) return t('place.inPot', { what: name(w.pot) });
+      return t('place.bench');
+    }
+    /** The heat links of the layout: what each plate heats, which objects touch. */
+    let sys = null;
+    function wire() {
+      const touches = [], air = {};
+      stacks.forEach(s => { for (let k = 1; k < s.length; k++) touches.push([s[k - 1], s[k]]); });
+      for (const p in inPot) if (inPot[p]) { touches.push([p, inPot[p], E.K_TOUCH * 4]); air[inPot[p]] = 0; }   // a block in a pot has liquid all round it
+      plates.forEach((p, i) => { p.on = stacks[i][0] || null; });
+      sys = { objs, plates, touches, air, ledger: sys ? sys.ledger : { plates: 0, room: 0 } };
+    }
+    wire();
+
+    function setSize(v) {
+      size = v;
+      IDS.forEach(id => { const o = objs[id], T = E.tempOf(o); o.m = E.massOf(id, size); E.setT(o, T); });
+      if (side.size) side.size.set(v);
+    }
+    function setPlate(i, s) {
+      s = Math.max(-1, Math.min(1, Math.round(s * 20) / 20));
+      plates[i].s = s;
+      if (linked && i === 0) plates[1].s = s;
+      if (side.pl) { side.pl[0].set(Math.round(plates[0].s * 100)); side.pl[1].set(Math.round(plates[1].s * 100)); }
+    }
+    function setLinked(v) {
+      linked = v;
+      if (side.link) side.link.checked = v;
+      if (v) setPlate(0, plates[0].s);
+      if (side.pl) side.pl[1].input.disabled = v;
+    }
+    const plateWord = s => (s > 0 ? t('plate.heat', { n: Math.round(s * 100) }) : s < 0 ? t('plate.cool', { n: Math.round(-s * 100) }) : t('plate.off'));
+
+    // ---------------------------------------------------------------------------------- time
+    function tick(simDt) {
+      let n = Math.ceil(simDt / 0.05);
+      const dt = simDt / Math.max(1, n);
+      for (; n > 0; n--) {
+        const w = objs.water, before = w.steam;
+        st.power = E.stepHeat(sys, dt);
+        time += dt;
+        if (plates[0].s > 0 && plates[1].s > 0 && sys.plates[0].on === 'metal' && sys.plates[1].on === 'stone') st.raceTime += dt;
+        if (E.boiling(w) && w.steam > before + 1e-9) st.boilRun += dt; else st.boilRun = 0;
+      }
+    }
+
+    // ---------------------------------------------------------------------------------- the layout
+    function layout(w, h) {
+      const goal = ctx.level ? document.querySelector('.stage .goal') : null;
+      const top = goal ? goal.offsetTop + goal.offsetHeight + 8 : 8;
+      const H = h - top;
+      // a wide bench has one shelf of six places; a narrow one two shelves of three
+      const cols = w < 600 ? 3 : 6;
+      const u = cols === 3 ? Math.max(26, Math.min(66, w / 5.6, H / 8.4)) : Math.max(26, Math.min(78, w / 9.5, H / 7));
+      const gap = u * 1.3 + 18;
+      const shelves = cols === 3 ? [top + u * 1.45, top + u * 1.45 + gap] : [top + u * 1.55];
+      const benchY = h - u * 0.55, slot = w / cols;
+      const plateX = [w * 0.3, w * 0.7];
+      const home = i => ({ x: (i % cols + 0.5) * slot, y: shelves[Math.floor(i / cols)] });
+      return { w, h, u, top, shelves, shelfY: shelves[shelves.length - 1], home, benchY, slot, plateX, plateTop: benchY - u * 0.45, rack: home(5), short: cols === 3 };
+    }
+    function dims(id) {
+      const o = objs[id], M = E.MATERIALS[o.mat], u = geo.u;
+      if (M.kind === 'pot') { const v = o.m / M.rho / E.POT_V; return { w: u * 1.3, h: u * 1.05 * Math.max(0.9, Math.min(1.2, Math.cbrt(v))) }; }
+      const k = Math.max(0.55, Math.min(1.6, Math.cbrt(o.m / M.rho / E.BLOCK_V)));
+      return { w: u * 0.9 * k, h: u * 0.82 * k };
+    }
+    /** Every object's box: { x (centre), y (bottom), w, h }. */
+    function boxes() {
+      const B = {};
+      IDS.forEach((id, i) => { const d = dims(id); const hm = geo.home(i); B[id] = { x: hm.x, y: hm.y, w: d.w, h: d.h }; });
+      stacks.forEach((s, i) => {
+        let y = geo.plateTop;
+        s.forEach(id => { const d = dims(id); B[id] = { x: geo.plateX[i], y, w: d.w, h: d.h }; y -= d.h; });
+      });
+      for (const p in inPot) if (inPot[p]) { const b = B[p], d = dims(inPot[p]); const k = Math.min(1, (b.w * 0.6) / d.w); B[inPot[p]] = { x: b.x, y: b.y - 4, w: d.w * k, h: d.h * k }; }
+      if (drag && drag.kind === 'obj') {
+        const b = B[drag.id], dx = drag.x - b.x, dy = drag.y - (b.y - b.h / 2);
+        B[drag.id] = { ...b, x: drag.x, y: drag.y + b.h / 2 };
+        if (isPot(drag.id) && inPot[drag.id]) { const c = B[inPot[drag.id]]; B[inPot[drag.id]] = { ...c, x: c.x + dx, y: c.y + dy }; }
+      }
+      return B;
+    }
+    function thermAt(i, B) {
+      const th = therms[i];
+      if (drag && drag.kind === 'therm' && drag.i === i) return { x: drag.x, y: drag.y };
+      if (th.on && B[th.on]) { const b = B[th.on]; return { x: b.x + b.w / 2 - 4 - i * 7, y: b.y - b.h * 0.3 }; }
+      return { x: geo.rack.x + (i - 1.5) * geo.u * 0.3, y: geo.rack.y - 2 };
+    }
+
+    // ---------------------------------------------------------------------------------- drawing
+    function draw(c, w, h, dt) {
+      const P = colors();
+      geo = layout(w, h);
+      if (!pause.paused() && dt) tick(dt * SPEED[pause.speed()]);
+      const B = boxes();
+      // the wall and the bench
+      const bg = c.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, P.dark ? '#22241F' : '#FFF6E6'); bg.addColorStop(1, P.dark ? '#191A16' : '#F3E7CF');
+      c.fillStyle = bg; c.fillRect(0, 0, w, h);
+      // the shelf
+      geo.shelves.forEach(y => { c.fillStyle = P.dark ? '#5A4630' : '#B98A57'; D.rr(c, 6, y, w - 12, 8, 4); c.fill(); });
+      const ls = { size: Math.max(11, Math.min(13, geo.u * 0.22)), color: P.muted, align: 'center' };
+      IDS.forEach((id, i) => { if (where(id).bench && !(drag && drag.id === id)) { const hm = geo.home(i); D.text(c, geo.short ? t('short.' + id) : name(id), hm.x, hm.y + 18, ls); } });
+      D.text(c, t('rack'), geo.rack.x, geo.rack.y + 18, ls);
+      // the counter
+      c.fillStyle = P.dark ? '#3A3A35' : '#D8CDB5'; c.fillRect(0, geo.benchY, w, h - geo.benchY);
+      // the plates
+      plates.forEach((p, i) => {
+        const x = geo.plateX[i], pw = geo.u * 1.9, y = geo.plateTop;
+        c.fillStyle = P.dark ? '#111' : '#2B2B2B'; D.rr(c, x - pw / 2, y, pw, geo.benchY - y + 4, 8); c.fill();
+        const hot = p.s > 0 ? p.s : 0, cold = p.s < 0 ? -p.s : 0;
+        c.fillStyle = hot ? 'rgba(255,' + Math.round(120 - hot * 60) + ',40,' + (0.4 + hot * 0.6) + ')' : cold ? 'rgba(90,170,255,' + (0.4 + cold * 0.6) + ')' : '#555';
+        D.rr(c, x - pw / 2 + 8, y - 3, pw - 16, 7, 3); c.fill();
+        D.text(c, t('plate.name', { n: i + 1 }) + ' · ' + plateWord(p.s), x, y + (geo.benchY - y) / 2 + 2, { size: Math.max(9, Math.min(12, geo.u * 0.2)), color: '#fff', align: 'center' });
+      });
+      // the air dots (heat leaving hot objects) and steam
+      airDots = airDots.filter(d => (d.k += (dt || 0) * 0.6) < 1);
+      if (st.power && !pause.paused()) for (const id in st.power.air) {
+        const P0 = st.power.air[id];
+        if (P0 > 12 && Math.random() < Math.min(0.5, P0 / 300) * (ctx.reduce ? 0.3 : 1)) { const b = B[id]; airDots.push({ x: b.x + (Math.random() - 0.5) * b.w, y: b.y - b.h, k: 0 }); }
+      }
+      if (showDots) airDots.forEach(d => dot(c, d.x + Math.sin(d.k * 6) * 4, d.y - d.k * geo.u * 1.5, 3, FORM_COLOR.heat, 1 - d.k));
+      const boil = E.boiling(objs.water) && st.boilRun > 0;
+      if (boil && Math.random() < 0.5) steamPuffs.push({ k: 0, dx: (Math.random() - 0.5) * 0.8 });
+      steamPuffs = steamPuffs.filter(p => (p.k += (dt || 0) * (ctx.reduce ? 0.4 : 0.8)) < 1);
+      steamPuffs.forEach(p => {
+        const b = B.water;
+        c.fillStyle = 'rgba(200,210,220,' + (0.7 * (1 - p.k)) + ')';
+        c.beginPath(); c.arc(b.x + p.dx * b.w, b.y - b.h - p.k * geo.u * 1.4, geo.u * 0.12 * (0.6 + p.k), 0, Math.PI * 2); c.fill();
+      });
+      // the objects: the bench first, then the stacks bottom up, then the pots' blocks, the dragged one last
+      const order = IDS.filter(id => where(id).bench).concat(stacks[0], stacks[1]);
+      const inside = Object.values(inPot).filter(Boolean);
+      const draw1 = id => { drawObj(c, objs[id], B[id], P); if (showDots) drawDots(c, objs[id], B[id]); };
+      order.filter(id => !(drag && drag.id === id)).forEach(id => {
+        if (isPot(id) && inPot[id] && !(drag && drag.id === inPot[id])) { drawObj(c, objs[id], B[id], P); draw1(inPot[id]); if (showDots) drawDots(c, objs[id], B[id]); }
+        else if (inside.indexOf(id) < 0) draw1(id);
+      });
+      if (sel != null && !drag) { const b = B[IDS[sel]]; c.save(); c.strokeStyle = '#FFD23F'; c.lineWidth = 3; c.setLineDash([6, 4]); D.rr(c, b.x - b.w / 2 - 4, b.y - b.h - 4, b.w + 8, b.h + 8, 8); c.stroke(); c.restore(); }
+      // heat arrows
+      if (showArrows && st.power) {
+        sys.touches.forEach(([a, b], i) => {
+          const Pw = st.power.touch[i] || 0;
+          if (Math.abs(Pw) < 1) return;
+          const from = Pw > 0 ? a : b, to = Pw > 0 ? b : a, A = B[from], Bb = B[to];
+          const ax = (A.x + Bb.x) / 2 + geo.u * 0.75, y1 = A.y - A.h / 2, y2 = Bb.y - Bb.h / 2, wd = Math.min(8, 2 + Math.log10(Math.abs(Pw) + 1) * 2);
+          D.arrow(c, ax, y1 + (y2 - y1) * 0.15, ax, y1 + (y2 - y1) * 0.85, FORM_COLOR.heat, wd);
+        });
+        plates.forEach((p, i) => {
+          const Pw = st.power.plate[i] || 0;
+          if (!p.on || Math.abs(Pw) < 1) return;
+          const b = B[p.on], x = b.x - geo.u * 0.75, wd = Math.min(8, 2 + Math.log10(Math.abs(Pw) + 1) * 2);
+          if (Pw > 0) D.arrow(c, x, geo.plateTop + 6, x, b.y - b.h * 0.6, FORM_COLOR.heat, wd);
+          else D.arrow(c, x, b.y - b.h * 0.6, x, geo.plateTop + 6, '#3C8FE0', wd);
+        });
+      }
+      if (drag && drag.kind === 'obj') { const id = drag.id; drawObj(c, objs[id], B[id], P); if (inPot[id]) draw1(inPot[id]); if (showDots) drawDots(c, objs[id], B[id]); }
+      // thermometers and their readings
+      therms.forEach((th, i) => {
+        const at = thermAt(i, B), s = geo.u * 0.62;
+        drawTherm(c, at.x, at.y, s, th, P);
+        if (th.on && !(drag && drag.kind === 'therm' && drag.i === i)) {
+          const txt = tempText(E.tempOf(objs[th.on]), units), fs = Math.max(11, Math.min(14, geo.u * 0.22));
+          c.save(); c.font = '700 ' + fs + 'px ' + Lab.FONT; const pw = c.measureText(txt).width + 16; c.restore();
+          const px = Math.min(w - pw / 2 - 2, at.x + s * 0.28 + pw / 2);
+          D.pill(c, px, at.y - s * 1.36, txt, th.color, { size: fs });
+        }
+      });
+      // the clock
+      D.text(c, t('clock', { s: num(time) }) + (pause.paused() ? ' · ' + t('say.paused') : ''), 10, h - 9, { size: 12, color: P.text });
+    }
+
+    // ---------------------------------------------------------------------------------- the pointer
+    function hitObj(x, y) {
+      const B = boxes();
+      const order = IDS.filter(id => where(id).bench).concat(stacks[0], stacks[1]).concat(Object.values(inPot).filter(Boolean));
+      for (let k = order.length - 1; k >= 0; k--) { const b = B[order[k]]; if (x >= b.x - b.w / 2 - 4 && x <= b.x + b.w / 2 + 4 && y >= b.y - b.h - 4 && y <= b.y + 4) return order[k]; }
+      return null;
+    }
+    function hitTherm(x, y) {
+      const B = boxes();
+      for (let i = therms.length - 1; i >= 0; i--) { const a = thermAt(i, B), s = geo.u * 0.62; if (Math.abs(x - a.x) < Math.max(14, s * 0.35) && y < a.y + s * 0.3 && y > a.y - s * 1.6) return i; }
+      return -1;
+    }
+    function down(x, y) {
+      if (!geo) return;
+      const ti = hitTherm(x, y);
+      if (ti >= 0) { drag = { kind: 'therm', i: ti, x, y }; return; }
+      let id = hitObj(x, y);
+      if (!id) return;
+      // the top of its pile comes off first
+      const w = where(id);
+      if (w.plate != null) id = stacks[w.plate][stacks[w.plate].length - 1] === id ? id : stacks[w.plate][stacks[w.plate].length - 1];
+      if (st.lockMove) { ctx.toast(t('why.locked')); return; }
+      drag = { kind: 'obj', id, x, y };
+      sel = IDS.indexOf(id);
+    }
+    function moveP(x, y) { if (drag) { drag.x = x; drag.y = y; } }
+    function up(x, y) {
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.kind === 'therm') {
+        const id = hitObj(x, y);
+        setTherm(d.i, id);
+        return;
+      }
+      move(d.id, destAt(d.id, x, y));
+    }
+    function destAt(id, x, y) {
+      for (let i = 0; i < 2; i++) if (Math.abs(x - geo.plateX[i]) < geo.u * 1.1 && y > geo.shelfY + geo.u * 0.3) return 'plate' + i;
+      if (!isPot(id)) {
+        const B = boxes();
+        for (const p in inPot) { const b = B[p]; if (where(p).bench && Math.abs(x - b.x) < b.w * 0.7 && y > b.y - b.h - geo.u * 0.4 && y < b.y + 8) return 'pot:' + p; }
+      }
+      return 'bench';
+    }
+    function setTherm(i, id) {
+      therms[i].on = id || null;
+      if (side.th) side.th[i].value = id || '';
+      ctx.announce(id ? t('say.therm', { n: therms[i].name, color: therms[i].word, what: name(id), T: tempText(E.tempOf(objs[id]), units) }) : t('say.thermBack', { n: therms[i].name }));
+    }
+
+    // ---------------------------------------------------------------------------------- keys
+    function key(e) {
+      const k = e.key;
+      if (/^[1-5]$/.test(k)) { sel = +k - 1; ctx.announce(t('say.picked', { what: name(IDS[sel]), where: placeText(IDS[sel]), T: tempText(E.tempOf(objs[IDS[sel]]), units) })); e.preventDefault(); return; }
+      const id = IDS[sel];
+      const dest = { a: 'plate0', b: 'plate1', h: 'bench', w: 'pot:water', o: 'pot:oil' }[k.toLowerCase()];
+      if (dest && !e.ctrlKey && !e.metaKey) { move(id, dest); e.preventDefault(); return; }
+      if (k === 't' || k === 'T') { const i = therms.findIndex(x => !x.on || x.on === id); setTherm(i < 0 ? 0 : i, id); e.preventDefault(); return; }
+      if (k === 'ArrowUp' || k === 'ArrowDown') { const i = e.shiftKey && !linked ? 1 : 0; setPlate(i, plates[i].s + (k === 'ArrowUp' ? 0.25 : -0.25)); ctx.announce(t('plate.name', { n: i + 1 }) + ': ' + plateWord(plates[i].s)); e.preventDefault(); return; }
+      if (k === ' ') { pause.set(!pause.paused()); e.preventDefault(); return; }
+      if (k === '.') { pause.set(true); tick(1); ctx.announce(t('say.step')); e.preventDefault(); return; }
+      if (k === 'd' || k === 'D') { describe(); e.preventDefault(); }
+    }
+    function describe() {
+      const parts = IDS.map(id => t('desc.obj', { what: name(id), where: placeText(id), T: tempText(E.tempOf(objs[id]), units) }));
+      const p = plates.map((x, i) => t('plate.name', { n: i + 1 }) + ': ' + plateWord(x.s));
+      let flow = '';
+      if (st.power) {
+        const big1 = sys.touches.map(([a, b], i) => ({ a, b, P: st.power.touch[i] || 0 })).filter(x => Math.abs(x.P) > 1);
+        flow = big1.map(x => t('desc.flow', { from: name(x.P > 0 ? x.a : x.b), to: name(x.P > 0 ? x.b : x.a) })).join(' ');
+      }
+      const text = parts.join(' ') + ' ' + p.join('. ') + '. ' + flow;
+      side.said.textContent = text; ctx.announce(text); ctx.say(text);
+      return text;
+    }
+
+    // ---------------------------------------------------------------------------------- the side panel
+    const plateP = ctx.panel(t('panel.plates'));
+    side.pl = [0, 1].map(i => {
+      const sl = ctx.slider(plateP, { label: t('plate.name', { n: i + 1 }), min: -100, max: 100, step: 5, value: 0, format: v => plateWord(v / 100), change: v => setPlate(i, v / 100) });
+      sl.input.setAttribute('data-k', 'plate' + i);
+      const row = el('div', { class: 'row ew-three' });
+      [['heat', 1], ['off', 0], ['cool', -1]].forEach(([w0, v]) => { const b = ctx.button(row, t('ctl.' + w0), () => { if (i === 1 && linked) return; setPlate(i, v); ctx.announce(t('plate.name', { n: i + 1 }) + ': ' + plateWord(v)); }); b.setAttribute('data-k', 'plate' + i + '-' + w0); });
+      plateP.appendChild(row);
+      return sl;
+    });
+    side.link = ctx.check(plateP, t('ctl.link'), false, v => setLinked(v));
+    side.link.setAttribute('data-k', 'link');
+
+    const moveP2 = ctx.panel(t('panel.move'));
+    let pickId = 'metal', pickDest = 'plate0';
+    side.mvObj = select(ctx, moveP2, t('ctl.what'), IDS.map(id => ({ id, text: name(id) })), pickId, v => { pickId = v; sel = IDS.indexOf(v); }, 'move-what');
+    side.mvTo = select(ctx, moveP2, t('ctl.where'), [{ id: 'plate0', text: t('dest.plate', { n: 1 }) }, { id: 'plate1', text: t('dest.plate', { n: 2 }) }, { id: 'pot:water', text: t('dest.water') }, { id: 'pot:oil', text: t('dest.oil') }, { id: 'bench', text: t('dest.bench') }], pickDest, v => { pickDest = v; }, 'move-to');
+    const mvb = ctx.button(moveP2, t('ctl.move'), () => move(pickId, pickDest), 'btn-spark'); mvb.setAttribute('data-k', 'move');
+    moveP2.appendChild(el('p', { class: 'readout-sm', text: t('keys.warm') }));
+
+    const thP = ctx.panel(t('panel.therms'));
+    side.th = therms.map((th, i) => select(ctx, thP, t('therm.name', { n: th.name, color: th.word }), [{ id: '', text: t('therm.rack') }].concat(IDS.map(id => ({ id, text: name(id) }))), '', v => setTherm(i, v || null), 'therm' + i));
+    side.read = el('div', { class: 'ew-reads', 'aria-live': 'off' }); thP.appendChild(side.read);
+
+    const showP = ctx.panel(t('panel.show'));
+    ctx.check(showP, t('show.dots'), true, v => { showDots = v; }).setAttribute('data-k', 'dots');
+    ctx.check(showP, t('show.arrows'), true, v => { showArrows = v; }).setAttribute('data-k', 'arrows');
+    side.units = ctx.seg(showP, { label: t('ctl.units'), value: 'C', items: [{ id: 'C', text: '°C' }, { id: 'F', text: '°F' }], change: id => { units = id; } });
+    side.size = ctx.seg(showP, { label: t('ctl.size'), value: 'size', items: [{ id: 'size', text: t('size.size') }, { id: 'mass', text: t('size.mass') }], change: id => setSize(id) });
+    showP.querySelectorAll('.seg').forEach((x, k) => x.setAttribute('data-k', ['units', 'size'][k]));
+    showP.appendChild(el('p', { class: 'readout-sm', text: t('note.size') }));
+
+    const pause = timeControls(ctx, () => tick(1));
+    const dp = ctx.panel(t('panel.describe'));
+    const db = ctx.button(dp, t('ctl.describe'), () => describe()); db.setAttribute('data-k', 'describe');
+    side.said = el('p', { class: 'ew-said' }); dp.appendChild(side.said);
+
+    const stage = ctx.stage({ label: t('bench.warm'), draw, down, move: moveP, up, key });
+    const readTimer = setInterval(() => {
+      side.read.replaceChildren(...therms.map(th => el('p', { class: 'ew-read' }, [el('span', { class: 'ew-swatch', style: 'background:' + th.color }), th.on ? t('therm.reads', { n: th.name, color: th.word, what: name(th.on), T: tempText(E.tempOf(objs[th.on]), units) }) : t('therm.free', { n: th.name, color: th.word })])));
+      stage.canvas.setAttribute('aria-label', t('bench.warm') + ' ' + IDS.map(id => t('desc.obj', { what: name(id), where: placeText(id), T: tempText(E.tempOf(objs[id]), units) })).join(' '));
+    }, 400);
+
+    return {
+      stop() { stage.stop(); clearInterval(readTimer); },
+      move: (id, dest) => move(id, dest, true),
+      setPlate, setLinked, setSize, setTherm, pause, describe,
+      setTemp(id, T) { E.setT(objs[id], T); },
+      lock(v) { st.lockMove = v; },
+      /** Runs the bench on for s seconds (as the clock counts them): the tests' fast-forward. */
+      run(s) { tick(s); },
+      tempOf: id => E.tempOf(objs[id]),
+      where, objs, st, time: () => time, plates,
+      debug: () => ({ size, units, linked, showDots, showArrows, time, paused: pause.paused(), speed: pause.speed(), stacks: stacks.map(s => s.slice()), inPot: { ...inPot },
+        T: Object.fromEntries(IDS.map(id => [id, E.tempOf(objs[id])])), m: Object.fromEntries(IDS.map(id => [id, objs[id].m])), dots: Object.fromEntries(IDS.map(id => [id, E.dotsOf(objs[id])])),
+        plates: plates.map(p => p.s), therms: therms.map(x => x.on), steam: objs.water.steam, boilRun: st.boilRun, raceTime: st.raceTime, total: E.totalEnergy(sys),
+        power: st.power, airDots: airDots.length, steamPuffs: steamPuffs.length, geo: geo && { u: geo.u, plateX: geo.plateX, plateTop: geo.plateTop, shelfY: geo.shelfY, slot: geo.slot, top: geo.top, w: geo.w, h: geo.h }, boxes: geo ? boxes() : null,
+        thermAt: geo ? therms.map((x, i) => thermAt(i, boxes())) : null, said: side.said.textContent }),
+    };
+  }
+
+  // ================================================================================================ Chains
+  const SRC = ['stream', 'sun', 'kettle', 'rider', 'wind', 'battery'], CHG = ['generator', 'panel', 'wire'], USR = ['bulb', 'cfl', 'led', 'heater', 'fan', 'speaker'];
+  function mountChains(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    const ch = { source: 'stream', changer: 'generator', user: 'bulb', s: 0.6, clouds: 0.2, store: null };
+    const stores = { rider: E.SOURCES.rider.store, battery: E.SOURCES.battery.store };
+    const pot = E.makeObj('pot', 'water', 0.25);
+    const potSys = { objs: { pot }, plates: [{ on: 'pot', s: 0 }], touches: [], air: {}, ledger: { plates: 0, room: 0 } };
+    const st = { fanRun: 0, time: 0, spin: 0, wheel: 0, lastReason: null };
+    let dots = [], geo = null, f = E.flow({ ...ch, store: null });
+    const side = {};
+
+    function current() { return E.flow({ ...ch, store: stores[ch.source] != null ? stores[ch.source] : null }); }
+    function tick(dt) {
+      let n = Math.ceil(dt / 0.05); const h = dt / Math.max(1, n);
+      for (; n > 0; n--) {
+        f = current();
+        if (stores[ch.source] != null) stores[ch.source] = Math.max(0, stores[ch.source] - f.input * h);
+        if (ch.user === 'heater') { potSys.plates[0].s = (f.outs.heat || 0) / E.PLATE_W; E.stepHeat(potSys, h); } else { potSys.plates[0].s = 0; E.stepHeat(potSys, h); }
+        st.time += h;
+        if (ch.user === 'fan' && ch.source === 'rider' && fanTurns(f)) st.fanRun += h; else st.fanRun = 0;
+        st.spin += (f.outs.motion || 0) * h * 0.12;
+        st.wheel += (f.stages[0].form === 'motion' ? f.stages[0].P : 0) * h * 0.05;
+      }
+      f = current();
+    }
+    const fanTurns = x => (x.outs.motion || 0) >= 7;
+
+    function setPart(kind, id, quiet) {
+      ch[kind] = id;
+      if (side[kind]) side[kind].set(id);
+      dots = [];
+      refreshSide();
+      f = current();
+      const why = f.ok ? null : f.reason;
+      if (quiet) return;
+      if (why) { const msg = reasonText(); ctx.toast(msg); ctx.announce(msg); ctx.say(msg); }
+      else ctx.announce(t('say.chain', { a: t('src.' + ch.source), b: t('chg.' + ch.changer), c: t('usr.' + ch.user) }));
+    }
+    function reasonText() {
+      const S = E.SOURCES[ch.source];
+      return t('why.' + f.reason, { changer: t('chg.' + ch.changer), source: t('src.' + ch.source), form: t('form.' + S.out) });
+    }
+    function setS(v) { ch.s = Math.max(0, Math.min(1, v)); if (side.s) side.s.set(Math.round(ch.s * 100)); }
+    function setClouds(v) { ch.clouds = Math.max(0, Math.min(1, v)); if (side.clouds) side.clouds.set(Math.round(ch.clouds * 100)); }
+    function snack() {
+      if (ch.source === 'rider') { stores.rider = Math.min(E.SOURCES.rider.most, stores.rider + E.SOURCES.rider.snack); ctx.sfx('click'); ctx.announce(t('say.snack')); }
+      else if (ch.source === 'battery') { stores.battery = E.SOURCES.battery.store; ctx.announce(t('say.battery')); }
+    }
+
+    // ---------------------------------------------------------------------------------- drawing
+    function layout(w, h) {
+      const goal = ctx.level ? document.querySelector('.stage .goal') : null;
+      const top = goal ? goal.offsetTop + goal.offsetHeight + 8 : 8;
+      const H = h - top;
+      const u = Math.max(40, Math.min(150, w / 3.5, H / 3));
+      const y = top + H * 0.45;
+      return { w, h, u, top, y, xs: [w * 0.17, w * 0.5, w * 0.83], barY: h - Math.min(70, H * 0.2) };
+    }
+    function draw(c, w, h, dt) {
+      const P = colors();
+      geo = layout(w, h);
+      if (!pause.paused() && dt) tick(dt * (pause.fast() ? 4 : 1));
+      const bg = c.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, P.dark ? '#1C2430' : '#E4F1FB'); bg.addColorStop(1, P.dark ? '#191A16' : '#F6F1E3');
+      c.fillStyle = bg; c.fillRect(0, 0, w, h);
+      const { u, y, xs } = geo;
+      // pipes between the parts
+      c.strokeStyle = P.dark ? '#555' : '#B9B2A0'; c.lineWidth = Math.max(6, u * 0.1); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(xs[0] + u * 0.45, y); c.lineTo(xs[2] - u * 0.45, y); c.stroke();
+      xs.forEach(x => { c.fillStyle = P.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.75)'; D.rr(c, x - u * 0.5, y - u * 0.55, u, u * 1.05, 18); c.fill(); c.strokeStyle = P.line; c.lineWidth = 2; c.stroke(); });
+      drawSource(c, xs[0], y, u, P);
+      drawChanger(c, xs[1], y, u, P);
+      drawUser(c, xs[2], y, u, P);
+      // names
+      [['src.', ch.source], ['chg.', ch.changer], ['usr.', ch.user]].forEach(([pre, id], i) => D.text(c, t(pre + id), xs[i], y + u * 0.68, { size: Math.max(11, Math.min(15, u * 0.15)), color: P.text, align: 'center' }));
+      // the energy dots
+      if (!pause.paused() && dt) {
+        const rate = f.input / 100 * (ctx.reduce ? 3 : 8);
+        if (Math.random() < rate * dt) dots.push({ seg: 0, k: 0, form: E.SOURCES[ch.source].out, x: xs[0], y, up: false });
+        const spd = dt * (pause.fast() ? 1.2 : 0.6);
+        dots.forEach(d => {
+          if (d.up) { d.k += spd; d.y -= dt * u * 0.8; d.x += Math.sin(d.k * 8) * 0.6; return; }
+          d.k += spd;
+          if (d.k >= 1) {
+            d.k = 0;
+            if (d.seg === 0) {
+              // at the changer: some to the air as heat, the rest changed
+              if (!f.ok || Math.random() < (f.waste[1] / Math.max(1e-9, f.stages[0].P))) { d.up = true; d.form = 'heat'; d.x = xs[1]; d.y = y - u * 0.3; }
+              else { d.seg = 1; d.form = E.CHANGERS[ch.changer].out; }
+            } else if (d.seg === 1) {
+              // at the user: into the forms it gives out
+              const outs = E.USERS[ch.user].out; let r = Math.random(), pick = 'heat';
+              for (const k in outs) { if (r < outs[k]) { pick = k; break; } r -= outs[k]; }
+              d.up = true; d.form = pick; d.x = xs[2]; d.y = y - u * 0.3; d.out = true;
+            }
+          }
+          if (!d.up) { const x0 = xs[d.seg] + u * 0.4, x1 = xs[d.seg + 1] - u * 0.4; d.x = x0 + (x1 - x0) * d.k; d.y = y; }
+        });
+        dots = dots.filter(d => !(d.up && d.k > 1.2)).slice(-160);
+      }
+      if (showDots) dots.forEach(d => dot(c, d.x, d.y, Math.max(3.5, u * 0.05), FORM_COLOR[d.form], d.up ? Math.max(0, 1 - d.k / 1.2) : 1));
+      // heat to the air at every step
+      const wastes = [f.waste[0], f.waste[1], (f.outs.heat && ch.user !== 'heater') ? f.outs.heat : 0];
+      wastes.forEach((Wt, i) => { if (Wt > 0.5) D.pill(c, xs[i], y - u * 0.95, t('air.heat', { W: num(Wt) }), FORM_COLOR.heat, { size: Math.max(10, Math.min(13, u * 0.13)) }); });
+      if (!f.ok) D.pill(c, xs[1], y + u * 1.05, t('why.short.' + f.reason), '#BE3329', { size: Math.max(10, Math.min(13, u * 0.13)) });
+      // the efficiency meter and where it went
+      const sh = E.shares(f, ch.user), bw = Math.min(w - 24, 520), bx = (w - bw) / 2, by = geo.barY, bh = 16;
+      c.fillStyle = P.card2; D.rr(c, bx, by, bw, bh, 8); c.fill();
+      let x = bx;
+      [['job', P.ok || '#14744A'], ['heat', FORM_COLOR.heat], ['other', '#9C9C9C']].forEach(([k, col]) => { const ww = bw * sh[k]; if (ww > 0.5) { c.fillStyle = col; c.fillRect(x, by, ww, bh); x += ww; } });
+      c.strokeStyle = P.line; c.lineWidth = 1.5; D.rr(c, bx, by, bw, bh, 8); c.stroke();
+      D.text(c, t('meter', { p: num(f.efficiency * 100) }), bx, by - 11, { size: 13, color: P.text });
+      D.text(c, t('bar.key'), bx + bw, by + bh + 12, { size: 11, color: P.muted, align: 'right' });
+      if (pause.paused()) D.pill(c, 60, geo.top + 14, t('say.paused'), '#141414', { size: 12 });
+    }
+    function drawSource(c, x, y, u, P) {
+      const s = ch.source, r = u * 0.42;
+      c.save();
+      if (s === 'sun') {
+        const k = 1 - 0.85 * ch.clouds;
+        c.fillStyle = 'rgba(255,215,64,' + (0.35 + 0.65 * k * ch.s) + ')'; c.beginPath(); c.arc(x, y - r * 0.3, r * 0.6, 0, Math.PI * 2); c.fill();
+        for (let i = 0; i < Math.round(ch.clouds * 4); i++) { c.fillStyle = 'rgba(200,205,215,0.92)'; c.beginPath(); c.ellipse(x - r * 0.5 + i * r * 0.35, y - r * 0.05 + (i % 2) * 6, r * 0.45, r * 0.22, 0, 0, Math.PI * 2); c.fill(); }
+      } else if (s === 'stream' || s === 'wind' || s === 'kettle' || s === 'rider') {
+        if (s === 'stream') { c.fillStyle = '#4C9BE0'; c.fillRect(x - r * 0.9, y - r * 0.9, r * 0.35, r * 0.9 * (0.2 + ch.s)); c.fillStyle = '#6E7B88'; c.fillRect(x - r, y - r, r * 0.6, 8); }
+        if (s === 'wind') { c.strokeStyle = '#7FB4DC'; c.lineWidth = 3; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(x - r * 1.05, y - r * 0.6 + i * 10); c.lineTo(x - r * (1.05 - 0.6 * ch.s), y - r * 0.6 + i * 10); c.stroke(); } }
+        if (s === 'kettle') {
+          c.fillStyle = '#555'; D.rr(c, x - r * 0.6, y + r * 0.1, r * 0.8, r * 0.5, 8); c.fill();
+          c.fillStyle = 'rgba(255,120,40,' + (0.3 + 0.7 * ch.s) + ')'; c.beginPath(); c.moveTo(x - r * 0.45, y + r * 0.6); c.lineTo(x - r * 0.2, y + r * (0.6 + 0.4 * ch.s)); c.lineTo(x + r * 0.05, y + r * 0.6); c.fill();
+          c.strokeStyle = 'rgba(200,210,220,0.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + r * 0.2, y + r * 0.2); c.lineTo(x + r * 0.5, y); c.stroke();
+        }
+        if (s === 'rider') {
+          c.strokeStyle = P.text; c.lineWidth = 3;
+          c.beginPath(); c.arc(x - r * 0.4, y - r * 0.9, r * 0.18, 0, Math.PI * 2); c.stroke();
+          c.beginPath(); c.moveTo(x - r * 0.4, y - r * 0.7); c.lineTo(x - r * 0.3, y - r * 0.2); c.lineTo(x - r * 0.1 + Math.cos(st.wheel) * r * 0.2, y + Math.sin(st.wheel) * r * 0.2); c.stroke();
+          const lev = (stores.rider || 0) / E.SOURCES.rider.most;
+          c.fillStyle = P.card2; c.fillRect(x - r, y + r * 0.95, r * 2, 8); c.fillStyle = lev > 0.15 ? FORM_COLOR.chemical : '#BE3329'; c.fillRect(x - r, y + r * 0.95, r * 2 * lev, 8);
+        }
+        // the wheel it turns
+        c.translate(x + r * 0.15, y); c.rotate(st.wheel);
+        c.strokeStyle = P.dark ? '#ccc' : '#444'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, r * 0.45, 0, Math.PI * 2); c.stroke();
+        for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * Math.PI / 3) * r * 0.45, Math.sin(i * Math.PI / 3) * r * 0.45); c.stroke(); }
+      } else if (s === 'battery') {
+        const lev = (stores.battery || 0) / E.SOURCES.battery.most;
+        c.fillStyle = '#333'; D.rr(c, x - r * 0.35, y - r * 0.7, r * 0.7, r * 1.3, 6); c.fill();
+        c.fillStyle = '#E8B500'; c.fillRect(x - r * 0.12, y - r * 0.82, r * 0.24, r * 0.14);
+        c.fillStyle = lev > 0.15 ? '#66C792' : '#BE3329'; c.fillRect(x - r * 0.25, y + r * 0.5 - r * 1.1 * lev, r * 0.5, r * 1.1 * lev);
+      }
+      c.restore();
+    }
+    function drawChanger(c, x, y, u, P) {
+      const r = u * 0.4;
+      c.save();
+      if (ch.changer === 'generator') {
+        c.fillStyle = '#6E7B88'; D.rr(c, x - r * 0.6, y - r * 0.55, r * 1.2, r * 1.1, 10); c.fill();
+        c.translate(x, y); c.rotate(f.ok ? st.wheel : 0); c.strokeStyle = '#E8B500'; c.lineWidth = 3;
+        for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * Math.PI / 2) * r * 0.4, Math.sin(i * Math.PI / 2) * r * 0.4); c.stroke(); }
+      } else if (ch.changer === 'panel') {
+        c.fillStyle = '#23407A'; c.beginPath(); c.moveTo(x - r * 0.8, y + r * 0.4); c.lineTo(x - r * 0.4, y - r * 0.5); c.lineTo(x + r * 0.8, y - r * 0.5); c.lineTo(x + r * 0.4, y + r * 0.4); c.closePath(); c.fill();
+        c.strokeStyle = '#8FB3F0'; c.lineWidth = 1; for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(x - r * 0.8 + i * r * 0.4, y + r * 0.4); c.lineTo(x - r * 0.4 + i * r * 0.4, y - r * 0.5); c.stroke(); }
+      } else {
+        c.strokeStyle = FORM_COLOR.electrical; c.lineWidth = 5; c.beginPath(); c.moveTo(x - r * 0.7, y); c.bezierCurveTo(x - r * 0.2, y - r * 0.6, x + r * 0.2, y + r * 0.6, x + r * 0.7, y); c.stroke();
+      }
+      c.restore();
+    }
+    function drawUser(c, x, y, u, P) {
+      const r = u * 0.42, light = f.outs.light || 0, U = ch.user;
+      c.save();
+      if (U === 'bulb' || U === 'led' || U === 'cfl') {
+        const k = Math.min(1, light / 30);
+        if (k > 0.01) { const g = c.createRadialGradient(x, y - r * 0.2, 2, x, y - r * 0.2, r * 1.6); g.addColorStop(0, 'rgba(255,236,140,' + (0.9 * k) + ')'); g.addColorStop(1, 'rgba(255,236,140,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y - r * 0.2, r * 1.6, 0, Math.PI * 2); c.fill(); }
+        c.fillStyle = k > 0.01 ? '#FFF4B8' : (P.dark ? '#555' : '#EEE'); c.strokeStyle = '#888'; c.lineWidth = 2;
+        if (U === 'bulb') { c.beginPath(); c.arc(x, y - r * 0.25, r * 0.5, 0, Math.PI * 2); c.fill(); c.stroke(); c.strokeStyle = k > 0.01 ? '#E4572E' : '#888'; c.beginPath(); c.moveTo(x - r * 0.15, y - r * 0.1); c.lineTo(x - r * 0.05, y - r * 0.4); c.lineTo(x + r * 0.05, y - r * 0.1); c.lineTo(x + r * 0.15, y - r * 0.4); c.stroke(); }
+        else if (U === 'cfl') { c.lineWidth = 5; c.strokeStyle = k > 0.01 ? '#FFF4B8' : (P.dark ? '#777' : '#DDD'); for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(x, y - r * 0.15 - i * r * 0.16, r * 0.3, r * 0.09, 0, 0, Math.PI * 2); c.stroke(); } }
+        else { D.rr(c, x - r * 0.45, y - r * 0.75, r * 0.9, r * 0.7, r * 0.3); c.fill(); c.stroke(); for (let i = 0; i < 3; i++) { c.fillStyle = k > 0.01 ? '#FFD23F' : '#999'; c.beginPath(); c.arc(x - r * 0.25 + i * r * 0.25, y - r * 0.4, 3, 0, Math.PI * 2); c.fill(); } }
+        c.fillStyle = '#9A9A9A'; c.fillRect(x - r * 0.22, y + r * 0.05, r * 0.44, r * 0.35);
+      } else if (U === 'heater') {
+        const T = E.tempOf(pot);
+        c.fillStyle = '#2B2B2B'; D.rr(c, x - r * 0.7, y + r * 0.2, r * 1.4, r * 0.3, 6); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.4)'; c.strokeStyle = '#6E7B88'; c.lineWidth = 2; D.rr(c, x - r * 0.55, y - r * 0.7, r * 1.1, r * 0.9, 8); c.fill(); c.stroke();
+        c.fillStyle = '#4C9BE0'; D.rr(c, x - r * 0.5, y - r * 0.45, r, r * 0.62, 6); c.fill();
+        if (T > 40) { c.fillStyle = 'rgba(228,87,46,' + Math.min(0.5, (T - 40) / 140) + ')'; D.rr(c, x - r * 0.5, y - r * 0.45, r, r * 0.62, 6); c.fill(); }
+        D.pill(c, x + r * 0.9, y - r * 0.8, num(T) + ' °C', null, { size: 12 });
+      } else if (U === 'fan') {
+        c.translate(x, y - r * 0.2); c.rotate(st.spin);
+        c.fillStyle = '#5FB8F0'; for (let i = 0; i < 3; i++) { c.rotate(Math.PI * 2 / 3); c.beginPath(); c.ellipse(r * 0.3, 0, r * 0.32, r * 0.12, 0, 0, Math.PI * 2); c.fill(); }
+        c.fillStyle = '#333'; c.beginPath(); c.arc(0, 0, r * 0.1, 0, Math.PI * 2); c.fill();
+      } else if (U === 'speaker') {
+        c.fillStyle = '#333'; D.rr(c, x - r * 0.5, y - r * 0.7, r * 0.8, r * 1.1, 8); c.fill();
+        c.fillStyle = '#777'; c.beginPath(); c.arc(x - r * 0.1, y - r * 0.15, r * 0.28, 0, Math.PI * 2); c.fill();
+        const k = Math.min(1, (f.outs.sound || 0) / 0.5);
+        c.strokeStyle = 'rgba(31,157,99,' + k + ')'; c.lineWidth = 3;
+        for (let i = 1; i <= 3; i++) { c.beginPath(); c.arc(x + r * 0.3, y - r * 0.15, r * 0.2 * i, -0.6, 0.6); c.stroke(); }
+      }
+      c.restore();
+      if (U === 'fan' && !fanTurns(f)) D.pill(c, x, y + r * 1.4, t('fan.still'), null, { size: 11 });
+    }
+
+    function key(e) {
+      const k = e.key.toLowerCase();
+      const cyc = (list, cur, kind) => setPart(kind, list[(list.indexOf(cur) + (e.shiftKey ? list.length - 1 : 1)) % list.length]);
+      if (k === 's') { cyc(SRC, ch.source, 'source'); e.preventDefault(); return; }
+      if (k === 'c') { cyc(CHG, ch.changer, 'changer'); e.preventDefault(); return; }
+      if (k === 'u') { cyc(USR, ch.user, 'user'); e.preventDefault(); return; }
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { setS(ch.s + 0.1); ctx.announce(t('ctl.strength') + ' ' + Math.round(ch.s * 100) + '%'); e.preventDefault(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { setS(ch.s - 0.1); ctx.announce(t('ctl.strength') + ' ' + Math.round(ch.s * 100) + '%'); e.preventDefault(); return; }
+      if (k === 'f') { snack(); e.preventDefault(); return; }
+      if (k === ' ') { pause.set(!pause.paused()); e.preventDefault(); return; }
+      if (k === '.') { pause.set(true); tick(0.5); e.preventDefault(); return; }
+      if (k === 'd') { describe(); e.preventDefault(); }
+    }
+    function describe() {
+      const sh = E.shares(f, ch.user);
+      let text = t('desc.chain', { a: t('src.' + ch.source), b: t('chg.' + ch.changer), c: t('usr.' + ch.user) }) + ' ';
+      if (!f.ok) text += reasonText();
+      else {
+        const forms = f.stages.map(x => t('form.' + x.form));
+        text += t('desc.forms', { a: t('form.' + E.SOURCES[ch.source].inForm), b: forms[0], c: forms[1], d: Object.keys(f.outs).filter(k => f.outs[k] > 0).map(k => t('form.' + k)).join(', ') }) + ' ';
+        text += t('desc.eff', { p: num(f.efficiency * 100), h: num(sh.heat * 100) });
+      }
+      side.said.textContent = text; ctx.announce(text); ctx.say(text);
+      return text;
+    }
+
+    // ---------------------------------------------------------------------------------- the side panel
+    const shelf = ctx.panel(t('panel.shelves'));
+    shelf.appendChild(el('p', { class: 'ew-sub', text: t('shelf.source') }));
+    side.source = ctx.seg(shelf, { label: t('shelf.source'), value: ch.source, items: SRC.map(id => ({ id, text: t('src.' + id) })), change: id => setPart('source', id) });
+    shelf.appendChild(el('p', { class: 'ew-sub', text: t('shelf.changer') }));
+    side.changer = ctx.seg(shelf, { label: t('shelf.changer'), value: ch.changer, items: CHG.map(id => ({ id, text: t('chg.' + id) })), change: id => setPart('changer', id) });
+    shelf.appendChild(el('p', { class: 'ew-sub', text: t('shelf.user') }));
+    side.user = ctx.seg(shelf, { label: t('shelf.user'), value: ch.user, items: USR.map(id => ({ id, text: t('usr.' + id) })), change: id => setPart('user', id) });
+    shelf.querySelectorAll('.seg').forEach((g, i) => g.setAttribute('data-k', ['source', 'changer', 'user'][i]));
+    const srcP = ctx.panel(t('panel.source'));
+    side.s = ctx.slider(srcP, { label: t('ctl.strength'), min: 0, max: 100, step: 5, value: 60, format: v => v + ' %', change: v => setS(v / 100) });
+    side.s.input.setAttribute('data-k', 'strength');
+    side.cloudBox = el('div'); srcP.appendChild(side.cloudBox);
+    side.clouds = ctx.slider(side.cloudBox, { label: t('ctl.clouds'), min: 0, max: 100, step: 5, value: 20, format: v => (v < 20 ? t('clouds.few') : v < 60 ? t('clouds.some') : t('clouds.lots')), change: v => setClouds(v / 100) });
+    side.clouds.input.setAttribute('data-k', 'clouds');
+    side.snack = ctx.button(srcP, t('ctl.snack'), () => snack(), 'btn-spark'); side.snack.setAttribute('data-k', 'snack');
+    side.store = el('p', { class: 'readout-sm' }); srcP.appendChild(side.store);
+
+    const outP = ctx.panel(t('panel.where'));
+    side.out = el('div', { class: 'ew-reads' }); outP.appendChild(side.out);
+    let showDots = true;
+    const keyP = ctx.panel(t('panel.key'));
+    ctx.check(keyP, t('show.dots'), true, v => { showDots = v; keyP.querySelector('.ew-key').hidden = !v; }).setAttribute('data-k', 'dots');
+    keyP.appendChild(el('ul', { class: 'ew-key' }, E.FORMS.filter(x => x !== 'elastic').map(fm => el('li', {}, [el('span', { class: 'ew-swatch', style: 'background:' + FORM_COLOR[fm] }), t('key.' + fm)]))));
+    keyP.appendChild(el('p', { class: 'readout-sm', text: t('keys.chains') }));
+    const pause = timeControls(ctx, () => tick(0.5));
+    const dp = ctx.panel(t('panel.describe'));
+    const db = ctx.button(dp, t('ctl.describe'), () => describe()); db.setAttribute('data-k', 'describe');
+    side.said = el('p', { class: 'ew-said' }); dp.appendChild(side.said);
+
+    function refreshSide() {
+      side.cloudBox.hidden = ch.source !== 'sun';
+      side.snack.hidden = ch.source !== 'rider' && ch.source !== 'battery';
+      side.snack.textContent = t(ch.source === 'battery' ? 'ctl.battery' : 'ctl.snack');
+      side.store.hidden = side.snack.hidden;
+    }
+    refreshSide();
+    const stage = ctx.stage({ label: t('bench.chains'), draw, key });
+    const readTimer = setInterval(() => {
+      const sh = E.shares(f, ch.user);
+      const lines = [t('out.in', { W: num(f.input), form: t('form.' + E.SOURCES[ch.source].inForm) })];
+      if (!f.ok) lines.push(reasonText());
+      else {
+        lines.push(t('out.job', { W: num(f.job), form: t('form.' + E.USERS[ch.user].job) }));
+        lines.push(t('out.air', { W: num(sh.heat * f.input) }));
+      }
+      lines.push(t('out.eff', { p: num(f.efficiency * 100) }));
+      lines.push(t('out.shares', { j: num(sh.job * 100), h: num(sh.heat * 100), o: num(sh.other * 100) }));
+      side.out.replaceChildren(...lines.map(x => el('p', { class: 'ew-read', text: x })));
+      if (stores[ch.source] != null) side.store.textContent = t(ch.source === 'rider' ? 'out.food' : 'out.charge', { p: num(100 * stores[ch.source] / E.SOURCES[ch.source].most) });
+      stage.canvas.setAttribute('aria-label', t('bench.chains') + ' ' + t('desc.chain', { a: t('src.' + ch.source), b: t('chg.' + ch.changer), c: t('usr.' + ch.user) }) + ' ' + lines.join(' '));
+    }, 400);
+
+    return {
+      stop() { stage.stop(); clearInterval(readTimer); },
+      setPart, setS, setClouds, snack, pause, describe, st, stores,
+      flow: () => current(),
+      run(s) { tick(s); },
+      debug: () => ({ ...ch, showDots, f: current(), stores: { ...stores }, fanRun: st.fanRun, time: st.time, potT: E.tempOf(pot), dots: dots.length, paused: pause.paused(), speed: pause.speed(), fanTurns: fanTurns(current()), said: side.said.textContent,
+        cloudsShown: !side.cloudBox.hidden, snackShown: !side.snack.hidden }),
+    };
+  }
+
+  // ================================================================================================ Stories
+  const SCENES = ['toast', 'bike', 'calculator', 'campfire', 'windup'];
+  const CARDS = ['light', 'chemical', 'electrical', 'motion', 'heat', 'sound', 'elastic'];
+  function mountStory(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let scene = 'toast', cards = [], geo = null, drag = null, time = 0, sceneLocked = false;
+    const side = {};
+    function setScene(id) {
+      if (sceneLocked && id !== scene) { ctx.toast(t('say.locked')); if (side.scene) side.scene.set(scene); return; }
+      scene = id; cards = []; if (side.scene) side.scene.set(id); refresh(); ctx.announce(t('scene.' + id + '.d'));
+    }
+    function add(form, at) {
+      if (cards.length >= 5) { ctx.toast(t('why.full')); return; }
+      if (at == null || at > cards.length) at = cards.length;
+      cards.splice(at, 0, form); ctx.sfx('click'); refresh(); ctx.announce(t('say.added', { form: t('form.' + form), n: at + 1 }));
+    }
+    function removeAt(i) { if (i < 0 || i >= cards.length) return; const f = cards.splice(i, 1)[0]; refresh(); ctx.announce(t('say.removed', { form: t('form.' + f) })); }
+    function sentences() {
+      if (!cards.length) return t('story.empty');
+      const S = E.STORIES[scene];
+      const out = [];
+      if (S.sun && cards[0] === 'light') out.push(t('story.sun'));
+      out.push(t('story.first', { form: t('form.' + cards[0]), where: t('story.' + scene + '.' + cards[0]) }));
+      for (let i = 1; i < cards.length; i++) out.push(t('story.then', { from: t('form.' + cards[i - 1]), to: t('form.' + cards[i]), where: t('story.' + scene + '.' + cards[i]) }));
+      return out.join(' ');
+    }
+    function judge() { return E.judgeStory(scene, cards); }
+    function verdict() {
+      const j = judge();
+      if (j.ok) return t('story.right');
+      if (j.short) return t('story.short');
+      return t('story.wrong', { n: j.wrongAt + 1, form: t('form.' + cards[j.wrongAt]) });
+    }
+    function refresh() {
+      side.text.textContent = sentences();
+      side.line.textContent = cards.length ? cards.map((c, i) => (i + 1) + '. ' + t('form.' + c)).join(' → ') : t('story.none');
+    }
+
+    function layout(w, h) {
+      const goal = ctx.level ? document.querySelector('.stage .goal') : null;
+      const top = goal ? goal.offsetTop + goal.offsetHeight + 8 : 8;
+      const H = h - top;
+      const per = w < 560 ? 4 : 7, rows = Math.ceil(CARDS.length / per);
+      const cw = Math.min(110, (w - 24 - (per - 1) * 6) / per), chh = Math.max(36, Math.min(62, H * 0.13));
+      const deckY = h - rows * (chh + 6) - 4, lineY = deckY - chh - Math.max(26, H * 0.07);
+      const pic = { x: 12, y: top, w: w - 24, h: Math.max(60, lineY - top - 12) };
+      const slotW = Math.min(cw * 1.15, (w - 24) / 5.4);
+      const slots = []; for (let i = 0; i < 5; i++) slots.push({ x: (w - slotW * 5 - 4 * 8) / 2 + i * (slotW + 8), y: lineY, w: slotW, h: chh });
+      const deck = CARDS.map((f, i) => { const r = Math.floor(i / per), k = i % per, n = Math.min(per, CARDS.length - r * per); return { f, x: (w - cw * n - 6 * (n - 1)) / 2 + k * (cw + 6), y: deckY + r * (chh + 6), w: cw, h: chh }; });
+      return { w, h, top, pic, slots, deck, cw, chh };
+    }
+    function drawCard(c, x, y, w, h, form, P, ghost) {
+      c.save(); c.globalAlpha = ghost ? 0.5 : 1;
+      c.fillStyle = P.card; D.rr(c, x, y, w, h, 10); c.fill();
+      c.fillStyle = FORM_COLOR[form]; D.rr(c, x, y, w, 8, 4); c.fill();
+      c.strokeStyle = FORM_COLOR[form]; c.lineWidth = 2.5; D.rr(c, x, y, w, h, 10); c.stroke();
+      D.text(c, t('card.' + form), x + w / 2, y + h / 2 + 4, { size: Math.max(10, Math.min(14, w / 6.5)), color: P.text, align: 'center' });
+      c.restore();
+    }
+    function drawScene(c, r, P) {
+      const { x, y, w, h } = r, cx = x + w / 2, cy = y + h / 2, s = Math.min(w / 4, h / 2.2);
+      const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, P.dark ? '#24303C' : '#DCEFFC'); g.addColorStop(1, P.dark ? '#2B2A22' : '#FBF3DC');
+      c.fillStyle = g; D.rr(c, x, y, w, h, 16); c.fill();
+      const S = E.STORIES[scene];
+      if (S.sun || scene === 'calculator') { c.fillStyle = '#FFD23F'; c.beginPath(); c.arc(x + w - s * 0.7, y + s * 0.6, s * 0.35, 0, Math.PI * 2); c.fill(); if (S.sun) D.pill(c, x + w - s * 0.7, y + s * 1.15, t('scene.sun'), '#E8B500', { size: 11 }); }
+      c.save();
+      if (scene === 'toast') {
+        c.fillStyle = '#C9CED6'; D.rr(c, cx - s * 0.8, cy - s * 0.2, s * 1.6, s * 0.9, 16); c.fill();
+        c.fillStyle = '#D9A45B'; D.rr(c, cx - s * 0.5, cy - s * 0.55 - Math.abs(Math.sin(time)) * 4, s * 0.4, s * 0.5, 6); c.fill(); D.rr(c, cx + s * 0.1, cy - s * 0.55, s * 0.4, s * 0.5, 6); c.fill();
+        c.fillStyle = '#FF6A3D'; c.fillRect(cx - s * 0.55, cy - s * 0.15, s * 1.1, 4);
+        c.strokeStyle = '#333'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx + s * 0.8, cy + s * 0.4); c.bezierCurveTo(cx + s * 1.2, cy + s * 0.4, cx + s * 1.1, cy + s * 0.8, cx + s * 1.5, cy + s * 0.8); c.stroke();
+      } else if (scene === 'bike') {
+        c.strokeStyle = P.text; c.lineWidth = 3;
+        [-1, 1].forEach(k => { c.beginPath(); c.arc(cx + k * s * 0.6, cy + s * 0.35, s * 0.35, 0, Math.PI * 2); c.stroke(); });
+        c.beginPath(); c.moveTo(cx - s * 0.6, cy + s * 0.35); c.lineTo(cx, cy + s * 0.35); c.lineTo(cx + s * 0.6, cy + s * 0.35); c.lineTo(cx + s * 0.3, cy - s * 0.1); c.lineTo(cx - s * 0.2, cy - s * 0.1); c.closePath(); c.stroke();
+        c.beginPath(); c.arc(cx - s * 0.1, cy - s * 0.75, s * 0.14, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#E36F5A'; c.beginPath(); c.arc(cx - s * 1.3, cy + s * 0.3, s * 0.2, 0, Math.PI * 2); c.fill();
+      } else if (scene === 'calculator') {
+        c.fillStyle = '#3A3F47'; D.rr(c, cx - s * 0.45, cy - s * 0.7, s * 0.9, s * 1.4, 10); c.fill();
+        c.fillStyle = '#23407A'; c.fillRect(cx - s * 0.35, cy - s * 0.62, s * 0.7, s * 0.14);
+        c.fillStyle = '#BFD8B8'; c.fillRect(cx - s * 0.35, cy - s * 0.4, s * 0.7, s * 0.25);
+        D.text(c, '42', cx + s * 0.28, cy - s * 0.27, { size: Math.max(10, s * 0.18), color: '#222', align: 'right' });
+        for (let i = 0; i < 9; i++) { c.fillStyle = '#777'; c.fillRect(cx - s * 0.33 + (i % 3) * s * 0.24, cy - s * 0.05 + Math.floor(i / 3) * s * 0.22, s * 0.18, s * 0.15); }
+      } else if (scene === 'campfire') {
+        c.fillStyle = '#6B4A2B'; c.save(); c.translate(cx, cy + s * 0.55); c.rotate(0.3); c.fillRect(-s * 0.6, -6, s * 1.2, 12); c.rotate(-0.6); c.fillRect(-s * 0.6, -6, s * 1.2, 12); c.restore();
+        const fl = 1 + Math.sin(time * 6) * 0.06;
+        c.fillStyle = '#FF7A1A'; c.beginPath(); c.moveTo(cx - s * 0.35, cy + s * 0.5); c.quadraticCurveTo(cx, cy - s * 0.8 * fl, cx + s * 0.35, cy + s * 0.5); c.fill();
+        c.fillStyle = '#FFD23F'; c.beginPath(); c.moveTo(cx - s * 0.18, cy + s * 0.5); c.quadraticCurveTo(cx, cy - s * 0.3 * fl, cx + s * 0.18, cy + s * 0.5); c.fill();
+        c.fillStyle = '#2E7D4F'; c.beginPath(); c.moveTo(cx - s * 1.5, cy + s * 0.6); c.lineTo(cx - s * 1.2, cy - s * 0.4); c.lineTo(cx - s * 0.9, cy + s * 0.6); c.fill();
+      } else if (scene === 'windup') {
+        c.fillStyle = '#5FB8F0'; D.rr(c, cx - s * 0.5, cy - s * 0.3, s * 1.0, s * 0.7, 14); c.fill();
+        c.fillStyle = '#333'; [-1, 1].forEach(k => { c.beginPath(); c.arc(cx + k * s * 0.3, cy + s * 0.45, s * 0.12, 0, Math.PI * 2); c.fill(); });
+        c.save(); c.translate(cx - s * 0.6, cy); c.rotate(time * (ctx.reduce ? 0.3 : 2)); c.strokeStyle = '#C99A00'; c.lineWidth = 4; c.beginPath(); c.moveTo(-s * 0.15, 0); c.lineTo(s * 0.15, 0); c.stroke(); c.restore();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + s * 0.25, cy - s * 0.1, s * 0.08, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+      D.text(c, t('scene.' + scene), x + 12, y + 16, { size: 14, color: P.text });
+    }
+    function draw(c, w, h, dt) {
+      const P = colors();
+      time += dt || 0;
+      geo = layout(w, h);
+      c.fillStyle = P.bg; c.fillRect(0, 0, w, h);
+      drawScene(c, geo.pic, P);
+      // the line: slots with arrows between them
+      geo.slots.forEach((s, i) => {
+        c.save(); c.setLineDash([5, 4]); c.strokeStyle = P.line; c.lineWidth = 2; D.rr(c, s.x, s.y, s.w, s.h, 10); c.stroke(); c.restore();
+        if (cards[i] && !(drag && drag.from === 'line' && drag.i === i)) drawCard(c, s.x, s.y, s.w, s.h, cards[i], P);
+        if (i < 4 && cards[i + 1]) D.text(c, '→', s.x + s.w + 4, s.y + s.h / 2, { size: 14, color: P.muted, align: 'center' });
+      });
+      D.text(c, t('line.label'), geo.slots[0].x, geo.slots[0].y - 10, { size: 12, color: P.muted });
+      geo.deck.forEach(d => drawCard(c, d.x, d.y, d.w, d.h, d.f, P));
+      if (drag) drawCard(c, drag.x - geo.cw / 2, drag.y - geo.chh / 2, geo.slots[0].w, geo.chh, drag.form, P, true);
+    }
+    const inR = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    function down(x, y) {
+      if (!geo) return;
+      const d = geo.deck.find(r => inR(x, y, r));
+      if (d) { drag = { from: 'deck', form: d.f, x, y }; return; }
+      const i = geo.slots.findIndex(r => inR(x, y, r));
+      if (i >= 0 && cards[i]) drag = { from: 'line', i, form: cards[i], x, y };
+    }
+    function moveP(x, y) { if (drag) { drag.x = x; drag.y = y; } }
+    function up(x, y) {
+      if (!drag) return;
+      const d = drag; drag = null;
+      const near = geo.slots.findIndex(r => x >= r.x - 6 && x <= r.x + r.w + 6 && y >= r.y - 20 && y <= r.y + r.h + 20);
+      if (d.from === 'deck') { if (near >= 0) add(d.form, near); else if (Math.hypot(x - d.x, y - d.y) < 8) add(d.form); return; }
+      // from the line: dropped elsewhere on the line moves it; off the line takes it away
+      if (near >= 0) { const f = cards.splice(d.i, 1)[0]; cards.splice(Math.min(near, cards.length), 0, f); refresh(); ctx.announce(t('say.moved2', { form: t('form.' + f), n: Math.min(near, cards.length - 1) + 1 })); }
+      else removeAt(d.i);
+    }
+    function key(e) {
+      if (/^[1-7]$/.test(e.key)) { add(CARDS[+e.key - 1]); e.preventDefault(); return; }
+      if (e.key === 'Backspace') { removeAt(cards.length - 1); e.preventDefault(); return; }
+      if (e.key === 'Delete') { cards = []; refresh(); ctx.announce(t('say.cleared')); e.preventDefault(); return; }
+      if (e.key === 'r' || e.key === 'R') { read(); e.preventDefault(); }
+    }
+    function read() { const s = sentences(); ctx.announce(s); ctx.say(s); return s; }
+
+    const sp = ctx.panel(t('panel.scene'));
+    side.scene = ctx.seg(sp, { label: t('panel.scene'), value: scene, items: SCENES.map(id => ({ id, text: t('scene.' + id) })), change: id => setScene(id) });
+    sp.querySelector('.seg').setAttribute('data-k', 'scene');
+    const cp = ctx.panel(t('panel.cards'));
+    const grid = el('div', { class: 'ew-cards' });
+    CARDS.forEach((fm, i) => grid.appendChild(el('button', { type: 'button', class: 'btn ew-card', 'data-k': 'card-' + fm, style: 'border-color:' + FORM_COLOR[fm], onclick: () => add(fm) }, [(i + 1) + ' ' + t('card.' + fm)])));
+    cp.appendChild(grid);
+    const row = el('div', { class: 'row' }); cp.appendChild(row);
+    ctx.button(row, t('ctl.back'), () => removeAt(cards.length - 1)).setAttribute('data-k', 'back');
+    ctx.button(row, t('ctl.clear'), () => { cards = []; refresh(); ctx.announce(t('say.cleared')); }).setAttribute('data-k', 'clear');
+    cp.appendChild(el('p', { class: 'readout-sm', text: t('keys.story') }));
+    const tp = ctx.panel(t('panel.story'));
+    side.line = el('p', { class: 'ew-read', 'data-k': 'line' }); tp.appendChild(side.line);
+    side.text = el('p', { class: 'ew-said', 'data-k': 'story' }); tp.appendChild(side.text);
+    const rr = el('div', { class: 'row' }); tp.appendChild(rr);
+    ctx.button(rr, t('ctl.read'), () => read()).setAttribute('data-k', 'read');
+    if (!ctx.level) {
+      side.v = el('p', { class: 'ew-read', 'data-k': 'verdict' });
+      ctx.button(rr, t('ctl.isRight'), () => { const v = verdict(); side.v.textContent = v; ctx.announce(v); ctx.say(v); }).setAttribute('data-k', 'judge');
+      tp.appendChild(side.v);
+    }
+    refresh();
+    const stage = ctx.stage({ label: t('bench.story'), draw, down, move: moveP, up, key });
+    return {
+      stop() { stage.stop(); },
+      setScene, add, removeAt, read, judge, verdict,
+      lockScene(v) { sceneLocked = v; },
+      cards: () => cards.slice(),
+      debug: () => ({ scene, cards: cards.slice(), text: side.text.textContent, geo: geo && { slots: geo.slots, deck: geo.deck, pic: geo.pic } }),
+    };
+  }
+
+  // ================================================================================================ Lab
+  const LAB_MATS = ['metal', 'stone', 'wood', 'water', 'oil', 'ice'];
+  function mountLab(ctx) {
+    const t = ctx.t, el = ctx.el, D = ctx.draw;
+    let mat = 'water', m = 0.25, obj = null, sys = null, time = 0, trace = [], runs = [], foam = false, showParts = true, mystery = null;
+    const watch = { on: false, t: 0 };
+    const st = { above: 0, fell: false, plateLocked: false, warmLine: null };
+    const plate = { on: 'x', s: 0, budget: 0 };
+    const side = {};
+    function fresh(T0) {
+      obj = E.makeObj('x', mystery || mat, m, T0 != null ? T0 : (mat === 'ice' ? -10 : E.ROOM));
+      plate.budget = 0;
+      sys = { objs: { x: obj }, plates: [plate], touches: [], air: {}, ledger: { plates: 0, room: 0 } };
+      wrapAir();
+      time = 0; trace = [[0, E.tempOf(obj)]];
+      st.above = 0; st.fell = false;
+    }
+    function wrapAir() { const k = E.K_AIR[E.MATERIALS[obj.mat].kind === 'pot' ? 'pot' : 'block']; sys.air.x = foam ? k / E.FOAM : k; }
+    function setMat(v) { if (mystery) return; mat = v; if (side.mat) side.mat.set(v); fresh(); refresh(); ctx.announce(t('say.lab', { what: t('mat.' + v), m: num(m, 2) })); }
+    function setMass(v) { m = Math.round(v * 100) / 100; if (side.mass) side.mass.set(Math.round(m * 100)); fresh(); refresh(); }
+    function setPower(W) { if (st.plateLocked) return; plate.s = Math.max(-1, Math.min(1, W / E.PLATE_W)); if (side.pw) side.pw.set(Math.round(plate.s * E.PLATE_W)); }
+    function give(J) { if (st.plateLocked) return; plate.budget += J; ctx.announce(t('say.give', { J: big(J) })); }
+    function setFoam(v) { foam = v; if (side.foam) side.foam.checked = v; wrapAir(); ctx.announce(t(v ? 'say.foamOn' : 'say.foamOff')); }
+    function keep() {
+      if (trace.length < 2) { ctx.toast(t('why.noRun')); return; }
+      runs.push({ name: t(mystery ? 'mat.mystery' : 'mat.' + mat) + ' ' + num(m, 2) + ' kg' + (foam ? ' ' + t('run.foam') : ''), pts: trace.slice() });
+      if (runs.length > 3) runs.shift();
+      ctx.announce(t('say.kept')); refresh();
+    }
+    function tick(simDt) {
+      let n = Math.ceil(simDt / 0.05); const h = simDt / Math.max(1, n);
+      for (; n > 0; n--) {
+        E.stepHeat(sys, h);
+        time += h; if (watch.on) watch.t += h;
+        const T = E.tempOf(obj);
+        if (st.warmLine != null) { if (T > st.warmLine && !st.fell) st.above += h; else st.fell = true; }
+        const last = trace[trace.length - 1];
+        if (time - last[0] >= 0.5) { trace.push([time, T]); if (trace.length > 2000) trace.splice(1, 1); }
+      }
+    }
+    const perDegree = () => obj.m * E.MATERIALS[obj.mat].c;
+
+    function layout(w, h) {
+      const goal = ctx.level ? document.querySelector('.stage .goal') : null;
+      const top = goal ? goal.offsetTop + goal.offsetHeight + 8 : 8;
+      const wide = w > h * 1.1;
+      const left = wide ? { x: 0, y: top, w: w * 0.42, h: h - top } : { x: 0, y: top, w, h: (h - top) * 0.48 };
+      const graph = wide ? { x: w * 0.42 + 40, y: top + 14, w: w * 0.58 - 56, h: h - top - 50 } : { x: 44, y: top + (h - top) * 0.48 + 14, w: w - 60, h: (h - top) * 0.52 - 46 };
+      return { w, h, top, left, graph };
+    }
+    let geo = null;
+    function draw(c, w, h, dt) {
+      const P = colors();
+      geo = layout(w, h);
+      if (!pause.paused() && dt) tick(dt * SPEED[pause.speed()]);
+      c.fillStyle = P.dark ? '#191A16' : '#FBF6EA'; c.fillRect(0, 0, w, h);
+      const L = geo.left, u = Math.max(30, Math.min(L.w / 3.2, L.h / 3.2));
+      const px = L.x + L.w * 0.38, pyTop = L.y + L.h - u * 0.55;
+      // the plate
+      c.fillStyle = '#2B2B2B'; D.rr(c, px - u, pyTop, u * 2, u * 0.4, 8); c.fill();
+      const s = plate.budget > 0 ? 1 : plate.s;
+      c.fillStyle = s > 0 ? 'rgba(255,90,40,' + (0.4 + s * 0.6) + ')' : s < 0 ? 'rgba(90,170,255,' + (0.4 - s * 0.6) + ')' : '#555'; D.rr(c, px - u + 8, pyTop - 3, u * 2 - 16, 7, 3); c.fill();
+      // the object
+      const M = E.MATERIALS[obj.mat], k = M.kind === 'pot' ? Math.cbrt(obj.m / M.rho / E.POT_V) : Math.cbrt(obj.m / M.rho / E.BLOCK_V);
+      const ow = (M.kind === 'pot' ? u * 1.3 : u * 0.9) * Math.max(0.45, Math.min(1.7, k)), oh = (M.kind === 'pot' ? u * 1.05 : u * 0.82) * Math.max(0.45, Math.min(1.7, k));
+      const box = { x: px, y: pyTop, w: Math.min(ow, L.w * 0.6), h: Math.min(oh, L.h * 0.55) };
+      if (obj.mat === 'ice') {
+        const melt = E.meltedOf(obj);
+        if (melt > 0) { c.fillStyle = 'rgba(76,155,224,0.6)'; D.rr(c, px - box.w * 0.7, pyTop - box.h * 0.25 * melt, box.w * 1.4, box.h * 0.25 * melt, 6); c.fill(); }
+        if (melt < 1) { const kk = Math.cbrt(1 - melt); drawObj(c, obj, { x: px, y: pyTop - 2, w: box.w * kk, h: box.h * kk }, P); }
+      } else drawObj(c, obj, box, P, { mystery: !!mystery });
+      if (foam) { c.save(); c.strokeStyle = '#F2E6A6'; c.lineWidth = 9; c.setLineDash([3, 3]); D.rr(c, px - box.w / 2 - 6, pyTop - box.h - 6, box.w + 12, box.h + 8, 10); c.stroke(); c.restore(); }
+      // the readouts over it
+      D.pill(c, px, pyTop - box.h - 22, num(E.tempOf(obj), 1) + ' °C', '#D9503F', { size: 15 });
+      D.text(c, t('lab.added', { J: big(sys.ledger.plates) }), L.x + 12, L.y + 16, { size: 13, color: P.text });
+      D.text(c, t('lab.clock', { s: num(time) }) + (watch.t || watch.on ? ' · ' + t('lab.watch', { s: num(watch.t, 1) }) : ''), L.x + 12, L.y + 34, { size: 12, color: P.muted });
+      if (pause.paused()) D.pill(c, L.x + L.w - 50, L.y + 16, t('say.paused'), '#141414', { size: 12 });
+      // particles: they jiggle faster as it warms
+      if (showParts) {
+        const r = Math.min(u * 0.75, L.w * 0.17), cx = L.x + L.w - r - 10, cy = L.y + L.h * 0.5;
+        c.save(); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fillStyle = P.card2; c.fill(); c.strokeStyle = P.line; c.lineWidth = 2; c.stroke(); c.clip();
+        const T = E.tempOf(obj), amp = Math.sqrt(Math.max(1, T + 273) / 293) * (ctx.reduce ? 0.6 : 1), solid = M.kind === 'block' && !(obj.mat === 'ice' && E.meltedOf(obj) >= 1);
+        const tt = performance.now() / 1000;
+        for (let i = 0; i < 16; i++) {
+          const gx = cx - r * 0.6 + (i % 4) * r * 0.4, gy = cy - r * 0.6 + Math.floor(i / 4) * r * 0.4;
+          const sp = 6 * amp, j = solid ? r * 0.06 * amp : r * 0.22 * amp;
+          const x = solid ? gx + Math.sin(tt * sp + i * 1.7) * j : cx + Math.sin(tt * 0.7 * amp + i * 2.1) * r * 0.62 + Math.sin(tt * sp + i) * j * 0.3;
+          const y = solid ? gy + Math.cos(tt * sp * 1.1 + i * 2.3) * j : cy + Math.cos(tt * 0.6 * amp + i * 1.3) * r * 0.62 + Math.cos(tt * sp + i) * j * 0.3;
+          D.sphere(c, x, y, r * 0.11, mystery ? '#9C9C9C' : M.color, { shadow: false });
+        }
+        c.restore();
+        D.text(c, t('lab.parts'), cx, cy + r + 12, { size: 11, color: P.muted, align: 'center' });
+      }
+      drawGraph(c, P);
+    }
+    function drawGraph(c, P) {
+      const G = geo.graph;
+      const all = runs.map(r => r.pts).concat([trace]);
+      let tMax = 60, yMin = 0, yMax = 100;
+      all.forEach(pts => pts.forEach(([x, y]) => { tMax = Math.max(tMax, x); yMin = Math.min(yMin, y); yMax = Math.max(yMax, y); }));
+      tMax = Math.ceil(tMax / 30) * 30; yMin = Math.floor(yMin / 20) * 20; yMax = Math.ceil((yMax + 5) / 20) * 20;
+      const X = x => G.x + (x / tMax) * G.w, Y = y => G.y + G.h - ((y - yMin) / (yMax - yMin)) * G.h;
+      c.fillStyle = P.card; c.fillRect(G.x, G.y, G.w, G.h);
+      c.strokeStyle = P.line; c.lineWidth = 1;
+      const ys = (yMax - yMin) / 20 > 8 ? 50 : 20;
+      for (let y = Math.ceil(yMin / ys) * ys; y <= yMax; y += ys) { c.beginPath(); c.moveTo(G.x, Y(y)); c.lineTo(G.x + G.w, Y(y)); c.stroke(); D.text(c, num(y), G.x - 6, Y(y), { size: 10, color: P.muted, align: 'right', weight: 600 }); }
+      const xs = tMax / 6;
+      for (let x = 0; x <= tMax; x += xs) { c.beginPath(); c.moveTo(X(x), G.y); c.lineTo(X(x), G.y + G.h); c.stroke(); D.text(c, num(x), X(x), G.y + G.h + 10, { size: 10, color: P.muted, align: 'center', weight: 600 }); }
+      D.text(c, t('graph.x'), G.x + G.w / 2, G.y + G.h + 26, { size: 11, color: P.muted, align: 'center' });
+      D.text(c, t('graph.y'), G.x, G.y - 8, { size: 11, color: P.muted });
+      const RUN = ['#9C9C9C', '#7B4FC9', '#1F9D63'];
+      all.forEach((pts, i) => {
+        if (pts.length < 2) return;
+        const col = i === all.length - 1 ? '#D9503F' : RUN[i % 3];
+        c.strokeStyle = col; c.lineWidth = i === all.length - 1 ? 3 : 2; c.beginPath();
+        pts.forEach(([x, y], k) => (k ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.stroke();
+        const lp = pts[pts.length - 1];
+        if (i < all.length - 1) D.text(c, runs[i].name, Math.min(X(lp[0]) + 4, G.x + G.w - 60), Y(lp[1]) - 8, { size: 10, color: col });
+      });
+    }
+    function key(e) {
+      const k = e.key;
+      if (k === 'ArrowUp' || k === 'ArrowDown') { setPower(plate.s * E.PLATE_W + (k === 'ArrowUp' ? 250 : -250)); ctx.announce(t('lab.power', { W: num(plate.s * E.PLATE_W) })); e.preventDefault(); return; }
+      if (k === 'g' || k === 'G') { give(e.shiftKey ? 10000 : 1000); e.preventDefault(); return; }
+      if (k === 'k' || k === 'K') { keep(); e.preventDefault(); return; }
+      if (k === 'w' || k === 'W') { watch.on = !watch.on; ctx.announce(t(watch.on ? 'say.watchOn' : 'say.watchOff')); e.preventDefault(); return; }
+      if (k === 'f' || k === 'F') { setFoam(!foam); e.preventDefault(); return; }
+      if (k === ' ') { pause.set(!pause.paused()); e.preventDefault(); return; }
+      if (k === '.') { pause.set(true); tick(1); e.preventDefault(); return; }
+      if (k === 'd' || k === 'D') { describe(); e.preventDefault(); }
+    }
+    function describe() {
+      const text = t('desc.lab', { what: t(mystery ? 'mat.mystery' : 'mat.' + mat), m: num(m, 2), T: num(E.tempOf(obj), 1), J: big(sys.ledger.plates), air: big(sys.ledger.room), s: num(time) });
+      side.said.textContent = text; ctx.announce(text); ctx.say(text); return text;
+    }
+
+    // side panel
+    const op = ctx.panel(t('panel.object'));
+    side.mat = ctx.seg(op, { label: t('panel.object'), value: mat, items: LAB_MATS.map(id => ({ id, text: t('mat.' + id) })), change: id => setMat(id) });
+    op.querySelector('.seg').setAttribute('data-k', 'mat');
+    side.mass = ctx.slider(op, { label: t('ctl.mass'), min: 10, max: 200, step: 5, value: 25, format: v => num(v / 100, 2) + ' kg', change: v => setMass(v / 100) });
+    side.mass.input.setAttribute('data-k', 'mass');
+    side.foam = ctx.check(op, t('ctl.foam'), false, v => setFoam(v)); side.foam.setAttribute('data-k', 'foam');
+    ctx.check(op, t('show.parts'), true, v => { showParts = v; }).setAttribute('data-k', 'parts');
+    const pp = ctx.panel(t('panel.plate'));
+    side.plateBox = el('div', { class: 'ew-col' }); pp.appendChild(side.plateBox);
+    side.pw = ctx.slider(side.plateBox, { label: t('ctl.power'), min: -1500, max: 1500, step: 50, value: 0, format: v => (v > 0 ? t('lab.heatW', { W: v }) : v < 0 ? t('lab.coolW', { W: -v }) : t('plate.off')), change: v => setPower(v) });
+    side.pw.input.setAttribute('data-k', 'power');
+    const gr = el('div', { class: 'row' }); side.plateBox.appendChild(gr);
+    ctx.button(gr, t('ctl.off'), () => setPower(0)).setAttribute('data-k', 'off');
+    ctx.button(gr, t('ctl.give1'), () => give(1000)).setAttribute('data-k', 'give1');
+    ctx.button(gr, t('ctl.give10'), () => give(10000)).setAttribute('data-k', 'give10');
+    side.plateNote = el('p', { class: 'readout-sm', text: t('note.plateLocked'), hidden: true }); pp.appendChild(side.plateNote);
+    const rp = ctx.panel(t('panel.numbers'));
+    side.nums = el('div', { class: 'ew-reads' }); rp.appendChild(side.nums);
+    const gp = ctx.panel(t('panel.graph'));
+    const gr2 = el('div', { class: 'row' }); gp.appendChild(gr2);
+    ctx.button(gr2, t('ctl.keep'), () => keep()).setAttribute('data-k', 'keep');
+    ctx.button(gr2, t('ctl.clearRuns'), () => { runs = []; refresh(); ctx.announce(t('say.runsCleared')); }).setAttribute('data-k', 'clear-runs');
+    ctx.button(gr2, t('ctl.newRun'), () => { fresh(E.tempOf(obj)); refresh(); ctx.announce(t('say.newRun')); }).setAttribute('data-k', 'new-run');
+    side.runs = el('p', { class: 'readout-sm' }); gp.appendChild(side.runs);
+    const wp = ctx.panel(t('panel.watch'));
+    const wr = el('div', { class: 'row' }); wp.appendChild(wr);
+    side.wbtn = ctx.button(wr, t('ctl.watchStart'), () => { watch.on = !watch.on; side.wbtn.textContent = t(watch.on ? 'ctl.watchStop' : 'ctl.watchStart'); ctx.announce(t(watch.on ? 'say.watchOn' : 'say.watchOff')); });
+    side.wbtn.setAttribute('data-k', 'watch');
+    ctx.button(wr, t('ctl.watchReset'), () => { watch.on = false; watch.t = 0; side.wbtn.textContent = t('ctl.watchStart'); }).setAttribute('data-k', 'watch-reset');
+    wp.appendChild(el('p', { class: 'readout-sm', text: t('keys.lab') }));
+    const pause = timeControls(ctx, () => tick(1));
+    const dp = ctx.panel(t('panel.describe'));
+    ctx.button(dp, t('ctl.describe'), () => describe()).setAttribute('data-k', 'describe');
+    side.said = el('p', { class: 'ew-said' }); dp.appendChild(side.said);
+
+    function refresh() {
+      const T = E.tempOf(obj);
+      const lines = [t('lab.T', { T: num(T, 1) }), t('lab.addedLine', { J: big(sys.ledger.plates) }), t('lab.airLine', { J: big(sys.ledger.room) })];
+      if (mystery) lines.push(t('lab.mystery', { m: num(m, 2) }));
+      else if (obj.mat === 'ice') lines.push(t('lab.ice', { m: num(m, 2), c: E.C_ICE, J: big(m * E.C_ICE), melt: big(m * E.L_MELT) }));
+      else lines.push(t('lab.perDegree', { m: num(m, 2), c: E.MATERIALS[obj.mat].c, J: big(perDegree()) }));
+      if (E.boiling(obj)) lines.push(t('lab.boiling'));
+      side.nums.replaceChildren(...lines.map(x => el('p', { class: 'ew-read', text: x })));
+      side.runs.textContent = runs.length ? t('runs.kept', { list: runs.map(r => r.name).join(', ') }) : t('runs.none');
+      if (side.wbtn) side.wbtn.textContent = t(watch.on ? 'ctl.watchStop' : 'ctl.watchStart');
+    }
+    fresh(); refresh();
+    const stage = ctx.stage({ label: t('bench.lab'), draw, key });
+    const timer = setInterval(() => { refresh(); stage.canvas.setAttribute('aria-label', t('bench.lab') + ' ' + side.nums.textContent); }, 400);
+    return {
+      stop() { stage.stop(); clearInterval(timer); },
+      setMat, setMass, setPower, give, setFoam, keep, pause, describe,
+      run(s) { tick(s); refresh(); },
+      set(o) { if (o.mystery !== undefined) { mystery = o.mystery; } if (o.mat) mat = o.mat; if (o.m) m = o.m; fresh(o.T); if (side.mat) side.mat.set(mat); if (side.mass) side.mass.set(Math.round(m * 100)); refresh(); },
+      lockPlate(v) { st.plateLocked = v; side.plateBox.hidden = v; side.plateNote.hidden = !v; if (v) { plate.s = 0; plate.budget = 0; } },
+      hideMat(v) { op.querySelector('.seg').hidden = v; side.mass.input.closest('.slider').hidden = v; },
+      warmLine(v) { st.warmLine = v; st.above = 0; st.fell = false; },
+      st, tempOf: () => E.tempOf(obj), ledger: () => sys.ledger,
+      debug: () => ({ mat, m, mystery, T: E.tempOf(obj), added: sys.ledger.plates, air: sys.ledger.room, time, trace: trace.length, runs: runs.map(r => r.name), foam, showParts, watch: { ...watch }, plate: { ...plate },
+        perDegree: perDegree(), melted: E.meltedOf(obj), paused: pause.paused(), speed: pause.speed(), above: st.above, fell: st.fell, numbers: side.nums.textContent, said: side.said.textContent }),
+    };
+  }
+
+  // ================================================================================================ challenges
+  const no = text => ({ ok: false, text });
+  const seed = () => (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  /** Asks for a number in the side panel: the input. */
+  function askNumber(ctx, label, unit) {
+    const p = ctx.panel(label);
+    const id = 'n-' + Math.random().toString(36).slice(2, 7);
+    const inp = ctx.el('input', { id, class: 'ew-ans', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'data-k': 'answer' });
+    p.appendChild(ctx.el('label', { class: 'ew-field', for: id }, [ctx.el('span', { text: unit }), inp]));
+    return inp;
+  }
+  const parseNum = s => { const v = String(s || '').replace(/[\s,]/g, '').replace('−', '-'); return /^-?\d+(\.\d+)?$/.test(v) ? +v : null; };
+
+  const MIDDLE = { hot: 0, opts: null };
+  const MYSTERY = { mat: null };
+  const LEVELS = [
+    { id: 'race', screen: 'warm',
+      setup: (ctx, i) => {
+        i.move('metal', 'plate0'); i.move('stone', 'plate1'); i.setLinked(true);
+        i.pick = choices(ctx, ctx.t('ask.race'), [{ id: 'metal', text: ctx.t('obj.metal') }, { id: 'stone', text: ctx.t('obj.stone') }, { id: 'same', text: ctx.t('ask.same') }]);
+        i.lock(true);
+        const iv = setInterval(() => { if (i.st.raceTime > 0) { i.pick.lock(true); clearInterval(iv); } }, 200);
+        const s0 = i.stop; i.stop = () => { clearInterval(iv); s0(); };
+      },
+      check: (ctx, i) => {
+        const p = i.pick.get();
+        if (!p) return no(ctx.t('check.predict'));
+        if (i.st.raceTime < 20) return no(ctx.t('check.race', { s: num(i.st.raceTime) }));
+        return p === 'stone' ? { ok: true, text: ctx.t('ok.race') } : no(ctx.t('check.raceWrong'));
+      } },
+    { id: 'boil', screen: 'warm',
+      check: (ctx, i) => {
+        if (i.st.boilRun >= 5) return { ok: true, text: ctx.t('ok.boil') };
+        const T = i.tempOf('water');
+        return no(T < 99.5 ? ctx.t('check.boilT', { T: num(T) }) : ctx.t('check.boilRun', { s: num(i.st.boilRun) }));
+      } },
+    { id: 'middle', screen: 'warm',
+      goal: t => {
+        const r = E.rng(seed());
+        MIDDLE.hot = [150, 180, 210, 240][Math.floor(r() * 4)];
+        const m = E.massOf('metal'), w = E.massOf('water');
+        const fin = E.shareTemp(E.makeObj('a', 'metal', m, MIDDLE.hot), E.makeObj('b', 'water', w, E.ROOM));
+        MIDDLE.right = Math.round(fin);
+        MIDDLE.opts = shuffle([{ id: 'half', T: Math.round((MIDDLE.hot + E.ROOM) / 2) }, { id: 'right', T: MIDDLE.right }, { id: 'low', T: Math.round(E.ROOM + (fin - E.ROOM) / 4) }], r);
+        return t('goal.middle', { T: MIDDLE.hot });
+      },
+      setup: (ctx, i) => {
+        i.setTemp('metal', MIDDLE.hot);
+        i.pick = choices(ctx, ctx.t('ask.middle'), MIDDLE.opts.map(o => ({ id: o.id, text: ctx.t('ask.about', { T: o.T }) })));
+        const iv = setInterval(() => { if (i.where('metal').pot === 'water') { i.pick.lock(true); clearInterval(iv); } }, 200);
+        const s0 = i.stop; i.stop = () => { clearInterval(iv); s0(); };
+        i.middle = MIDDLE;
+      },
+      check: (ctx, i) => {
+        const p = i.pick.get();
+        if (!p) return no(ctx.t('check.predict'));
+        if (i.where('metal').pot !== 'water') return no(ctx.t('check.inWater'));
+        if (Math.abs(i.tempOf('metal') - i.tempOf('water')) > 1.5) return no(ctx.t('check.settle', { a: num(i.tempOf('metal')), b: num(i.tempOf('water')) }));
+        return p === 'right' ? { ok: true, text: ctx.t('ok.middle', { T: num(i.tempOf('water')) }) } : no(ctx.t('check.middleWrong', { T: num(i.tempOf('water')) }));
+      },
+      hint: t => t('hint.middle') },
+    { id: 'cool', screen: 'warm',
+      setup: (ctx, i) => { i.setTemp('stone', 150); i.pause.set(true); },
+      check: (ctx, i) => {
+        const T = i.tempOf('stone'), s = i.time();
+        if (T < 40 && s <= 60) return { ok: true, text: ctx.t('ok.cool', { s: num(s) }) };
+        if (s > 60) return no(ctx.t('check.coolSlow'));
+        return no(ctx.t('check.cool', { T: num(T), s: num(s) }));
+      } },
+    { id: 'sunlight', screen: 'chains',
+      setup: (ctx, i) => { i.setPart('source', 'stream', true); i.setPart('changer', 'generator', true); i.setPart('user', 'fan', true); },
+      check: (ctx, i) => {
+        const d = i.debug();
+        if (d.source !== 'sun') return no(ctx.t('check.sun'));
+        if (!['bulb', 'cfl', 'led'].includes(d.user)) return no(ctx.t('check.bulb'));
+        if (!d.f.ok) return no(ctx.t('check.sunChanger'));
+        if ((d.f.outs.light || 0) < 0.5) return no(ctx.t('check.dim'));
+        return { ok: true, text: ctx.t('ok.sunlight') };
+      } },
+    { id: 'fix', screen: 'chains',
+      setup: (ctx, i) => { i.setPart('source', 'sun', true); i.setPart('changer', 'generator', true); i.setPart('user', 'bulb', true); },
+      check: (ctx, i) => {
+        const d = i.debug();
+        if (d.user !== 'bulb') return no(ctx.t('check.keepBulb'));
+        if (!d.f.ok) return no(ctx.t('check.fix'));
+        if ((d.f.outs.light || 0) < 0.5) return no(ctx.t('check.dim'));
+        return { ok: true, text: ctx.t('ok.fix') };
+      } },
+    { id: 'waste', screen: 'chains',
+      setup: (ctx, i) => { i.setPart('source', 'stream', true); i.setPart('changer', 'generator', true); i.setPart('user', 'bulb', true); },
+      check: (ctx, i) => {
+        const d = i.debug();
+        if (!['bulb', 'cfl', 'led'].includes(d.user)) return no(ctx.t('check.bulb'));
+        if (!d.f.ok || d.f.input <= 0) return no(ctx.t('check.fix'));
+        if (d.f.efficiency < 0.3) return no(ctx.t('check.waste', { p: num(d.f.efficiency * 100) }));
+        return { ok: true, text: ctx.t('ok.waste', { p: num(d.f.efficiency * 100) }) };
+      } },
+    { id: 'rider', screen: 'chains',
+      setup: (ctx, i) => { i.setPart('source', 'rider', true); i.setPart('changer', 'generator', true); i.setPart('user', 'fan', true); i.setS(0.3); },
+      check: (ctx, i) => {
+        const d = i.debug();
+        if (d.source !== 'rider' || d.user !== 'fan' || d.changer !== 'generator') return no(ctx.t('check.riderChain'));
+        if (d.fanRun >= 30) return { ok: true, text: ctx.t('ok.rider') };
+        return no(ctx.t(d.stores.rider <= 0 ? 'check.hungry' : 'check.rider', { s: num(d.fanRun) }));
+      } },
+    { id: 'toast', screen: 'story',
+      setup: (ctx, i) => { i.setScene('toast'); i.lockScene(true); },
+      check: (ctx, i) => storyCheck(ctx, i) },
+    { id: 'bike', screen: 'story',
+      setup: (ctx, i) => { i.setScene('bike'); i.lockScene(true); },
+      check: (ctx, i) => storyCheck(ctx, i) },
+    { id: 'samemass', screen: 'lab',
+      setup: (ctx, i) => { i.set({ mat: 'water', m: 0.25 }); i.pick = choices(ctx, ctx.t('ask.samemass'), [{ id: 'water', text: ctx.t('mat.water') }, { id: 'oil', text: ctx.t('mat.oil') }, { id: 'same', text: ctx.t('ask.sameJ') }]); },
+      check: (ctx, i) => {
+        const p = i.pick.get();
+        if (!p) return no(ctx.t('check.predict'));
+        return p === 'water' ? { ok: true, text: ctx.t('ok.samemass') } : no(ctx.t('check.samemass'));
+      } },
+    { id: 'joules', screen: 'lab',
+      setup: (ctx, i) => { i.set({ mat: 'water', m: 1, T: 20 }); i.ans = askNumber(ctx, ctx.t('ask.joules'), ctx.t('ask.joulesUnit')); },
+      check: (ctx, i) => {
+        const v = parseNum(i.ans.value);
+        if (v == null) return no(ctx.t('check.number'));
+        if (Math.abs(v - 41800) <= 41800 * 0.05) return { ok: true, text: ctx.t('ok.joules') };
+        return no(ctx.t(v < 41800 ? 'check.joulesLow' : 'check.joulesHigh'));
+      } },
+    { id: 'mystery', screen: 'lab',
+      goal: t => { const r = E.rng(seed()); MYSTERY.mat = ['metal', 'stone', 'wood'][Math.floor(r() * 3)]; return t('goal.mystery'); },
+      setup: (ctx, i) => {
+        i.set({ mystery: MYSTERY.mat, mat: MYSTERY.mat, m: 0.5 }); i.hideMat(true);
+        i.secret = MYSTERY.mat;
+        i.pick = choices(ctx, ctx.t('ask.mystery'), ['metal', 'stone', 'wood'].map(id => ({ id, text: ctx.t('mat.' + id) + ' (' + E.MATERIALS[id].c + ')' })));
+      },
+      check: (ctx, i) => {
+        const p = i.pick.get();
+        if (!p) return no(ctx.t('check.predict'));
+        if (i.ledger().plates < 500) return no(ctx.t('check.heatFirst'));
+        return p === i.secret ? { ok: true, text: ctx.t('ok.mystery', { what: ctx.t('mat.' + p) }) } : no(ctx.t('check.mystery'));
+      } },
+    { id: 'keepwarm', screen: 'lab',
+      setup: (ctx, i) => { i.set({ mat: 'water', m: 0.5, T: 70 }); i.lockPlate(true); i.warmLine(65); i.pause.set(true); },
+      check: (ctx, i) => {
+        const s = i.st;
+        if (s.fell) return no(ctx.t('check.fell'));
+        if (s.above >= 300) return { ok: true, text: ctx.t('ok.keepwarm') };
+        return no(ctx.t('check.keepwarm', { s: num(s.above), T: num(i.tempOf(), 1) }));
+      } },
+  ];
+  function storyCheck(ctx, i) {
+    const j = i.judge(), c = i.cards();
+    if (!c.length) return no(ctx.t('check.cards'));
+    if (j.ok) return { ok: true, text: ctx.t('ok.story') };
+    if (j.short) return no(ctx.t('story.short'));
+    return no(ctx.t('story.wrong', { n: j.wrongAt + 1, form: ctx.t('form.' + c[j.wrongAt]) }));
+  }
+
+  Lab.app({
+    id: 'energy-workshop',
+    title: (() => { const l = (typeof BRB !== 'undefined' && BRB.user && BRB.user.lang) || 'en'; return (I18N[l] || I18N[l.split('-')[0]] || {}).title || I18N.en.title; })(),
+    strings: I18N,
+    about: ABOUT,
+    hero,
+    screens: [
+      { id: 'warm', icon: '🔥', mount: mountWarm },
+      { id: 'chains', icon: '🔗', mount: mountChains },
+      { id: 'story', icon: '📖', mount: mountStory },
+      { id: 'lab', icon: '🌡️', mount: mountLab },
+    ],
+    levels: LEVELS,
+  });
+})();
+
+</script>
+</body>
+</html>

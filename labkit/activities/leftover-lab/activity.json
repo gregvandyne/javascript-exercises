@@ -1,0 +1,69 @@
+{
+  "title": "Leftover Lab",
+  "models": [
+    "reactions"
+  ],
+  "emoji": "🚲",
+  "short": "limiting reactants, products and leftovers, from bike parts to molecules, moles and grams",
+  "teaches": [
+    "Limiting and excess reactants",
+    "Products and leftovers",
+    "Ratios in a balanced equation",
+    "Conservation of atoms",
+    "Moles, grams and molar mass",
+    "Theoretical and percent yield"
+  ],
+  "search": [
+    "limiting reactant",
+    "limiting reagent",
+    "excess reactant",
+    "leftovers",
+    "reactants",
+    "products",
+    "stoichiometry",
+    "chemical reactions",
+    "balanced equations",
+    "coefficients",
+    "ratios",
+    "conservation of mass",
+    "atoms",
+    "molecules",
+    "moles",
+    "molar mass",
+    "grams to grams",
+    "theoretical yield",
+    "percent yield",
+    "chemistry"
+  ],
+  "standards": [
+    "MS-PS1-1",
+    "MS-PS1-5",
+    "HS-PS1-7",
+    "6.RP.A.1",
+    "6.RP.A.3",
+    "7.RP.A.2",
+    "HSN-Q.A.1"
+  ],
+  "aloud": "each screen's description, the bench described in words, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Limiting and excess reactants",
+      "Products and leftovers",
+      "Recipes and ratios",
+      "Conservation of atoms",
+      "Working backward from products",
+      "Moles, grams and molar mass",
+      "Percent yield"
+    ],
+    "goals": [
+      "Use a recipe to find how many things you can make and what is left over, and say which part ran out first.",
+      "Find the limiting reactant from a balanced equation and the number of molecules of each reactant.",
+      "Predict the products and leftovers of a reaction, and work backward from them to the starting amounts.",
+      "Show that every atom you start with ends up in a product or a leftover.",
+      "Explain why the reactant that runs out first is not always the one there is least of.",
+      "Find the limiting reactant and the most product you can make from masses in grams, and the percent yield."
+    ],
+    "grades": "8-12",
+    "minutes": 40
+  }
+}

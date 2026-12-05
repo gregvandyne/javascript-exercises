@@ -4,20 +4,22 @@
     {
       "id": "one",
       "items": [
-        "kits of atoms to build from",
+        "two or three atom kits in each collection, stepped with arrows and dots under the bench or ‹ › in the side panel; an atom goes back to the kit it came from",
         "goal boxes that each take one molecule",
         "a box glows and an arrow points when a finished molecule fits it",
         "the molecule's name and formula",
         "a 3D view to turn",
         "take a molecule apart (a button on the bench, the menu or the side panel)",
         "reset a kit",
-        "nine fixed kits, then a new kit every time (Next kit, New kit)",
-        "lone pairs as Lewis dots"
+        "nine fixed collections (the first with five boxes: water, O₂, H₂, CO₂, N₂), then a new collection every time (Next collection, New collection)",
+        "lone pairs as Lewis dots",
+        "boxes in two rows on a phone, so every name stays readable"
       ]
     },
     {
       "id": "many",
       "items": [
+        "two or three atom kits in each collection, stepped with arrows and dots under the bench or ‹ › in the side panel; an atom goes back to the kit it came from",
         "goal boxes that need two or three of the same molecule",
         "coefficients and subscripts kept apart",
         "a box glows and an arrow points when a finished molecule fits it",
@@ -25,8 +27,9 @@
         "a 3D view to turn",
         "take a molecule apart",
         "reset a kit",
-        "nine fixed kits, then a new kit every time",
-        "lone pairs as Lewis dots"
+        "nine fixed collections (the first with four boxes: 2 CO₂, 2 O₂, 4 H₂, 2 NH₃), then a new collection every time",
+        "lone pairs as Lewis dots",
+        "boxes in two rows on a phone, so every name stays readable"
       ]
     },
     {
@@ -40,7 +43,8 @@
         "name patterns: the molecules found grouped by family, with the stems and endings and the next one to find",
         "a 3D view to turn, with shape names up to six bonds",
         "lone pairs as Lewis dots",
-        "take a molecule apart"
+        "take a molecule apart",
+        "the atom sets are its kits to step through (all, fuels, life, halogens, past carbon)"
       ]
     }
   ],
@@ -72,6 +76,10 @@
     {
       "item": "a sound effects switch separate from read aloud",
       "why": "a shell control for every activity (labkit/core/lab.js), asked of the lead."
+    },
+    {
+      "item": "a limited number of each atom on the free bench (the reference's playground kits hold a few of each)",
+      "why": "Free build is for exploring which structures exist, so every jar there is unlimited by choice: a student building a long chain or a ring never runs out midway. The limits that make students count atoms live on One molecule and Many molecules (finite kits with a spare or two) and in the Use every atom challenges."
     }
   ],
   "challenges": "19 challenges: build from a formula (water, ammonia, CO₂, ethyne, a ring, butane by the name pattern, SO₂, PCl₅, H₂SO₄), coefficients (2H₂O, 3H₂), isomers, use every atom, write the formula from a 3D picture, pick the name for a formula, count atoms with a coefficient, sort atoms and molecules, count lone pairs, fill a kit, fill a kit with coefficients."
