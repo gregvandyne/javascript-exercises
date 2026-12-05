@@ -17,6 +17,7 @@ const en = {
   'box.wants': '{name}', 'box.count': '{have} of {need}',
   'box.full': 'Full',
   'box.wrong': 'That box wants {name}.',
+  'box.almost': 'Almost! These are the right atoms for {name}, but some bonds are still open. Tap the bond between two atoms to make it double (or triple).',
   'box.in': '{name} is in its box.',
   'kit.done': 'Every box is full. Try the next kit!',
   'kit.of': 'Kit {n} of {of}',

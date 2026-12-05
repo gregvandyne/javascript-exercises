@@ -75,6 +75,11 @@ test('the side panel builds too: O₂ with a double bond, into its box; a kit wi
   await g.frame.click('[data-k="addO"]'); await g.frame.click('[data-k="addO"]');
   let d = await g.inst();
   assert.deepEqual(d.made, []);
+  // O-O with a single bond dropped on the O2 box: not "wrong box", but what is missing
+  const ox = d.boxes.find(b => b.key === 'oxygen');
+  await g.drag(d.atoms[0].x, d.atoms[0].y, ox.x + ox.w / 2, ox.y + ox.h / 2);
+  assert.match(await g.frame.evaluate(() => document.querySelector('.toast').textContent), /Almost! These are the right atoms for Oxygen/);
+  assert.equal((await g.inst()).boxes.find(b => b.key === 'oxygen').have, 0);
   await g.frame.click('[data-k^="cy"]');
   d = await g.inst();
   assert.deepEqual(d.made, ['oxygen']);

@@ -277,6 +277,13 @@
         const mol = M.identify(build, ids);
         if (!box) box = boxes.find(b => mol && b.key === mol.key && b.have < b.need);
         if (!box) return false;
+        // the box's own atoms with bonds still open (O-O with a single bond for O2): say what is missing, not "wrong box"
+        const open = ids.reduce((n, id) => n + M.freeBonds(build, id), 0);
+        if (!mol && open > 0) {
+          const same = M.formulaOf(build, ids) === byKey[box.key].formula;
+          const msg = same ? t('box.almost', { name: molName(byKey[box.key]) }) : t('unfinished', { n: open });
+          ctx.toast(msg); ctx.announce(msg); ctx.sfx('hit'); return false;
+        }
         if (!mol || mol.key !== box.key) { ctx.toast(t('box.wrong', { name: molName(byKey[box.key]) + ' (' + sub(byKey[box.key].shown) + ')' })); ctx.sfx('hit'); return false; }
         if (box.have >= box.need) { ctx.toast(t('box.full')); return false; }
         for (const id of ids) M.removeAtom(build, id);
@@ -345,7 +352,7 @@
         for (const b of build.bonds) {
           const A = atom(b.a), B = atom(b.b), dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy || 1;
           const u = Math.max(0, Math.min(1, ((x - A.x) * dx + (y - A.y) * dy) / l2));
-          if (Math.hypot(A.x + u * dx - x, A.y + u * dy - y) < 9 && u > 0.2 && u < 0.8) return b;
+          if (Math.hypot(A.x + u * dx - x, A.y + u * dy - y) < Math.max(12, geo.base * 0.7) && u > 0.15 && u < 0.85) return b;
         }
         return null;
       }
