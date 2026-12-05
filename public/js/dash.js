@@ -176,6 +176,9 @@ function start() {
       if (cut > 0) cut = Math.min(avail, cut + 2);
     }
     if (cut > 0) { x.style.maxHeight = `${Math.floor(cut + bt + (parseFloat(st.borderBottomWidth) || 0))}px`; x.scrollTop = a ? from : keep; }
+    // Not even one line fits (a long German status line beside More, on the projector, at the smallest size): the list
+    // shows nothing rather than a sliver of a row; More and the line above it (the schedule's period on now) still say it.
+    else x.style.maxHeight = '0px';
   };
   /** A row that changes height after its list was cut (the type settling to the widget's size a frame late, the
    *  schedule's period on now) cuts the list again: the widget's own size may not change, so its watch would not see it. */

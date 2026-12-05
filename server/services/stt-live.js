@@ -123,12 +123,17 @@ export function attachLive(server) {
   return wss;
 }
 
-/** Shutdown (server/shutdown.js): every open session is told to fall back to the upload, then closed. -> how many. */
+/** Shutdown (server/shutdown.js): every open session is told to fall back to the upload, then closed. -> how many.
+ *  Their rows ('failed', so the upload after the restart is no second clip) and seconds are written in the background:
+ *  endWrites() waits for them, and the shutdown waits for that before the database closes. */
 export function drainLive() {
   let n = 0;
   for (const ws of open.values()) { n++; try { ws.oombaDrain(); } catch { /* gone */ } }
   return n;
 }
+const ending = new Set();   // the end writes still running (end() stays sync)
+/** -> settles once every session's end writes (its row, its seconds) have landed. */
+export const endWrites = () => Promise.all([...ending]);
 export const openCount = () => open.size;
 
 async function session(ws, req, user, game, { teacher = false } = {}) {
@@ -178,11 +183,12 @@ async function session(ws, req, user, game, { teacher = false } = {}) {
     sessions.delete(liveId);
     // end() stays sync (timers, the socket's events and the drain call it); its writes go in the background, in order.
     const seconds = bytes / 2 / rate, until = Date.now() + hooks.fallbackMs;
-    background('live speech end', async () => {
+    const w = background('live speech end', async () => {
       if (['ok', 'cancel', 'bad'].includes(code)) await q.run('DELETE FROM stt_live WHERE id=?', liveId);
       else await q.run("UPDATE stt_live SET state='failed', until=? WHERE id=?", until, liveId);
       await sttUsage.addSeconds(user.id, seconds, provider, pool);
     });
+    ending.add(w); w.then(() => ending.delete(w));
     hooks.log('info', 'speech to text', { mode: 'live', seconds: Math.round(seconds * 100) / 100, ms: Date.now() - t0, provider, code });
   }
   /** The live link failed: the page may upload its clip once instead. */

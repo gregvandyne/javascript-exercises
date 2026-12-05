@@ -65,8 +65,15 @@ function listen(c, gameId, { origin = BASE, cookie = c && c.cookie } = {}) {
 }
 const pcm = (ms, rate) => Buffer.alloc(Math.floor((rate * ms) / 1000) * 2, 1);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const usage = async name => (await q.get('SELECT clips, seconds FROM stt_usage WHERE user_id=(SELECT id FROM users WHERE username=?)', name)) || { clips: 0, seconds: 0 };
-const reset = async () => { await q.run('DELETE FROM stt_usage'); ratelimit._reset(); fake.reset(); logs.length = 0; };
+const usage0 = async name => (await q.get('SELECT clips, seconds FROM stt_usage WHERE user_id=(SELECT id FROM users WHERE username=?)', name)) || { clips: 0, seconds: 0 };
+// A session is counted as its socket closes, which can land just after the test sees the close (on Postgres): read the
+// count once it has stopped changing (three equal reads 40 ms apart, at most 1.5 s).
+const usage = async name => {
+  let last = JSON.stringify(await usage0(name)), same = 0;
+  for (let i = 0; i < 38 && same < 2; i++) { await new Promise(r => setTimeout(r, 40)); const now = JSON.stringify(await usage0(name)); same = now === last ? same + 1 : 0; last = now; }
+  return JSON.parse(last);
+};
+const reset = async () => { await live.endWrites(); await q.run('DELETE FROM stt_usage'); ratelimit._reset(); fake.reset(); logs.length = 0; };
 function on(provider = 'openai') { config.sttProvider = provider; config.sttApiKey = provider === 'mock' ? '' : 'test-key-not-real'; config.sttLive = true; config.sttRealtimeModel = ''; }
 const WEBM = (n = 4000) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81]), Buffer.alloc(n, 7)]);
 stt.hooks.fetch = async () => new Response(JSON.stringify({ text: 'a dragon that flies' }), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -455,12 +462,12 @@ test('fallback upload: skips the builder\'s own daily cap (counted once), never 
     const up = id => owner(`/api/studio/${g.id}/transcribe`, { method: 'POST', body: WEBM(), headers: { 'content-type': 'audio/webm', 'x-clip-ms': '2000', 'x-live-id': id } });
     // The day's last clip fails live: its upload still goes (it is the same clip).
     let s = listen(owner, g.id); await s.next('ready'); s.ws.send(pcm(100, 24000)); await sleep(50);
-    live.drainLive(); let e = await s.next('error'); await s.closed;
+    live.drainLive(); let e = await s.next('error'); await s.closed; await live.endWrites();
     assert.equal((await up(e.liveId)).status, 200); assert.equal((await usage('LiveOwner')).clips, 1);
     // The same, but the site's minutes run out during the clip: refused, the service never gets the audio.
     await reset(); config.sttDailyClips = 1;
     s = listen(owner, g.id); await s.next('ready'); s.ws.send(pcm(100, 24000)); await sleep(50);
-    live.drainLive(); e = await s.next('error'); await s.closed;
+    live.drainLive(); e = await s.next('error'); await s.closed; await live.endWrites();
     await q.run("INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?, 'someone', 1, ?)", new Date().toISOString().slice(0, 10), config.sttDailyMinutes * 60);
     let calls = 0; const f = stt.hooks.fetch; stt.hooks.fetch = async (...a) => { calls++; return f(...a); };
     try { const r = await up(e.liveId); assert.equal(r.status, 503); assert.equal(r.json.code, 'site'); } finally { stt.hooks.fetch = f; }
@@ -485,14 +492,14 @@ test('restart: the fallback id survives the process (it is in the database), so 
     // A drained session: its row is 'failed' and outlives the in-memory state.
     await reset(); await q.run('DELETE FROM stt_live'); config.sttDailyClips = 1;
     const s = listen(owner, g.id); await s.next('ready'); s.ws.send(pcm(100, 24000)); await sleep(50);
-    live.drainLive(); const e = await s.next('error'); await s.closed;
+    live.drainLive(); const e = await s.next('error'); await s.closed; await live.endWrites();
     assert.equal((await q.get('SELECT state FROM stt_live WHERE id=?', e.liveId)).state, 'failed');
     assert.equal((await up(e.liveId)).status, 200); assert.equal((await usage('LiveOwner')).clips, 1);
     // Late (past the window): ignored, and the row is gone. Ended with words: no row at all.
     await q.run("INSERT INTO stt_live(id, user_id, game_id, state, until) VALUES ('late-id', ?, ?, 'failed', ?)", me, g.id, Date.now() - 1);
     assert.equal(await live.consumeFallback('late-id', me, g.id), false);
     ratelimit._reset(); config.sttDailyClips = 99;
-    const done = await session(owner, { frames: 2 });
+    const done = await session(owner, { frames: 2 }); await live.endWrites();
     assert.equal((await q.get('SELECT COUNT(*) AS n FROM stt_live WHERE id=?', done.ready.liveId)).n, 0);
     const row = await q.get('SELECT * FROM stt_live LIMIT 1');
     if (row) assert.deepEqual(Object.keys(row).sort(), ['game_id', 'id', 'state', 'until', 'user_id'], 'ids only, never audio or words');

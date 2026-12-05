@@ -156,8 +156,9 @@ for (const who of ['aide', 'sub']) {
       const fr = page.locator('.hr-player iframe.hr-playframe');
       assert.match(await fr.getAttribute('src'), new RegExp(`^/play/${slug}\\?in=hr`));
       assert.match(await fr.getAttribute('allow'), /microphone/);
-      const play = page.frames().find(f => f.url().includes(`/play/${slug}`));
-      await play.waitForLoadState('domcontentloaded');
+      // (the frame's own page: waited for, as on a busy machine the frame may not have navigated yet)
+      const play = await (await fr.elementHandle()).contentFrame();
+      await play.waitForURL(new RegExp(`/play/${slug}`)); await play.waitForLoadState('domcontentloaded');
       assert.equal(await play.evaluate(() => !!(document.featurePolicy && document.featurePolicy.allowsFeature('microphone'))), true, `${who} ${slug}: the play page may ask`);
       assert.equal(await play.evaluate(() => { const g = document.querySelector('#gameframe, template#gameframe-tpl'); const el = g && g.tagName === 'TEMPLATE' ? g.content.querySelector('iframe') : g; return !!el && !/allow-same-origin/.test(el.getAttribute('sandbox') || '') && !/microphone/.test(el.getAttribute('allow') || ''); }), true, `${who} ${slug}: the game frame never`);
       await page.click('.hr-player [data-hrplayer="close"]');
