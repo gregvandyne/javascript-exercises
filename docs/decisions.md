@@ -22457,4 +22457,7 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   `node --test`), never the shared data/brb.db: two such files migrating it at once failed with SQLITE_BUSY.
 - Oomba jobs: Try again starts the queue once its transaction has committed, as a new job already did; on Postgres the
   queue was read before the retried job was queued and it waited for the next start.
+- A school account's picked username is checked free and then saved, so two accounts made at once could pick the
+  same one and the second failed. Now a clash picks again (up to five tries), each try its own savepoint, so it also
+  works inside a caller's transaction on Postgres (services/schools.js createSchoolAccount).
 - Builder and chat guidance: no change.
