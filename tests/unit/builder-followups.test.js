@@ -348,7 +348,10 @@ test('FU-15 order and caps when several arrive at once: stored in arrival order;
   agent.hooks.screen = async (text, o) => { await sleep(5); return SCREEN(text, o); };
   const g2 = await newGame(u); const gate2 = hold();
   await send(u, g2); await gate2.started;
-  const res = await Promise.all(await Promise.all([1, 2, 3, 4, 5].map(async i => await send(u, g2, `make it harder ${i}`))));
+  // Arrival is the order they reach the runner: the user and game are read first (on Postgres, five reads at once on the
+  // pool finish in any order, which would shuffle the arrivals before the runner sees them).
+  const me = await fresh(u), game2 = await games.getGame(g2.id);
+  const res = await Promise.all([1, 2, 3, 4, 5].map(i => runner.submit({ user: me, game: game2, text: `make it harder ${i}`, t: tEn, provider: 'gate' })));
   assert.deepEqual(res.map(x => x.status), [200, 200, 200, 429, 429]);
   assert.deepEqual((await fus(g2.id)).map(m => m.text), ['make it harder 1', 'make it harder 2', 'make it harder 3']);
   gate2.open.resolve(); await idle(g2.id);
@@ -372,15 +375,16 @@ test('FU-16 a hand-off during a follow-up\'s screening: 503 restarting, nothing 
 
 test('FU-17 the building blocks carried on after a restart apply a waiting follow-up to the saved version', async () => {
   const u = await newUser(); const g = await newGame(u);
-  let id = null;
+  let id = null; const handed = deferred();
   await watch(g.id, u.id, async (name, d) => {
     if (name !== 'version' || d.number !== 1 || id) return;
     id = runner.jobFor(g.id).id;
     await runner._acceptScreened(g.id, meOf(u), 'make it harder');
     await runner.handOff();   // right after v1, with the message still waiting
+    handed.resolve();
   });
   await send(u, g, FOX, { provider: null });
-  await sleep(5);
+  await handed;   // the build reaches v1 and is handed off (on Postgres that takes longer than a few ms)
   assert.equal((await turns.get(id)).status, 'interrupted'); assert.equal((await fus(g.id))[0].status, 'waiting');
   const w = await watch(g.id, u.id);
   await runner.recover(); await idle(g.id);
