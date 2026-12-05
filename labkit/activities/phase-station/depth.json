@@ -4,7 +4,7 @@
     {
       "id": "states",
       "items": [
-        "water, oxygen and iron",
+        "water, neon, argon, oxygen and iron",
         "a closed box of particles",
         "particles in rows, shaking, in a solid",
         "particles sliding past each other in a liquid",
@@ -14,7 +14,8 @@
         "a thermometer",
         "a scale showing the mass the whole time",
         "jump to solid, liquid or gas",
-        "what the particles are doing, in words"
+        "what the particles are doing, in words",
+        "temperature in °C or kelvin"
       ]
     },
     {
@@ -27,16 +28,45 @@
         "where the sample is now on the curve",
         "the energy added"
       ]
+    },
+    {
+      "id": "pressure",
+      "items": [
+        "neon, argon, oxygen and water",
+        "atoms that attract and repel, moving in a box",
+        "solid, liquid and gas that form on their own as it heats or cools",
+        "a heater and cooler",
+        "a lid you drag down or up to change the volume",
+        "a pump to add atoms",
+        "a pressure gauge",
+        "the lid blows off when the pressure is too high, and atoms escape",
+        "put the lid back",
+        "a thermometer, in °C or kelvin",
+        "the phase diagram, with the box's point on it",
+        "the triple point and the critical point",
+        "jump to solid, liquid or gas"
+      ]
+    },
+    {
+      "id": "forces",
+      "items": [
+        "two atoms, one pinned and one free",
+        "drag the free atom and let go",
+        "the potential energy graph against distance",
+        "where the atoms rest: the bottom of the energy well",
+        "neon, argon and oxygen",
+        "adjustable atoms: size and how strongly they attract",
+        "the total force arrow",
+        "attraction and repulsion arrows",
+        "pulling together, pushing apart, or at rest, in words",
+        "put the atom back"
+      ]
     }
   ],
   "leftOut": [
     {
-      "item": "pressure and the phase diagram",
-      "why": "grades 5-8 work at one atmosphere; pressure belongs to Gas Garage and high school"
-    },
-    {
-      "item": "forces between particles drawn as a potential",
-      "why": "beyond grades 5-8; the particles show it by how close they stay"
+      "item": "a real phase diagram's numbers for each substance",
+      "why": "the diagram is drawn to show the regions and lines, as a schematic; the heating curve gives each substance's real melting and boiling points"
     }
   ]
 }

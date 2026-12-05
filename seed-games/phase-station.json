@@ -5,30 +5,32 @@
   "cover": "sky",
   "category": "learning",
   "shelf": "learn",
-  "tags": "science,chemistry,states of matter,solid,liquid,gas,particles,melting,freezing,boiling,condensing,heating curve,melting point,boiling point,temperature,thermal energy,conservation of mass,matter,grade 5,grade 6,grade 7,grade 8,5-PS1-1,5-PS1-2,MS-PS1-4",
-  "description": "Heat and cool water, oxygen and iron in a closed box and watch their particles: packed and shaking in a solid, sliding in a liquid, flying apart in a gas. Melt, boil, condense and freeze, read melting and boiling points from the heating curve, and see the mass stay the same. Eight challenges.",
+  "tags": "science,chemistry,states of matter,solid,liquid,gas,particles,melting,freezing,boiling,condensing,heating curve,melting point,boiling point,temperature,thermal energy,pressure,phase diagram,intermolecular forces,conservation of mass,matter,grade 5,grade 6,grade 7,grade 8,grade 9,grade 10,5-PS1-1,5-PS1-2,MS-PS1-4,HS-PS1-3",
+  "description": "Heat and cool water, neon, argon, oxygen and iron and watch their particles: packed and shaking in a solid, sliding in a liquid, flying apart in a gas. Melt, boil, condense and freeze, read the heating curve, push a lid down and pump atoms in to change the pressure and see it on a phase diagram, and pull two atoms apart to feel the forces between them. Ten challenges.",
   "orientation": "any",
   "players_max": 1,
   "age_rating": "everyone",
   "featured": false,
-  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry), built by labkit/build.mjs from labkit/activities/phase-station with the Lab kit (labkit/core) and the model labkit/models/phases.js (a 100 g sample's energy, specific and latent heats, at one atmosphere). Screens: States (a closed box of particles on a scale, a heater and cooler, a thermometer, jump to solid, liquid or gas) and Heating curve (the same with the curve of temperature against energy added). Eight challenges: melt ice, boil water, the melting point, mass stays the same, liquid oxygen, oxygen's boiling point from the curve, condense vapor to 20-40 °C, and which state from the particles. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off.",
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry), built by labkit/build.mjs from labkit/activities/phase-station with the Lab kit (labkit/core) and two models: labkit/models/phases.js (a 100 g sample's energy, specific and latent heats, at one atmosphere) and labkit/models/particles.js (atoms that attract and repel: the Lennard-Jones potential, moving in a box). Screens: States (a closed box of particles on a scale, a heater and cooler, a thermometer, jump to a state), Heating curve (the same with temperature against energy added), Pressure (atoms in a box with a lid you push down, a pump, a pressure gauge, the lid blowing off, the phase diagram) and Forces (two atoms, the potential energy graph, atom size and attraction strength, attraction and repulsion arrows). Temperatures in °C or kelvin. Ten challenges: melt ice, boil water, the melting point, mass stays the same, liquid oxygen, oxygen's boiling point from the curve, condense vapor to 20-40 °C, squeeze a gas to 5 atm, atoms at rest, and which state from the particles. Keys: Up or Right heats more, Down or Left cools more, 0 turns it off; [ and ] move the lid, P pumps atoms in.",
   "about": {
     "topics": [
       "Solids, liquids and gases",
       "How particles move in each state",
       "Melting, boiling, condensing and freezing",
-      "Heating and cooling",
       "Heating curves",
+      "Pressure and the phase diagram",
+      "Forces between atoms",
       "Mass stays the same"
     ],
     "goals": [
       "Describe how the particles are arranged and move in a solid, a liquid and a gas.",
-      "Heat and cool a substance to melt, boil, condense and freeze it.",
-      "Explain why the temperature stays the same while a substance melts or boils.",
+      "Heat and cool a substance to melt, boil, condense and freeze it, and explain why the temperature stays the same while it melts or boils.",
       "Read melting and boiling points from a heating curve.",
+      "Explain how heating, squeezing and adding particles change the pressure of a gas, and find the state on a phase diagram.",
+      "Explain how atoms attract a little apart and repel when too close, and why they rest where the energy is lowest.",
       "Show that the mass stays the same when matter changes state."
     ],
-    "grades": "5-8",
+    "grades": "5-10",
     "minutes": 30
   },
   "lab": {
@@ -40,6 +42,14 @@
       {
         "id": "curve",
         "name": "Heating curve"
+      },
+      {
+        "id": "pressure",
+        "name": "Pressure"
+      },
+      {
+        "id": "forces",
+        "name": "Forces"
       }
     ],
     "challenges": [
@@ -70,6 +80,14 @@
       {
         "id": "condense",
         "name": "Condense the vapor"
+      },
+      {
+        "id": "squeeze",
+        "name": "Squeeze the gas"
+      },
+      {
+        "id": "well",
+        "name": "Atoms at rest"
       },
       {
         "id": "which",

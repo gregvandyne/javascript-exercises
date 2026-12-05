@@ -10,6 +10,8 @@
 /** The substances: temperatures in °C; specific heats (cs solid, cl liquid, cg gas) in J/(g·°C); latent heats in J/g. */
 export const SUBSTANCES = {
   water: { low: -40, melt: 0, boil: 100, high: 140, cs: 2.1, cl: 4.2, cg: 2.0, Lf: 334, Lv: 2260 },
+  neon: { low: -256, melt: -248.6, boil: -246.0, high: -236, cs: 1.0, cl: 1.9, cg: 1.03, Lf: 16.8, Lv: 86 },
+  argon: { low: -200, melt: -189.3, boil: -185.8, high: -170, cs: 0.75, cl: 1.08, cg: 0.52, Lf: 29.5, Lv: 161 },
   oxygen: { low: -240, melt: -218, boil: -183, high: -140, cs: 1.4, cl: 1.7, cg: 0.92, Lf: 14, Lv: 213 },
   iron: { low: 1300, melt: 1538, boil: 2862, high: 3000, cs: 0.7, cl: 0.82, cg: 0.45, Lf: 247, Lv: 6090 },
 };

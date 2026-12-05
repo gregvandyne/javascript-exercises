@@ -16,10 +16,10 @@ const set = (g, o) => g.frame.evaluate(o => window.__brbTest.labInst().set(o), o
 const sample = g => g.frame.evaluate(() => window.__brbTest.labInst().sample());
 const kinds = d => d.parts.reduce((m, p) => { m[p.kind] = (m[p.kind] || 0) + 1; return m; }, {});
 
-test('home: two screens, Challenges and About (Topics, Sample learning goals)', { skip, timeout: 120_000 }, async () => {
+test('home: four screens, Challenges and About (Topics, Sample learning goals)', { skip, timeout: 120_000 }, async () => {
   const g = await open(SLUG);
   const text = await g.frame.evaluate(() => document.body.innerText);
-  for (const s of ['States', 'Heating curve', 'Challenges', 'Topics', 'Sample learning goals', 'Solids, liquids and gases', 'Grades 5-8']) assert.ok(text.includes(s), s);
+  for (const s of ['States', 'Heating curve', 'Pressure', 'Forces', 'Challenges', 'Topics', 'Sample learning goals', 'Solids, liquids and gases', 'Grades 5-10']) assert.ok(text.includes(s), s);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });
@@ -168,10 +168,10 @@ test('challenges: liquid oxygen, condense to 20-40 °C, and which state with the
   await c.until(() => !!document.querySelector('.done'));
   await c.ctx.close();
 
-  const w = await open(SLUG, { params: { chapter: 'challenge', level: 8 } });
+  const w = await open(SLUG, { params: { chapter: 'challenge', level: 10 } });
   const d = await w.inst();
   assert.equal(d.locked, true);
-  assert.match(await side(w), /Temperature: \? °C/);
+  assert.match(await side(w), /Temperature: \?/);
   assert.match(await side(w), /State: \?/);
   assert.ok(!/Liquid|liquid|2000|sliding/.test(await w.frame.$$eval('.ps-out, .side .meta', x => x.map(e => e.textContent).join(' '))), 'no readout gives it away');
   assert.equal(await w.frame.evaluate(() => document.querySelector('.side [data-k="jump-gas"]').disabled), true);
@@ -187,11 +187,11 @@ test('challenges: liquid oxygen, condense to 20-40 °C, and which state with the
 
 // The pilot's lessons (plan 5a): progress counts challenges passed, never stars; a step locked to one challenge is 1 of
 // 1 and ends there; a locked screen has no Home and no tabs; it fits a Chromebook in the desk player and a phone.
-test('progress: one challenge is 1 of 8 and does not end it; locked to one it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
+test('progress: one challenge is 1 of 10 and does not end it; locked to one it is 1 of 1 and ends', { skip, timeout: 150_000 }, async () => {
   const pass1 = async g => { await press(g, 'jump-liquid'); await g.frame.click('.side .btn-go'); await g.until(() => !!document.querySelector('.done')); };
   const free = await open(SLUG, { params: { chapter: 'challenge', level: 1 } });
   await pass1(free);
-  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 8, 1]]);
+  assert.deepEqual((await free.msgs('brb:progress')).map(m => [m.done, m.total, m.score]), [[1, 10, 1]]);
   assert.equal((await free.msgs('brb:gameover')).length, 0);
   await free.ctx.close();
   const one = await open(SLUG, { params: { chapter: 'challenge', level: 1, lock: 1 } });
