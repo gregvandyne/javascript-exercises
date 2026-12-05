@@ -3,7 +3,9 @@
 Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") and PR 2e (the race audit: every listed read-modify-write made safe, atomic or locked, with race tests; docs/plans/db-async-rmw.md, docs/decisions.md "Zero-downtime deploys: the race audit") and PR 3 (the Postgres adapter, its generated baseline
 schema and migration runner, SQL valid on both, `npm run test:pg` and a Postgres CI job; `DB_BACKEND=pg` selects it,
 nothing does in production; docs/decisions.md "Zero-downtime deploys: the Postgres adapter", section 7 "PR 3: what is
-built") are built; production stays on the disk and SQLite. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
+built") and PR 5 (the data copy `scripts/sqlite-to-pg.js` and `scripts/pg-to-sqlite.js` with their verification, the
+`CUTOVER_TASK` hook that runs them inside the web service, and `scripts/deploy-under-load.js`; docs/decisions.md
+"Zero-downtime deploys: the data copy (5 Dec 2026)", section 7 "PR 5: what is built") are built; production stays on the disk and SQLite. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -215,21 +217,97 @@ Estimate: about 5,000 call sites; the codemod does about 80%; **12 to 15 dev day
    the Render API. Pass: zero 5xx at the edge, zero failed non-idempotent requests, live bots back within 5 s with
    scores intact, no job ran twice, no Builder turn duplicated.
 
-## 6. Cutover runbook (production)
-1. T-7 days: staging passed the rehearsal twice and the load test; window announced; prod Postgres and R2 created empty.
-2. T-1 day: bulk `files-to-r2.js` against production; manual SQLite backup to R2; Render disk snapshot confirmed.
-3. Window (recommend Saturday 06:00 to 07:00 US Pacific). Expected one-time downtime 15 to 40 minutes, depending on
-   Phase 0's size:
-   1. `MAINTENANCE_MODE=1` (exists: a 503 "moving" page, health stays 200); wait 2 minutes for drains.
-   2. Final `files-to-r2.js` delta, `sqlite-to-pg.js`, verification; stop on any mismatch.
-   3. Deploy the Postgres release with `DATABASE_URL` and `BLOB_*` set; the disk stays attached, unused.
-   4. Smoke against production; `MAINTENANCE_MODE=0`.
-4. No DNS change, same `SESSION_SECRET`: nobody is signed out.
-5. Rollback: within the window, redeploy the previous commit (disk untouched). Up to 72 h after, `scripts/pg-to-sqlite.js`
-   and redeploy the previous commit (rehearsed on staging). The disk and its snapshot stay 14 days, then the disk is
-   removed from the dashboard and `render.yaml`: the first truly zero-downtime deploy.
+## 6. Cutover runbook (staging, then production)
+Updated 5 Dec 2026 for what PR 5 built. The owner approved a cutover with downtime (few users), done whenever we are
+ready, so the Saturday window is a preference, not a rule. Everything that reads the disk runs inside the web service
+through `CUTOVER_TASK` (Render's one-off jobs and pre-deploy step cannot see `/data`): set the variables in the
+service's Environment page, save (Render restarts the service), and read the `[cutover <task>]` lines in its logs.
+Each task is described at the top of `scripts/cutover-task.js`; its outcome is also in `/data/cutover/status.json`.
+
+**What the variables do**
+| Variable | Meaning |
+|---|---|
+| `MAINTENANCE_MODE=1` | the 503 "moving" page for every request (health stays 200); required by `sqlite-to-pg` and `pg-to-sqlite` |
+| `CUTOVER_PG_URL` | the target Postgres (the database's Internal Database URL, Oregon); only the cutover tasks read it, the app keeps SQLite |
+| `CUTOVER_TASK` | `files-to-r2`, `sqlite-to-pg`, `verify` or `pg-to-sqlite`; starts 10 s after boot, once |
+| `CUTOVER_TASK_RUN` | any new label runs a task again that already finished OK |
+| `CUTOVER_FORCE_EMPTY_TARGET=1` | `sqlite-to-pg` empties a target that holds rows first: staging rehearsals only, never production |
+| `DB_BACKEND=pg` + `DATABASE_URL` | the switch: the app runs on that Postgres (the same URL as `CUTOVER_PG_URL`) |
+| `BLOB_BACKEND=r2` | files from R2 (the `BLOB_*` keys are already set on both services) |
+
+The code is the same before and after: `DB_BACKEND` alone chooses the database, so the switch and the rollback are
+variable changes, not deploys of another commit. This works on today's single instance with the disk attached; PR 4
+(the job leader, `/health` on Postgres, `scripts/migrate.js` as preDeploy, live handoff) is needed for several
+instances and zero-downtime deploys afterwards, not for the cutover itself (the Postgres release migrates at boot,
+under its advisory lock).
+
+### 6.1 Staging (PR 6): two rehearsals and a rollback
+Staging already keeps its files in R2 (`BLOB_BACKEND=r2`), so it has no files step. Database: `oomba-staging-db`.
+1. Before: this PR deployed to staging; `oomba-staging-db` created, empty; from the staging shell,
+   `node scripts/data-size.js` (sizes for the timing) and `node scripts/backup.js` (a copy of `brb.db` on the disk).
+2. Copy. Set, in one save: `MAINTENANCE_MODE=1`, `CUTOVER_PG_URL=<oomba-staging-db Internal Database URL>`,
+   `CUTOVER_TASK=sqlite-to-pg`. In the logs: a line per table (`copied <table> <rows> rows <checksum> <ms>`), then
+   `verified 194 tables ...: every count and checksum matches` and `copied and verified N tables, R rows in T ms; no
+   drift`, then `CUTOVER_TASK=sqlite-to-pg finished OK`. Note the time from the save to that line.
+   - A refusal names what to fix and writes nothing: `The two schemas differ` (staging's SQLite is not at this
+     release: deploy it first), per-column counts of values Postgres would refuse (fix the rows, or for NUL only
+     `CUTOVER_REPLACE_NUL=1`), `A foreign key does not hold` (orphan rows: fix them in SQLite). Then set
+     `CUTOVER_TASK_RUN=2` and save to run it again.
+   - `drift: <table>`: something wrote to SQLite during the copy. Look at which table; run again (step 6's way).
+3. Switch. In one save: `DB_BACKEND=pg`, `DATABASE_URL=<the same URL>`; delete `CUTOVER_TASK` and `CUTOVER_PG_URL`. Keep
+   `MAINTENANCE_MODE=1`. The boot log says `journalMode: "postgres"`. Optional check: `CUTOVER_TASK=verify` (with
+   `DB_BACKEND=pg` it compares the now unused SQLite file with `DATABASE_URL`; a table the boot itself touches,
+   such as a recovery or a sweep, may differ; any other difference is a stop).
+4. Open: `MAINTENANCE_MODE=0`. Run the smoke test (docs/smoke-test.md) and the e2e suite against staging; use the
+   site (sign in, a class, a live game, a Builder turn, a picture) and watch the logs for Postgres errors.
+5. Rollback rehearsal (what production does up to 72 h after): set `MAINTENANCE_MODE=1`, `CUTOVER_TASK=pg-to-sqlite`.
+   In the logs: a line per table, `verified ...: every count and checksum matches`, then `installed: the new file is
+   now brb.db; the old one is cutover/brb-before-rollback-<time>.db` and `copied, verified and installed`. Then, in one
+   save: delete `DB_BACKEND`, `DATABASE_URL` and `CUTOVER_TASK`; keep `BLOB_BACKEND=r2` (files written since the switch
+   are only in R2). The boot log's `journalMode` is SQLite's again (not `postgres`). `MAINTENANCE_MODE=0`, smoke test again: what was
+   written on Postgres in step 4 is there.
+6. Second rehearsal, timed: `MAINTENANCE_MODE=1`, `CUTOVER_PG_URL=<URL>`, `CUTOVER_TASK=sqlite-to-pg`,
+   `CUTOVER_TASK_RUN=2`, `CUTOVER_FORCE_EMPTY_TARGET=1` (staging only: the target holds the first copy). Then steps 3
+   and 4, deleting `CUTOVER_FORCE_EMPTY_TARGET` and `CUTOVER_TASK_RUN` too. The second timing (save in step 2 to
+   `MAINTENANCE_MODE=0` in step 4) is the production estimate.
+7. Load test: `scripts/deploy-under-load.js --base=https://oomba-staging.onrender.com --service=<staging srv id>` with
+   `RENDER_API_KEY`, `LOAD_USER`, `LOAD_PASS` (a staging teacher). While staging has the disk it FAILS (every deploy
+   stops the old instance first): run it once for the baseline, and as the pass/fail check after PR 4 and the disk's
+   removal.
+
+### 6.2 Production (PR 7)
+Database: `oomba-prod-db`. Production has the R2 keys but still keeps files on the disk.
+1. Before (any day): staging passed 6.1 twice; the Cloudflare DPA is signed (section 9; no student file goes to R2
+   before); `oomba-prod-db` created, empty; this PR deployed; a Render disk snapshot taken and `node scripts/backup.js`
+   run from the shell. Announce the window.
+2. The day before: `CUTOVER_TASK=files-to-r2` (no maintenance mode: the site keeps running). In the logs, a line per
+   kind (`avatars: N files, M MB; copied N, already there 0, failed 0`) and the total; `failed 0` is required (else set
+   `CUTOVER_TASK_RUN=retry` and save: it only copies what is missing). Delete `CUTOVER_TASK` when done.
+3. The window, in this order, each a save and a wait for its log line:
+   1. `MAINTENANCE_MODE=1`, `CUTOVER_TASK=files-to-r2`, `CUTOVER_TASK_RUN=window`: the files changed since the day
+      before. Wait for `failed 0` and `finished OK`.
+   2. `CUTOVER_PG_URL=<oomba-prod-db Internal Database URL>`, `CUTOVER_TASK=sqlite-to-pg`, delete `CUTOVER_TASK_RUN`.
+      Wait for `every count and checksum matches`, `no drift`, `finished OK`. **Stop on anything else**: delete the
+      `CUTOVER_*` variables and set `MAINTENANCE_MODE=0`; the site is back on SQLite and the disk, unchanged.
+   3. The switch: `DB_BACKEND=pg`, `DATABASE_URL=<the same URL>`, `BLOB_BACKEND=r2`; delete `CUTOVER_TASK` and
+      `CUTOVER_PG_URL`; keep `MAINTENANCE_MODE=1`. The boot log says `journalMode: "postgres"` and `blobs: "r2"`.
+   4. `MAINTENANCE_MODE=0`; at once the smoke test against production and a quick look as a teacher (a class, a
+      picture, a live game). Watch the logs for 15 minutes.
+4. No DNS change and the same `SESSION_SECRET`: nobody is signed out.
+5. Rollback:
+   - Within the window, before people have used it: delete `DB_BACKEND` and `DATABASE_URL`, set `BLOB_BACKEND` back
+     (delete it): the SQLite file and the disk were never changed after the copy, so the site is exactly as before.
+   - Later (up to 72 h): the 6.1 step 5 way: `MAINTENANCE_MODE=1` + `CUTOVER_TASK=pg-to-sqlite`, wait for `copied,
+     verified and installed`, then delete `DB_BACKEND`, `DATABASE_URL`, `CUTOVER_TASK`, **keep `BLOB_BACKEND=r2`**
+     (files made since the switch are only in R2), `MAINTENANCE_MODE=0`. A Postgres-only migration made since the
+     switch makes pg-to-sqlite refuse (the schemas differ): such a migration needs its own way back, so none ships in
+     those 72 h.
+   - The disk and its snapshot stay 14 days, then the disk is removed (PR 8): the first truly zero-downtime deploy, once
+     PR 4 is in.
 6. Monitoring for 14 days: memory (512 MB with Chromium plus the pool), Postgres CPU, connections and storage;
-   `statement_timeout` and serialization errors in logs; 502s per deploy (target 0); a daily row-count spot check.
+   `statement_timeout` and serialization errors in logs; 502s per deploy (target 0 after the disk is gone); a daily
+   row-count look with `node scripts/data-size.js` from the shell (it measures Postgres when `DB_BACKEND=pg`). After the 14 days, delete `/data/cutover/` (snapshots are removed by
+   each task; the rollback leaves the old file there).
 
 ## 7. Phased PRs
 | # | PR | Days | Main risk |
@@ -239,7 +317,7 @@ Estimate: about 5,000 call sites; the codemod does about 80%; **12 to 15 dev day
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit. Split into 2a to 2e below | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
 | 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY. Built (4 Dec 2026): "PR 3: what is built" below |
 | 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases |
-| 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation |
+| 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation. Built (5 Dec 2026), with `CUTOVER_TASK` to run them inside the web service: "PR 5: what is built" below |
 | 6 | Staging cutover, 2 rehearsals, load test | 2 to 3 | Staging smaller than prod |
 | 7 | Production cutover | 1 | Window overrun |
 | 8 | After 14 days: drop the disk, Litestream, better-sqlite3, SQLite migrations; `scripts/backup.js` becomes `pg_dump` to R2 | 1 to 2 | None |
@@ -484,14 +562,40 @@ Only one statement was refused by Postgres in the whole run, on purpose (a uniqu
   (builder-followups FU-5 to FU-21). Fix with the leases above.
 - `scripts/sqlite-to-pg.js` and its verification (section 4): tables in foreign key order with COPY, SQLite's rowid
   into each table's `rowid` column, identity sequences reset (`setval` to the max id and max rowid), text checked as
-  valid UTF-8 (Postgres refuses NUL bytes in text), then counts and checksums; and `scripts/pg-to-sqlite.js` back.
+  valid UTF-8 (Postgres refuses NUL bytes in text), then counts and checksums; and `scripts/pg-to-sqlite.js` back. Built in PR 5 (batched INSERTs, not COPY: below).
 - Scripts that read the SQLite file (`scripts/backup.js`, `export-data.js`, `data-size.js` measureDb) say so and stop
-  on Postgres: backup becomes `pg_dump` to R2 (PR 8), export and data-size get a Postgres path.
+  on Postgres: backup becomes `pg_dump` to R2 (PR 8), export and data-size get a Postgres path (built in PR 5).
 - Runners woken by a timer from code that may be inside a transaction (`setImmediate(kick)` in shots.js, flash-pics.js,
   storybook-draw.js, the Builder runner): on Postgres the woken work joins the open transaction or misses its rows.
   Wake them with `afterCommit` (server/db/async.js), as services/oomba-jobs.js now does.
 - The aborted-transaction sites: code that catches a failed statement inside a `tx` and goes on (a unique key hit, then
   an update) needs a nested `tx` on Postgres; found by the failures above, none known left in what the suite covers.
+
+### PR 5: what is built (5 Dec 2026)
+docs/decisions.md "Zero-downtime deploys: the data copy (5 Dec 2026)". Nothing runs unless someone sets it; production
+is unchanged.
+- `server/db/data-copy.js`, with `scripts/sqlite-to-pg.js` and `scripts/pg-to-sqlite.js` around it: the copy in one
+  transaction (foreign keys dropped and added back, tables in foreign-key order, batched INSERTs, rowids kept, identity
+  sequences reset), the checks before a row moves (schemas equal, storage classes, NOT NULL, strict UTF-8, NUL refused
+  or replaced with `--replace-nul`), and the verification (per table row count and an order-independent checksum of
+  normalised values, the same code on both sides; exit 1 on any difference). `--verify-only` compares without writing.
+  The way back builds a fresh SQLite file with migrate() (`server/db/fresh-sqlite.js`) and verifies it the same way;
+  `--install` puts it in place on the Postgres release.
+- `scripts/export-data.js` on Postgres packs a checked SQLite copy; `scripts/data-size.js` measures Postgres
+  (`pg_total_relation_size`; `--pg-env=CUTOVER_PG_URL` for the target before the switch).
+- `CUTOVER_TASK` (server/services/cutover-task.js, scripts/cutover-task.js): `files-to-r2`, `sqlite-to-pg`, `verify`,
+  `pg-to-sqlite` run inside the web service, once, in a child process, with the rules in section 6.
+- `scripts/deploy-under-load.js` (section 5.4): refuses anything not plainly staging unless `--i-mean-production`; run
+  only against a local server so far (a steady server passes; a restart mid-run fails as it should).
+- Tests: tests/unit/data-copy.test.js and cutover-task.test.js (a round trip of BLOBs, NULLs, unicode, a BOM, integers
+  past 2^53 and at the int64 limits, 0/1 flags, JSON text, floats including the infinities, rowid gaps, AUTOINCREMENT
+  gaps and a WITHOUT ROWID table; every refusal; no row data in any output; need `PG_TEST_URL`, skipped without),
+  tests/unit/deploy-under-load.test.js. A full copy of the seeded database (`scripts/seed.js` with the smoke accounts:
+  194 tables, 301 rows, 21 MB with the launch games' HTML) went over and back in about 1.3 s each way, every checksum
+  equal.
+- Left for PR 6 and later: the staging rehearsals (6.1) with real data; "no job ran twice" and "no Builder turn
+  duplicated" are checked by hand during the load test (from outside they cannot be seen); `deploy-under-load.js` can
+  only pass once PR 4 is in and the disk is gone. R2 to disk has no copy back: a rollback keeps `BLOB_BACKEND=r2`.
 
 ## 8. Owner decisions (recommendation first)
 1. Cost: about +$26/mo production and +$6/mo staging. Alternative: Basic-256mb production ($6) if Phase 0 shows under 200 MB.

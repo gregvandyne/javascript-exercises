@@ -22142,3 +22142,58 @@ meets the plan's condition for student files going to R2 (the staging run and th
 - The live handoff snapshot (plan section 8, decision 4: a 10-minute, delete-on-resume `live_handoff` row, `UNLOGGED`
   so never backed up) was approved by the owner on 3 Dec 2026; it is not built yet, and adds no processor.
 - No Builder or Oomba chat guidance change (where files are kept, not what anything does).
+
+
+## Zero-downtime deploys: the data copy (5 Dec 2026)
+PR 5 of docs/plans/zero-downtime-deploys.md. Nothing here changes what production runs: the scripts and the
+`CUTOVER_TASK` hook do nothing until someone sets them.
+- **Our own copy, `server/db/data-copy.js`** (scripts/sqlite-to-pg.js, scripts/pg-to-sqlite.js). SQLite to Postgres is
+  one transaction on a target whose schema is server/migrations-pg/ (migrated first): the foreign keys are dropped,
+  the tables copied in foreign-key order with batched multi-row INSERTs (the `pg` package has no COPY without another
+  dependency, and the database is small), SQLite's hidden rowid into each table's `rowid` column, the foreign keys
+  added back (Postgres checks every row there), the identity sequences set past the largest id and rowid and past
+  SQLite's AUTOINCREMENT counter (a deleted top id is never handed out again). A failure anywhere rolls it all back:
+  the target is as empty as before, so a failed run is simply run again. A target with rows is refused unless
+  `--force-empty-target` (TRUNCATE first; rehearsals), and never forced onto the database the app itself runs on.
+- **Checks before a row moves.** Both schemas must have the same tables and columns. SQLite is dynamically typed, so
+  every column is counted for values of the wrong storage class (text in an INTEGER column, a real in an INTEGER
+  column, a blob in a TEXT column) and for NULLs where Postgres says NOT NULL; any is a refusal with per-column counts.
+  Text is read as its bytes and decoded strictly as UTF-8 (nothing replaced on the way). Postgres text cannot hold
+  NUL: a NUL is a refusal, or with `--replace-nul` becomes U+FFFD, counted per column and reported, never dropped
+  silently. Integers are read exactly (better-sqlite3 safeIntegers, Postgres as text), so values past 2^53 survive.
+- **Verification: counts and an order-independent checksum, computed by the same code on both sides.** Per table the
+  row count and the sum modulo 2^128 of each row's SHA-256 prefix, each value normalised by its Postgres column's
+  kind: NULL `N;`, integers `I<decimal>;`, booleans `I1;`/`I0;`, floats `F<shortest JS form>;` (-0 and the
+  infinities kept), text `T<byte length>:<UTF-8>`, bytes `B<length>:<bytes>`. Order-independent, so neither side
+  needs an ORDER BY that might sort differently (collations, NULL order); the rowid column is part of the row, so
+  insertion order is checked too. Any difference is exit 1. Chosen over the plan's "md5 of canonical JSON ordered by
+  primary key" because JSON loses the integer/float/bytes distinctions and an ordered read is a second place to get
+  wrong; the 20-row spot check is covered by the full checksum.
+- **The way back, `pg-to-sqlite.js`**: a new SQLite file built by migrate() (a child process, `server/db/fresh-sqlite.js`),
+  the rows its migrations insert removed, every table copied from one REPEATABLE READ snapshot of Postgres, the
+  AUTOINCREMENT counters at least at Postgres's sequences, foreign keys and quick_check, then the same verification.
+  `--install` (only while the app runs on Postgres, which leaves the file closed) puts it in place and keeps the old
+  file in `<data>/cutover/`. A Postgres-only migration after the cutover makes the schemas differ: refused, since it
+  needs its own way back. `export-data.js` on Postgres packs this copy; `data-size.js` measures Postgres
+  (pg_total_relation_size, `--pg-env=NAME` for the cutover's target).
+- **Running it where the disk is: `CUTOVER_TASK`, not an admin page.** Render's one-off jobs and pre-deploy step cannot
+  see the disk, so the web service runs the task itself: `CUTOVER_TASK=files-to-r2|sqlite-to-pg|verify|pg-to-sqlite`
+  starts scripts/cutover-task.js once, in a child process (its memory and event loop apart from the site's), 10 s after
+  boot (server/services/cutover-task.js). We chose a variable over an admin route because it adds no way in from the
+  web at all: only someone who can change the service's settings on Render (the owner) can start a task, there is no
+  request to forge or replay and no long request to time out, and the result is in the service's logs, which only the
+  owner reads. The cost is a restart each time a variable changes, which the cutover has anyway (maintenance mode). The
+  Render shell would also work, but a copy tied to a browser tab stops when the tab does.
+- **Safety rules of the task.** sqlite-to-pg runs only with `MAINTENANCE_MODE=1`, only while the app runs on SQLite, and
+  only into `CUTOVER_PG_URL` (a variable of its own, so the app keeps DATABASE_URL/SQLite until the switch). It copies
+  a consistent snapshot (better-sqlite3 backup(), removed afterwards; refused when the disk lacks room) and then
+  compares the live file with the snapshot: maintenance mode stops requests, not every timer, so "no drift" is what
+  says nothing was written during the copy. pg-to-sqlite runs only in maintenance mode on the Postgres release. A
+  finished task is recorded in `<data>/cutover/status.json` and not run again on the next restart unless
+  `CUTOVER_TASK_RUN` changes. Every line starts `[cutover <task>]` and holds table names, counts, checksums and
+  timings; errors are reduced to a code and schema names (Postgres quotes values in its error details); the
+  connection string is never printed. A deploy or restart stops the child; the copy's transaction then rolls back.
+- **`scripts/deploy-under-load.js`** (plan section 5.4) refuses anything not plainly staging unless
+  `--i-mean-production`; it has been run only against a local server, never a Render service.
+- No user-visible change and no Builder or Oomba chat guidance change (how data moves between databases, not what
+  anything does).
