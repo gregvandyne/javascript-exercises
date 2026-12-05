@@ -28,6 +28,13 @@ the owner wants covered, but each is Oomba's own:
   3. **Lesson**: short chapters a teacher assigns, with progress the class view and the Hub can read.
 
   Each is read aloud, works on phones, and is translated into Oomba's 13 languages.
+- **Depth parity: at least as deep as the library's simulation on the same topic** (Decision 6). An activity covers
+  everything that simulation lets a student do:
+  - every one of its screens, as an Oomba screen of our own design;
+  - every control (what can be changed), tool (ruler, stopwatch, protractor, probes), representation (arrows, graphs,
+    bar charts, equations, 3D views) and readout.
+
+  Explore covers all of it; Challenge and Lesson come on top. Section 2d says how this is checked.
 
 ## 1. Where they live
 
@@ -173,6 +180,23 @@ The chat learns all of them through the same places it learns every activity, wi
   (companion-games.js, companion.js, companion-help.js, prompt.js). `tests/unit/companion-knowledge.test.js` checks the
   new how-to's links and labels.
 
+### 2d. Depth parity: how it is checked
+
+Each activity folder has a `depth.json` written before it is built. It lists, in our own words:
+
+- the screens the topic needs;
+- on each screen, its controls, tools, representations and readouts.
+
+That list is made by walking the library's simulation on the same topic as a checklist, then naming each item for what
+it teaches. For example: "force arrows for weight, the spring's pull, friction and the total", not a copy of anyone's
+layout.
+
+- **The browser test** opens every screen and uses every item on the list. An item the activity doesn't have fails.
+- **The review before an activity ships** compares the two side by side. Anything the simulation does that the activity
+  doesn't goes on the list or gets a reason in `depth.json` ("left out: needs a microphone").
+- **The cost.** Parity roughly doubles the work per activity. The engine (2a) carries most of it once: a screen switcher,
+  the instruments, arrows, graphs and bar charts, used by every activity.
+
 ## 5. Checks every activity must pass before it ships
 
 - An in-frame playthrough test, like the other seed activities: Explore loads clean, one Challenge level is won, one
@@ -182,6 +206,7 @@ The chat learns all of them through the same places it learns every activity, wi
   of a known solution).
 - A content review: every Topic and goal matches its standard, at the right grade, in plain words.
 - The third-party-names test (section 0).
+- Depth parity (2d): every screen and item in `depth.json` is reached by the browser test.
 
 ## 6. Order
 
@@ -190,11 +215,28 @@ Each step is one PR (or a few), with the Builder/chat guidance updated in the sa
 1. **The pilot, end to end (3 activities).**
    - The Lab kit's first version (stage, parts, molecule model, graph, lesson runner), the `about` field and renderer,
      the two Classroom tools cards and collection pages, the Hub groups, the chat entries, and the guard.
-   - The pilot activities:
-     - **Molecule Workshop** (chemistry, the topic of the screenshot): build molecules from atoms, read their formulas,
-       find isomers;
-     - **Spring Street** (physics): forces, springs and energy;
-     - **Slope Slide** (math): lines, slope and intercept.
+   - The pilot activities, each with depth parity (2d):
+     - **Molecule Workshop** (chemistry, the topic of the screenshot), three screens:
+       1. **One molecule:** kits of atoms and goal boxes to fill, one molecule each.
+       2. **Several molecules:** boxes that need two or three of the same molecule, so coefficients and subscripts
+          stay apart.
+       3. **Free build:** every atom, unlimited.
+
+       On every screen: a 3D view to turn, the name and formula, take a molecule apart, reset a kit, and 100+ named
+       molecules.
+     - **Spring Street** (physics), four screens:
+       1. **Intro:** two springs, masses, the natural length and rest lines, a ruler, a stiffness dial, friction,
+          gravity (planets and a custom value) and mystery masses.
+       2. **Forces:** arrows for weight, the spring's pull, friction and the total, with their values.
+       3. **Energy:** a bar chart of motion, spring, height and heat energy, and the height reference.
+       4. **Lab:** a stopwatch, a trace of the bounce, any mass by a slider, and the period.
+     - **Slope Slide** (math), four screens:
+       1. **Slope:** two points, the rise and run triangle, and the slope worked out.
+       2. **Slope and intercept:** set m and b, the line y = mx + b, keep lines to compare, and a point tool to read
+          coordinates.
+       3. **Point and slope:** a point and a slope, the line y - y1 = m(x - x1).
+       4. **Line challenges:** six levels: graph a line from its equation, write the equation of a line, place points
+          on a line.
    - The owner reviews the look and the feel here, before anything else is built.
 2. **Chemistry** (15 more): atoms and isotopes, shapes and polarity, reactions and balancing, states and gases, density
    and buoyancy, solutions, acids and bases.
@@ -323,6 +365,9 @@ All 21 are new. None reuses or lists an existing Oomba activity.
    activities do, not only for teachers and their classes (1a). Greg: "Kids at home too".
 5. **Live versions: after the build.** Not in this plan. To revisit once the collections are built. Greg: "Let's
    revisit the live part after the build".
+6. **Depth parity is the rule.** Every activity is at least as deep as the library's simulation on the same topic: its
+   screens, controls, tools and representations (section 0, 2d). Greg asked "Are these games as extensive as the ones
+   in phet?", then "Yes make depth parity the rule".
 
 ## 9. Builder and chat guidance (CLAUDE.md)
 
