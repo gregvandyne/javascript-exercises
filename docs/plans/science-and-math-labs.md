@@ -8,9 +8,9 @@ appear in the hub like the rest of the activities and the chat should be updated
 
 ## 0. The goal, and the one rule that shapes everything
 
-About 85 short interactive activities: about 60 for science (chemistry, physics, earth and space, life science) and about
-25 for math. Each one teaches the same topics as a well-known free simulation library, which is what the owner wants
-covered, but each is Oomba's own:
+About 77 short interactive activities, every one of them new: 56 for science (chemistry, physics, earth and space,
+life science) and 21 for math. Each one teaches the same topics as a well-known free simulation library, which is what
+the owner wants covered, but each is Oomba's own:
 
 - **Original work, nothing copied.** No code, art, layout, screen design, names, wording or learning-goal text from that
   library. Its simulations are CC BY, so anything copied would need the attribution the owner doesn't want. Building our
@@ -84,7 +84,7 @@ same field (section 4), so the three never disagree.
 
 ## 2. How they are built: one engine, many activities
 
-Building 85 activities one by one would take years and look uneven. They are built on one engine and one art style,
+Building 77 activities one by one would take years and look uneven. They are built on one engine and one art style,
 then each activity is mostly data plus a small amount of its own code.
 
 ### 2a. The Lab kit (`labkit/`, new, beside `kit/` and `kit2/`)
@@ -134,16 +134,20 @@ activity is mostly data, and the engine's tests cover the hard parts once.
 
 | Collection | Shelves | About how many |
 |---|---|---|
-| Science | Chemistry ~17, Physics ~30, Earth and Space ~6, Life Science ~6 | ~60 |
-| Math Mini-Games | Number and Fractions ~8, Algebra and Functions ~8, Geometry and Measurement ~4, Data and Probability ~5 | ~25 |
+| Science | Chemistry 16, Physics 28, Earth and Space 6, Life Science 6 | 56 |
+| Math Mini-Games | Number and Fractions 6, Algebra and Functions 8, Geometry and Measurement 3, Data and Probability 4 | 21 |
 
-Where Oomba already teaches a math topic, the Math Mini-Games collection lists the existing activity instead of
-building a second one:
+**Every activity is new** (the owner, 5 Dec: "I don't want you to reuse any activities that already exist. These should
+all be new."):
 
-- Fraction Lab, Fraction Factory, Balance Bridge and Algebra Builder;
-- Scale Scout for proportion, Lantern Mix for ratios, and Launch Lab for data.
-
-So only the gaps are built (section 7b).
+- Neither collection lists an existing Oomba activity, even where one teaches the same topic (Fraction Lab, Fraction
+  Factory, Balance Bridge, Algebra Builder, Scale Scout, Lantern Mix, Launch Lab, Keep Builder, Garden Count, Lily Hop).
+  Those stay where they are.
+- No new activity is a reskin of an existing one. Where the topic overlaps, the new activity has its own name and setting
+  and its own way to play: Explore with instruments and models. For example, Equation Scale is a sandbox for equations
+  with two unknowns, not Balance Bridge's missing numbers. A content review checks this in each wave.
+- The Lab kit is new code. It may reuse Oomba's shared plumbing (save API, read aloud, help modes, Hub hand-out), never
+  an existing activity's screens or levels.
 
 ## 4. The Oomba chat
 
@@ -190,12 +194,12 @@ Each step is one PR (or a few), with the Builder/chat guidance updated in the sa
      - **Spring Street** (physics): forces, springs and energy;
      - **Slope Slide** (math): lines, slope and intercept.
    - The owner reviews the look and the feel here, before anything else is built.
-2. **Chemistry** (~16 more): atoms and isotopes, shapes and polarity, reactions and balancing, states and gases, density
+2. **Chemistry** (15 more): atoms and isotopes, shapes and polarity, reactions and balancing, states and gases, density
    and buoyancy, solutions, acids and bases.
-3. **Physics: motion, forces and energy** (~12).
-4. **Physics: electricity, magnetism, waves, light and sound** (~14).
-5. **Earth and Space, Life Science, and modern physics** (~16).
-6. **Math Mini-Games** (the ~15 gaps), then the collection page lists the existing math activities too.
+3. **Physics: motion, forces and energy** (about 12).
+4. **Physics: electricity, magnetism, waves, light and sound** (about 14).
+5. **Earth and Space, Life Science, and modern physics** (about 16).
+6. **Math Mini-Games** (the other 20).
 7. **The polish pass:** the collection pages' order, featured activities, the chat audit on staging (ask it for an
    activity on every Topic), translations in every language.
 
@@ -274,24 +278,17 @@ area of the free library it replaces, for this checklist only.
 
 ### 7b. Math Mini-Games
 
-Already in Oomba, listed on the collection page and not rebuilt:
-
-- Fraction Lab and Fraction Factory (fractions);
-- Balance Bridge and Algebra Builder (equations);
-- Scale Scout (proportion);
-- Lantern Mix (ratios);
-- Launch Lab (data);
-- Keep Builder (area and volume);
-- Garden Count and Lily Hop (counting, make ten).
-
-To build:
+All 21 are new. None reuses or lists an existing Oomba activity.
 
 | Oomba activity (working title) | Covers | Grades |
 |---|---|---|
+| Fraction Bakery | unit fractions, parts of a whole and of a set, fractions on a line (Fractions: Intro) | 2-4 |
 | Fraction Pizza Shop | equal fractions, mixed numbers, matching (Fractions: Equality, Mixed Numbers; Fraction Matcher; Build a Fraction) | 3-6 |
+| Ten Frame Treehouse | counting, make ten, adding within 20 (Make a Ten, Counting) | K-1 |
+| Box Packer | volume with unit cubes, length x width x height (a new topic: Common Core 5.MD.C) | 5-6 |
 | Number Line Trail | integers, distance, operations on a number line (Number Line: Integers, Distance, Operations) | 4-8 |
 | Area Garden | area models for multiplication, decimals and algebra (Area Model: all four; Area Builder) | 3-9 |
-| Number Play Pond | counting, comparing, number pairs (Number Play, Number Compare, Make a Ten, Counting) | K-2 |
+| Number Play Pond | numbers to 20, comparing, number pairs (Number Play, Number Compare) | K-2 |
 | Arithmetic Arcade | multiplication facts, factors (Arithmetic) | 2-5 |
 | Expression Market | expressions, like terms (Expression Exchange) | 6-9 |
 | Equation Scale | equations with one and two unknowns (Equality Explorer, all three) | 6-9 |
