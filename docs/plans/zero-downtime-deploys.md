@@ -227,7 +227,7 @@ Each task is described at the top of `scripts/cutover-task.js`; its outcome is a
 **What the variables do**
 | Variable | Meaning |
 |---|---|
-| `MAINTENANCE_MODE=1` | the 503 "moving" page for every request (health stays 200); required by `sqlite-to-pg` and `pg-to-sqlite` |
+| `MAINTENANCE_MODE=1` | the 503 "moving" page for every request (health stays 200), and no scheduled jobs or sweeper; required by `sqlite-to-pg` and `pg-to-sqlite` |
 | `CUTOVER_PG_URL` | the target Postgres (the database's Internal Database URL, Oregon); only the cutover tasks read it, the app keeps SQLite |
 | `CUTOVER_TASK` | `files-to-r2`, `sqlite-to-pg`, `verify` or `pg-to-sqlite`; starts 10 s after boot, once |
 | `CUTOVER_TASK_RUN` | any new label runs a task again that already finished OK |
