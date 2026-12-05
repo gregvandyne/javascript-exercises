@@ -95,9 +95,8 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
   test(`Studio in Chromium, ${label}: Save with an older version in the preview shows the saved version everywhere`, { skip, timeout: 120000 }, async () => {
     const t = await teacherNow();
     const g = await games.createGame(t.id, { title: 'Fruit Market', icon: '🍎' });
-    const vs = await Promise.all(
-      [1, 2, 3, 4].map(async n => await games.addVersion(g.id, page(n), { notes: `Version ${n}`, createdBy: t.id, safetyStatus: 'pass' }))
-    );
+    const vs = [];   // one after another: version 4 is the newest (in parallel, Postgres may save them in any order)
+    for (const n of [1, 2, 3, 4]) vs.push(await games.addVersion(g.id, page(n), { notes: `Version ${n}`, createdBy: t.id, safetyStatus: 'pass' }));
     const { ctx, page: p, errors } = await open(vp, scheme, t);
     await p.goto(`${BASE}/studio/${g.id}`);
     await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 4' }).waitFor({ timeout: 15000 });

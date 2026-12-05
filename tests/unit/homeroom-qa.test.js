@@ -169,7 +169,7 @@ test('M4: a set\'s board comes with its own problem, only while that set is open
   assert.ok((await MT.putLive(ada, A.classLesson.id, { state: board, space: { w: 400, h: 300 }, i: 0 })).ok);
   assert.ok((await HT.boardsOf(cls, [ada.id], beat)).get(ada.id));
   const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', A.lesson.id);
-  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", A.classLesson.id, step.id, ada.id, Date.now(), Date.now());
+  await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT(class_lesson_id, step_id, user_id) DO UPDATE SET status='done'", A.classLesson.id, step.id, ada.id, Date.now(), Date.now());
   assert.equal((await HT.boardsOf(cls, [ada.id], beat)).get(ada.id), undefined);
   // Needs a look: three wrong checks in a row on set B (assigned from the Manipulatives page, not a Homeroom handout)
   const stepB = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', B.lesson.id);
@@ -192,7 +192,7 @@ test('F1: a busy desk puts what is not done first, a new tool next, and the Done
   for (let k = 0; k < 18; k++) {
     const r = await HO.handOutTask(lane, room, { tasks: ['clock/elapsed-time'], count: 1, to: { kind: 'all' } }); assert.ok(r.ok, r.code);
     const step = await q.get('SELECT * FROM lesson_steps WHERE lesson_id=?', r.classLesson.lesson_id);
-    await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT DO UPDATE SET status='done'", r.classLesson.id, step.id, leo.id, Date.now(), Date.now());
+    await q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?, 'done', ?, ?) ON CONFLICT(class_lesson_id, step_id, user_id) DO UPDATE SET status='done'", r.classLesson.id, step.id, leo.id, Date.now(), Date.now());
     sets.push(r.classLesson.id);
   }
   const l = (await L.createLesson(lane, oak.id, { title: 'Place value week' })).lesson;

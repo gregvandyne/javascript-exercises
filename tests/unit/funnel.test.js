@@ -20,7 +20,14 @@ test.after(() => server.close());
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36';
 const cookieFor = async u => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, u.id); return c; };
 const visit = (path, cookie = '') => fetch(base + path, { headers: { accept: 'text/html', 'user-agent': CHROME, ...(cookie ? { cookie } : {}) }, redirect: 'manual' });
-const n = async (step, day = today()) => ((await q.get('SELECT n FROM funnel_counts WHERE day=? AND step=?', day, step)) || { n: 0 }).n;
+const n0 = async (step, day = today()) => ((await q.get('SELECT n FROM funnel_counts WHERE day=? AND step=?', day, step)) || { n: 0 }).n;
+// A page view is counted after the page is sent, so read until the count has settled (on Postgres it can land a
+// moment after the response).
+const n = async (step, day = today()) => {
+  let last = await n0(step, day), same = 0;
+  for (let i = 0; i < 40 && same < 2; i++) { await new Promise(r => setTimeout(r, 40)); const v = await n0(step, day); same = v === last ? same + 1 : 0; last = v; }
+  return last;
+};
 const all = async () => Object.fromEntries((await q.all('SELECT step, SUM(n) n FROM funnel_counts GROUP BY step')).map(r => [r.step, r.n]));
 const reset = async () => await q.run('DELETE FROM funnel_counts');
 let k = 0;

@@ -1,7 +1,7 @@
 # The unit and safety suites on both database adapters (docs/plans/zero-downtime-deploys.md PR 3, section 5): SQLite,
 # what production runs today (`npm test`), and Postgres (`npm run test:pg`), against a postgres:17 service container
 # with a throwaway database per test process (server/db/pg-scratch.js). Nothing here reaches a Render database.
-# Each suite is split over 4 jobs (node --test --test-shard), and the classroom dashboard check (tests/unit/dash-fit,
+# Each suite is split over jobs (node --test --test-shard: 6 on SQLite, 8 on Postgres), and the classroom dashboard check (tests/unit/dash-fit,
 # about an hour on one runner) runs as 3 jobs of its own, one language each: its own in-memory database, so once only.
 # A push to main is never cancelled by the next merge (each main commit gets a whole run); a pull request's older run
 # is (docs/decisions.md "CI on main finishes (5 Dec 2026)").
@@ -27,8 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    name: sqlite (${{ matrix.shard }}/4)
+        shard: [1, 2, 3, 4, 5, 6]
+    name: sqlite (${{ matrix.shard }}/6)
     env:
       DASH_FIT: '0'
       NOISE_SHOTS: ${{ github.workspace }}/shots
@@ -45,7 +45,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y --no-install-recommends ffmpeg # as the production image has (Dockerfile)
       - run: node scripts/check-awaits.js
-      - run: mkdir -p shots && node --test --test-shard=${{ matrix.shard }}/4 tests/unit/*.test.js tests/safety/*.test.js
+      - run: mkdir -p shots && node --test --test-shard=${{ matrix.shard }}/6 tests/unit/*.test.js tests/safety/*.test.js
       - if: failure()
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -60,8 +60,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    name: postgres (${{ matrix.shard }}/4)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: postgres (${{ matrix.shard }}/8)
     services:
       postgres:
         image: postgres:17
@@ -87,7 +87,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - run: node scripts/check-awaits.js
-      - run: mkdir -p shots && node scripts/test-pg.js --test-shard=${{ matrix.shard }}/4
+      - run: mkdir -p shots && node scripts/test-pg.js --test-shard=${{ matrix.shard }}/8
       - if: failure()
         uses: actions/upload-artifact@v4.6.2
         with:
