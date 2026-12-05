@@ -40,10 +40,13 @@ button, input, select { font: inherit; color: inherit; }
 .lab-title { font-weight: 800; font-size: 18px; margin: 0 4px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lab-body { flex: 1; min-height: 0; position: relative; }
 .lab-screen { position: absolute; inset: 0; overflow: auto; }
+/* the screens: each tab as wide as the widest, so they sit evenly */
+.lab-top > .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 @media (max-width: 700px) {
   .lab-top { flex-wrap: wrap; row-gap: 6px; padding-bottom: 6px; }
-  .lab-top > .seg { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
-  .lab-top > .seg button { flex: 1 0 auto; white-space: nowrap; }
+  /* the screens on a phone: one row across, evenly spaced, the same width each; a long name takes two lines */
+  .lab-top > .seg { order: 3; flex: 1 0 100%; display: grid; }
+  .lab-top > .seg button { flex: 1 1 0; min-width: 0; padding: 4px 6px; line-height: 1.15; }
 }
 .lab-screen[hidden] { display: none; }
 
@@ -120,6 +123,12 @@ button, input, select { font: inherit; color: inherit; }
 .seg button { border: 0; background: transparent; padding: 0 14px; min-height: 44px; font-weight: 700; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
 :root[data-theme="dark"] .seg button[aria-pressed="true"] { background: var(--mint); color: var(--ink); }
+/* a choice in the side panel fills its row, its buttons evenly spaced and the same width */
+.side .seg { display: flex; width: 100%; box-sizing: border-box; }
+.side .seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; line-height: 1.1; }
+/* five or more: rows of three, each row shared evenly */
+.side .seg:has(> button:nth-child(5)) { flex-wrap: wrap; border-radius: 18px; }
+.side .seg:has(> button:nth-child(5)) > button { flex: 1 1 30%; }
 .readout { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 20px; }
 
 /* the goal card (Challenge) */
