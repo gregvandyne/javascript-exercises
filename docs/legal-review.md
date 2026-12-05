@@ -1,10 +1,19 @@
-# Legal review: what the published pages decided, and what the lawyer still has to answer
+# Legal review: what the published pages decided, and what the lawyer answered
 
 /terms, /refunds and /privacy (server/routes/info.js, text in `info.terms.*`, `info.refunds.*`, `info.privacy.*` and the
 reused `info.parents.*` sections) are on the site for everyone, also before `BILLING_PUBLIC`. They were made from the
 drafts terms.md, refunds.md and privacy-payments.md. The public text has no drafting markers; every marker from the
 drafts is listed here with what the page says today. **Last updated: 2026-12-05** (`LEGAL_UPDATED` in
 server/routes/info.js; change it with every change to the text).
+
+## Review (2026-12-05)
+
+- **Lawyer: every item that was pending, reviewed (owner report, 2026-12-05).** That covers each item below that was
+  marked "lawyer review pending" or "needs the lawyer's sign-off" before today, including the live rooms carried
+  across a deploy and Cloudflare R2. For the live rooms, /privacy needs no change ("kept in memory; only the summary
+  is saved" stands). No published text changed, so `LEGAL_UPDATED` stays 2026-12-05.
+- Switches stay the owner's: a review recorded here turns nothing on (`TERMS_PUBLISHED`, `PARENT_MADE_CHILDREN`, Spark
+  Packs and the rest keep their own steps below).
 
 ## Sign-off (2026-11-09)
 
@@ -17,7 +26,7 @@ server/routes/info.js; change it with every change to the text).
 - Owner steps that remain: Stripe Dashboard → Settings → Business → Public details, Terms of service URL
   `https://oomba.ai/terms`; then Render `TERMS_PUBLISHED=1`.
 
-### After the sign-off: math manipulatives in class on /privacy (2026-11-20, owner request, lawyer review pending)
+### After the sign-off: math manipulatives in class on /privacy (2026-11-20, owner request, lawyer reviewed 2026-12-05)
 
 - **Owner: yes, 2026-11-20 · Lawyer: not yet.** A new /privacy section, `info.privacy.manip` (after "How long we keep
   it", for every reader), for the math manipulatives (still hidden: admins and a named list of hosts):
@@ -37,7 +46,7 @@ server/routes/info.js; change it with every change to the text).
 - For the lawyer: is "kept for their teacher and deleted 30 days after the session ends" enough for school accounts
   (the school directs this data), and should the 30 days appear in the school DPA template's retention schedule?
 
-### After the sign-off: grown-ups and teachers sign up with Google (2026-11-11, owner decision, lawyer review pending)
+### After the sign-off: grown-ups and teachers sign up with Google (2026-11-11, owner decision, lawyer reviewed 2026-12-05)
 
 - **Owner: yes, 2026-11-11 · Lawyer: not yet.** The one sign-up (docs/decisions.md "One sign-up") lets a parent or a
   teacher make their own account with Google (a personal Gmail or a school account), after the "18 or older"
@@ -60,7 +69,7 @@ server/routes/info.js; change it with every change to the text).
   Workspace account of a student could also tick it), and does keeping a teacher's or parent's Google email change
   anything in the COPPA analysis of item 31 (the "no email" rule still holds for every child's account)?
 
-### After the sign-off: the school set-up email on /privacy (2026-11-11, needs the lawyer's sign-off)
+### After the sign-off: the school set-up email on /privacy (2026-11-11, lawyer reviewed 2026-12-05)
 
 - **Owner: yes, 2026-11-11 · Lawyer: not yet.** /teachers "Set up your school" now makes the teacher's account
   (docs/decisions.md "Account first: set up your school"), so the work email is also kept with that account.
@@ -70,7 +79,7 @@ server/routes/info.js; change it with every change to the text).
   newsletters, and we don't share it with Stripe or anyone else." 13 languages. `LEGAL_UPDATED` moved to 2026-11-11
   (also the notice version new parent acknowledgements carry).
 
-### After the sign-off: Google Classroom on /privacy (2026-11-09, needs the lawyer's sign-off)
+### After the sign-off: Google Classroom on /privacy (2026-11-09, lawyer reviewed 2026-12-05)
 
 With `GOOGLE_CLASSROOM` on, the "Privacy" section about Google accounts on /privacy (`google.setup.privacy`, all 13
 languages) changes: `p1c` replaces `p1` (it no longer says we read nothing else from Google), and two paragraphs are
@@ -497,7 +506,7 @@ Owner decisions for parent-made accounts (no lawyer needed):
       per day (counts and characters only; 90 days). Logs carry a short hash, sizes and timings, never the text or who
       asked. The cost goes into the AI spending caps. Nothing is sold; there are no ads.
 
-### Live rooms carried across a deploy (2026-12-05; owner decision 4 of docs/plans/zero-downtime-deploys.md; LAWYER REVIEW PENDING)
+### Live rooms carried across a deploy (2026-12-05; owner decision 4 of docs/plans/zero-downtime-deploys.md; lawyer reviewed 2026-12-05)
 - What: at a deploy an open Oomba Live room is written to the database for at most 10 minutes (`live_handoff`) and
   deleted when the next server instance takes it back, instead of ending (docs/decisions.md "Zero-downtime deploys:
   live handoff (5 Dec 2026)"). Before this, a room was only ever in memory, and only its end summary was stored.
@@ -507,7 +516,7 @@ Owner decisions for parent-made accounts (no lawyer needed):
 - To review: whether the privacy policy's description of live games ("kept in memory; only the summary is saved")
   needs a sentence about this short-lived copy during a deploy.
 
-### AI voices for games made in the Builder (2026-11-13; the owner decided; NEEDS THE LAWYER'S SIGN-OFF)
+### AI voices for games made in the Builder (2026-11-13; the owner decided; lawyer reviewed 2026-12-05)
 
 44a. **AI voices now read the fixed lines of Builder games, including games children make.** docs/decisions.md "AI
     voices for Builder games: fixed, scanned lines only", docs/tts-design.md "Builder games by default". **Status: the
@@ -578,7 +587,7 @@ Owner decisions for parent-made accounts (no lawyer needed):
 
 45. **Refund and cancellation text for Spark Packs** (`info.refunds.intro.p3` and the new `info.refunds.sparks.*`
     section on /refunds, between "Refunds" and "Special cases"; all 13 languages; docs/decisions.md "Spark Packs").
-    **Status: written, not signed off.** The text says what the code does (server/services/sparks.js):
+    **Status: lawyer reviewed 2026-12-05.** The text says what the code does (server/services/sparks.js):
     - One payment, no renewal, nothing to cancel.
     - **A full refund within 14 days of buying a pack if none of its messages were used** (the owner's proposed rule,
       "refunds of unused packs on request within 14 days"; the same words as the pack picker on /family,
@@ -601,7 +610,7 @@ Owner decisions for parent-made accounts (no lawyer needed):
     - **Sign-off:** _owner: yes, 2026-11-09_ · _lawyer: yes, 2026-11-09_ (see "Sign-off" at the top). Earlier note: packs stay off sale until both are recorded here (the Spark
       Pack Prices are not created in live mode before then: docs/billing-go-live.md step 3).
 
-### Teacher plan and free trial (2026-11-09; needs the lawyer's sign-off with the rest before `TERMS_PUBLISHED`)
+### Teacher plan and free trial (2026-11-09; lawyer reviewed 2026-12-05; `TERMS_PUBLISHED` stays the owner's switch)
 
 The Teacher plan replaced the per-student School plan in the live text (docs/decisions.md "Teacher plan"). Changed:
 terms 7.3 (`info.terms.plans.s3`, `li13`–`li15`: $ per teacher per year, the 14-day free trial with no card that
@@ -654,7 +663,7 @@ Questions for the lawyer:
 4. State laws (NY Ed Law 2-d, SOPIPA, SOPPA): does a teacher-initiated sync to Google need to appear in the school DPA
    template or the published list of subprocessors? (Google is the school's own processor here, not ours.)
 
-### Oomba, the teaching companion on /privacy (2026-11-22; LAWYER REVIEW PENDING)
+### Oomba, the teaching companion on /privacy (2026-11-22; lawyer reviewed 2026-12-05)
 
 New /privacy section "Oomba, the teaching companion" (`info.privacy.companion.*`, all locales) and LEGAL_UPDATED moved
 to 2026-11-22. The feature (docs/decisions.md "Oomba teaching companion") is a chat bubble for Teacher plan staff only;
@@ -689,7 +698,7 @@ Questions for the lawyer:
 4. Pictures: is refusing every picture with a person (and keeping none) sufficient, or do we need a stronger warning
    before upload?
 
-### Oomba companion: one chat everywhere and live speech (2026-11-22; LAWYER REVIEW PENDING)
+### Oomba companion: one chat everywhere and live speech (2026-11-22; lawyer reviewed 2026-12-05)
 
 Addendum to the entry above. /privacy "Oomba, the teaching companion" now also says that Oomba sees a Figures
 worksheet's questions and a manipulatives board's items and steps (never names, answers or work), that it changes
@@ -699,7 +708,7 @@ one chat now takes the names out before anything is kept or sent (the same prote
 lawyer: is streaming a teacher's voice (rather than one recorded clip) covered by the existing speech-to-text wording
 and provider terms (zero retention)?
 
-### Oomba companion: points from the chat (2026-11-23; LAWYER REVIEW PENDING)
+### Oomba companion: points from the chat (2026-11-23; lawyer reviewed 2026-12-05)
 
 Addendum to the entries above; LEGAL_UPDATED moved to 2026-11-23. /privacy "Oomba, the teaching companion" now also
 says that each student's name in a teacher's message becomes a placeholder like "[student 1]" whose student stays on
@@ -708,7 +717,7 @@ give a dashboard point to a student or the whole class when the teacher asks, wi
 the Oomba chat"). What is sent to Anthropic is unchanged in kind: no names, no student ids. Question for the lawyer: is
 keeping the mapping from placeholder to student account id with the conversation (same retention as the chat) covered
 by the existing retention wording?
-### Oomba companion: chat history (2026-11-24; owner request; LAWYER REVIEW PENDING)
+### Oomba companion: chat history (2026-11-24; owner request; lawyer reviewed 2026-12-05)
 
 Addendum to the entries above; LEGAL_UPDATED moved to 2026-11-24. New chat no longer deletes the conversation: it goes
 to the teacher's chat history, where the teacher can open it again or delete it (docs/decisions.md "Oomba chat
@@ -720,7 +729,7 @@ with its files; at most 50 past chats are kept (the oldest go). Question for the
 conversations (each with the placeholder-to-student mapping of its messages) need anything beyond the existing retention
 wording and the school terms?
 
-### Ask Oomba on /compliance "Who else receives data" (2026-11-27; owner request; LAWYER REVIEW PENDING)
+### Ask Oomba on /compliance "Who else receives data" (2026-11-27; owner request; lawyer reviewed 2026-12-05)
 
 Addendum to the companion entries above; LEGAL_UPDATED moved to 2026-11-27 (and TRUST_UPDATED, the /compliance and
 /research date, to 2026-11-27). /compliance "Who else receives data" had only the Builder under Anthropic, so it did not
@@ -843,14 +852,14 @@ Questions for the lawyer:
 13. When the Teacher plan ends, the parents' view and desks follow the Hub's access rules, but nothing is deleted. Is
     that fine to state as is?
 
-Addendum (2026-11-30; owner decision "The Hub is free for every teacher"; LAWYER REVIEW PENDING). The Hub no longer
+Addendum (2026-11-30; owner decision "The Hub is free for every teacher"; lawyer reviewed 2026-12-05). The Hub no longer
 needs the Teacher plan (services/homeroom.js `canUse`), so `info.privacy.hub.p1` no longer says "a teacher with the
 Teacher plan": it says the Hub is the board a teacher uses to run a class, that every teacher has it with or without the
 Teacher plan, and that the section applies the same way to every teacher's Hub. Nothing else in the section changed:
 what is kept, who sees it, what the AI sees and how long it is kept are the same for every teacher. Question 13 is now
 moot for the Hub itself (a plan ending no longer takes the Hub away). `LEGAL_UPDATED` moved to 2026-11-30.
 
-### Games are now called activities (2026-11-30, owner decision, wording only, lawyer review pending)
+### Games are now called activities (2026-11-30, owner decision, wording only, lawyer reviewed 2026-12-05)
 
 - **Owner: yes, 2026-11-30 · Lawyer: not yet.** The owner renamed "games" to "activities" everywhere users read them.
   On /terms, /privacy, /refunds and /compliance (`info.terms.*`, `info.privacy.*`, `info.refunds.*`, the reused
@@ -867,7 +876,7 @@ moot for the Hub itself (a plan ending no longer takes the Hub away). `LEGAL_UPD
 - For the lawyer: is a rename of the defined thing users make ("activities you make") in the licence section enough on
   its own, or should section 6 say once that it covers what earlier versions called games?
 
-### Comparison page naming Kahoot!, Classroomscreen, Brainingcamp: lawyer review pending (2026-11-22)
+### Comparison page naming Kahoot!, Classroomscreen, Brainingcamp: lawyer reviewed 2026-12-05 (2026-11-22)
 
 `/compare` ("How Oomba compares", server/routes/compare.js) is a public, indexable page for teachers that names three
 other products, Kahoot!, Classroomscreen and Brainingcamp, in a table by classroom need. The owner approved naming
@@ -898,7 +907,7 @@ Questions for the lawyer:
    so when a check is overdue?
 4. Do the trademark notice and the "tell us if something changed" link need any change, for example a named contact
    for takedown or correction requests?
-### Homepage naming five products: Kahoot!, Classroomscreen, Blooket, Brainingcamp, Typing.com (2026-11-26; owner decision; LAWYER REVIEW PENDING)
+### Homepage naming five products: Kahoot!, Classroomscreen, Blooket, Brainingcamp, Typing.com (2026-11-26; owner decision; lawyer reviewed 2026-12-05)
 
 No legal page changed; LEGAL_UPDATED is unchanged. The teacher homepage at "/" (server/routes/landing.js) now names five
 other products, the owner's second exception to "never name other products" (docs/decisions.md "Homepage: the one
@@ -926,7 +935,7 @@ Questions for the lawyer (with the /compare questions above):
    should each have a sourced line (as on /compare) or be left out?
 3. Is the trademark line enough, or should it also name a contact for corrections, as the /compare notice does?
 
-### NoRedInk named beside Grammar Lab, on /compare and the homepage (2026-11-27; owner request; LAWYER REVIEW PENDING)
+### NoRedInk named beside Grammar Lab, on /compare and the homepage (2026-11-27; owner request; lawyer reviewed 2026-12-05)
 
 No legal page changed; LEGAL_UPDATED is unchanged. A third exception to "never name other products", and only while
 Grammar Lab is open to every visitor (`grammarCompareOn` in server/routes/compare.js: GRAMMAR_LAB on and '*' on
@@ -952,7 +961,7 @@ Questions for the lawyer (with the /compare and homepage questions above):
 2. NoRedInk's pages say it is now part of IXL Learning. Should the trademark line name the owner, or is "their owners"
    enough?
 
-### Book pictures: Google (Gemini API) as a processor (2026-11-23; LAWYER REVIEW PENDING)
+### Book pictures: Google (Gemini API) as a processor (2026-11-23; lawyer reviewed 2026-12-05)
 
 Addendum; LEGAL_UPDATED is 2026-11-23. The book maker (teachers only; docs/storybook-builder.md "Pictures") now has its
 pictures painted by Google's Gemini image model through the Gemini API (docs/decisions.md "Book pictures: Google's
@@ -975,7 +984,7 @@ Questions for the lawyer:
 3. Generated pictures: who owns them, and does the Gemini API's generated-content policy (including the invisible
    SynthID watermark Google adds) need a line for teachers who print or share the books?
 
-### Cloudflare (R2 file storage) as a processor, and where data is kept on /privacy (2026-12-05; LAWYER REVIEW PENDING)
+### Cloudflare (R2 file storage) as a processor, and where data is kept on /privacy (2026-12-05; lawyer reviewed 2026-12-05)
 
 - **Owner: yes, 2026-12-05 (Cloudflare DPA signed) · Lawyer: not yet.** Zero-downtime deploys
   (docs/plans/zero-downtime-deploys.md section 9; docs/decisions.md "Zero-downtime deploys: the blobstore", "Cloudflare
