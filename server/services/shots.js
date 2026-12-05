@@ -4,7 +4,7 @@
 // - Pictures live in the blobstore as shots/<versionId>.jpg (on the disk, <dataDir>/shots/<versionId>.jpg); game_versions.shot_at says when one was taken (0 = none).
 // - Cards show the PUBLISHED version's picture to players (never an unreviewed update); My games shows the draft's.
 // - Launch (seed) games keep their hand-made covers in public/covers.
-import { now, q } from '../db.js';
+import { now, q, afterCommit } from '../db.js';
 import * as snapshot from './snapshot.js';
 import { log } from './log.js';
 import * as blob from './blobstore.js';
@@ -34,7 +34,8 @@ export const urlFor = async versionId => { const at = await shotAt(versionId); r
 export async function queueShot(versionId) {
   if (!snapshot.enabled() || !versionId || (await shotAt(versionId))) return;
   queue.add(versionId);
-  setImmediate(work);
+  // Once the caller's transaction (if any) has committed: on Postgres a worker started inside it would join it.
+  afterCommit(work);
 }
 
 async function work() {

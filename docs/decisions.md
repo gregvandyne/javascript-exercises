@@ -22213,3 +22213,34 @@ The second production `sqlite-to-pg` copied and verified every table, then found
 requests, not the scheduled jobs. A start with `MAINTENANCE_MODE=1` now starts no scheduled job and no screenshot
 sweeper (a warning says so); the next start without it runs them as before, including each job's first run after
 start-up. The drift check stays as the safety net for anything else that writes.
+
+
+## Zero-downtime deploys: small fixes and scripts (5 Dec 2026)
+PR 4a of docs/plans/zero-downtime-deploys.md (section 7, "PR 4: what is built"). SQLite production behaves as before;
+each fix is for Postgres and the deploy overlap to come.
+- **Runners woken after the commit.** Picture shots (shots.js), flash-card pictures (flash-pics.js), storybook
+  pictures (storybook-draw.js) and a Builder build (runner.js `start`) are woken with `afterCommit` instead of
+  `setImmediate`: on Postgres a worker started inside the caller's transaction ran its first statements in it, or
+  found its rows not committed. A build's start also runs after a rollback (`afterCommit(fn, { always: true })`): it
+  is already in the runner's map, so it must run, find its row gone and end, or the game would look busy for ever.
+  On SQLite `afterCommit` is `setImmediate`, as before.
+- **The Builder's hand-off has no idle gap.** A build that ends with follow-ups waiting carries them into the next
+  build; between the two the game was in neither the runner's map nor (its row finished) the database, so `isBusy()`
+  said idle and a message sent then started a build of its own. The gap was a few awaits: unseen on SQLite, opened by
+  Postgres's round trips (builder-followups FU-5 to FU-24, builder-claude CL-9, builder-http HTTP-12 on Postgres).
+  Now the game goes into a `carrying` map in the same turn as it leaves `jobs` and stays there until the next build
+  is in or the follow-ups are dropped: `isBusy` and `busyCount` count it, and a message that arrives meanwhile waits
+  for the hand-off under the start gate, then joins the next build as its follow-up. Test FU-25 stretches the hand-off
+  to 80 ms and checks both.
+- **`/health`**: on Postgres the database check is `SELECT 1` within 1 s (`DB_LIMIT_MS`), so a hung database fails
+  the probe in a second; a draining instance (SIGTERM received) answers 503 `draining` at once without touching the
+  database or the disk. SQLite keeps its checks (the catalogue read, the file's inode, the disk's space and a test
+  write). The disk check runs whenever files live on the disk (SQLite, or the blobstore's disk backend); Postgres
+  with R2 skips it. The body gains `status` ('ok' | 'failing' | 'draining').
+- **`scripts/migrate.js`** (`npm run migrate`) runs the migrations and exits: SQLite's `migrate()` (at the import of
+  server/db.js), or on Postgres the files in server/migrations-pg/ on a pool of one, without loading the app. With
+  `scripts/seed.js`, already a standalone entry point that exits on both databases, it is the pre-deploy step for
+  later (`node scripts/migrate.js && node scripts/seed.js`). Nothing calls it yet: render.yaml is unchanged and boot
+  still migrates and seeds as before (both idempotent), until the owner moves production (PR 6/7).
+- No user-visible change and no Builder or Oomba chat guidance change.
+
