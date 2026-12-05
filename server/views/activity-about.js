@@ -29,7 +29,11 @@ export function aboutOf(slug) {
 export function aboutHtml(t, slug, { id = 'about', compact = false } = {}) {
   const a = aboutOf(slug);
   if (!a) return '';
-  const topics = html`<ul class="chips act-topics" aria-labelledby="${id}-topics">${a.topics.map(x => html`<li class="chip" dir="auto">${x}</li>`)}</ul>`;
+  // On the subject page's card the topics are one row that scrolls sideways (a busy wrap of pills made the card hard
+  // to read); focusable so a keyboard can scroll it.
+  const topics = compact
+    ? html`<ul class="chips act-topics act-row" tabindex="0" aria-labelledby="${id}-topics">${a.topics.map(x => html`<li class="chip" dir="auto">${x}</li>`)}</ul>`
+    : html`<ul class="chips act-topics" aria-labelledby="${id}-topics">${a.topics.map(x => html`<li class="chip" dir="auto">${x}</li>`)}</ul>`;
   const goals = html`<ul class="act-goals" aria-labelledby="${id}-goals">${a.goals.map(x => html`<li dir="auto">${x}</li>`)}</ul>`;
   const meta = a.minutes ? html`<p class="small muted act-meta">${t('activityAbout.minutes', { n: a.minutes })}</p>` : '';
   if (compact) return html`<div class="act-about"><h3 class="act-h" id="${id}-topics">${t('activityAbout.topics')}</h3>${topics}
