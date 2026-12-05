@@ -23,7 +23,7 @@ import * as games from '../services/games.js';
 import { getUser } from '../auth.js';
 import { register } from '../services/jobs.js';
 import { log } from '../services/log.js';
-import { audit, today, uid, tx } from '../db.js';
+import { audit, today, uid, tx, afterCommit } from '../db.js';
 import { tEn, tFor } from '../i18n/index.js';
 import * as turns from './turns.js';
 import * as eta from './eta.js';
@@ -52,6 +52,9 @@ export const LIMITS = {
   maxPerUser: 2,               // builds running at once per builder
 };
 const DEFAULT_LIMITS = { ...LIMITS };
+/** Tests: beforeCarry(job) is awaited in a build's end just before it carries its follow-ups into the next build (the
+ *  hand-off a database's latency stretches). */
+export const _hooks = { beforeCarry: null };
 /** draining: set by drain() at SIGTERM; new builds are refused (503 studio.api.restarting). */
 export const life = { draining: false };
 
@@ -72,9 +75,16 @@ const CARDS = new Set(['ask', 'version', 'meta', 'notes', 'playtest']);
 const NOT_COMPAT = new Set(['hello', 'caughtup', 'turn']);   // the streamed POST (old pages, runTurn) never gets these
 const TEXT_SLACK = 8 * 1024;  // the open text is trimmed back to segTextMax once it is this far over (not every chunk)
 
-export const isBusy = async gameId => jobs.has(gameId) || !!(await turns.liveFor(gameId));
-/** Builds running now (a shutdown waits for them, even when nobody is watching). */
-export const busyCount = () => jobs.size;
+// A build that ended with follow-ups still waiting hands the game to the next build (carryOver): from the moment it
+// leaves `jobs` until the next one is in it (or the follow-ups are dropped), the game is in `carrying`, so it never
+// looks idle in between (isBusy, busyCount) and a message sent meanwhile waits for the hand-off, then joins the next
+// build. Before this the gap was a few awaits wide: unseen on SQLite, where they settle at once, but Postgres's real
+// I/O opened it (builder-followups FU-5 to FU-24 on Postgres).
+const carrying = new Map();   // gameId -> promise that settles when the hand-off has
+const handedOver = async gameId => { while (carrying.has(gameId)) await carrying.get(gameId); };
+export const isBusy = async gameId => jobs.has(gameId) || carrying.has(gameId) || !!(await turns.liveFor(gameId));
+/** Builds running now (a shutdown waits for them, even when nobody is watching), hand-offs to a next build included. */
+export const busyCount = () => jobs.size + carrying.size;
 export const jobFor = gameId => jobs.get(gameId) || null;
 
 // ---------------------------------------------------------------------------------------------------- jobs
@@ -108,8 +118,10 @@ async function newJob(row, { attempt = row.attempt } = {}) {
   job.timers.cap = setTimeout(() => cancel(job, 'timeout'), Math.max(1, await turnCapMs(row.user_id)));
   return job;
 }
+// After the caller's transaction (if any) has ended: on Postgres a build started inside it would run its first writes in
+// it, or miss its rows. always: a rollback starts it too (its row is gone, so it fails and ends, leaving no job behind).
 function start(job, opts) {
-  setImmediate(() => {
+  afterCommit(() => {
     executeTurn(job, opts).catch(async e => {
       log('error', 'builder turn failed', { turn: job.id, error: e.message });
       if (job.ended || job.handedOff) return;
@@ -119,7 +131,7 @@ function start(job, opts) {
         await ended(job, { ok: false, error: 'error', turnsLeft: 0 });
       }
     });
-  });
+  }, { always: true });
 }
 const clearTimers = job => { for (const k of Object.keys(job.timers)) clearTimeout(job.timers[k]); job.timers = {}; };
 const fail = (t, status, key, code, vars) => ({ status, body: { error: t(key, vars), code }, code });
@@ -177,6 +189,7 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
   const release = await gate(game.id);
   let cur;
   try {
+    await handedOver(game.id);
     cur = jobs.get(game.id);
     if (!cur) {
       // A follow-up sent again after its build ended (its answer was lost): it was stored then, so it gets that answer.
@@ -250,6 +263,7 @@ async function accept(job, o) {
   const release = await gate(o.game.id);
   let cur;
   try {
+    await handedOver(o.game.id);
     cur = jobs.get(o.game.id);
     if (!cur) return await begin({ ...o, continueOf: null, compat: false, prescreened: s });   // it ended: this message is the next build
   } finally { release(); }
@@ -412,14 +426,22 @@ export async function ended(job, result) {
   // nothing awaits, so no follow-up slips in between.
   await caughtUp(job);
   job.phase = 'ending'; job.ended = true;
-  if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
-  job.resolveScreened(false); wake(job);
   // Handed to the model but never answered: not read. They wait again, in order, with the others.
   if (job.reading.length) job.waiting.unshift(...job.reading.splice(0));
   const carry = job.waiting.length > 0;   // decided now (sync from 'done'); then the reply's parts are saved first
-  await job.saved;
-  if (carry) {
-    try { await carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
+  // The game stays busy through the hand-off: it goes into `carrying` in the same turn as it leaves `jobs`.
+  let handed = null;
+  if (carry && jobs.get(job.gameId) === job) { let open; handed = new Promise(r => { open = r; }); handed.open = open; carrying.set(job.gameId, handed); }
+  if (jobs.get(job.gameId) === job) jobs.delete(job.gameId);
+  job.resolveScreened(false); wake(job);
+  try {
+    await job.saved;
+    if (carry && _hooks.beforeCarry) await _hooks.beforeCarry(job);
+    if (carry) {
+      try { await carryOver(job); } catch (e) { log('error', 'builder follow-ups could not be carried over', { turn: job.id, error: e.message }); }
+    }
+  } finally {
+    if (handed) { if (carrying.get(job.gameId) === handed) carrying.delete(job.gameId); handed.open(); }
   }
   job.resolveDone(result);
 }
@@ -824,6 +846,6 @@ export function startRunner() {
 /** Tests: forget every job, stream and setting. */
 export function _reset() {
   for (const job of jobs.values()) { clearTimers(job); job.handedOff = true; if (!job.ac.signal.aborted) job.ac.abort('stopped'); job.resolveScreened(false); job.resolveDone(null); }
-  jobs.clear(); starting.clear(); channels.clear(); life.draining = false;
+  jobs.clear(); starting.clear(); carrying.clear(); channels.clear(); life.draining = false; _hooks.beforeCarry = null;
   Object.assign(LIMITS, DEFAULT_LIMITS);
 }

@@ -19,7 +19,7 @@
 //     a set of that owner's whose cards name it (a set assigned to a class: its students). Deleted with the set that used
 //     it (game-sets.js dropFlashPics), with the account (game-sets.js forgetUser), and after LIMITS.keepDays when no saved
 //     set ever used it (a draft never saved).
-import { uid, now, q } from '../db.js';
+import { uid, now, q, afterCommit } from '../db.js';
 import { config } from '../config.js';
 import { getUser, isGrownup } from '../auth.js';
 import { cleanText } from './textfilter.js';
@@ -92,7 +92,7 @@ export async function paint(u, asks) {
     refs.push(refOf(id)); queued++;
   }
   if (!queued && firstBad && asks.length === 1) return fail(firstBad);
-  if (queued) setImmediate(kick);
+  if (queued) afterCommit(kick);   // after the caller's transaction commits (Postgres: the rows are then visible)
   return { ok: true, refs, more };
 }
 

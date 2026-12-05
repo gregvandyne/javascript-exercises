@@ -579,3 +579,32 @@ test('FU-24 a stored follow-up sent again (same id) after the game went idle get
   assert.equal(await used(u.id), before);
   assert.equal((await chat(g.id)).filter(m => m.role === 'user').length, 2);
 });
+
+test('FU-25 the hand-off to a follow-on build has no idle gap: busy throughout, and a message sent during it joins the next build (zero-downtime PR 4)', async () => {
+  const u = await newUser(); const g = await newGame(u);
+  let t1 = null, during = null;
+  const w = await watch(g.id, u.id, async name => { if (name === 'done' && !t1) { t1 = runner.jobFor(g.id).id; runner._acceptScreened(g.id, meOf(u), 'make it harder'); } });
+  // The hand-off stretched as Postgres's round trips stretch it: the game is between two builds for 80 ms.
+  runner._hooks.beforeCarry = async job => {
+    assert.equal(runner.jobFor(g.id), null, 'the ended build has left the runner');
+    const seen = [];
+    for (let i = 0; i < 8; i++) { seen.push(await runner.isBusy(g.id)); await sleep(10); }
+    during = { seen, count: runner.busyCount() };
+    // A message now waits for the hand-off, then joins the next build as its follow-up (never a build of its own).
+    during.sent = send(u, g, 'and make it blue', { cid: 'fu-gap-000001' });
+    await sleep(20);
+    assert.equal(job.ended, true);
+  };
+  await send(u, g, FOX, { provider: null });
+  await idle(g.id);
+  assert.ok(during, 'the hand-off ran');
+  assert.deepEqual(during.seen, Array(8).fill(true), 'never idle between the two builds');
+  assert.ok(during.count >= 1, 'a shutdown waits for the hand-off');
+  const r = await during.sent;
+  assert.equal(r.status, 200, 'accepted as a follow-up, not a new build');
+  const turnsEv = w.of('turn');
+  assert.equal(turnsEv.length, 2, 'one follow-on build, no third');
+  assert.deepEqual((await fus(g.id)).map(m => m.text), ['make it harder', 'and make it blue']);
+  assert.equal((await fus(g.id))[1].turn, turnsEv[1].id, 'the late message belongs to the follow-on build');
+  assert.ok(!(await runner.isBusy(g.id)));
+});

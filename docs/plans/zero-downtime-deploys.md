@@ -317,7 +317,7 @@ Database: `oomba-prod-db`. Production has the R2 keys but still keeps files on t
 | 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route). Built; its synchronous callers and stories moved to the async API in PR 2a |
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit. Split into 2a to 2e below | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
 | 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY. Built (4 Dec 2026): "PR 3: what is built" below |
-| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases |
+| 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases. Building in three steps (4a fixes and scripts: built): "PR 4: what is built" below |
 | 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation. Built (5 Dec 2026), with `CUTOVER_TASK` to run them inside the web service: "PR 5: what is built" below |
 | 6 | Staging cutover, 2 rehearsals, load test | 2 to 3 | Staging smaller than prod |
 | 7 | Production cutover | 1 | Window overrun |
@@ -597,6 +597,20 @@ is unchanged.
 - Left for PR 6 and later: the staging rehearsals (6.1) with real data; "no job ran twice" and "no Builder turn
   duplicated" are checked by hand during the load test (from outside they cannot be seen); `deploy-under-load.js` can
   only pass once PR 4 is in and the disk is gone. R2 to disk has no copy back: a rollback keeps `BLOB_BACKEND=r2`.
+
+### PR 4: what is built (5 Dec 2026)
+Three commits, each separately mergeable, each leaving SQLite production as it was; nothing switches staging or
+production to Postgres and render.yaml is unchanged (its database, disk and preDeploy wait for the owner, PR 6/7).
+
+**4a: small fixes and scripts** (docs/decisions.md "Zero-downtime deploys: small fixes and scripts (5 Dec 2026)"):
+- Timer-woken runners (shots.js, flash-pics.js, storybook-draw.js, the Builder runner's `start`) wake with
+  `afterCommit`; a build's start also after a rollback (`{ always: true }`).
+- The Builder hand-off race: a `carrying` map holds the game from the moment the ended build leaves `jobs` until the
+  next one is in it; `isBusy`/`busyCount` count it and a message sent meanwhile joins the next build (FU-25).
+- `/health`: `SELECT 1` within 1 s on Postgres; 503 `draining` at once from SIGTERM on, on both, without a query; the
+  SQLite checks as before; no disk check on Postgres with R2.
+- `scripts/migrate.js` (`npm run migrate`; tests/unit/migrate-script.test.js on both databases) and `scripts/seed.js`
+  as the pre-deploy pair for later. Boot still migrates and seeds.
 
 ## 8. Owner decisions (recommendation first)
 1. Cost: about +$26/mo production and +$6/mo staging. Alternative: Basic-256mb production ($6) if Phase 0 shows under 200 MB.
