@@ -22396,11 +22396,20 @@ they now hand the runner its arrivals in order and wait for the hand-off itself.
   zero starts at the rest line and can be moved, so the bars stay readable) and Lab (any mass by a slider, a stopwatch,
   a trace of the bounce, the measured period). Eight challenges, two with an answer box (the mystery crate, a hidden
   stiffness). The side panel does everything the pointer does, and the street takes keys.
+- **Slope Slide is the first Math Lab activity (5 Dec 2026)** (labkit/activities/slope-slide, the model
+  labkit/models/line.js: exact fractions, never a rounded slope). Original code, grades 7-8, three screens: Slope (two
+  points that snap to whole numbers on a -10 to 10 grid, the rise and run triangle, the slope worked out step by step,
+  undefined when the run is 0, and a sled that slides faster down steeper lines), Slope and intercept (rise, run and b
+  by handle or number box, y = mx + b with stacked fractions, keep up to four lines to compare, a point checker) and
+  Point and slope (y - y1 = m(x - x1), with the same line as y = mx + b). Eight challenges: make a slope, graph from an
+  equation, write the equation of a red line (two answer boxes; fractions or decimals), a line through a point, place
+  three points on a hidden line, and a parallel line. With it, Math Lab's card (on Learn's Math section and Make) and
+  its page /learn/math-lab appear, as planned.
 - **Where they live.** A new Learn subject `science` (learn.js SUBJECTS, SHELF_INFO) and a Science topic on Learn
   (routes/discover.js TOPICS). The collection cards (learn.js COLLECTIONS) lead their own section on Learn (Science under Science: the owner, 5 Dec 2026) and are on
   Make (/tools); each opens its subject page (/learn/science), shown only once it has an activity (game-focus.js
-  openHubs). Math Lab's card and page join with its first activity, so nothing points at an empty page. In the Hub they
-  are ordinary activities under their subject's group (🔬 Science): hand out, assign, Open in Hub, lesson-plan steps.
+  openHubs). Math Lab's card and page joined with its first activity (Slope Slide), so nothing pointed at an empty page. In the Hub they
+  are ordinary activities under their subject's group (🔬 Science, 📐 Math): hand out, assign, Open in Hub, lesson-plan steps.
 - **About: Topics and Sample learning goals** come from the seed's `about`, written by the build from activity.json,
   and are drawn by one renderer (server/views/activity-about.js) on the activity's page and the subject page, so the
   page, the panel and the chat say the same thing.

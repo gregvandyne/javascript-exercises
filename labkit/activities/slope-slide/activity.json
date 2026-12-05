@@ -1,0 +1,16 @@
+{
+  "title": "Slope Slide",
+  "models": ["line"],
+  "about": {
+    "topics": ["Slope", "Rise and run", "Slope-intercept form", "Point-slope form", "Graphing lines", "Parallel lines"],
+    "goals": [
+      "Find the slope of a line from two points on it, as rise over run.",
+      "Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b from its equation.",
+      "Write the equation of a line from its graph, from two points, or from a point and a slope.",
+      "Tell whether a point is on a line, and find points that are.",
+      "Recognise that parallel lines have the same slope."
+    ],
+    "grades": "7-8",
+    "minutes": 30
+  }
+}

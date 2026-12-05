@@ -43,7 +43,7 @@ const cardSlugs = s => [...s.matchAll(/class="gcard[^"]*" href="\/g\/([a-z0-9-]+
 const section = (s, id) => { const i = s.indexOf(`id="${id}-h"`); if (i < 0) return ''; const j = s.indexOf('<section', i); return s.slice(i, j < 0 ? undefined : j); };
 
 const TOPICS = {
-  'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master', 'fraction-lab'],      // Time Master since #720; Sudoku is Strategy since #741
+  'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master', 'fraction-lab', 'slope-slide'],      // Time Master since #720; Sudoku is Strategy since #741
   'sec-reading': ['crossword', 'mistake-hunt', 'word-hunt', 'word-peek', 'flashcards'],  // Flashcards since #652
   'sec-geography': ['atlas-quest'],
   'sec-science': ['molecule-workshop', 'spring-street'],  // the Science collection's activities (docs/plans/science-and-math-lab.md)
@@ -110,6 +110,7 @@ test('Learn is by topic: sections, each kept game once, no Popular / Top rated /
     for (const name of ['Math', 'Reading and words', 'Geography', 'Science', 'Live class activities', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
     // the Science section starts with the Science collection's card (learn.js COLLECTIONS), opening its subject page
     assert.match(section(r.text, 'sec-science'), /class="gcard gcard-collection" href="\/learn\/science"/, 'the Science card');
+    assert.match(section(r.text, 'sec-math'), /class="gcard gcard-collection" href="\/learn\/math-lab"/, 'the Math Lab card leads Math');
     assert.doesNotMatch(section(r.text, 'sec-tools'), /gcard-collection/, 'not under Classroom tools');
     assert.ok(!r.text.includes('id="sec-more-h"'), 'no leftover section: Typing Zoo is under Courses');
     assert.ok(r.text.includes('id="learn-course-typing"'));

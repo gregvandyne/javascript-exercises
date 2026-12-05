@@ -11111,7 +11111,8 @@
       "timeMaster": "Learn to tell time with Time Bot: drag the clock's hands, read o'clock to the minute, work out elapsed time on a timeline, and plan a day that fits.",
       "fractionLab": "Fractions you can see: split a Petri dish of germs into equal groups to find 3/4 of 24, and multiply fractions with see-through overlays on shaded cards.",
       "moleculeWorkshop": "Atoms and molecules: snap atoms into more than 360 real molecules, fill order boxes, see their shapes in 3D, and solve challenges from water to isomers.",
-      "springStreet": "Springs and forces: hang masses on springs, find three mystery masses, try the Moon and Jupiter, see the force arrows and energy bars as they bounce, and time the bounce."
+      "springStreet": "Springs and forces: hang masses on springs, find three mystery masses, try the Moon and Jupiter, see the force arrows and energy bars as they bounce, and time the bounce.",
+      "slopeSlide": "Slope and lines: drag two points to see the rise and the run, build y = mx + b, write a line through a point, and check which points are on a line."
     },
     "hubs": {
       "math": {
@@ -11317,9 +11318,26 @@
         "tips": "Put an activity on the board and explore it together first: ask the class what they think will happen, then try it. Then hand it out to desks for the challenges.",
         "faq": {
           "q1": "What science is here?",
-          "a1": "Chemistry first: Molecule Workshop, where students snap atoms into more than 360 real molecules and see their shapes in 3D. Physics, earth and space, and life science activities are on the way.",
+          "a1": "Chemistry and physics first: Molecule Workshop, where students snap atoms into more than 360 real molecules and see their shapes in 3D, and Spring Street, where they hang masses on springs and see the forces and energy. Earth and space, and life science activities are on the way.",
           "q2": "Which grades are they for?",
           "a2": "Grades 5 to 8 first. Each activity says its grades, its topics and sample learning goals.",
+          "q3": "Is it free?",
+          "a3": "Yes. They are free to play, with no ads, at school and at home, and students can start without signing up."
+        }
+      },
+      "mathLab": {
+        "name": "Math Lab",
+        "short": "Hands-on math you can drag and change: slope and lines first, more on the way",
+        "title": "Free math lab activities for grades 7-8: slope, lines and graphs",
+        "description": "Free hands-on math activities for kids at school and at home: drag points and lines on a grid, see the rise and the run, and write y = mx + b. No ads, in any browser.",
+        "h1": "Math Lab",
+        "lead": "Math you can move: drag it, change it, and see what the numbers do. Each activity has screens to explore on the classroom board and challenges for students on their own.",
+        "tips": "Put an activity on the board and ask the class to predict first: what happens to the line if the slope doubles? Then try it together, and hand it out to desks for the challenges.",
+        "faq": {
+          "q1": "What math is here?",
+          "a1": "Lines and slope first: Slope Slide, where students drag points and lines on a grid, find the slope as rise over run, and write lines as y = mx + b and in point-slope form. More activities are on the way.",
+          "q2": "Which grades are they for?",
+          "a2": "Grades 7 and 8 first. Each activity says its grades, its topics and sample learning goals.",
           "q3": "Is it free?",
           "a3": "Yes. They are free to play, with no ads, at school and at home, and students can start without signing up."
         }
@@ -20323,8 +20341,12 @@
         "go": "Make slides"
       },
       "science": {
-        "desc": "Hands-on science: build molecules, see them in 3D, and more on the way. Explore one on the board, then hand it out.",
+        "desc": "Hands-on science: build molecules, hang masses on springs, and more on the way. Explore one on the board, then hand it out.",
         "go": "See the science activities"
+      },
+      "mathLab": {
+        "desc": "Hands-on math: drag points and lines to see slope, rise and run, and y = mx + b. Explore it on the board, then hand it out.",
+        "go": "See the math lab activities"
       }
     },
     "recent": {

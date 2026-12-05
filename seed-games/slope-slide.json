@@ -1,0 +1,34 @@
+{
+  "slug": "slope-slide",
+  "title": "Slope Slide",
+  "icon": "📐",
+  "cover": "ocean",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "math,slope,rise and run,linear equations,slope-intercept form,point-slope form,graphing lines,coordinate plane,parallel lines,rate of change,grade 7,grade 8,8.EE.B.5,8.EE.B.6,8.F.A.3,8.F.B.4,7.RP.A.2",
+  "description": "Drag two points and watch the rise and the run make the slope, then let a sled slide down the line. Set the slope and the intercept to build y = mx + b, write a line through a point, keep lines to compare, and check points with the point checker. Eight challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Math Lab activity (docs/plans/science-and-math-lab.md), built by labkit/build.mjs from labkit/activities/slope-slide with the Lab kit (labkit/core) and the model labkit/models/line.js (exact fractions). Screens: Slope (two points that snap to the grid, the rise and run triangle, the slope worked out, undefined for a vertical line, a sled that slides faster on steeper lines), Slope and intercept (rise, run and b by handle or number box, y = mx + b with stacked fractions, keep up to 4 lines, a point checker) and Point and slope (a point and a slope, y - y1 = m(x - x1) and the same line as y = mx + b). Eight challenges (Lab shell: stars saved in lab.stars; each Check that passes calls BRB.setProgress and BRB.gameOver). Lessons: chapter slope, intercept, point or challenge (with level); lock keeps the student there. Everything the pointer does the side panel does too, and the grid takes keys.",
+  "about": {
+    "topics": [
+      "Slope",
+      "Rise and run",
+      "Slope-intercept form",
+      "Point-slope form",
+      "Graphing lines",
+      "Parallel lines"
+    ],
+    "goals": [
+      "Find the slope of a line from two points on it, as rise over run.",
+      "Explain what the slope and the y-intercept tell you about a line, and graph y = mx + b from its equation.",
+      "Write the equation of a line from its graph, from two points, or from a point and a slope.",
+      "Tell whether a point is on a line, and find points that are.",
+      "Recognise that parallel lines have the same slope."
+    ],
+    "grades": "7-8",
+    "minutes": 30
+  }
+}
