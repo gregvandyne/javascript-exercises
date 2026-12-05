@@ -283,3 +283,15 @@ test('Postgres: a failed statement inside a transaction rolls it back (the trans
   });
   assert.deepEqual(await vals(), ['x', 'y']);
 });
+
+test('Postgres: a nested tx started inside a transaction and left running (a job pump on setImmediate) ends before the commit', pgOnly, async () => {
+  await reset();
+  let child;
+  await tx(async () => {
+    await addRow('parent');
+    child = new Promise(resolve => setImmediate(() => resolve(tx(async () => { await later(30); await addRow('child'); })))); // check-awaits: ignore (left running on purpose; awaited below as `child`)
+    await later(1);
+  });
+  await child;
+  assert.deepEqual(await vals(), ['parent', 'child']);
+});

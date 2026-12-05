@@ -59,6 +59,8 @@
 //   statement fails until the rollback), where SQLite goes on. Code that tries a statement and carries on when it
 //   fails, inside a transaction, wraps the try in a nested `tx` (its savepoint takes the failure).
 //   `q.dialect` says which ('sqlite' or 'pg'); server/db/dialect.js has the few fragments written per dialect.
+//   A nested `tx` that work started inside the transaction (a timer, a job pump) is still running when the function
+//   ends: the COMMIT (or the savepoint's release) waits for it, since it runs on the transaction's client.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -81,7 +83,7 @@ export function asyncDb(adapter) {
 
 /** A locked read or a named lock needs a transaction (FOR UPDATE outside one locks nothing on Postgres). */
 const AGGREGATE = /\b(GROUP\s+BY|DISTINCT|UNION|COUNT\s*\(|SUM\s*\(|MAX\s*\(|MIN\s*\(|AVG\s*\(|TOTAL\s*\()/i;
-function api({ exec, tx, live, adapter }) {
+function api({ exec, tx, live, adapter, afterCommit }) {
   function needTx(what) {
     if (!live()) throw new Error(`${what} is only for inside tx: outside a transaction it locks nothing (server/db/async.js).`);
   }
@@ -106,6 +108,11 @@ function api({ exec, tx, live, adapter }) {
       dialect: adapter.dialect,
     },
     tx,
+    /** Run fn once the open transaction has committed (a job runner woken for rows the transaction queued), outside
+     *  any transaction; at once (next turn) outside one. SQLite: setImmediate, as before (its transactions end within
+     *  the turn). Postgres: after the COMMIT (dropped on a rollback); a timer started inside would join the open
+     *  transaction, or find its rows not committed yet. */
+    afterCommit,
     /** True inside a live async transaction (for tests and asserts). */
     inTx: () => !!live(),
     adapter,
@@ -156,7 +163,7 @@ function serialDb(adapter) {
     } finally { ctx.done = true; if (open === ctx) open = null; release(); }
   }
 
-  return api({ exec, tx, live, adapter });
+  return api({ exec, tx, live, adapter, afterCommit: fn => { setImmediate(fn); } });
 }
 
 /** Postgres: a pool; a transaction checks a client out and every q call inside it runs on that client (see the
@@ -164,6 +171,9 @@ function serialDb(adapter) {
 function pooledDb(adapter) {
   const als = new AsyncLocalStorage();
   let seq = 0;
+  // The transaction's function has ended: a nested tx it started without awaiting (a timer, a job pump) and that is
+  // still running on this client ends first, then nothing more joins it (a later one is a transaction of its own).
+  const settle = async ctx => { if (!ctx.done) { const release = await ctx.lock(); ctx.done = true; release(); } };
   const live = () => { const c = als.getStore(); return c && !c.done ? c : null; };
 
   async function exec(kind, sql, params) {
@@ -185,8 +195,8 @@ function pooledDb(adapter) {
       try {
         await adapter.savepoint(parent.conn, name);
         let r;
-        try { r = await als.run(ctx, fn); } catch (e) { ctx.done = true; await adapter.rollbackTo(parent.conn, name); throw e; }
-        ctx.done = true;
+        try { r = await als.run(ctx, fn); } catch (e) { await settle(ctx); await adapter.rollbackTo(parent.conn, name); throw e; }
+        await settle(ctx);
         await adapter.release(parent.conn, name);
         return r;
       } finally { ctx.done = true; parent.child = false; release(); }
@@ -200,16 +210,22 @@ function pooledDb(adapter) {
       let r;
       try { r = await als.run(ctx, fn); }
       catch (e) {
-        ctx.done = true;
+        await settle(ctx);
         try { await adapter.rollback(conn); } catch { broken = true; }
         throw e;
       }
       // Work the function left running no longer belongs to the transaction (it runs on the pool).
-      ctx.done = true;
+      await settle(ctx);
       try { await adapter.commit(conn); } catch (e) { broken = true; throw e; }
+      for (const f of ctx.after || []) later(f);
       return r;
     } finally { ctx.done = true; adapter.done(conn, broken); }
   }
+  const later = fn => als.exit(() => setImmediate(fn));
+  function afterCommit(fn) {
+    const c = live();
+    if (!c) later(fn); else (c.root.after ||= []).push(fn);
+  }
 
-  return api({ exec, tx, live, adapter });
+  return api({ exec, tx, live, adapter, afterCommit });
 }

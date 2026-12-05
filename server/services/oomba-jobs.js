@@ -16,7 +16,7 @@
 // - Restarts (single instance, like the chat engine): at boot recover() puts a running job back in the queue once; one
 //   that already ran twice ends failed ('restart'). Try again on a failed card queues the same job again, once.
 // - Kept: finished jobs JOBS_DAYS (the card keeps the result); everything goes with the account and with the chat.
-import { now, q, tx } from '../db.js';
+import { now, q, tx, afterCommit } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import { log } from './log.js';
@@ -87,7 +87,7 @@ export async function enqueue(ownerId, chatId, turnId, specs) {
     await q.run("INSERT INTO oomba_jobs(id, owner_id, chat_id, turn_id, kind, input, state, title, created_at) VALUES (?,?,?,?,?,?,'queued',?,?)",
       s.id, ownerId, chatId, turnId || null, s.kind, JSON.stringify(s.input || {}), String(s.title || '').slice(0, 120), t);
   }
-  setImmediate(pump);
+  afterCommit(pump);
 }
 
 // ---------------------------------------------------------------- the runner

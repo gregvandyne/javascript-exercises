@@ -1,0 +1,59 @@
+# The unit and safety suites on both database adapters (docs/plans/zero-downtime-deploys.md PR 3, section 5): SQLite,
+# what production runs today (`npm test`), and Postgres (`npm run test:pg`), against a postgres:17 service container
+# with a throwaway database per test process (server/db/pg-scratch.js). Nothing here reaches a Render database.
+# Both jobs report and never block for now (continue-on-error): SQLite has known failures on main (dash-fit, one
+# Teacher plan card test) and Postgres has the ones listed in docs/plans/zero-downtime-deploys.md "PR 3: what is
+# built". Turn continue-on-error off for each once it is green.
+name: Unit tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sqlite:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PG_TEST_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:pg

@@ -1,6 +1,9 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") and PR 2e (the race audit: every listed read-modify-write made safe, atomic or locked, with race tests; docs/plans/db-async-rmw.md, docs/decisions.md "Zero-downtime deploys: the race audit") are built; production stays on the disk. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`), PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") PR 2a (every file through the blobstore's async API, so `BLOB_BACKEND=r2` works end to end for files; docs/decisions.md "Zero-downtime deploys: every file through the blobstore") PR 2b (the async database API `qa`/`txa` beside the sync `q`/`tx`, and `scripts/check-awaits.js`; docs/decisions.md "Zero-downtime deploys: the async database API") PR 2c (the codemod and the first 13 services; docs/decisions.md "Zero-downtime deploys: the codemod") and PR 2e (the race audit: every listed read-modify-write made safe, atomic or locked, with race tests; docs/plans/db-async-rmw.md, docs/decisions.md "Zero-downtime deploys: the race audit") and PR 3 (the Postgres adapter, its generated baseline
+schema and migration runner, SQL valid on both, `npm run test:pg` and a Postgres CI job; `DB_BACKEND=pg` selects it,
+nothing does in production; docs/decisions.md "Zero-downtime deploys: the Postgres adapter", section 7 "PR 3: what is
+built") are built; production stays on the disk and SQLite. PR 2 is split into 2a to 2e (section 7). Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -234,7 +237,7 @@ Estimate: about 5,000 call sites; the codemod does about 80%; **12 to 15 dev day
 | 0 | Measure `/data` and per-table sizes; owner decisions | 0.5 | None |
 | 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route). Built; its synchronous callers and stories moved to the async API in PR 2a |
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit. Split into 2a to 2e below | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
-| 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY |
+| 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY. Built (4 Dec 2026): "PR 3: what is built" below |
 | 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases |
 | 5 | `sqlite-to-pg.js`, verify, `pg-to-sqlite.js`, `deploy-under-load.js` | 3 to 4 | Checksum normalisation |
 | 6 | Staging cutover, 2 rehearsals, load test | 2 to 3 | Staging smaller than prod |
@@ -438,6 +441,57 @@ and the `Promise.all` maps that write (each item's writes run concurrently on Po
 Before `BLOB_BACKEND=r2` is switched on (independent of 2b to 2e): the Cloudflare DPA signed and recorded (section 9),
 then on staging `scripts/files-to-r2.js --copy`, the switch, and a smoke of pictures, Hub files, uploads, AI voices and
 a story. `/health` still checks the data folder (it changes with the database, PR 4).
+
+### PR 3: what is built (4 Dec 2026)
+docs/decisions.md "Zero-downtime deploys: the Postgres adapter (4 Dec 2026)". `DB_BACKEND=pg` with `DATABASE_URL`
+runs the app on Postgres; nothing selects it in production (render.yaml sets neither), so production stays on SQLite.
+
+**Running the suite on Postgres.** Any local Postgres 14 or newer (17 in CI) where you can create databases:
+- Docker: `docker run -d --name oomba-pg -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17`, then
+  `PG_TEST_URL=postgres://postgres:postgres@localhost:5432/postgres npm run test:pg`.
+- Without Docker (Debian/Ubuntu): `apt-get install postgresql`, then as the postgres user
+  `initdb -D <dir> -A trust && pg_ctl -D <dir> -o "-p 55432 -k /tmp" -l <dir>/log start`, and
+  `PG_TEST_URL=postgres://postgres@127.0.0.1:55432/postgres npm run test:pg`.
+- Some files only: `PG_TEST_URL=... node scripts/test-pg.js tests/unit/billing.test.js`. `PG_ERROR_LOG=<file>` writes
+  every statement Postgres refused (code, message, SQL, the caller), one JSON line each, never the parameters.
+- test-pg.js refuses a host that isn't local (it creates and drops `oomba_t_*` and `oomba_tpl_*` databases);
+  `PG_TEST_ANY_HOST=1` is for a CI service container only. Never point it at a Render database.
+- A new SQLite migration before the cutover: `npm run pg:baseline` regenerates the baseline (db-pg.test.js fails
+  until it is). After the cutover, schema changes are new files in `server/migrations-pg/`.
+
+**Where the suite stands** (4 Dec 2026, local Postgres 16, `--test-concurrency=4`): the
+last full run before the 3c fixes passed 1362 tests and failed 29 of about 1580. By cause:
+- Also failing on main (SQLite too): the i18n English list (nl.json), arithmetic-lab-audit5 8.12, builder-kit2
+  playtest.
+- The Builder runner's hand-off race (builder-followups FU-5 to FU-24, builder-claude CL-9, builder-http HTTP-12):
+  `isBusy()` is false between `ended()` and `carryOver()`, a gap Postgres's real I/O opens. Fix in PR 4.
+- Timing under load (pg is slower per query than in-process SQLite): linear-time 2 MB, builder-audit5 #3, companion
+  browser timeouts, classlive-results, manip-saving "resumed 2 vs 1".
+- companion-build hangs: fixed in 3c (pooled transactions wait for nested work; `afterCommit`).
+- billing-setup's key scan needs a git checkout (a snapshot without `.git` only).
+Only one statement was refused by Postgres in the whole run, on purpose (a unique-violation test).
+
+**Left for PR 4 and 5** (besides the failures above):
+- `scripts/migrate.js` as Render's preDeploy (today pg-boot.js migrates at boot, under the advisory lock), and the
+  seed (`scripts/seed.js`) run there rather than at boot.
+- `/health` within 1 s on Postgres (`SELECT 1` with a time limit) and the draining state; health.js only swaps the
+  query today.
+- Jobs and recovery on several instances: the advisory-lock job leader, recovery leases for the Builder, chat and
+  manipulative drafts (their start-up `recover()`s would take over each other's work), the in-process Builder start
+  gate and chat queue, Stripe calls chained per process, the in-memory rate limits (move to the database).
+- The Builder runner's hand-off to a follow-on build: `isBusy` is false for a moment between the build and the one it
+  carries on into (`ended()` drops the job before `carryOver()` awaits). Unseen on SQLite; Postgres's latency shows it
+  (builder-followups FU-5 to FU-21). Fix with the leases above.
+- `scripts/sqlite-to-pg.js` and its verification (section 4): tables in foreign key order with COPY, SQLite's rowid
+  into each table's `rowid` column, identity sequences reset (`setval` to the max id and max rowid), text checked as
+  valid UTF-8 (Postgres refuses NUL bytes in text), then counts and checksums; and `scripts/pg-to-sqlite.js` back.
+- Scripts that read the SQLite file (`scripts/backup.js`, `export-data.js`, `data-size.js` measureDb) say so and stop
+  on Postgres: backup becomes `pg_dump` to R2 (PR 8), export and data-size get a Postgres path.
+- Runners woken by a timer from code that may be inside a transaction (`setImmediate(kick)` in shots.js, flash-pics.js,
+  storybook-draw.js, the Builder runner): on Postgres the woken work joins the open transaction or misses its rows.
+  Wake them with `afterCommit` (server/db/async.js), as services/oomba-jobs.js now does.
+- The aborted-transaction sites: code that catches a failed statement inside a `tx` and goes on (a unique key hit, then
+  an update) needs a nested `tx` on Postgres; found by the failures above, none known left in what the suite covers.
 
 ## 8. Owner decisions (recommendation first)
 1. Cost: about +$26/mo production and +$6/mo staging. Alternative: Basic-256mb production ($6) if Phase 0 shows under 200 MB.
