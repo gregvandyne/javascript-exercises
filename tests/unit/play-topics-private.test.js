@@ -42,11 +42,12 @@ const req = async (path, u, { method = 'GET', body } = {}) => {
 const cardSlugs = s => [...s.matchAll(/class="gcard[^"]*" href="\/g\/([a-z0-9-]+)"/g)].map(m => m[1]);
 const section = (s, id) => { const i = s.indexOf(`id="${id}-h"`); if (i < 0) return ''; const j = s.indexOf('<section', i); return s.slice(i, j < 0 ? undefined : j); };
 
+const { COLLECTION_SLUGS } = await import('../../labkit/registry.js');
 const TOPICS = {
   'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master', 'fraction-lab', 'slope-slide'],      // Time Master since #720; Sudoku is Strategy since #741
   'sec-reading': ['crossword', 'mistake-hunt', 'word-hunt', 'word-peek', 'flashcards'],  // Flashcards since #652
   'sec-geography': ['atlas-quest'],
-  'sec-science': ['molecule-workshop', 'spring-street'],  // the Science collection's activities (docs/plans/science-and-math-lab.md)
+  'sec-science': COLLECTION_SLUGS.science,  // the Science collection's activities (labkit/activities.json)
   'sec-live': ['brain-board', 'question-battle', 'tug-of-math', 'doodle-hoot', 'would-you-rather-live', 'atlas-quest-live'],
   'sec-strategy': ['castle-clash', 'sudoku'],
   'sec-tools': ['popcorn-hush', 'quiet-bounce', 'remis-quiet-meadow'],

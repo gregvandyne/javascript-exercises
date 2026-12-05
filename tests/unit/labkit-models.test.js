@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 const M = await import('../../labkit/models/molecules.js');
 const S = await import('../../labkit/models/spring.js');
 const L = await import('../../labkit/models/line.js');
+const A = await import('../../labkit/models/atoms.js');
 
 // ------------------------------------------------------------------------------------------------ molecules
 test('molecules: every molecule in the list is told apart from every other, isomers included', () => {
@@ -176,4 +177,33 @@ test('lines: points on the line, y at x, and reading a typed slope', () => {
   assert.deepEqual(L.parseFrac(' −1/2 '), { n: -1, d: 2 });
   assert.equal(L.parseFrac('1/0'), null);
   assert.equal(L.parseFrac('two'), null);
+});
+
+// ------------------------------------------------------------------------------------------------ atoms
+test('atoms: the protons name the element; mass number, charge, ion or atom', () => {
+  assert.equal(A.elementOf(6).sym, 'C'); assert.equal(A.elementOf(20).sym, 'Ca'); assert.equal(A.elementOf(0), null);
+  const c = A.describe(6, 6, 6);
+  assert.deepEqual([c.sym, c.mass, c.charge, c.kind, c.stable], ['C', 12, 0, 'atom', true]);
+  const f = A.describe(9, 10, 10);   // fluoride
+  assert.deepEqual([f.sym, f.mass, f.chargeText, f.kind], ['F', 19, '-', 'negative']);
+  const mg = A.describe(12, 12, 10);   // Mg 2+
+  assert.deepEqual([mg.chargeText, mg.kind], ['2+', 'positive']);
+  assert.equal(A.chargeText(-3), '3-'); assert.equal(A.chargeText(1), '+'); assert.equal(A.chargeText(0), '');
+  assert.equal(A.kind(0, 0, 0), null);
+});
+
+test('atoms: stable nuclei are the ones found in nature; hydrogen-3, carbon-14 and potassium-40 are not', () => {
+  for (const [p, n] of [[1, 0], [1, 1], [2, 2], [6, 6], [6, 7], [8, 8], [17, 18], [17, 20], [20, 20]]) assert.ok(A.isStable(p, n), `${p}/${n}`);
+  for (const [p, n] of [[1, 2], [6, 8], [19, 21], [4, 4], [2, 0], [0, 1]]) assert.ok(!A.isStable(p, n), `${p}/${n} unstable`);
+  // every listed mass number is at least the atomic number, and each element has a stable isotope
+  for (const el of A.ELEMENTS.slice(1)) { assert.ok(el.stable.length && el.stable.every(m => m >= el.z), el.sym); }
+});
+
+test('atoms: electrons fill shells of 2, 8, 8; the most common isotope makes a neutral atom', () => {
+  assert.deepEqual(A.shells(1), [1]); assert.deepEqual(A.shells(10), [2, 8]); assert.deepEqual(A.shells(11), [2, 8, 1]);
+  assert.deepEqual(A.shells(20), [2, 8, 8, 2]); assert.deepEqual(A.shells(0), []);
+  assert.deepEqual(A.neutral(6), { p: 6, n: 6, e: 6 }); assert.deepEqual(A.neutral(17), { p: 17, n: 18, e: 17 });
+  assert.deepEqual(A.neutral(3), { p: 3, n: 4, e: 3 }); assert.deepEqual(A.neutral(6, 13), { p: 6, n: 7, e: 6 });
+  // the periodic table places: rows 1-4, hydrogen top left, helium top right, the alkali metals in column 1
+  assert.deepEqual([A.PLACE[1], A.PLACE[2], A.PLACE[11], A.PLACE[19]], [[1, 1], [1, 18], [3, 1], [4, 1]]);
 });

@@ -1,0 +1,41 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "atom",
+      "items": [
+        "a bucket of protons",
+        "a bucket of neutrons",
+        "a bucket of electrons",
+        "drag a particle in and out of the atom",
+        "the nucleus",
+        "electrons in shells",
+        "electrons as a cloud",
+        "the element's name from its protons",
+        "the periodic table with the element lit",
+        "the net charge, with a meter",
+        "the mass number",
+        "stable or unstable nucleus",
+        "neutral atom or ion",
+        "empty the atom",
+        "show or hide each readout"
+      ]
+    },
+    {
+      "id": "symbol",
+      "items": [
+        "everything on the Atom screen",
+        "the symbol card",
+        "the mass number at the top left",
+        "the atomic number at the bottom left",
+        "the charge at the top right"
+      ]
+    }
+  ],
+  "leftOut": [
+    {
+      "item": "elements past calcium (atomic number 20)",
+      "why": "grade 6-8 needs the first 20; the shell model taught at this grade stops there"
+    }
+  ]
+}

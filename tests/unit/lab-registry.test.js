@@ -13,6 +13,7 @@ const { GAMES: TTS } = await import('../../server/services/tts-lines.js');
 const LS = await import('../../server/services/lab-starts.js');
 const CO = await import('../../server/services/companion.js');
 const { tFor } = await import('../../server/i18n/index.js');
+const { SEED_GAMES } = await import('../../scripts/seed.js');
 const t = tFor('en');
 const en = JSON.parse(fs.readFileSync('server/i18n/locales/en.json', 'utf8'));
 const STANDARD = /^(?:[K\d]\.[A-Z]+\.[A-Z]\.\d+|\d-[A-Z]+\d-\d|MS-[A-Z]+\d-\d|HS-[A-Z]+\d-\d|HS[A-Z]-[A-Z]+\.[A-Z]\.\d+)$/;
@@ -65,7 +66,9 @@ for (const l of LABS) {
     assert.equal(`${m.grades[0]}-${m.grades[1]}`, seed.about.grades);
     assert.ok(CO.LAB_LINE.includes(`${l.title}, grades ${l.gradesText}`), `${l.slug}: in LAB_LINE`);
     assert.ok(TTS[l.slug] && TTS[l.slug].spoken.test('lead') && TTS[l.slug].spoken.test('goal.1'), `${l.slug}: reads its lead and goals aloud`);
-    // its cover and its tests
+    // seeded, with its cover, share picture and tests
+    assert.ok(SEED_GAMES.includes(l.slug), `${l.slug}: in scripts/seed.js SEED_GAMES`);
+    assert.ok(fs.existsSync(`public/covers/${l.slug}.jpg`) && fs.existsSync(`public/og/${l.slug}.jpg`), `${l.slug}: a cover and a share picture`);
     assert.ok(fs.existsSync(`scripts/covers/${l.slug}.recipe.js`), `${l.slug}: a cover recipe`);
     assert.ok(fs.existsSync(`tests/unit/labkit-${l.slug}.test.js`), `${l.slug}: a browser playthrough test`);
   });

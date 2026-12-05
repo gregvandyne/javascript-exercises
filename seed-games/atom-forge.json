@@ -1,0 +1,80 @@
+{
+  "slug": "atom-forge",
+  "title": "Atom Forge",
+  "icon": "🧪",
+  "cover": "ocean",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,atoms,atomic structure,protons,neutrons,electrons,nucleus,elements,periodic table,atomic number,mass number,ions,charge,isotopes,electron shells,matter,grade 6,grade 7,grade 8,MS-PS1-1",
+  "description": "Build atoms from protons, neutrons and electrons. Drag particles into the atom and see which element you made, its net charge, its mass number and whether its nucleus is stable, light it up on the periodic table, and read its symbol. Eight challenges, from hydrogen to ions.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry), built by labkit/build.mjs from labkit/activities/atom-forge with the Lab kit (labkit/core) and the model labkit/models/atoms.js (the first 20 elements, their stable isotopes, shells of 2, 8, 8). Screens: Atom (three buckets, the nucleus, electrons in shells or as a cloud, the element, net charge with a meter, mass number, stable or unstable, neutral atom or ion, the periodic table) and Symbol (the same with the symbol card). Eight challenges: hydrogen, helium-4, count lithium-7's particles, name an element from its protons, carbon-13, F-, Mg2+ and a stable boron. Keys: P, N, E add one, Shift takes one away, 0 empties the atom.",
+  "about": {
+    "topics": [
+      "Protons, neutrons and electrons",
+      "The nucleus and electron shells",
+      "Elements and the periodic table",
+      "Ions and net charge",
+      "Mass number",
+      "Stable and unstable nuclei"
+    ],
+    "goals": [
+      "Build an atom from protons, neutrons and electrons, and name the element from its protons.",
+      "Explain why the number of protons, not neutrons or electrons, decides the element.",
+      "Find the net charge of an atom or ion, and make a positive or a negative ion.",
+      "Work out the mass number from the protons and neutrons, and read it from a symbol.",
+      "Read an element's symbol with its atomic number, mass number and charge, and build the atom it describes."
+    ],
+    "grades": "6-8",
+    "minutes": 30
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "atom",
+        "name": "Atom"
+      },
+      {
+        "id": "symbol",
+        "name": "Symbol"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "hydrogen",
+        "name": "Hydrogen"
+      },
+      {
+        "id": "helium",
+        "name": "Helium"
+      },
+      {
+        "id": "count",
+        "name": "Count the particles"
+      },
+      {
+        "id": "which",
+        "name": "Which element?"
+      },
+      {
+        "id": "carbon13",
+        "name": "Carbon-13"
+      },
+      {
+        "id": "fluoride",
+        "name": "A negative ion"
+      },
+      {
+        "id": "magnesium",
+        "name": "A positive ion"
+      },
+      {
+        "id": "stable",
+        "name": "A stable boron"
+      }
+    ]
+  }
+}

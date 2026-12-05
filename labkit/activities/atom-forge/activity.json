@@ -1,0 +1,22 @@
+{
+  "title": "Atom Forge",
+  "models": ["atoms"],
+  "emoji": "🧪",
+  "short": "protons, neutrons and electrons, elements, ions and mass",
+  "teaches": ["Atomic structure", "Protons, neutrons and electrons", "Elements and atomic number", "Ions and charge", "Mass number and isotopes"],
+  "search": ["atoms", "atomic structure", "protons", "neutrons", "electrons", "nucleus", "elements", "periodic table", "atomic number", "mass number", "ions", "charge", "isotopes", "electron shells", "chemistry", "matter"],
+  "standards": ["MS-PS1-1"],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": ["Protons, neutrons and electrons", "The nucleus and electron shells", "Elements and the periodic table", "Ions and net charge", "Mass number", "Stable and unstable nuclei"],
+    "goals": [
+      "Build an atom from protons, neutrons and electrons, and name the element from its protons.",
+      "Explain why the number of protons, not neutrons or electrons, decides the element.",
+      "Find the net charge of an atom or ion, and make a positive or a negative ion.",
+      "Work out the mass number from the protons and neutrons, and read it from a symbol.",
+      "Read an element's symbol with its atomic number, mass number and charge, and build the atom it describes."
+    ],
+    "grades": "6-8",
+    "minutes": 30
+  }
+}
