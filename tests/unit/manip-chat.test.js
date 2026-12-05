@@ -57,7 +57,7 @@ const chatOf = async (who, extra = '') => (await as(who)(`/api/manipulatives/cha
 test('migration 0103: after 0102, the chats table with one conversation per teacher and board', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0103_manipulatives_chat') > names.indexOf('0102_version_playthrough'));
-  assert.ok((await q.all('PRAGMA table_info(manip_chats)')).some(c => c.name === 'pending_id'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('manip_chats')")).some(c => c.name === 'pending_id'));
   assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='manip_chats_board'"));
 });
 

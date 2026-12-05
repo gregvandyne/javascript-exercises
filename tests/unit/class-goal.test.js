@@ -41,7 +41,7 @@ const award = (x, user, reason = 'teamwork') => post(`/api/dash/${x.c.id}/points
 test('migration 0155 adds the goal to dash_class, after 0154', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0155_dash_class_goal') > names.indexOf('0154_chat_item_versions'));
-  assert.ok((await q.all('PRAGMA table_info(dash_class)')).some(c => c.name === 'goal'));
+  assert.ok((await q.all("SELECT name FROM pragma_table_info('dash_class')")).some(c => c.name === 'goal'));
 });
 
 test('a new goal starts at 0 and counts whole-class points since it was set; change keeps the count, a new one restarts; students and the projector read it', async () => {

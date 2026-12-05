@@ -6,6 +6,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 
 const { startFakeStripe } = await import('../support/fake-stripe.js');
 const fake = await startFakeStripe({ webhookSecret: 'whsec_fake_gb', apiKey: 'rk_test_fake' });
@@ -230,7 +231,7 @@ test('connections: two grown-ups connect by code; the page has no chat and no pr
   assert.match(home.text, /class="tab" href="\/family"[^>]*>(?:(?!<\/a>)[\s\S])*class="badge"/);
 });
 
-test('migration 0034 backfills unique codes for grown-ups and deletes any mixed adult-kid friend row', async () => {
+test('migration 0034 backfills unique codes for grown-ups and deletes any mixed adult-kid friend row', sqliteOnly('replays a SQLite migration'), async () => {
   const g1 = await grownup(), g2 = await grownup(), k = await kid(), k2 = await kid();
   await q.run('UPDATE users SET friend_code=NULL WHERE id IN (?,?)', g1.id, g2.id);
   const t = Date.now();

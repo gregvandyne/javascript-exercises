@@ -85,7 +85,7 @@ export async function upgradeGuest(userId, { username, password }) {
   return await getUser(userId);
 }
 export const getUser = async id => (id ? await q.get('SELECT * FROM users WHERE id=?', id) : null) || null;
-export const getUserByName = async name => (await q.get('SELECT * FROM users WHERE username=? COLLATE NOCASE', String(name || ''))) || null;
+export const getUserByName = async name => (await q.get('SELECT * FROM users WHERE username=?', String(name || ''))) || null;
 /** The official account (its games are the launch games), and the names it had before: /u/<old name> redirects to it,
  *  and nobody can sign up with one. */
 export const OFFICIAL = 'OombaAcademy';
@@ -110,7 +110,7 @@ export async function changeUsername(u, wanted, { cleanName, t } = {}) {
   const n = cleanName(v, t, { realNames: true });
   if (!n.ok) return { ok: false, code: 'chars', error: n.error };
   // Only the letter case changing (RoxanaG -> roxanag) is their own name, not a taken one.
-  const other = await q.get('SELECT id FROM users WHERE username=? COLLATE NOCASE', v);
+  const other = await q.get('SELECT id FROM users WHERE username=?', v);
   if ((other && other.id !== u.id) || (await isRetiredName(v))) {
     const ownHeld = await q.get('SELECT 1 FROM audit_log WHERE action=? AND target=? AND details LIKE ?', 'user.username_change', u.id, `%"from":${JSON.stringify(v)}%`);
     if (other || !ownHeld) return { ok: false, code: 'taken' };
@@ -229,7 +229,7 @@ const COOKIE_GRACE = 86400;
 /** How a sign-in happened, for the admin's user analytics (sign_ins.method). */
 export const SIGN_IN_METHODS = ['password', 'google', 'switch', 'signup'];
 /** A real account was used on this UTC day (user_days: "days active" and DAU / WAU / MAU on the admin pages). */
-export const noteActiveDay = async (userId, t = now()) => await q.run('INSERT OR IGNORE INTO user_days(user_id, day) VALUES (?,?)', userId, today(t));
+export const noteActiveDay = async (userId, t = now()) => await q.run('INSERT INTO user_days(user_id, day) VALUES (?,?) ON CONFLICT DO NOTHING', userId, today(t));
 /** via: 'switch' for a sign-in a grown-up's Switch started (routes/family.js; req.sessionVia), else nothing. method: how
  *  they signed in (SIGN_IN_METHODS; default 'password'). Every real account's sign-in is noted for the admin's analytics
  *  (users.last_login_at, one sign_ins row with the method only: no IP, no browser); guests' never are. */

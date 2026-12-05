@@ -450,7 +450,7 @@ const welcomeForm = (w, s) => html`<details class="asection welcomefold" id="wel
 async function messagesTab(req) {
   const threads = await team.adminThreads();
   const lim = await team.announceLimits();
-  const schools = await q.all('SELECT id, name FROM schools WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE LIMIT 500');
+  const schools = await q.all('SELECT id, name FROM schools WHERE archived_at IS NULL ORDER BY lower(name) LIMIT 500');
   const recent = await team.recentAnnouncements(10);
   const unread = threads.reduce((a, th) => a + (th.unread || 0), 0);
   // Conversations first (what the tab's badge counts), then announcements, then the three automatic welcomes.

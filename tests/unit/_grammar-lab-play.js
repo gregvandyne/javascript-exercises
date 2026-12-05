@@ -49,7 +49,7 @@ export async function stopAll(env) {
 
 let n = 0;
 export const newKid = async (tag = 'glp') => await auth.createUser({ username: `${tag}${Date.now() % 1e6}x${++n}`, password: 'correct-horse-12', displayName: 'Kid' });
-export const master = async (u, id, band) => await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1)", u.id, id, band);
+export const master = async (u, id, band) => await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', ?, ?, 1, 1, 0, NULL, 1) ON CONFLICT(user_id, course, step) DO UPDATE SET band=excluded.band, read_at=excluded.read_at, checked_at=excluded.checked_at, check_score=excluded.check_score, played_at=excluded.played_at, completed_at=excluded.completed_at", u.id, id, band);
 export const sessionCookie = async (id, base) => { let c = ''; await auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); const at = c.indexOf('='); return { name: c.slice(0, at), value: c.slice(at + 1), url: base }; };
 export async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false }); }
 

@@ -24,6 +24,7 @@
 //   pending fact by the course layer (services/courses.js) and honoured — marks and lap included —
 //   when the student signs in.
 import { uid, now, today, q } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { onAccountMerge } from './schools.js';
 
 /** The one course this layer serves. */
@@ -67,7 +68,7 @@ const isUnit = unit => Number.isInteger(unit) && unit >= 1 && unit <= UNITS_PER_
 export async function recordActivity(user, course, ref, at = now()) {
   if (!ok(user, course) || user.is_guest) return false;
   const r = cleanRef(ref); if (!r) return false;
-  const res = await q.run('INSERT OR IGNORE INTO nq_daily_activity(user_id, course, day, ref, created_at) VALUES (?,?,?,?,?)',
+  const res = await q.run('INSERT INTO nq_daily_activity(user_id, course, day, ref, created_at) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING',
     user.id, COURSE_SLUG, today(at), r, at);
   return res.changes > 0;
 }
@@ -79,7 +80,7 @@ export async function award(user, course, kind, ref, at = now()) {
   const total = async () => await totalMarks(user, course);
   if (!ok(user, course) || user.is_guest || !MARK_KINDS.includes(kind)) return { awarded: false, marks: 0, total: await total() };
   const r = cleanRef(ref); if (!r) return { awarded: false, marks: 0, total: await total() };
-  const res = await q.run('INSERT OR IGNORE INTO nq_xp_events(id, user_id, course, kind, ref, marks, day, created_at) VALUES (?,?,?,?,?,?,?,?)',
+  const res = await q.run('INSERT INTO nq_xp_events(id, user_id, course, kind, ref, marks, day, created_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING',
     uid(), user.id, COURSE_SLUG, kind, r, MARKS[kind], today(at), at);
   if (res.changes > 0) await recordActivity(user, course, `${kind}:${r}`, at);
   return { awarded: res.changes > 0, marks: res.changes > 0 ? MARKS[kind] : 0, total: await total() };
@@ -170,12 +171,12 @@ export async function completeLap(user, course, tier, unit, lap, at = now()) {
 // A school account merged into a student's own account brings its Number Quest layer (the student's own
 // rows win, as with course_progress in services/courses.js).
 onAccountMerge(async ({ from, into }) => {
-  await q.run('UPDATE OR IGNORE nq_xp_events SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('nq_xp_events', ['course', 'kind', 'ref'], into, from);
   await q.run('DELETE FROM nq_xp_events WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE nq_daily_goals SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('nq_daily_goals', ['course'], into, from);
   await q.run('DELETE FROM nq_daily_goals WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE nq_daily_activity SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('nq_daily_activity', ['course', 'day', 'ref'], into, from);
   await q.run('DELETE FROM nq_daily_activity WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE nq_laps SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('nq_laps', ['course', 'tier', 'unit', 'lap'], into, from);
   await q.run('DELETE FROM nq_laps WHERE user_id=?', from);
 });

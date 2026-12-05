@@ -51,11 +51,11 @@ export const usdFor = chars => (Math.max(0, +chars || 0) / 1000) * config.ttsUsd
 /** Count one provider call and put its cost in the AI spend ('tts:<provider>' on the admin stats page). -> usd */
 export async function record(chars, provider, day = today()) {
   const c = Math.max(0, Math.floor(+chars || 0));
-  await q.run('INSERT INTO tts_usage(day, calls, chars) VALUES (?,1,?) ON CONFLICT(day) DO UPDATE SET calls=calls+1, chars=chars+excluded.chars', day, c);
+  await q.run('INSERT INTO tts_usage(day, calls, chars) VALUES (?,1,?) ON CONFLICT(day) DO UPDATE SET calls=tts_usage.calls+1, chars=tts_usage.chars+excluded.chars', day, c);
   return await aiBudget.recordSpend(`tts:${provider || 'unknown'}`, usdFor(c), 'free', day);
 }
-export const hit = async (day = today()) => { await q.run('INSERT INTO tts_usage(day, hits) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET hits=hits+1', day); };
-export const fail = async (day = today()) => { await q.run('INSERT INTO tts_usage(day, fails) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET fails=fails+1', day); };
+export const hit = async (day = today()) => { await q.run('INSERT INTO tts_usage(day, hits) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET hits=tts_usage.hits+1', day); };
+export const fail = async (day = today()) => { await q.run('INSERT INTO tts_usage(day, fails) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET fails=tts_usage.fails+1', day); };
 export async function forget(day = today()) {
   const cut = new Date(Date.parse(day + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10);
   return (await q.run('DELETE FROM tts_usage WHERE day < ?', cut)).changes;

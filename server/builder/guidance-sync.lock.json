@@ -1035,10 +1035,10 @@
    "server/services/lesson-ai.js": "02ee045ec702bf2b",
    "server/services/lesson-draft.js": "4ba28a215ac992c9",
    "server/services/lesson-templates.js": "6c17280c9eedd794",
-   "server/services/lessons.js": "7447cd1a40d2e9ab"
+   "server/services/lessons.js": "5db63946a8186224"
   },
   "chat-actions": {
-   "server/services/companion-actions/assignments.js": "205ada0b77ee563b",
+   "server/services/companion-actions/assignments.js": "e9dbd3aace239018",
    "server/services/companion-actions/classes.js": "cb4eee7e1baf96ff",
    "server/services/companion-actions/dashboard.js": "c54a6fdd5e454254",
    "server/services/companion-actions/edits.js": "ad244143d6c42f45",
@@ -1066,12 +1066,12 @@
    "server/services/canvas-print.js": "7945dead8bac42a2",
    "server/services/classlive-sets.js": "2adcfd785850a6a1",
    "server/services/figures.js": "a0ed332e1c0fdf2a",
-   "server/services/game-folders.js": "492bf1334685c5eb",
+   "server/services/game-folders.js": "a0e0f1700811adab",
    "server/services/game-sets.js": "520285cac1a708f2",
    "server/services/homeroom-library.js": "8c79148609140e91",
    "server/services/library-suggest.js": "84057112aeb68908",
    "server/services/library.js": "e0b8a01a4a2422d1",
-   "server/services/my-library.js": "ebbdee4b64a4ff9b",
+   "server/services/my-library.js": "a5a4b9be98268b78",
    "server/services/set-assign.js": "eca5ba18e9ec8969"
   },
   "manipulatives": {
@@ -1113,7 +1113,7 @@
    "server/services/manip-live.js": "284deee5474093e6",
    "server/services/manip-socket.js": "c6400804ee9e4c9b",
    "server/services/manip-tasks.js": "c65da68abc217ece",
-   "server/services/manipulatives.js": "ab92990667bf1b00"
+   "server/services/manipulatives.js": "4b6ba152fdb944a1"
   },
   "reading-fluency": {
    "public/js/reading-fluency-core.js": "9fdf11b9c03fc257",

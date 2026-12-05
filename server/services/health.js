@@ -56,7 +56,8 @@ function fileChecks(dir) {
 /** -> { ok, db, disk, draining } where db/disk are 'ok' | 'error' | 'timeout'. */
 export async function check({ limitMs = LIMIT_MS, cacheMs = CACHE_MS } = {}) {
   let db = 'ok', disk = 'ok', error = '';
-  try { await q.get('SELECT count(*) AS n FROM sqlite_master'); } catch (e) { db = 'error'; error = e.message; }
+  // SQLite: a read of its catalogue reads the file. Postgres: a round trip (PR 4 adds the time limit and draining).
+  try { await q.get(q.dialect === 'pg' ? 'SELECT 1 AS n' : 'SELECT count(*) AS n FROM sqlite_master'); } catch (e) { db = 'error'; error = e.message; }
   const dir = config.dataDir;
   const r = cached && cached.dir === dir && Date.now() - cached.at < cacheMs ? cached : await within(fileChecks(dir), limitMs);
   if (r === 'timeout') { disk = 'timeout'; error ||= `no answer from ${dir} within ${limitMs} ms`; }

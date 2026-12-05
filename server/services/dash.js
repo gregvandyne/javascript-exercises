@@ -18,6 +18,7 @@ import * as blob from './blobstore.js';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { now, uid, audit, q, tx } from '../db.js';
+import { sql } from '../db/dialect.js';
 import * as S from './schools.js';
 import * as TF from './textfilter.js';
 import * as games from './games.js';
@@ -657,7 +658,7 @@ const readLayout = r => (r ? { ...r, widgets: upgradeWidgets(known(migrateWidget
 export const getLayout = async id => readLayout(await q.get(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE id=?`, String(id || '')));
 export const layoutsOf = async (classId, ownerId) => (await q.all(`SELECT ${LAYOUT_COLS} FROM dash_layouts WHERE class_id=? AND owner_id=? ORDER BY position, created_at`, classId, ownerId)).map(readLayout);
 export const classState = async classId => (await q.get('SELECT * FROM dash_class WHERE class_id=?', classId)) || { class_id: classId, layout_id: null, pins: '[]', pins_at: 0, eyes_until: 0, eyes_by: null, eyes_at: 0 };
-const ensureClassRow = async classId => await q.run('INSERT OR IGNORE INTO dash_class(class_id) VALUES (?)', classId);
+const ensureClassRow = async classId => await q.run('INSERT INTO dash_class(class_id) VALUES (?) ON CONFLICT DO NOTHING', classId);
 /** The class's timers read locked, inside a transaction (race audit, docs/plans/db-async-rmw.md): timers started, set
  *  or retimed at once each keep their change. */
 const lockedTimers = async classId => { await ensureClassRow(classId); return (await q.getForUpdate('SELECT timers FROM dash_class WHERE class_id=?', classId)).timers; };
@@ -1071,7 +1072,7 @@ export async function buildCheck(u, c, id, { item, state } = {}) {
   const st = cleanToolState(d.mode, state, { student: true });
   const right = st ? !!B.checkBuild(d.mode, st, list[i], d.base || {}).ok : false;
   await q.run(`INSERT INTO dash_builds(push_id, class_id, user_id, item, ok, tries, at) VALUES (?,?,?,?,?,1,?)
-    ON CONFLICT(push_id, user_id, item) DO UPDATE SET ok=MAX(ok, excluded.ok), tries=MIN(tries + 1, 999), at=excluded.at`, p.id, c.id, u.id, i, right ? 1 : 0, now());
+    ON CONFLICT(push_id, user_id, item) DO UPDATE SET ok=MAX(dash_builds.ok, excluded.ok), tries=MIN(dash_builds.tries + 1, 999), at=excluded.at`, p.id, c.id, u.id, i, right ? 1 : 0, now());
   return { right };
 }
 /** A student: their own results on a set (today's, open or ended). -> { mine } */
@@ -1103,7 +1104,7 @@ function toolOfPush(p) {
 /** A student hides a push from their banner (or brings it back). It stays in their tray either way. */
 export async function hidePush(u, c, id, hidden = true) {
   const p = await q.get('SELECT id FROM dash_pushes WHERE id=? AND class_id=?', String(id || ''), c.id); if (!p) return { error: 'notFound' };
-  if (hidden) await q.run('INSERT OR IGNORE INTO dash_push_hidden(push_id, user_id, at) VALUES (?,?,?)', p.id, u.id, now());
+  if (hidden) await q.run('INSERT INTO dash_push_hidden(push_id, user_id, at) VALUES (?,?,?) ON CONFLICT DO NOTHING', p.id, u.id, now());
   else await q.run('DELETE FROM dash_push_hidden WHERE push_id=? AND user_id=?', p.id, u.id);
   return { ok: true };
 }
@@ -1586,7 +1587,7 @@ const getUserLite = async id => (await q.get('SELECT * FROM users WHERE id=?', i
 export const getPicture = async id => (await q.get('SELECT * FROM dash_pictures WHERE id=?', String(id || ''))) || null;
 /** The class's students' background pictures in use, for its teacher to see and take down. */
 export const studentPictures = async c => await q.all(`SELECT p.id, p.owner_id, p.created_at, u.display_name, sm.roster_name FROM dash_students d
-    JOIN dash_pictures p ON p.id=json_extract(d.bg, '$.id') AND json_extract(d.bg, '$.kind')='pic' AND p.owner_id=d.user_id AND p.class_id=d.class_id
+    JOIN dash_pictures p ON p.id=${sql.jsonText('d.bg', 'id')} AND ${sql.jsonText('d.bg', 'kind')}='pic' AND p.owner_id=d.user_id AND p.class_id=d.class_id
     JOIN users u ON u.id=d.user_id JOIN class_members m ON m.class_id=d.class_id AND m.user_id=d.user_id AND m.status='active' AND m.role='student'
     LEFT JOIN school_members sm ON sm.school_id=? AND sm.user_id=d.user_id
     WHERE d.class_id=? ORDER BY p.created_at DESC`, c.school_id, c.id);
@@ -1821,9 +1822,9 @@ export async function pointsAction(u, c, { action, user, reason } = {}) {
   await tx(async () => {
     if (action === 'award') {
       if (kid) await q.run(`INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,1,?)
-        ON CONFLICT(class_id, user_id, reason) DO UPDATE SET n=MIN(?, n+1), at=excluded.at`, c.id, kid.id, why, now(), MAX_POINTS);
+        ON CONFLICT(class_id, user_id, reason) DO UPDATE SET n=MIN(?, dash_points.n+1), at=excluded.at`, c.id, kid.id, why, now(), MAX_POINTS);
       else await q.run(`INSERT INTO dash_class_points(class_id, reason, n, at) VALUES (?,?,1,?)
-        ON CONFLICT(class_id, reason) DO UPDATE SET n=MIN(?, n+1), at=excluded.at`, c.id, why, now(), MAX_POINTS);
+        ON CONFLICT(class_id, reason) DO UPDATE SET n=MIN(?, dash_class_points.n+1), at=excluded.at`, c.id, why, now(), MAX_POINTS);
       award = { id: uid(16), user: who, reason: why };
       await q.run('INSERT INTO dash_point_awards(id, class_id, user_id, reason, by_id, at) VALUES (?,?,?,?,?,?)', award.id, c.id, who, why, u ? u.id : null, now());
       await trimHistory(c);

@@ -83,7 +83,7 @@ export async function take(u, access) {
   await prune();
   const max = config.proofAiFreePerDay; if (max <= 0) return false;
   return (await q.run(`INSERT INTO proof_ai_days(user_id, day, n) VALUES (?,?,1)
-    ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?`, u.id, today(), max)).changes === 1;
+    ON CONFLICT(user_id, day) DO UPDATE SET n=proof_ai_days.n+1 WHERE proof_ai_days.n<?`, u.id, today(), max)).changes === 1;
 }
 /** A passage's fingerprint (the text itself is never stored). */
 export const passageHash = x => crypto.createHash('sha256').update(String(x)).digest('base64url').slice(0, 32);

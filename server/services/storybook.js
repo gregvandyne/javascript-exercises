@@ -29,6 +29,7 @@
 //     page pictures to be painted. A teacher may upload their own picture for any page (a cleaned JPEG, checked for people by the
 //     companion's picture check) or remove a picture.
 import { uid, now, today, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { config } from '../config.js';
 import { isGrownup } from '../auth.js';
 import * as S from './schools.js';
@@ -129,7 +130,7 @@ export async function take(u, { key = today(), cap } = {}) {
   if (S.unlimitedAi(u)) return true;   // the platform admin: no daily cap, and nothing counted against one
   if (cap <= 0) return false;
   await pruneDays();
-  return (await q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET n=n+1 WHERE n<?', u.id, key, cap)).changes === 1;
+  return (await q.run('INSERT INTO made_book_ai_days(user_id, day, n) VALUES (?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET n=made_book_ai_days.n+1 WHERE made_book_ai_days.n<?', u.id, key, cap)).changes === 1;
 }
 /** Give back a turn that could not even be stored (it never reached the AI). */
 export const refund = async (u, key = today()) => await q.run('UPDATE made_book_ai_days SET n=MAX(0, n-1) WHERE user_id=? AND day=?', u.id, key);
@@ -212,7 +213,7 @@ export const bookOf = row => shapeBook(parse(row.book, {}), { kind: row.kind }).
 export const setupOf = row => parse(row.setup, {});
 export const myBooks = async (u, limit = 50) => ((await canMake(u)) ? await q.all('SELECT * FROM made_books WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?', u.id, limit) : []);
 /** The classes a book is shared with (still there, not archived). */
-export const sharedWith = async bookId => await q.all('SELECT c.id, c.name FROM made_book_classes mc JOIN classrooms c ON c.id=mc.class_id WHERE mc.book_id=? AND c.archived_at IS NULL ORDER BY c.name COLLATE NOCASE', bookId);
+export const sharedWith = async bookId => await q.all('SELECT c.id, c.name FROM made_book_classes mc JOIN classrooms c ON c.id=mc.class_id WHERE mc.book_id=? AND c.archived_at IS NULL ORDER BY lower(c.name)', bookId);
 /** May this person read this book? Its owner; a student or teacher of a class it is shared with. */
 export async function canRead(u, row) {
   if (!u || !row || u.banned) return false;
@@ -443,7 +444,7 @@ export async function setShared(u, id, classIds) {
   if (want.size && !b.pages.length) return fail('empty');
   await tx(async () => {
     for (const c of await q.all('SELECT class_id FROM made_book_classes WHERE book_id=?', row.id)) if (allowed.has(c.class_id) && !want.has(c.class_id)) await q.run('DELETE FROM made_book_classes WHERE book_id=? AND class_id=?', row.id, c.class_id);
-    for (const c of want) await q.run('INSERT OR IGNORE INTO made_book_classes(book_id, class_id, shared_by, shared_at) VALUES (?,?,?,?)', row.id, c, u.id, now());
+    for (const c of want) await q.run('INSERT INTO made_book_classes(book_id, class_id, shared_by, shared_at) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', row.id, c, u.id, now());
   });
   await audit(u.id, 'storybook.share', row.id, { classes: want.size });
   return ok({ classes: await sharedWith(row.id) });
@@ -929,6 +930,6 @@ register('storybook-empty-drafts', 3600e3, async () => { await pruneEmpty(); }, 
 // A class that is deleted takes its shares with it (the books stay with their teacher).
 S.onClassLeave(async x => { if (x && x.classId && !x.userId) await q.run('DELETE FROM made_book_classes WHERE class_id=?', x.classId); });
 // A school account merged into the student's own account: their reading places move with them.
-S.onAccountMerge(async ({ from, into }) => { await q.run('UPDATE OR IGNORE made_book_reads SET user_id=? WHERE user_id=?', into, from); await q.run('DELETE FROM made_book_reads WHERE user_id=?', from); });
+S.onAccountMerge(async ({ from, into }) => { await moveRows('made_book_reads', ['book_id'], into, from); await q.run('DELETE FROM made_book_reads WHERE user_id=?', from); });
 // Exposed for tests and the routes.
 export { catalog, warningsOf, LIMITS };

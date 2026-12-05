@@ -20,6 +20,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { now, q } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { onAccountMerge } from './schools.js';
 import { stashPendingFact, isGuestUser, onPendingWin } from './courses.js';
 import { tokenize, normTyped } from './grammar-lab-text.js';
@@ -165,7 +166,7 @@ export async function nextTopic(user, p, afterId = null) {
 }
 async function markMastered(user, id) {
   const t = now(), b = (topic(id) || {}).band || '';
-  await q.run('INSERT OR IGNORE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL)', user.id, SLUG, id, b);
+  await q.run('INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?,?,?,?,NULL,NULL,0,NULL,NULL) ON CONFLICT DO NOTHING', user.id, SLUG, id, b);
   await q.run('UPDATE course_progress SET read_at=COALESCE(read_at, ?), checked_at=COALESCE(checked_at, ?), completed_at=COALESCE(completed_at, ?) WHERE user_id=? AND course=? AND step=?', t, t, t, user.id, SLUG, id);
   await changed(user, { topic: id });
 }
@@ -578,8 +579,8 @@ export async function setBandFor(student, band, byId) {
 
 // A school account merged into a student's own account brings its quiz runs and placement (the student's own rows win).
 onAccountMerge(async ({ from, into }) => {
-  await q.run('UPDATE OR IGNORE grammar_lab_quiz SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('grammar_lab_quiz', ['topic'], into, from);
   await q.run('DELETE FROM grammar_lab_quiz WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE grammar_lab_place SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('grammar_lab_place', [], into, from);
   await q.run('DELETE FROM grammar_lab_place WHERE user_id=?', from);
 });

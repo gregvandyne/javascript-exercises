@@ -25,7 +25,7 @@ export async function siteBlocked(pool = 'free') {
 /** Count one clip that is about to go to the service: its seconds, and its cost in the AI spend. */
 export async function record(userId, seconds, provider, pool = 'free', day = today()) {
   const s = Math.max(0, +seconds || 0);
-  await q.run('INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?,?,1,?) ON CONFLICT(day, user_id) DO UPDATE SET clips=clips+1, seconds=seconds+excluded.seconds', day, userId, s);
+  await q.run('INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?,?,1,?) ON CONFLICT(day, user_id) DO UPDATE SET clips=stt_usage.clips+1, seconds=stt_usage.seconds+excluded.seconds', day, userId, s);
   return await aiBudget.recordSpend(`stt:${provider || 'unknown'}`, (s / 60) * config.sttUsdPerMinute, pool, day);
 }
 /** Seconds that went to the service without a new clip: a live session's audio, counted once when it ends (its clip
@@ -34,7 +34,7 @@ export async function record(userId, seconds, provider, pool = 'free', day = tod
 export async function addSeconds(userId, seconds, provider, pool = 'free', day = today()) {
   const s = Math.max(0, +seconds || 0);
   if (!s) return 0;
-  await q.run('INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?,?,0,?) ON CONFLICT(day, user_id) DO UPDATE SET seconds=seconds+excluded.seconds', day, userId, s);
+  await q.run('INSERT INTO stt_usage(day, user_id, clips, seconds) VALUES (?,?,0,?) ON CONFLICT(day, user_id) DO UPDATE SET seconds=stt_usage.seconds+excluded.seconds', day, userId, s);
   return await aiBudget.recordSpend(`stt:${provider || 'unknown'}`, (s / 60) * config.sttUsdPerMinute, pool, day);
 }
 export async function forget(day = today()) {

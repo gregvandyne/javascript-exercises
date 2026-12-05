@@ -178,7 +178,7 @@ export async function runDue(at = now()) {
       out.waiting++; continue;
     }
     // Claim it first: only the run that flips the row sends it.
-    const claimed = (await q.run("UPDATE trial_nudges SET status='sending', claimed_at=?, attempts=attempts+1 WHERE user_id=? AND step=? AND status=? AND IFNULL(claimed_at, 0)=?",
+    const claimed = (await q.run("UPDATE trial_nudges SET status='sending', claimed_at=?, attempts=attempts+1 WHERE user_id=? AND step=? AND status=? AND COALESCE(claimed_at, 0)=?",
       at, row.user_id, row.step, row.status, row.claimed_at ?? 0)).changes;
     if (!claimed) continue;
     const u = await getUser(row.user_id);

@@ -44,7 +44,7 @@ const KNOWN = new Set(STEPS);
 export async function bump(step, n = 1, day = today()) {
   if (!KNOWN.has(step) || !(n > 0)) return false;
   try {
-    await q.run('INSERT INTO funnel_counts(day, step, n) VALUES (?,?,?) ON CONFLICT(day, step) DO UPDATE SET n=n+excluded.n', day, step, n | 0);
+    await q.run('INSERT INTO funnel_counts(day, step, n) VALUES (?,?,?) ON CONFLICT(day, step) DO UPDATE SET n=funnel_counts.n+excluded.n', day, step, n | 0);
     return true;
   } catch { return false; }
 }

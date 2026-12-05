@@ -113,7 +113,7 @@ test('pictures: only while live and watched, within the size and rate caps; memo
   assert.equal((await snap(ava, HW.LOOK.bytes + 10)).status, 413);
   // nothing written anywhere: no table holds it
   const tables = (await q.all("SELECT name FROM sqlite_master WHERE type='table'")).map(x => x.name);
-  for (const tb of tables) { const cols = (await q.all(`PRAGMA table_info(${tb})`)).map(c => c.name); for (const c of cols) assert.ok(!(await q.get(`SELECT 1 FROM "${tb}" WHERE CAST("${c}" AS TEXT) LIKE 'data:image/webp;base64,AAAA%' LIMIT 1`)), `${tb}.${c}`); }
+  for (const tb of tables) { const cols = (await q.all(`SELECT * FROM pragma_table_info('${tb}')`)).map(c => c.name); for (const c of cols) assert.ok(!(await q.get(`SELECT 1 FROM "${tb}" WHERE CAST("${c}" AS TEXT) LIKE 'data:image/webp;base64,AAAA%' LIMIT 1`)), `${tb}.${c}`); }
   // Pause screens: nobody is watched, pictures go
   await H.setLive(rivera, cls, 'pause');
   assert.equal((await HV.pulse(ava, cls, { where: 'game', idle: 1 })).watch, '');

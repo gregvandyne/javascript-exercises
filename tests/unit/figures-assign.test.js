@@ -64,7 +64,7 @@ test('migration 0096: once, after 0095, adds of_version and show_answers to less
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0096')).length, 1);
   assert.ok(names.indexOf('0096_figures_steps') > names.indexOf('0095_figures_question_sets'));
-  const cols = (await q.all('PRAGMA table_info(lesson_steps)')).map(c => c.name);
+  const cols = (await q.all("SELECT * FROM pragma_table_info('lesson_steps')")).map(c => c.name);
   assert.ok(cols.includes('of_version') && cols.includes('show_answers'));
 });
 

@@ -6,6 +6,7 @@
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { migrate, q } = await import('../../server/db.js');
@@ -53,7 +54,7 @@ test('the server answers 301 for the old addresses (GET only) and the new ones w
   assert.equal((await G.getGameBySlug('typing-pets')).id, (await G.getGameBySlug('typing-zoo')).id, 'a lookup by the old slug finds the game');
 });
 
-test('a database from before the rename: the same game row, its save, assignment and progress all carry over', async () => {
+test('a database from before the rename: the same game row, its save, assignment and progress all carry over', sqliteOnly('replays a SQLite migration'), async () => {
   const game = await G.getGameBySlug('typing-zoo');
   // Back to how it was before the rename: the row under the old slug, the migration not yet run.
   await q.run("UPDATE games SET slug='typing-pets', title='Typing Pets' WHERE id=?", game.id);

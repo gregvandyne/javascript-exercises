@@ -83,7 +83,7 @@ test('eligibility: class staff of the school only (full when they teach the clas
   assert.equal(await A.controlTier(o, mum), 'full');
   assert.deepEqual(await A.cohostCandidates(o), []);
   // family rooms: the owner's family; today nobody else (one grown-up per family); the seam lets a second grown-up in
-  await q.run("INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES ('famC', ?, ?)", mum.id, Date.now());
+  await q.run("INSERT INTO families(id, owner_id, created_at) VALUES ('famC', ?, ?) ON CONFLICT DO NOTHING", mum.id, Date.now());
   const f = { audience: 'family', owner: mum.id, host: { userId: mum.id }, cohosts: new Map(), invites: new Map() };
   assert.equal(await A.controlTier(f, mum), 'full');
   assert.equal(await A.controlTier(f, mum2), null, 'no second grown-up yet');
@@ -448,9 +448,9 @@ test('a co-host who leaves the school mid-game stops at the next sweep; a co-hos
   assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='live.cohost.leave' AND target=?", s.id));
   // the family check uses the owner, whoever hosts now
   const f = { audience: 'family', owner: mum.id, host: { userId: mum2.id } };
-  await q.run("INSERT OR IGNORE INTO families(id, owner_id, created_at) VALUES ('famD', ?, ?)", mum.id, Date.now());
+  await q.run("INSERT INTO families(id, owner_id, created_at) VALUES ('famD', ?, ?) ON CONFLICT DO NOTHING", mum.id, Date.now());
   const fam = await q.get('SELECT id FROM families WHERE owner_id=?', mum.id);
-  await q.run("INSERT OR IGNORE INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?, ?, 'linked', ?, 1)", fam.id, kid.id, Date.now());
+  await q.run("INSERT INTO family_children(family_id, child_id, status, requested_at, linked_at) VALUES (?, ?, 'linked', ?, 1) ON CONFLICT DO NOTHING", fam.id, kid.id, Date.now());
   assert.deepEqual(await A.joinCheck(f, kid), { ok: true, kind: 'member' });
 });
 
@@ -499,7 +499,7 @@ test('audit: the run\'s log is saved only for runs that had a co-host, with clas
   await q.run('UPDATE live_runs SET class_id=NULL, ended_at=0 WHERE id=?', s.id);
   await R.retention();
   assert.equal((await q.get('SELECT COUNT(*) n FROM live_run_log WHERE run_id=?', s.id)).n, 0);
-  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0041_live_cohost'"));
+  if (q.dialect === 'sqlite') assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0041_live_cohost'"));
   close(h, d, a, h2, a2);
 });
 

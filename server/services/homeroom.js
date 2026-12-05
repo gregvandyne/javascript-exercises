@@ -24,6 +24,7 @@
 // keep their own seats (hidden while they are in a team, so a split puts them back) and share one doodle pad
 // (homeroom_doodles, user_id 'team:<id>'): any member draws on it.
 import { now, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
 import { config } from '../config.js';
 import { isGrownup, getUser } from '../auth.js';
 import * as S from './schools.js';
@@ -424,9 +425,9 @@ S.onClassLeave(async ({ classId, userId = null } = {}) => {
 // A school account merged into the student's own account: their pad moves with the class membership.
 S.onAccountMerge(async ({ from, into } = {}) => {
   if (!from || !into) return;
-  await q.run('UPDATE OR IGNORE homeroom_doodles SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('homeroom_doodles', ['class_id'], into, from);
   await q.run('DELETE FROM homeroom_doodles WHERE user_id=?', from);
-  await q.run('UPDATE OR IGNORE homeroom_feedback SET user_id=? WHERE user_id=?', into, from);
+  await moveRows('homeroom_feedback', ['class_lesson_id'], into, from);
   await q.run('DELETE FROM homeroom_feedback WHERE user_id=?', from);
   // their place on team desks
   for (const r of await q.all("SELECT class_id, teams FROM homeroom_rooms WHERE teams LIKE ?", `%${from}%`)) {

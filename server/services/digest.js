@@ -162,7 +162,7 @@ const storedMessage = row => { try { const m = row?.message ? JSON.parse(row.mes
 /** Rows still waiting (or stuck sending) more than LATE_MS after their slot will never go: failed, reason 'late'. */
 async function closeLate(at) {
   return (await q.run(`UPDATE digest_sends SET status='failed', reason='late', message=NULL
-    WHERE status IN ('pending','sending') AND slot_at<? AND IFNULL(claimed_at,0)<?`, at - LATE_MS, at - RECLAIM_AFTER)).changes;
+    WHERE status IN ('pending','sending') AND slot_at<? AND COALESCE(claimed_at,0)<?`, at - LATE_MS, at - RECLAIM_AFTER)).changes;
 }
 /** At most one summary in any 6 days (judged by the slots sent): a teacher who moves their day after this week's went
  *  out gets the next one at the new day the week after, not a second one now. */
@@ -181,7 +181,7 @@ async function claim(userId, slot, at) {
   const retry = r.status === 'pending' || (r.status === 'sending' && r.claimed_at < at - RECLAIM_AFTER);
   if (!retry) return false;
   if (r.status === 'sending' && r.claimed_at < at - IDEM_WINDOW) { await mark(userId, slot.week, 'failed', { reason: 'unconfirmed' }); return false; }
-  return (await q.run("UPDATE digest_sends SET status='sending', claimed_at=?, attempts=attempts+1 WHERE user_id=? AND week=? AND status=? AND IFNULL(claimed_at,0)=?",
+  return (await q.run("UPDATE digest_sends SET status='sending', claimed_at=?, attempts=attempts+1 WHERE user_id=? AND week=? AND status=? AND COALESCE(claimed_at,0)=?",
     at, userId, slot.week, r.status, r.claimed_at ?? 0)).changes === 1;
 }
 

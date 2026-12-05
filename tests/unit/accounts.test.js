@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { NO_STRIPE_ENV } from '../support/no-stripe-env.js';
+import { sqliteOnly } from './_backend.js';
 
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'brb-accounts-'));
 const PORT = 4500 + Math.floor(Math.random() * 400);
@@ -24,7 +25,7 @@ const stop = child => new Promise(r => { child.once('exit', r); child.kill('SIGT
 const post = (url, body, cookie) => fetch(BASE + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
 const cookieOf = res => (res.headers.getSetCookie().filter(c => c.startsWith('brb_session=') && !c.startsWith('brb_session=;')).pop() || '').split(';')[0];
 
-test('sign up, restart the server, sign in again; password stored only as a bcrypt hash', async () => {
+test('sign up, restart the server, sign in again; password stored only as a bcrypt hash', sqliteOnly('reads the database file'), async () => {
   let server = await boot();
   try {
     const name = 'Persisty' + 'abcdefgh'[Math.floor(Math.random() * 8)] + 'xyz';

@@ -72,7 +72,7 @@ async function ownerFromMetadata(...metas) {
 export const ownerOfCustomer = async (customerId, livemode = S.currentLivemode()) => (customerId ? (await q.get('SELECT owner_kind, owner_id FROM billing_customers WHERE stripe_customer_id=? AND livemode=?', customerId, livemode)) || null : null);
 /** Records that a Stripe Customer belongs to an owner (Checkout creates the Customer first; chunk 4). */
 export async function linkCustomer(customerId, kind, id, livemode = S.currentLivemode()) {
-  return (await q.run('INSERT OR IGNORE INTO billing_customers(stripe_customer_id, owner_kind, owner_id, livemode, created_at) VALUES (?,?,?,?,?)', customerId, kind, String(id), livemode, now())).changes > 0;
+  return (await q.run('INSERT INTO billing_customers(stripe_customer_id, owner_kind, owner_id, livemode, created_at) VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING', customerId, kind, String(id), livemode, now())).changes > 0;
 }
 
 // ---- Plans ----

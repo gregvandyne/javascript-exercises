@@ -158,7 +158,7 @@ test('the student\'s page: under Time Master\'s "Also played", the levels the st
     'k2.k3': { best: 99, max: 24 },         // more than it could hold: not shown
     'k2.zz': { best: 3, max: 3 }, 'xx.k1': { best: 3, max: 3 }, 'k2.k4': '<b>', // unknown or broken: not shown
   } };
-  await q.run('INSERT OR REPLACE INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?)', g.id, mia.id, JSON.stringify({ 'time-master-v1': JSON.stringify(save) }), Date.now());
+  await q.run('INSERT INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?) ON CONFLICT(game_id, user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at', g.id, mia.id, JSON.stringify({ 'time-master-v1': JSON.stringify(save) }), Date.now());
   const lv = await timeMasterLevels(g.id, mia.id, 'en');
   assert.deepEqual(lv.map(b => [b.band, b.name, b.levels.map(l => [l.id, l.name, l.stars, `${l.best}/${l.max}`])]), [
     ['k2', 'Grades K to 2', [['k1', "O'clock", 3, '24/24'], ['k2', 'Half past', 2, '18/24']]],

@@ -38,11 +38,11 @@ const visitorHash = (day, ip, ua) => crypto.createHash('sha256').update(`${salt(
 /** funnelSkip: a page load that isn't a new look at the page (the teacher form's own reply, /teachers?sent=1), so it
  *  doesn't add to the funnel's page views. */
 export async function recordView(path, ip, ua, day = today(), { funnelSkip = false } = {}) {
-  await q.run('INSERT INTO traffic(day, area, views) VALUES (?,?,1) ON CONFLICT(day, area) DO UPDATE SET views=views+1', day, areaOf(path));
+  await q.run('INSERT INTO traffic(day, area, views) VALUES (?,?,1) ON CONFLICT(day, area) DO UPDATE SET views=traffic.views+1', day, areaOf(path));
   const step = funnelSkip ? null : funnel.viewStepOf(path);
   if (step) await funnel.bump(step, 1, day);
-  const r = await q.run('INSERT OR IGNORE INTO visit_seen(day, h) VALUES (?,?)', day, visitorHash(day, ip, ua));
-  if (r.changes) await q.run("INSERT INTO traffic(day, area, views) VALUES (?, '_visitors', 1) ON CONFLICT(day, area) DO UPDATE SET views=views+1", day);
+  const r = await q.run('INSERT INTO visit_seen(day, h) VALUES (?,?) ON CONFLICT DO NOTHING', day, visitorHash(day, ip, ua));
+  if (r.changes) await q.run("INSERT INTO traffic(day, area, views) VALUES (?, '_visitors', 1) ON CONFLICT(day, area) DO UPDATE SET views=traffic.views+1", day);
 }
 
 /** Express middleware: counts after the response, only for real page views. */

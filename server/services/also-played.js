@@ -27,7 +27,7 @@ export async function alsoPlayed(classId, { userId = null } = {}) {
     JOIN class_members m ON m.class_id=? AND m.user_id=p.user_id AND m.role='student' AND m.status='active'
     JOIN games g ON g.id=p.game_id AND g.source='seed' AND g.shelf='learn'
     WHERE p.user_id IS NOT NULL AND p.via='' AND p.started_at>=m.joined_at ${userId ? 'AND p.user_id=?' : ''}
-    GROUP BY p.user_id, g.id ORDER BY last DESC`, classId, ...(userId ? [userId] : []));
+    GROUP BY p.user_id, g.id, m.joined_at ORDER BY last DESC`, classId, ...(userId ? [userId] : []));
   const out = new Map();
   for (const r of rows) {
     if (gameHidden(r)) continue;

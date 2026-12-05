@@ -6,6 +6,7 @@
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sqliteOnly } from './_backend.js';
 const { migrate, now, uid, q } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
@@ -30,8 +31,8 @@ const as = who => async (path, { method = 'GET', body } = {}) => {
 const fresh = async u => await getUser(u.id);
 const friendRows = async id => await q.all('SELECT user_id, friend_id, status FROM friends WHERE user_id=? OR friend_id=?', id, id);
 /** Rows written straight into the table: what an old database could hold, or a bug elsewhere could write. */
-const forceFriends = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", x.id, y.id, now()); };
-const forceRequest = async (from, to) => await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?)", from.id, to.id, now());
+const forceFriends = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?) ON CONFLICT(user_id, friend_id) DO UPDATE SET status=excluded.status, created_at=excluded.created_at", x.id, y.id, now()); };
+const forceRequest = async (from, to) => await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'pending',?) ON CONFLICT(user_id, friend_id) DO UPDATE SET status=excluded.status, created_at=excluded.created_at", from.id, to.id, now());
 const forceMessage = async (from, to, body = 'hello there') => { const id = uid(14); await q.run("INSERT INTO chat_messages(id, from_id, to_id, body, kind, status, created_at) VALUES (?,?,?,?,'text','ok',?)", id, from.id, to.id, body, now()); return id; };
 /** Unread messages from friends (the Oomba team's welcome and notices are another kind, and stay unread). */
 const friendUnread = async id => (await q.get("SELECT COUNT(*) n FROM chat_messages WHERE to_id=? AND read_at IS NULL AND kind IN ('text','quick','game')", id)).n;
@@ -293,7 +294,7 @@ test('a teacher who is also a parent: the separate grown-up account keeps its gr
   assert.equal((await friends.addByCode(other, 'ZZZZZ9')).error, tEn('friends.api.codeNotFound'));
 });
 
-test('migration 0068: old friendships, requests and codes of staff are ended; children keep theirs; team messages stay unread', async () => {
+test('migration 0068: old friendships, requests and codes of staff are ended; children keep theirs; team messages stay unread', sqliteOnly('replays a SQLite migration'), async () => {
   const t1 = await mk('OldTeacher'), t2 = await mk('OldFormerTeacher'), c1 = await mk('OldKidOne'), c2 = await mk('OldKidTwo'), adm = await mk('OldAdmin');
   // Written the way an old database holds them: staff rows and friend rows side by side.
   await q.run("INSERT INTO school_members(school_id, user_id, role, roster_name, grade, status, joined_at) VALUES (?,?,'teacher','','','active',?)", oak.id, t1.id, now());
@@ -345,7 +346,7 @@ test('school chat is off by default: new schools, and the Settings tab says so; 
   assert.equal((await chat.canChat(await fresh(t), await fresh(a))).code, 'staff', 'which never includes its teachers');
 });
 
-test('migration 0068, schools: a stored "classmates" nobody chose becomes off (with a notice where chat was in use); a real choice is kept', async () => {
+test('migration 0068, schools: a stored "classmates" nobody chose becomes off (with a notice where chat was in use); a real choice is kept', sqliteOnly('replays a SQLite migration'), async () => {
   const mkSchool = async (name, settings) => { const s = (await S.createSchool(boss, { name })).school; await q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(settings), s.id); return s; };
   const save = async (s, chatValue, at) => await q.run("INSERT INTO audit_log(id, actor_id, action, target, details, created_at) VALUES (?,?,'school.update',?,?,?)", uid(), boss.id, s.id, JSON.stringify({ settings: { chat: chatValue, publishing: 'school' } }), at);
   const never = await mkSchool('Never Saved', {});

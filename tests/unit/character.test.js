@@ -106,7 +106,7 @@ test('the SDK hands games a frozen copy, and the Studio\'s theme chips know the 
 test('migration 0036 adds users.character_spec once, and is a no-op where a database already has it (it was 0035)', () => {
   const m = MIGRATIONS.find(([n]) => n === '0036_character_spec');
   assert.ok(m && typeof m[2] === 'function');
-  const cols = d => d.prepare('PRAGMA table_info(users)').all().filter(c => c.name === 'character_spec').length;
+  const cols = d => d.prepare("SELECT * FROM pragma_table_info('users')").all().filter(c => c.name === 'character_spec').length;
   const before = MIGRATIONS.slice(0, MIGRATIONS.indexOf(m));
   for (const withColumn of [false, true]) {
     const d = new Database(':memory:');

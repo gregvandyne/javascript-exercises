@@ -4,6 +4,7 @@ import './_setup.js';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { sqliteOnly } from './_backend.js';
 const auth = await import('../../server/auth.js');
 const { migrate, MIGRATIONS, q } = await import('../../server/db.js');
 const { config } = await import('../../server/config.js');
@@ -53,7 +54,7 @@ test('account kinds: school students, staff (school or platform admin), and ever
   assert.equal(await auth.accountKind(boss), 'staff', 'the platform admin');
   assert.equal(await auth.accountKind(await auth.createUser({ username: 'PlainKid', password: 'blue-otter-42' })), 'standard');
   assert.equal(await auth.accountKind(await auth.createGuest()), 'standard');
-  assert.ok((await q.all('PRAGMA table_info(sessions)')).some(c => c.name === 'last_active'), 'migration added sessions.last_active');
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('sessions')")).some(c => c.name === 'last_active'), 'migration added sessions.last_active');
 });
 
 test('change password: rules, current password, confirm; every session ends, this device gets a fresh one, and it is audited', async () => {
@@ -352,7 +353,7 @@ test('after a sign-in ends on a shared device, the next child goes to their own 
   assert.equal((await login(other.username, other.password)).redirect, page);
 });
 
-test('migration 0015 gives sessions the new caps would end at once one more hour', async () => {
+test('migration 0015 gives sessions the new caps would end at once one more hour', sqliteOnly('replays a SQLite migration'), async () => {
   const sql = MIGRATIONS.find(([n]) => n === '0015_session_activity')[1].split('\n').filter(l => !/ALTER TABLE/.test(l)).join('\n');
   const own = await auth.createUser({ username: 'OldOwn', password: 'blue-otter-42' });
   const t = Date.now(); const old = { [kid.id]: t - 30 * HOUR, [teacher.id]: t - 10 * DAY, [own.id]: t - 30 * DAY };

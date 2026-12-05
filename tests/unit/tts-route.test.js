@@ -222,7 +222,7 @@ test('limits: the 21st new line in a minute is refused (cached lines still come)
   assert.equal((await say(mia, { ctx: 'game', tok, text: short[0].text, lang: 'en' })).json.code, 'fast', '120 requests a minute');
   // The site's daily characters.
   reset(); config.ttsDailyChars = 1000;
-  await q.run("INSERT INTO tts_usage(day, chars) VALUES (date('now'), 1000) ON CONFLICT(day) DO UPDATE SET chars=1000");
+  await q.run("INSERT INTO tts_usage(day, chars) VALUES (?, 1000) ON CONFLICT(day) DO UPDATE SET chars=1000", new Date().toISOString().slice(0, 10));
   assert.deepEqual((await say(leo, { ctx: 'game', tok: await gameTok(leo), text: short[25].text, lang: 'en' })).json, { code: 'site' });
 });
 
@@ -243,7 +243,7 @@ test('budget: TTS keeps to its own share (a daily cap from the AI budget, the fr
     assert.equal((await say(leo, { ctx: 'game', tok: await gameTok(leo), text: longish[i].text, lang: 'en' })).status, 200, 'another account has its own');
   } finally { config.ttsUserDailyChars = keep; }
   // The free AI pool at 80% of its daily budget: no new audio (the Builder and picture checks keep the rest).
-  await q.run("INSERT INTO ai_spend(day, usd, calls) VALUES (date('now'), ?, 1) ON CONFLICT(day) DO UPDATE SET usd=excluded.usd", config.aiDailyBudgetUsd * 0.81);
+  await q.run("INSERT INTO ai_spend(day, usd, calls) VALUES (?, ?, 1) ON CONFLICT(day) DO UPDATE SET usd=excluded.usd", new Date().toISOString().slice(0, 10), config.aiDailyBudgetUsd * 0.81);
   assert.deepEqual((await say(kid, { ctx: 'game', tok: await gameTok(kid), text: INTRO, lang: 'en' })).json, { code: 'site' });
 });
 

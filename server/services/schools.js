@@ -15,6 +15,8 @@
 // Nothing is ever hard-deleted from a roster: people are marked 'left' with a date, so history survives moves.
 import crypto from 'node:crypto';
 import { uid, now, audit, q, tx } from '../db.js';
+import { moveRows } from '../db/merge.js';
+import { sql } from '../db/dialect.js';
 import { config } from '../config.js';
 import { createUser, setPassword, getUser, isGrownup } from '../auth.js';
 import { unlinkAll, familiesOn } from './family.js';
@@ -74,14 +76,14 @@ export function settingsOf(school) {
 export async function schoolAdminNames() {
   const out = {};
   for (const r of await q.all(`SELECT m.school_id sid, COALESCE(NULLIF(m.roster_name,''), u.display_name) name FROM school_members m JOIN users u ON u.id=m.user_id
-    WHERE m.role='admin' AND m.status='active' ORDER BY name COLLATE NOCASE`)) (out[r.sid] = out[r.sid] || []).push(r.name);
+    WHERE m.role='admin' AND m.status='active' ORDER BY lower(COALESCE(NULLIF(m.roster_name,''), u.display_name))`)) (out[r.sid] = out[r.sid] || []).push(r.name);
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.join(', ')]));
 }
 /** Each member's live classes in a school: { userId: [{ id, name, role }] }. */
 export async function memberClasses(schoolId) {
   const out = {};
   for (const r of await q.all(`SELECT cm.user_id u, c.id, c.name, cm.role FROM class_members cm JOIN classrooms c ON c.id=cm.class_id
-    WHERE c.school_id=? AND cm.status='active' AND c.archived_at IS NULL ORDER BY c.name COLLATE NOCASE`, schoolId)) (out[r.u] = out[r.u] || []).push({ id: r.id, name: r.name, role: r.role });
+    WHERE c.school_id=? AND cm.status='active' AND c.archived_at IS NULL ORDER BY lower(c.name)`, schoolId)) (out[r.u] = out[r.u] || []).push({ id: r.id, name: r.name, role: r.role });
   return out;
 }
 /** Staff of a school (not only the platform admin's all-access). */
@@ -113,7 +115,7 @@ export async function listSchools() {
   return await q.all(`SELECT s.*, (SELECT COUNT(*) FROM school_members m WHERE m.school_id=s.id AND m.status='active' AND m.role='student') students,
       (SELECT COUNT(*) FROM school_members m WHERE m.school_id=s.id AND m.status='active' AND m.role!='student') staff,
       (SELECT COUNT(*) FROM classrooms c WHERE c.school_id=s.id AND c.archived_at IS NULL) classes
-    FROM schools s ORDER BY s.archived_at IS NOT NULL, s.name COLLATE NOCASE`);
+    FROM schools s ORDER BY s.archived_at IS NOT NULL, lower(s.name)`);
 }
 export async function createSchool(by, { name }) {
   const n = clip(name, 80); if (n.length < 2) return fail('schoolName');
@@ -185,12 +187,12 @@ export async function updateSchool(by, schoolId, { name, settings } = {}) {
 export const membership = async (schoolId, userId) => (await q.get("SELECT * FROM school_members WHERE school_id=? AND user_id=? AND status='active'", schoolId, userId)) || null;
 /** The schools a user belongs to (active), with their role. */
 export const schoolsOf = async userId => (userId ? await q.all(`SELECT s.id, s.name, s.slug, s.settings, m.role, m.roster_name, m.grade FROM school_members m JOIN schools s ON s.id=m.school_id
-    WHERE m.user_id=? AND m.status='active' AND s.archived_at IS NULL ORDER BY s.name COLLATE NOCASE`, userId) : []);
+    WHERE m.user_id=? AND m.status='active' AND s.archived_at IS NULL ORDER BY lower(s.name)`, userId) : []);
 export async function members(schoolId, role = null) {
   return await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.managed_school, u.last_seen, u.banned, m.role, m.roster_name, m.grade, m.joined_at,
       (SELECT COUNT(*) FROM class_members cm JOIN classrooms c ON c.id=cm.class_id WHERE cm.user_id=u.id AND cm.status='active' AND c.school_id=m.school_id AND c.archived_at IS NULL) classes
     FROM school_members m JOIN users u ON u.id=m.user_id WHERE m.school_id=? AND m.status='active' ${role === 'staff' ? "AND m.role!='student'" : role ? 'AND m.role=?' : ''}
-    ORDER BY CASE m.role WHEN 'admin' THEN 0 WHEN 'teacher' THEN 1 ELSE 2 END, COALESCE(NULLIF(m.roster_name,''), u.display_name) COLLATE NOCASE`, schoolId, ...(role && role !== 'staff' ? [role] : []));
+    ORDER BY CASE m.role WHEN 'admin' THEN 0 WHEN 'teacher' THEN 1 ELSE 2 END, lower(COALESCE(NULLIF(m.roster_name,''), u.display_name))`, schoolId, ...(role && role !== 'staff' ? [role] : []));
 }
 /** Told when an account becomes (or is again) a teacher or school admin somewhere: added as staff (People tab, a school
  *  account made as staff, a Google staff invite) or a member's role changed to staff. services/team.js registers its
@@ -232,7 +234,8 @@ export async function inviteStaff(by, schoolId, userId, role, { rosterName = '' 
   if (!s) return fail('notFound');
   if (!u || u.is_guest || u.account_type === 'grownup') return fail('noAccount');
   if (u.managed_school && u.managed_school !== s.id) return fail('otherSchoolAccount');
-  await q.run('INSERT OR REPLACE INTO staff_invites(school_id, user_id, role, roster_name, invited_by, created_at) VALUES (?,?,?,?,?,?)', s.id, u.id, role, clip(rosterName, 60), by.id, now());
+  await q.run(`INSERT INTO staff_invites(school_id, user_id, role, roster_name, invited_by, created_at) VALUES (?,?,?,?,?,?)
+    ON CONFLICT(school_id, user_id) DO UPDATE SET role=excluded.role, roster_name=excluded.roster_name, invited_by=excluded.invited_by, created_at=excluded.created_at`, s.id, u.id, role, clip(rosterName, 60), by.id, now());
   await audit(by.id, 'school.staff_invite', s.id, { user: u.id, role });
   return ok({ user: u });
 }
@@ -347,7 +350,7 @@ export const WORDS = [
 ];
 const rnd = a => a[crypto.randomInt(a.length)];
 export async function newUsername() {
-  for (let i = 0; i < 200; i++) { const u = `${rnd(ADJ)}${rnd(ANIMAL)}${crypto.randomInt(10, 100)}`; if (!(await q.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', u))) return u; }
+  for (let i = 0; i < 200; i++) { const u = `${rnd(ADJ)}${rnd(ANIMAL)}${crypto.randomInt(10, 100)}`; if (!(await q.get('SELECT 1 FROM users WHERE username=?', u))) return u; }
   throw new Error('could not make a username');
 }
 // Three words + two digits from the 273-word list: about 273^3 * 90 ≈ 1.8 billion combinations (~31 bits), so
@@ -367,7 +370,7 @@ export async function createSchoolAccount(
   // A chosen username (the platform admin setting up a school's admin): staff only, the usual username rules.
   if (wanted && role === 'student') return fail('badRole');
   if (wanted && !/^[A-Za-z0-9_]{3,16}$/.test(wanted)) return fail('badUsername');
-  if (wanted && ((await q.get('SELECT 1 FROM users WHERE username=? COLLATE NOCASE', wanted)) || (await q.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', wanted, now())))) return fail('usernameTaken');
+  if (wanted && ((await q.get('SELECT 1 FROM users WHERE username=?', wanted)) || (await q.get('SELECT 1 FROM reserved_names WHERE name=? AND until>?', wanted, now())))) return fail('usernameTaken');
   const username = wanted || (await newUsername()), password = newPassword();
   const u = await createUser({ username, password, displayName: username });
   await q.run('UPDATE users SET managed_school=? WHERE id=?', s.id, u.id);
@@ -452,16 +455,16 @@ export const getClass = async id => (id ? await q.get('SELECT * FROM classrooms 
 export const getClassByCode = async code => (await q.get('SELECT * FROM classrooms WHERE join_code=?', normCode(code))) || null;
 const CLASS_COLS = `c.*, s.name school_name, s.slug school_slug,
   (SELECT COUNT(*) FROM class_members m WHERE m.class_id=c.id AND m.status='active' AND m.role='student') students,
-  (SELECT GROUP_CONCAT(COALESCE(NULLIF(sm.roster_name,''), u.display_name), ', ') FROM class_members m JOIN users u ON u.id=m.user_id
+  (SELECT ${sql.groupConcat("COALESCE(NULLIF(sm.roster_name,''), u.display_name)", "', '")} FROM class_members m JOIN users u ON u.id=m.user_id
      LEFT JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=u.id WHERE m.class_id=c.id AND m.status='active' AND m.role='teacher') teachers,
   (SELECT COUNT(*) FROM join_requests r WHERE r.class_id=c.id AND r.status='pending') requests,
   (SELECT COUNT(*) FROM class_lessons cl WHERE cl.class_id=c.id AND cl.removed_at IS NULL) lessons,
   (SELECT MAX(p.updated_at) FROM step_progress p JOIN class_lessons cl ON cl.id=p.class_lesson_id WHERE cl.class_id=c.id AND cl.removed_at IS NULL) last_activity`;
 export const classesOfSchool = async (schoolId, { archived = false } = {}) => await q.all(`SELECT ${CLASS_COLS} FROM classrooms c JOIN schools s ON s.id=c.school_id
-  WHERE c.school_id=? AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL ORDER BY c.name COLLATE NOCASE`, schoolId);
+  WHERE c.school_id=? AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL ORDER BY lower(c.name)`, schoolId);
 /** Active classes a user is in, as teacher or student. */
 export const classesOf = async (userId, role = null, { archived = false } = {}) => (userId ? await q.all(`SELECT ${CLASS_COLS}, m.role my_role FROM class_members m JOIN classrooms c ON c.id=m.class_id JOIN schools s ON s.id=c.school_id
-  WHERE m.user_id=? AND m.status='active' AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL AND s.archived_at IS NULL ${role ? 'AND m.role=?' : ''} ORDER BY s.name, c.name COLLATE NOCASE`, userId, ...(role ? [role] : [])) : []);
+  WHERE m.user_id=? AND m.status='active' AND c.archived_at IS ${archived ? 'NOT ' : ''}NULL AND s.archived_at IS NULL ${role ? 'AND m.role=?' : ''} ORDER BY s.name, lower(c.name)`, userId, ...(role ? [role] : [])) : []);
 /** teacherId: who teaches it (from the school page: a staff member's id, or 'none'). Without it (a teacher's own
  *  "New class"), the creator teaches the class. */
 export async function createClass(by, schoolId, { name, subject = '', grade = '', teacherId } = {}) {
@@ -527,7 +530,7 @@ export const classMember = async (classId, userId) => (await q.get("SELECT * FRO
 export async function roster(classId) {
   return await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.managed_school, u.last_seen, m.role, m.joined_at, sm.roster_name, sm.grade
     FROM class_members m JOIN users u ON u.id=m.user_id JOIN classrooms c ON c.id=m.class_id LEFT JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=u.id
-    WHERE m.class_id=? AND m.status='active' ORDER BY m.role='student', COALESCE(NULLIF(sm.roster_name,''), u.display_name) COLLATE NOCASE`, classId);
+    WHERE m.class_id=? AND m.status='active' ORDER BY m.role='student', lower(COALESCE(NULLIF(sm.roster_name,''), u.display_name))`, classId);
 }
 /** Put a school member in a class (students as 'student', staff as 'teacher' unless told). */
 export async function addToClass(by, classId, userId, role = null) {
@@ -655,10 +658,10 @@ export async function mergeSchoolAccount(by, schoolId, schoolAccountId, intoUser
     // Games stay shared with the classes the student is still in; links to classes the merged places say they left go.
     await pruneGameClasses(intoUserId, (await q.all("SELECT class_id FROM class_members WHERE user_id=? AND status!='active'", intoUserId)).map(r => r.class_id));
     // Lesson work moves too (if both accounts did the same step, the student's own account keeps theirs).
-    await q.run('UPDATE OR IGNORE step_progress SET user_id=? WHERE user_id=?', intoUserId, a.id);
+    await moveRows('step_progress', ['class_lesson_id', 'step_id'], intoUserId, a.id);
     await q.run('DELETE FROM step_progress WHERE user_id=?', a.id);
     // The admin's activity history (sign-ins, days active) moves with it.
-    await q.run('INSERT OR IGNORE INTO user_days(user_id, day) SELECT ?, day FROM user_days WHERE user_id=?', intoUserId, a.id);
+    await q.run('INSERT INTO user_days(user_id, day) SELECT ?, day FROM user_days WHERE user_id=? ON CONFLICT DO NOTHING', intoUserId, a.id);
     await q.run('DELETE FROM user_days WHERE user_id=?', a.id);
     await q.run('UPDATE sign_ins SET user_id=? WHERE user_id=?', intoUserId, a.id);
     await q.run('UPDATE users SET last_login_at=MAX(last_login_at, ?) WHERE id=?', a.last_login_at || 0, intoUserId);
@@ -714,7 +717,7 @@ export async function canManageStudent(u, schoolId, studentId) {
 /** Is the user staff (admin or teacher) anywhere? */
 /** The live schools this user is an admin of by membership (the platform admin's all-access doesn't count), by name:
  *  the School tab and /school (routes/schools.js). */
-export const adminSchools = async u => (u ? await q.all("SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL ORDER BY s.name COLLATE NOCASE", u.id) : []);
+export const adminSchools = async u => (u ? await q.all("SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL ORDER BY lower(s.name)", u.id) : []);
 export const isStaff = async u => !!u && (isPlatformAdmin(u) || !!(await q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id)));
 /** A signed-in school student (docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"): a school
  *  account, or a student of a school or a class, who is not staff anywhere, not a grown-up and did not sign up as a
@@ -794,7 +797,7 @@ export const shareDefault = owner => (isGrownup(owner) && familiesOn() ? 'family
 export const shareableClasses = async userId => (userId ? await q.all(`SELECT c.id, c.name, c.school_id, s.name school_name FROM class_members m
   JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL JOIN schools s ON s.id=c.school_id AND s.archived_at IS NULL
   JOIN school_members sm ON sm.school_id=c.school_id AND sm.user_id=m.user_id AND sm.status='active'
-  WHERE m.user_id=? AND m.status='active' ORDER BY s.name COLLATE NOCASE, c.name COLLATE NOCASE`, userId) : []);
+  WHERE m.user_id=? AND m.status='active' ORDER BY lower(s.name), lower(c.name)`, userId) : []);
 /** The classes a game is shared with (the owner's list, not taken off by a teacher), whether or not they count now. */
 export const gameClassIds = async gameId => (await q.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL ORDER BY added_at, class_id', gameId)).map(r => r.class_id);
 /** The classes a teacher took this game off (the owner can't add them back). */

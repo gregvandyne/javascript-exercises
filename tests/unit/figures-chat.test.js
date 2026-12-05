@@ -83,7 +83,7 @@ async function drafted(boss) {
 test('migration 0107: after 0106, the shared engine\'s conversations and jobs with one live turn per live key', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0107_figures_chat') > names.indexOf('0106_mistake_hunt_limits'));
-  assert.ok((await q.all('PRAGMA table_info(oomba_turns)')).some(c => c.name === 'live_key'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('oomba_turns')")).some(c => c.name === 'live_key'));
   assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='oomba_turns_one_live'"));
   assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='oomba_chats_ctx'"));
   // One chat everywhere: the worksheet's own surface is gone; the companion's is one live turn per teacher.

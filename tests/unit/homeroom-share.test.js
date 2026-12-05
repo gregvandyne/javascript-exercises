@@ -269,7 +269,7 @@ test('memory only: no share state or picture in the database', async () => {
   assert.ok(!room.present, 'homeroom_rooms.present stays empty: nothing about a student');
   // no table holds the picture or her id beside a share
   for (const { name } of await q.all("SELECT name FROM sqlite_master WHERE type='table'")) {
-    const cols = (await q.all(`PRAGMA table_info(${JSON.stringify(name)})`)).filter(c => /TEXT/i.test(c.type || '')).map(c => c.name);
+    const cols = (await q.all(`SELECT * FROM pragma_table_info('${name}')`)).filter(c => /TEXT/i.test(c.type || '')).map(c => c.name);
     for (const col of cols) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${JSON.stringify(name)} WHERE ${JSON.stringify(col)} LIKE ?`, `%${pic(7).slice(30, 60)}%`)).n, 0, `${name}.${col}`);
   }
 });
@@ -385,7 +385,7 @@ test('at the desk, on the pad, reading and in a tool: drawn from state, only whi
   assert.ok((await HT.removeTool(rivera, cls, item.id)).ok);
   await pulseAs(ava, { where: 'desk' });
   // ---- only hers: Ben's desk, pad and book never come, whoever asks
-  await q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, ben.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.9, y: 0.9 }, { x: 0.8, y: 0.8 }] }]), now());
+  await q.run('INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at', cls.id, ben.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.9, y: 0.9 }, { x: 0.8, y: 0.8 }] }]), now());
   for (const x of [await shv(), (await proj()).json.share, (await pulse()).json.share.see]) assert.doesNotMatch(JSON.stringify(x), /TEACHER-WORDS-FOR-BEN|0\.9|0\.8/);
   // ---- Stop sharing: the projector and the board get none of it
   assert.equal((await answer(ava, 'stop')).status, 200);
@@ -420,7 +420,7 @@ test('a team desk: the team pad is never on the class screen by one student\'s y
   const t = await H.saveTeams(rivera, cls, { action: 'make', members: [cleo.id, dev.id] });
   assert.ok(t.ok, t.code);
   try {
-    await q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, H.teamPadKey(t.team.id), JSON.stringify([{ c: '#141414', pts: [{ x: 0.3, y: 0.3 }, { x: 0.4, y: 0.4 }] }]), now());
+    await q.run('INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at', cls.id, H.teamPadKey(t.team.id), JSON.stringify([{ c: '#141414', pts: [{ x: 0.3, y: 0.3 }, { x: 0.4, y: 0.4 }] }]), now());
     assert.equal((await ask(cleo)).status, 200); assert.equal((await answer(cleo, 'yes')).status, 200);
     await call(`${DK}/pulse`, { cookie: deskOf(cleo), body: { where: 'desk', idle: 1 } });
     let p = (await call(`${C}/share?sv=`, { cookie: teacher })).json.share;

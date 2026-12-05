@@ -80,7 +80,7 @@ export async function schoolDeletePlan(schoolId) {
   return {
     school,
     domains: Array.isArray(domains) ? domains : [],
-    classes: await q.all('SELECT id, name, archived_at FROM classrooms WHERE school_id=? ORDER BY name COLLATE NOCASE', s),
+    classes: await q.all('SELECT id, name, archived_at FROM classrooms WHERE school_id=? ORDER BY lower(name)', s),
     counts: {
       staff: await n("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role!='student' AND status='active'", s),
       students: await n("SELECT COUNT(*) n FROM school_members WHERE school_id=? AND role='student' AND status='active'", s),

@@ -143,10 +143,12 @@ test('THE rule: canView and visibleWhere agree for every viewer × game, before 
   assert.equal(await games.canView(kidA, await fresh(onlyA)), false);
   await S.addToClass(t1, A.id, O.id); await checkMatrix(users, list, 'owner came back to 5A');
   assert.equal(await games.canView(kidA, await fresh(onlyA)), false, 'explicit lists: joining again shares nothing by itself');
-  // The listing query only uses indexes (no full scan of game_classes or class_members).
-  const v = games.visibleWhere(kidA);
-  const plan = (await q.all(`EXPLAIN QUERY PLAN SELECT g.id FROM games g JOIN users u ON u.id=g.owner_id WHERE ${v.sql}`, ...v.params)).map(r => r.detail).join('\n');
-  assert.doesNotMatch(plan, /SCAN (gc|game_classes|m|class_members|sm|school_members|c|classrooms)\b/, plan);
+  // The listing query only uses indexes (no full scan of game_classes or class_members). SQLite's plan only.
+  if (q.dialect === 'sqlite') {
+    const v = games.visibleWhere(kidA);
+    const plan = (await q.all(`EXPLAIN QUERY PLAN SELECT g.id FROM games g JOIN users u ON u.id=g.owner_id WHERE ${v.sql}`, ...v.params)).map(r => r.detail).join('\n');
+    assert.doesNotMatch(plan, /SCAN (gc|game_classes|m|class_members|sm|school_members|c|classrooms)\b/, plan);
+  }
 });
 
 test("THE rule for 'family' (a grown-up builder's game): canView and visibleWhere agree for every viewer, linked or not", async () => {

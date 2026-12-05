@@ -284,7 +284,7 @@ test('lock, hide cursor, coming over: the class\'s teachers set them; only that 
   assert.equal(ben0.locked, false); assert.equal(ben0.coming, false);
   assert.ok(await q.get("SELECT 1 FROM audit_log WHERE action='homeroom.desk' AND target=?", cls.id), 'locks are audited');
   // look at a desk: summary and the pad, the teacher only
-  await q.run('INSERT OR REPLACE INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?)', cls.id, ava.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
+  await q.run('INSERT INTO homeroom_doodles(class_id, user_id, strokes, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id, user_id) DO UPDATE SET strokes=excluded.strokes, updated_at=excluded.updated_at', cls.id, ava.id, JSON.stringify([{ c: '#141414', pts: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }] }]), Date.now());
   await as(ava)(`/api/desk/${cls.id}/pulse`, { body: { where: 'desk', idle: 3 } });
   const lk = await as(rivera)(`/api/homeroom/${cls.id}/look/${ava.id}`);
   assert.equal(lk.status, 200);
@@ -346,6 +346,6 @@ test('End class wipes hands, passes, locks and pulses; a new live class starts c
   assert.equal((await q.get('SELECT COUNT(*) n FROM homeroom_live WHERE user_id=?', ben.id)).n, 0);
   // the school deleted: the class's rows go (homeroom_live is in BY_CLASS)
   assert.ok(SD.BY_CLASS.includes('homeroom_live'));
-  assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0128_homeroom_live'"));
+  if (q.dialect === 'sqlite') assert.ok(await q.get("SELECT 1 FROM migrations WHERE name='0128_homeroom_live'"));
   assert.equal((await H.roomOf(cls.id)) && (await q.get('SELECT pass_minutes m FROM homeroom_rooms WHERE class_id=?', cls.id)).m, 5);
 });

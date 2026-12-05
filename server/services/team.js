@@ -197,12 +197,12 @@ export const unreadFor = async userId => (await q.get("SELECT COUNT(*) n FROM ch
  *  Announcements and automatic notices alone don't make a thread. Unanswered first, then newest. */
 export async function adminThreads({ limit = 100 } = {}) {
   const team = await teamUser();
-  return await q.all(`SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.account_type, u.banned,
+  return await q.all(`SELECT * FROM (SELECT u.id, u.username, u.display_name, u.avatar, u.color, u.photo_at, u.account_type, u.banned,
       MAX(m.created_at) AS last,
       SUM(CASE WHEN m.from_id=u.id AND m.read_at IS NULL THEN 1 ELSE 0 END) AS unread
     FROM chat_messages m JOIN users u ON u.id = CASE WHEN m.from_id=? THEN m.to_id ELSE m.from_id END
     WHERE (m.from_id=? OR m.to_id=?) AND (m.to_id=? OR m.kind IN ('team','copy'))
-    GROUP BY u.id ORDER BY unread>0 DESC, last DESC LIMIT ?`, team.id, team.id, team.id, team.id, limit);
+    GROUP BY u.id) t ORDER BY unread>0 DESC, last DESC LIMIT ?`, team.id, team.id, team.id, team.id, limit);
 }
 /** Every message between the team and one person, oldest first (the admin's thread view). */
 export async function adminThread(user, limit = 200) {

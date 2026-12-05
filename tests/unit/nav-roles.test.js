@@ -297,7 +297,7 @@ test('the current tab: Learn on the game pages, search and /learn, Read on the l
 
 test('staff have no Friends tab and no friend requests (only unread Oomba team messages count on Me); students and kids count theirs on Me', async () => {
   const pal = await auth.createUser({ username: 'RolesPal', password: 'rainbow-77' });
-  for (const u of [teacher, kid, ownKid]) await q.run("INSERT OR IGNORE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?, 'pending', ?)", pal.id, u.id, Date.now());
+  for (const u of [teacher, kid, ownKid]) await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?, 'pending', ?) ON CONFLICT DO NOTHING", pal.id, u.id, Date.now());
   // The team's welcomes (services/team.js) are read, so the badges count the friend request alone.
   for (const u of [teacher, kid, ownKid]) await q.run('UPDATE chat_messages SET read_at=? WHERE to_id=? AND read_at IS NULL', Date.now(), u.id);
   const t = tabbar((await get(teacher, '/learn')).text);

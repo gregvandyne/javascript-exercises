@@ -66,8 +66,8 @@ test('migration 0081: hall passes, points and moods (0082 is Sum Spotter\'s shel
   assert.equal(names.indexOf('0081_dash_class_tools'), names.indexOf('0080_dash_teaching_tools') + 1);
   for (const tb of ['dash_passes', 'dash_points', 'dash_moods']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
   // Minimal: a pass has a place, a state and two times; a point row is a count; a mood is a face's index.
-  assert.deepEqual((await q.all('PRAGMA table_info(dash_passes)')).map(c => c.name), ['id', 'class_id', 'user_id', 'place', 'day', 'state', 'asked_at', 'out_at']);
-  assert.deepEqual((await q.all('PRAGMA table_info(dash_moods)')).map(c => c.name), ['class_id', 'user_id', 'day', 'mood', 'at']);
+  assert.deepEqual((await q.all("SELECT * FROM pragma_table_info('dash_passes')")).map(c => c.name), ['id', 'class_id', 'user_id', 'place', 'day', 'state', 'asked_at', 'out_at']);
+  assert.deepEqual((await q.all("SELECT * FROM pragma_table_info('dash_moods')")).map(c => c.name), ['class_id', 'user_id', 'day', 'mood', 'at']);
 });
 
 test('the registry: every stage 5 type has a renderer and English words; who may add and pin each', () => {

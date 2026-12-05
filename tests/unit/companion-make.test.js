@@ -394,7 +394,7 @@ test('Grammar Lab open to everyone (GRAMMAR_LAB_USERS=*): any teacher finds "com
     const row = await q.get("SELECT l.kind, l.title FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id WHERE cl.id=?", done.clId);
     assert.equal(row.kind, 'grammar'); assert.match(row.title, /Commas/);
     // classProgress: Grammar Lab counts (the assigned unit, and all topics mastered), never a name
-    await q.run("INSERT OR REPLACE INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'identifying-adjectives', 'k-2', 1, 1, 0, NULL, 1)", x.kids[0].id);
+    await q.run("INSERT INTO course_progress(user_id, course, step, band, read_at, checked_at, check_score, played_at, completed_at) VALUES (?, 'grammar-lab', 'identifying-adjectives', 'k-2', 1, 1, 0, NULL, 1) ON CONFLICT(user_id, course, step) DO UPDATE SET band=excluded.band, read_at=excluded.read_at, checked_at=excluded.checked_at, check_score=excluded.check_score, played_at=excluded.played_at, completed_at=excluded.completed_at", x.kids[0].id);
     calls = standIn((p, i) => (i === 0 ? toolUse('classProgress', { classRef: x.A.id }) : 'Here is how it is going.'));
     await say(x, 'How is 4b math doing?', { type: 'class', classId: x.A.id });
     const rep = lastResult(calls);

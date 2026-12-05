@@ -22,7 +22,7 @@ export async function saveChat(gameId, userId, { messages, state, tokensIn = 0, 
   const t = now(); const msgs = JSON.stringify((messages || []).slice(-MAX_MESSAGES)); const st = JSON.stringify(state || {});
   // One upsert (race audit): two first saves at once never both insert.
   await q.run(`INSERT INTO builder_chats(id, game_id, user_id, messages, state, tokens_in, tokens_out, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(game_id) DO UPDATE SET messages=excluded.messages, state=excluded.state, tokens_in=tokens_in+excluded.tokens_in, tokens_out=tokens_out+excluded.tokens_out, updated_at=excluded.updated_at`,
+    ON CONFLICT(game_id) DO UPDATE SET messages=excluded.messages, state=excluded.state, tokens_in=builder_chats.tokens_in+excluded.tokens_in, tokens_out=builder_chats.tokens_out+excluded.tokens_out, updated_at=excluded.updated_at`,
   uid(), gameId, userId, msgs, st, tokensIn, tokensOut, t, t);
 }
 

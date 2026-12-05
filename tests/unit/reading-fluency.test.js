@@ -86,7 +86,7 @@ test('flag off (the default): every route is the site\'s 404, nothing links or t
   for (const t of ['reading_passages', 'reading_fluency', 'reading_fluency_prefs']) assert.equal((await q.get(`SELECT COUNT(*) n FROM ${t}`)).n, 0, t);
   // no table can hold sound
   for (const t of ['reading_passages', 'reading_fluency', 'reading_fluency_prefs']) {
-    const cols = (await q.all(`PRAGMA table_info(${t})`)).map(c => c.name);
+    const cols = (await q.all(`SELECT * FROM pragma_table_info('${t}')`)).map(c => c.name);
     assert.ok(!cols.some(c => /audio|sound|wav|blob|recording|transcript/i.test(c)), `${t}: ${cols}`);
   }
 });

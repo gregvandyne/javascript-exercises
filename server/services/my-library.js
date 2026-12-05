@@ -33,6 +33,7 @@
 //   itemOf(user, kind, id, opts) -> Item | null: one of the user's things (or one shared with them).
 //   hasLibrary(user): whether this person has a library at all.
 import { q } from '../db.js';
+import { sql } from '../db/dialect.js';
 import { tEn } from '../i18n/index.js';
 import { accountKind } from '../auth.js';
 import { config } from '../config.js';
@@ -256,7 +257,7 @@ const SPECS = {
     can: async u => liveOn() && (await liveCanHost(u)),
     async rows(u, { ids, cur, limit, shared }) {
       const a = afterSql('quiz', cur, 'l.updated_at', 'l.id');
-      const cols = 'l.id, l.title, l.owner_id, l.school_id, l.shared, l.updated_at at, json_array_length(l.items) n';
+      const cols = `l.id, l.title, l.owner_id, l.school_id, l.shared, l.updated_at at, ${sql.jsonLength('l.items')} n`;
       const sch = (await S.isSchoolStaff(u)) ? await staffSchoolIds(u) : [];
       const sharedSql = sch.length ? `SELECT ${cols}, ${ownerName} FROM live_sets l JOIN users us ON us.id=l.owner_id LEFT JOIN school_members m ON m.school_id=l.school_id AND m.user_id=l.owner_id
         WHERE l.archived_at IS NULL AND l.shared=1 AND l.owner_id!=? AND l.school_id IN (${placeholders(sch)})` : '';
@@ -283,7 +284,7 @@ const SPECS = {
     can: async u => await S.isSchoolStaff(u),
     async rows(u, { ids, cur, limit, shared }) {
       const a = afterSql('rubric', cur, 'r.updated_at', 'r.id');
-      const cols = 'r.id, r.title, r.owner_id, r.school_id, r.shared, r.updated_at at, json_array_length(r.criteria) n';
+      const cols = `r.id, r.title, r.owner_id, r.school_id, r.shared, r.updated_at at, ${sql.jsonLength('r.criteria')} n`;
       const sch = await staffSchoolIds(u);
       const sharedSql = sch.length ? `SELECT ${cols}, ${ownerName} FROM rubrics r JOIN users us ON us.id=r.owner_id LEFT JOIN school_members m ON m.school_id=r.school_id AND m.user_id=r.owner_id
         WHERE r.shared=1 AND r.owner_id!=? AND r.school_id IN (${placeholders(sch)})` : '';

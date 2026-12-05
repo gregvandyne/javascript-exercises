@@ -39,7 +39,7 @@ async function build(
   if (refunded) await q.run('UPDATE builder_turns SET refunded=1 WHERE id=?', r.id);
   // builder_usage holds weighted turns: a Pro message uses PRO_TURN_WEIGHT of them (2 here), a refund gives them back.
   const w = refunded ? 0 : pro ? 2 : 1;
-  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=turns+excluded.turns', kid.id, day(ago), w);
+  await q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET turns=builder_usage.turns+excluded.turns', kid.id, day(ago), w);
   return r.id;
 }
 

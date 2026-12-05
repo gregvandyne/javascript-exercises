@@ -77,7 +77,7 @@ test('migration 0079 follows 0078 and its tables and columns exist', async () =>
   assert.ok(names.indexOf('0079_dash_everyday') === names.indexOf('0078_class_dashboards') + 1, 'stage 3 adds 0080');
   assert.equal(names.filter(n => n.startsWith('0079')).length, 1);
   for (const tb of ['dash_help', 'dash_checks', 'dash_answers']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  const cols = (await q.all('PRAGMA table_info(dash_class)')).map(c => c.name);
+  const cols = (await q.all("SELECT * FROM pragma_table_info('dash_class')")).map(c => c.name);
   assert.ok(cols.includes('timers') && cols.includes('picker'));
 });
 
@@ -437,7 +437,8 @@ test('the picker: Oomba names only (never real names), no repeats until everyone
   assert.equal((await T(`/api/dash/${w.A.id}/picker`, POST({ action: 'pick' }))).status, 400, 'nobody left');
   assert.equal((await T(`/api/dash/${w.A.id}/picker`, POST({ action: 'away', user: w.b1.id, on: true }))).status, 404, 'not in this class');
   // A new school day starts fresh.
-  await q.run("UPDATE dash_class SET picker=json_set(picker, '$.day', '2000-01-01') WHERE class_id=?", w.A.id);
+  const picker = JSON.parse((await q.get('SELECT picker FROM dash_class WHERE class_id=?', w.A.id)).picker);
+  await q.run('UPDATE dash_class SET picker=? WHERE class_id=?', JSON.stringify({ ...picker, day: '2000-01-01' }), w.A.id);
   assert.deepEqual((await T(`/api/dash/${w.A.id}/picker`)).json.away, []);
   // The picker is never on a student's screen or in anything a student reads.
   await layout(w, [{ id: 'pk', type: 'picker', pin: true }]);

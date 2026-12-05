@@ -219,7 +219,7 @@ async function generate(p, { ctx, pin, signal }) {
   await blob.put(keyOf(p.hash), buf, { type: 'audio/mpeg' });   // on the disk: a .tmp beside it, then renamed
   const t = now();
   await q.run(`INSERT INTO tts_cache(hash, bytes, chars, provider, model, voice, locale, role, pinned, hits, created_at, last_used) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)
-    ON CONFLICT(hash) DO UPDATE SET bytes=excluded.bytes, pinned=MAX(pinned, excluded.pinned), last_used=excluded.last_used`,
+    ON CONFLICT(hash) DO UPDATE SET bytes=excluded.bytes, pinned=MAX(tts_cache.pinned, excluded.pinned), last_used=excluded.last_used`,
   p.hash, buf.length, p.text.length, p.provider, p.model, p.voice, p.locale, p.role, pin ? 1 : 0, t, t);
   hooks.log('info', 'tts', { h: p.hash.slice(0, 8), chars: p.text.length, bytes: buf.length, locale: p.locale, role: p.role, ctx, provider: p.provider, ms: Date.now() - t0, cached: false });
   if ((await cacheBytes()) > capBytes() * 1.1) setImmediate(() => { cleanup().catch(e => hooks.log('error', 'tts cleanup failed', { error: e.message })); });

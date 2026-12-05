@@ -59,7 +59,7 @@ test('migration 0095: once, after the manipulatives, its tables exist', async ()
   assert.equal(names.filter(n => n.startsWith('0095')).length, 1);
   assert.ok(names.indexOf('0095_figures_question_sets') > names.indexOf('0094_manipulatives_show_work'));
   for (const tb of ['question_sets', 'question_set_items', 'figure_presets', 'figure_prefs']) assert.ok(await q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", tb), tb);
-  assert.ok((await q.all('PRAGMA table_info(question_sets)')).some(c => c.name === 'purpose'), 'one question-set model: purpose');
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('question_sets')")).some(c => c.name === 'purpose'), 'one question-set model: purpose');
 });
 
 test('who can open it (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): every school staff member and the platform admin, with or without the Teacher plan, paid plans on or off; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {

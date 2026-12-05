@@ -63,14 +63,14 @@ export const POOLS = ['free', 'paid'];
  *  that pays ('free' for everything today; paid plans add 'paid'). Returns the cost. */
 export async function recordUsage(model, usage, day = today(), pool = 'free') {
   const usd = costOf(model, usage);
-  await q.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1', day, usd);
-  await q.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1',
+  await q.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=ai_spend.usd+excluded.usd, calls=ai_spend.calls+1', day, usd);
+  await q.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=ai_spend_pool.usd+excluded.usd, calls=ai_spend_pool.calls+1',
     day, POOLS.includes(pool) ? pool : 'free', usd);
   // Token counts per model, for the admin stats page.
   const u = usage || {}, m = String(model || 'unknown').replace(/-\d{8}$/, '').slice(0, 60);
   await q.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,?,?,?,?,?)
-    ON CONFLICT(day, model) DO UPDATE SET calls=calls+1, input=input+excluded.input, output=output+excluded.output,
-    cache_read=cache_read+excluded.cache_read, cache_write=cache_write+excluded.cache_write, usd=usd+excluded.usd`,
+    ON CONFLICT(day, model) DO UPDATE SET calls=ai_usage.calls+1, input=ai_usage.input+excluded.input, output=ai_usage.output+excluded.output,
+    cache_read=ai_usage.cache_read+excluded.cache_read, cache_write=ai_usage.cache_write+excluded.cache_write, usd=ai_usage.usd+excluded.usd`,
   day, m, u.input_tokens || 0, u.output_tokens || 0, u.cache_read_input_tokens || 0, u.cache_creation_input_tokens || 0, usd);
   return usd;
 }
@@ -78,11 +78,11 @@ export async function recordUsage(model, usage, day = today(), pool = 'free') {
 /** Record spend that has no token usage (speech to text): label names it on the admin stats page (e.g. 'stt:openai'). */
 export async function recordSpend(label, usd, pool = 'free', day = today()) {
   const v = Number.isFinite(+usd) && +usd > 0 ? +usd : 0;
-  await q.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1', day, v);
-  await q.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=usd+excluded.usd, calls=calls+1',
+  await q.run('INSERT INTO ai_spend(day, usd, calls) VALUES (?,?,1) ON CONFLICT(day) DO UPDATE SET usd=ai_spend.usd+excluded.usd, calls=ai_spend.calls+1', day, v);
+  await q.run('INSERT INTO ai_spend_pool(day, pool, usd, calls) VALUES (?,?,?,1) ON CONFLICT(day, pool) DO UPDATE SET usd=ai_spend_pool.usd+excluded.usd, calls=ai_spend_pool.calls+1',
     day, POOLS.includes(pool) ? pool : 'free', v);
   await q.run(`INSERT INTO ai_usage(day, model, calls, input, output, cache_read, cache_write, usd) VALUES (?,?,1,0,0,0,0,?)
-    ON CONFLICT(day, model) DO UPDATE SET calls=calls+1, usd=usd+excluded.usd`, day, String(label || 'other').slice(0, 60), v);
+    ON CONFLICT(day, model) DO UPDATE SET calls=ai_usage.calls+1, usd=ai_usage.usd+excluded.usd`, day, String(label || 'other').slice(0, 60), v);
   return v;
 }
 

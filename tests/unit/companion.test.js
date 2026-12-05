@@ -84,8 +84,8 @@ const setSchool = async (st = {}) => { const s = await S.getSchool(oak.id); cons
 test('migration 0108 after 0107: the conversation\'s own switches and its attached files, gone with the chat', async () => {
   const names = MIGRATIONS.map(m => m[0]);
   assert.ok(names.indexOf('0108_teacher_companion') > names.indexOf('0107_figures_chat'));
-  assert.ok((await q.all('PRAGMA table_info(oomba_chats)')).some(c => c.name === 'opts'));
-  assert.ok((await q.all('PRAGMA foreign_key_list(oomba_files)')).some(f => f.table === 'oomba_chats' && f.on_delete === 'CASCADE'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('oomba_chats')")).some(c => c.name === 'opts'));
+  assert.ok((await q.all("SELECT * FROM pragma_foreign_key_list('oomba_files')")).some(f => f.table === 'oomba_chats' && f.on_delete === 'CASCADE'));
   assert.equal(C.surfaceOf('companion').live, 'owner');
 });
 

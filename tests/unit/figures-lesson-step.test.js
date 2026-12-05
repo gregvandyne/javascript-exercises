@@ -56,7 +56,7 @@ test('migration 0100: once, after 0099, adds question_sets.lesson_id', async () 
   const names = MIGRATIONS.map(m => m[0]);
   assert.equal(names.filter(n => n.startsWith('0100')).length, 1);
   assert.ok(names.indexOf('0100_figures_lesson_sets') > names.indexOf('0099_figures_answer_types'));
-  assert.ok((await q.all('PRAGMA table_info(question_sets)')).map(c => c.name).includes('lesson_id'));
+  assert.ok((await q.all("SELECT * FROM pragma_table_info('question_sets')")).map(c => c.name).includes('lesson_id'));
 });
 
 test('the figure catalog: kinds with a generator, a line, a parameter schema, OF.solve keys; every example draws', () => {

@@ -10,7 +10,7 @@ async function classesAsked(g) {
   if (g.pending_visibility !== 'class') return [];
   const ids = publish.pendingClasses(g);
   if (!ids || !ids.length) return (await liveClasses(g.id)).map(c => c.name);
-  return (await q.all(`SELECT name FROM classrooms WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY name COLLATE NOCASE`, ...ids)).map(c => c.name);
+  return (await q.all(`SELECT name FROM classrooms WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY lower(name)`, ...ids)).map(c => c.name);
 }
 
 const parse = s => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
@@ -116,7 +116,7 @@ export async function banSender(admin, reportId) {
 }
 
 export async function findUser(username) {
-  const u = await q.get('SELECT * FROM users WHERE username=? COLLATE NOCASE', String(username || '').trim());
+  const u = await q.get('SELECT * FROM users WHERE username=?', String(username || '').trim());
   if (!u) return null;
   const games = (await q.get('SELECT COUNT(*) n FROM games WHERE owner_id=?', u.id)).n;
   const friendsN = (await q.get("SELECT COUNT(*) n FROM friends WHERE user_id=? AND status='accepted'", u.id)).n;

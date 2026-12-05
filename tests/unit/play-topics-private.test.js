@@ -62,7 +62,7 @@ const klass = (await S.createClass(teacher, school.id, { name: 'Topic 5A' })).cl
 const student = async (name, inClass = true) => { const u = (await S.createSchoolAccount(teacher, school.id, { rosterName: name })).user; if (inClass) assert.ok((await S.addToClass(teacher, klass.id, u.id)).ok); return await auth.getUser(u.id); };
 const maker = await student('Mia Maker'), classmate = await student('Cal Classmate'), schoolmate = await student('Sam Elsewhere', false);
 const friend = await mk('PtFriend'), stranger = await mk('PtStranger');
-const friendsWith = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await q.run("INSERT OR REPLACE INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?)", x.id, y.id, now()); };
+const friendsWith = async (a, b) => { for (const [x, y] of [[a, b], [b, a]]) await q.run("INSERT INTO friends(user_id, friend_id, status, created_at) VALUES (?,?,'accepted',?) ON CONFLICT(user_id, friend_id) DO UPDATE SET status=excluded.status, created_at=excluded.created_at", x.id, y.id, now()); };
 await friendsWith(maker, friend);
 const kidMaker = await mk('PtKid');
 const parent = await mk('PtParent', { accountType: 'grownup' });

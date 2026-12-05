@@ -197,7 +197,7 @@ test('Seen hides one reason until it changes; Snooze today hides the student unt
 });
 
 test('Seen and Snooze marks are cleared after 30 days: on read and by the daily sweep, without a new mark', async () => {
-  const old = now() - (NL.KEEP_DAYS + 1) * DAY, ins = async (c, sid, at) => await q.run("INSERT OR REPLACE INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,'overdue','old','seen','2026-01-01',?,?)", c.id, sid, rivera.id, at);
+  const old = now() - (NL.KEEP_DAYS + 1) * DAY, ins = async (c, sid, at) => await q.run("INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,'overdue','old','seen','2026-01-01',?,?) ON CONFLICT(class_id, user_id, rule, key) DO UPDATE SET state=excluded.state, day=excluded.day, set_by=excluded.set_by, at=excluded.at", c.id, sid, rivera.id, at);
   const n = async (c, sid) => (await q.get("SELECT COUNT(*) n FROM homeroom_look WHERE class_id=? AND user_id=? AND key='old'", c.id, sid)).n;
   // on read: the class's list read (no mark made) clears its old marks; a recent one stays
   await ins(A, dev.id, old); await ins(A, eli.id, now() - DAY);
