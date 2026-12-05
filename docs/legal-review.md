@@ -3,7 +3,7 @@
 /terms, /refunds and /privacy (server/routes/info.js, text in `info.terms.*`, `info.refunds.*`, `info.privacy.*` and the
 reused `info.parents.*` sections) are on the site for everyone, also before `BILLING_PUBLIC`. They were made from the
 drafts terms.md, refunds.md and privacy-payments.md. The public text has no drafting markers; every marker from the
-drafts is listed here with what the page says today. **Last updated: 2026-11-30** (`LEGAL_UPDATED` in
+drafts is listed here with what the page says today. **Last updated: 2026-12-05** (`LEGAL_UPDATED` in
 server/routes/info.js; change it with every change to the text).
 
 ## Sign-off (2026-11-09)
@@ -964,3 +964,40 @@ Questions for the lawyer:
    should the school data agreement list it too?
 3. Generated pictures: who owns them, and does the Gemini API's generated-content policy (including the invisible
    SynthID watermark Google adds) need a line for teachers who print or share the books?
+
+### Cloudflare (R2 file storage) as a processor, and where data is kept on /privacy (2026-12-05; LAWYER REVIEW PENDING)
+
+- **Owner: yes, 2026-12-05 (Cloudflare DPA signed) · Lawyer: not yet.** Zero-downtime deploys
+  (docs/plans/zero-downtime-deploys.md section 9; docs/decisions.md "Zero-downtime deploys: the blobstore", "Cloudflare
+  R2: a new processor (5 Dec 2026)") move the site's files off the server's disk to Cloudflare R2. The owner signed
+  Cloudflare's DPA on 2026-12-05 and set R2 up: US (location hint Western North America), private buckets with no public
+  access and no `r2.dev` address, scoped tokens per environment (kept as Render secrets), encryption at rest. Recorded
+  in docs/third-party.md "Data processors".
+- **What R2 holds** (services/blobstore.js keys): profile photos (avatars), pictures of activity versions (shots), the
+  pictures, PDFs and files teachers add to a dashboard or the Hub, Builder uploads (the pictures and files a child gives
+  the Builder), the logos of teachers' and schools' slide brands, AI voice audio (OpenAI's speech for fixed text) and Story Builder videos. Not the
+  database (it stays on Render: today SQLite on its disk, then Render Postgres). Every file is still served only through
+  our own routes after their access checks; no public or signed bucket address reaches a browser. Account and school
+  deletion remove the account's files on R2 too.
+- **/privacy:** a new section, "Where we keep it" (`info.privacy.hosting`, right after "How long we keep it", for every
+  reader), in all 12 translated languages (en-GB reads the English): Render, our hosting provider, runs the servers and
+  database in the United States; files (the kinds above, in plain words) are kept in Cloudflare's file storage
+  (Cloudflare R2), also in the United States, private, reached only through our site, encrypted where stored; both keep
+  the data only to run Oomba Academy for us and may not use it for anything else; deleting an account deletes its files
+  from Cloudflare. `LEGAL_UPDATED` moved to 2026-12-05 (the "Last updated" date, the sitemap's lastmod and the notice
+  version parent-made accounts acknowledge). /privacy named no hosting provider before; Render (already a processor,
+  plan section 9) is named now so the file storage is not the only one listed.
+- **Timing:** production still keeps files on the disk until the cutover (`BLOB_BACKEND=r2` is not set yet); the text
+  describes the setup the cutover turns on, and the DPA was signed before any student file goes to R2, as plan section
+  9 requires. /compliance "Who else receives data" is unchanged (it lists recipients of data, not where it is kept).
+
+Questions for the lawyer:
+
+1. Is naming Render and Cloudflare in a "Where we keep it" section enough notice of storage processors for COPPA's
+   2025 third-party disclosure rule and the state student-privacy laws, or should the school data agreement template and
+   /compliance list them as subprocessors too? Is it fine to publish the R2 wording a little before the cutover?
+2. "In the United States": the bucket's location is a Cloudflare location hint (Western North America), not a
+   jurisdiction restriction (R2 offers jurisdictions only for the EU and FedRAMP). Is "in the United States" accurate
+   enough, given the hint is where the bucket was created and its data is stored?
+3. Backups (plan section 9, PR 8, not built yet) will put a nightly `pg_dump` and a file list in a separate
+   object-locked R2 bucket for 30 days. Should /privacy say then that deleted accounts leave backups within 30 days?

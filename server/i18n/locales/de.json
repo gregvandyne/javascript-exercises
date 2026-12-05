@@ -1185,6 +1185,12 @@
         "h": "Der Buchmacher",
         "p1": "Lehrkräfte können mit Oomba in der Geschichtenbibliothek Bilderbücher machen. Die Worte der Lehrkraft für das Buch werden an unseren KI-Anbieter Anthropic geschickt, um es zu schreiben. Bevor etwas geschickt wird, entfernen wir die Namen der Schülerinnen und Schüler der Lehrkraft, E-Mail-Adressen, Telefonnummern und Links. Schülerinnen und Schüler lesen nur die fertigen Bücher, die ihre Lehrkraft mit ihrer Klasse teilt; nichts, was sie tun, wird geschickt.",
         "p2": "<b>Bilder in Büchern:</b> Um die Bilder eines Buches zu malen, schicken wir Google (der Gemini API) die eigenen Worte des Buches zu jedem Bild (was passiert, wo, und wie jede erfundene Figur aussieht), unseren Bildstil und für eine Seite die schon gemalten Bilder ihrer Figuren. Nie den Namen oder die Arbeit einer Schülerin oder eines Schülers, den Namen der Lehrkraft oder eine Klasse. Google darf das Gesendete für begrenzte Zeit aufbewahren, um Missbrauch zu prüfen, und nutzt es nicht zum Trainieren seiner Systeme. Jedes Bild wird vor dem Anzeigen geprüft; ein Bild, das nicht besteht, wird nicht behalten. Die Bilder werden mit dem Buch aufbewahrt und mit ihm gelöscht."
+      },
+      "hosting": {
+        "h": "Wo wir Daten speichern",
+        "p1": "Unsere Server und unsere Datenbank betreibt für uns <b>Render</b>, unser Hosting-Anbieter, in den USA.",
+        "p2": "<b>Dateien</b> liegen im Dateispeicher von <b>Cloudflare</b> (Cloudflare R2), ebenfalls in den USA: die Bilder und Dateien, die jemand hinzufügt, Profilfotos, Bilder von Aktivitäten, Logos für Folien, der Ton von KI-Stimmen und Geschichtenvideos. Der Speicher ist privat. Nichts darin lässt sich direkt aus dem Internet öffnen: Jede Datei erreicht Menschen nur über unsere eigene Website, die vorher prüft, wer sie sehen darf. Dateien werden verschlüsselt gespeichert.",
+        "p3": "Render und Cloudflare bewahren diese Daten nur auf, um Oomba Academy für uns zu betreiben. Sie dürfen sie für nichts anderes nutzen. Wird ein Konto gelöscht, werden seine Dateien auch bei Cloudflare gelöscht."
       }
     }
   },

@@ -39,7 +39,7 @@ test('/terms, /refunds and /privacy are public, dated, and show every paragraph 
     const r = await get(path); assert.equal(r.status, 200, path);
     const text = decode(r.text);
     assert.match(text, new RegExp(`<h1>[^<]*${en[`info.${key}.heading`]}</h1>`), `${path} heading`);
-    assert.match(text, new RegExp(`Last updated: <time datetime="${LEGAL_UPDATED}">November 30, 2026</time>`), `${path} date`);
+    assert.match(text, new RegExp(`Last updated: <time datetime="${LEGAL_UPDATED}">December 5, 2026</time>`), `${path} date`);
     assert.match(text, /href="mailto:greg@oomba\.ai"/, `${path} contact`);
     for (const k of Object.keys(en).filter(k => k.startsWith(`info.${key}.`) && !k.startsWith('info.privacy.more.') && !k.startsWith('info.privacy.made.') && /\.(p|li|s)\d+$/.test(k))) {
       const words = plain(en[k]).slice(0, 60);
@@ -88,6 +88,17 @@ test('/privacy is the site\'s privacy text (the /parents sections) plus grown-up
   assert.ok(p.includes(en['info.parents.stored.paid3']), 'paid: families see only the extra messages and the Hub parents\' view');
   assert.match(p, /href="\/privacy#billingKeep"/);
   assert.doesNotMatch(p, /Paid plans are not on sale yet/);
+});
+
+test('/privacy names where data is kept (Render, Cloudflare R2) for every reader, right after how long we keep it', async () => {
+  for (const path of ['/privacy', '/privacy?for=grownups']) {
+    const r = decode((await get(path)).text);
+    assert.match(r, /<section class="panel" id="keep">[\s\S]*<section class="panel" id="hosting">[\s\S]*<section class="panel" id="manip">/, `${path}: order`);
+    const t = r.replace(/<[^>]+>/g, '');
+    assert.match(t, /Our servers and database are run for us by Render, our hosting provider, in the United States\./, path);
+    assert.match(t, /Files are kept in Cloudflare's file storage \(Cloudflare R2\), also in the United States/, path);
+    assert.match(t, /When an account is deleted, its files are deleted from Cloudflare too\./, path);
+  }
 });
 
 const BILLING_SECTIONS = ['grownups', 'linking', 'payments', 'schoolBilling', 'billingKeep', 'where'];
@@ -165,7 +176,9 @@ test('the legal text never takes a language out of the picker; Hebrew legal page
   const r = await get('/privacy?for=grownups', { cookie: 'lang=he' });
   assert.equal(r.status, 200);
   assert.match(r.text, /<html[^>]*dir="rtl"/);
-  assert.match(r.text, /<time datetime="2026-11-30">/);
+  assert.match(r.text, /<time datetime="2026-12-05">/);
+  // Where it is kept (Render, Cloudflare R2: 5 Dec 2026) is in Hebrew too.
+  assert.match(r.text, /<section class="panel" id="hosting"><h2>איפה אנחנו שומרים<\/h2>/);
   // Every section is translated now: nothing on the Hebrew pages is marked as English.
   assert.match(r.text, /<section class="panel" id="payments"><h2>/);
   assert.match(r.text, /<section class="panel" id="stored"><h2>/);

@@ -1190,6 +1190,12 @@
         "h": "The book maker",
         "p1": "Teachers can make picture books in the Story Library with Oomba. A teacher's words for the book are sent to our AI provider, Anthropic, to write it. Before anything is sent, we take out the names of the teacher's students, emails, phone numbers and links. Students only read the finished books their teacher shares with their class; nothing a student does is sent.",
         "p2": "<b>Book pictures:</b> to draw a book's pictures, we send Google (the Gemini API) the book's own words about each picture (what happens, where, and how each made-up character looks), our picture style, and for a page the pictures of its characters drawn before. Never a student's name or work, the teacher's name or a class. Google may keep what we send for a limited time to check for misuse and does not use it to train its systems. Every picture is checked before it is shown; a picture that doesn't pass is not kept. The pictures are kept with the book and deleted with it."
+      },
+      "hosting": {
+        "h": "Where we keep it",
+        "p1": "Our servers and database are run for us by <b>Render</b>, our hosting provider, in the United States.",
+        "p2": "<b>Files</b> are kept in <b>Cloudflare</b>'s file storage (Cloudflare R2), also in the United States: the pictures and files people add, profile photos, pictures of activities, logos for slides, AI voice sound and story videos. The storage is private. Nothing in it can be opened straight from the internet: every file reaches people only through our own site, which first checks who may see it. Files are encrypted where they are stored.",
+        "p3": "Render and Cloudflare keep this data only to run Oomba Academy for us. They may not use it for anything else. When an account is deleted, its files are deleted from Cloudflare too."
       }
     }
   },

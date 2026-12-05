@@ -1184,6 +1184,12 @@
         "h": "El creador de libros",
         "p1": "Los docentes pueden crear libros ilustrados en la Biblioteca de cuentos con Oomba. Las palabras del docente para el libro se envían a nuestro proveedor de IA, Anthropic, para escribirlo. Antes de enviar nada, quitamos los nombres de los alumnos del docente, los correos, los números de teléfono y los enlaces. Los alumnos solo leen los libros terminados que su docente comparte con su clase; no se envía nada de lo que hace un alumno.",
         "p2": "<b>Imágenes de los libros:</b> para dibujar las imágenes de un libro, enviamos a Google (la API de Gemini) las palabras del propio libro sobre cada imagen (qué pasa, dónde y cómo es cada personaje inventado), nuestro estilo de imagen y, para una página, las imágenes de sus personajes ya dibujadas. Nunca el nombre ni el trabajo de un alumno, el nombre del docente ni una clase. Google puede guardar lo que enviamos durante un tiempo limitado para detectar abusos y no lo usa para entrenar sus sistemas. Cada imagen se revisa antes de mostrarse; una imagen que no pasa no se guarda. Las imágenes se guardan con el libro y se eliminan con él."
+      },
+      "hosting": {
+        "h": "Dónde lo guardamos",
+        "p1": "Nuestros servidores y nuestra base de datos los gestiona para nosotros <b>Render</b>, nuestro proveedor de alojamiento, en Estados Unidos.",
+        "p2": "<b>Los archivos</b> se guardan en el almacenamiento de archivos de <b>Cloudflare</b> (Cloudflare R2), también en Estados Unidos: las imágenes y los archivos que se agregan, las fotos de perfil, las imágenes de las actividades, los logotipos para diapositivas, el audio de las voces de IA y los videos de historias. El almacenamiento es privado. Nada de lo que contiene se puede abrir directamente desde internet: cada archivo llega a las personas solo a través de nuestro propio sitio, que antes comprueba quién puede verlo. Los archivos se guardan cifrados.",
+        "p3": "Render y Cloudflare guardan estos datos solo para hacer funcionar Oomba Academy para nosotros. No pueden usarlos para nada más. Cuando se elimina una cuenta, sus archivos también se eliminan de Cloudflare."
       }
     }
   },

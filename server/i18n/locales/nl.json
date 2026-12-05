@@ -1185,6 +1185,12 @@
         "h": "De boekenmaker",
         "p1": "Leraren kunnen met Oomba prentenboeken maken in de Verhalenbibliotheek. De woorden van de leraar voor het boek worden naar onze AI-aanbieder Anthropic gestuurd om het te schrijven. Voordat er iets wordt verstuurd, halen we de namen van de leerlingen van de leraar, e-mailadressen, telefoonnummers en links eruit. Leerlingen lezen alleen de klaar boeken die hun leraar met hun klas deelt; niets wat een leerling doet wordt verstuurd.",
         "p2": "<b>Plaatjes in boeken:</b> om de plaatjes van een boek te tekenen, sturen we Google (de Gemini API) de eigen woorden van het boek over elk plaatje (wat er gebeurt, waar, en hoe elk verzonnen personage eruitziet), onze tekenstijl en voor een pagina de eerder getekende plaatjes van de personages. Nooit de naam of het werk van een leerling, de naam van de leraar of een klas. Google mag wat we sturen een beperkte tijd bewaren om misbruik te controleren en gebruikt het niet om zijn systemen te trainen. Elk plaatje wordt gecontroleerd voordat het te zien is; een plaatje dat niet door de controle komt, wordt niet bewaard. De plaatjes worden met het boek bewaard en ermee verwijderd."
+      },
+      "hosting": {
+        "h": "Waar we het bewaren",
+        "p1": "Onze servers en onze database worden voor ons beheerd door <b>Render</b>, onze hostingprovider, in de Verenigde Staten.",
+        "p2": "<b>Bestanden</b> worden bewaard in de bestandsopslag van <b>Cloudflare</b> (Cloudflare R2), ook in de Verenigde Staten: de afbeeldingen en bestanden die iemand toevoegt, profielfoto's, afbeeldingen van activiteiten, logo's voor dia's, het geluid van AI-stemmen en verhaalvideo's. De opslag is privé. Niets erin kan rechtstreeks vanaf internet worden geopend: elk bestand komt alleen via onze eigen site bij mensen, en die controleert eerst wie het mag zien. Bestanden worden versleuteld opgeslagen.",
+        "p3": "Render en Cloudflare bewaren deze gegevens alleen om Oomba Academy voor ons te laten werken. Ze mogen ze nergens anders voor gebruiken. Als een account wordt verwijderd, worden de bestanden ervan ook bij Cloudflare verwijderd."
       }
     }
   },
