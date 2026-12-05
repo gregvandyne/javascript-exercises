@@ -1,0 +1,69 @@
+{
+  "title": "Reaction Kitchen",
+  "models": [
+    "reactions"
+  ],
+  "emoji": "🥣",
+  "short": "balancing chemical equations, conservation of atoms and mass",
+  "teaches": [
+    "Balancing chemical equations",
+    "Conservation of atoms and mass",
+    "Coefficients and subscripts",
+    "Counting atoms in a formula",
+    "Kinds of chemical reactions",
+    "Molecule models and chemical symbols"
+  ],
+  "search": [
+    "chemical equations",
+    "balancing equations",
+    "balance equations",
+    "chemical reactions",
+    "reactants",
+    "products",
+    "coefficients",
+    "subscripts",
+    "conservation of mass",
+    "law of conservation of mass",
+    "atoms",
+    "molecules",
+    "chemical formulas",
+    "counting atoms",
+    "combustion",
+    "synthesis",
+    "decomposition",
+    "photosynthesis",
+    "molar mass",
+    "chemistry"
+  ],
+  "standards": [
+    "MS-PS1-1",
+    "MS-PS1-2",
+    "MS-PS1-5",
+    "HS-PS1-7",
+    "6.NS.B.4",
+    "6.EE.B.5"
+  ],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
+  "about": {
+    "topics": [
+      "Chemical equations as recipes",
+      "Reactants and products",
+      "Coefficients and subscripts",
+      "Counting atoms",
+      "Conservation of atoms and mass",
+      "Simplest whole-number ratios",
+      "Combining, breaking apart and burning",
+      "Signs that a reaction happened"
+    ],
+    "goals": [
+      "Count the atoms of each element on both sides of a chemical equation, using the formulas and the coefficients.",
+      "Balance an equation by changing only coefficients, and explain why changing a subscript makes a different substance.",
+      "Show with a model that atoms are rearranged, not made or destroyed, so the reactants and the products have the same mass.",
+      "Move between an equation and a picture of its molecules, in both directions.",
+      "Write the coefficients of a balanced equation in their simplest whole-number ratio.",
+      "Sort reactions as combining, breaking apart or burning, and name the signs that show a reaction happened."
+    ],
+    "grades": "7-10",
+    "minutes": 35
+  }
+}

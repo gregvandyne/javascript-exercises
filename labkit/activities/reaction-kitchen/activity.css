@@ -1,0 +1,50 @@
+/* Reaction Kitchen: the equation bar on the stage, the answer boxes, the counter table, the signs and the shelf */
+.rk-eq { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 4px 8px; padding: 6px 8px; background: var(--card-2); border: 2px solid var(--line); border-radius: 16px; }
+.rk-term { display: grid; justify-items: center; gap: 2px; padding: 2px 4px; border-radius: 12px; }
+.rk-term.sel { background: rgba(255,210,63,.28); }
+.rk-f { font-weight: 800; font-size: 18px; white-space: nowrap; }
+.rk-state { font-size: 13px; color: var(--muted); font-weight: 700; margin-inline-start: 1px; }
+.rk-spin { display: inline-flex; align-items: center; gap: 3px; }
+.rk-spin button { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink); background: var(--card); color: var(--text); font: inherit; font-weight: 800; font-size: 20px; line-height: 1; padding: 0; cursor: pointer; touch-action: manipulation; }
+:root[data-theme="dark"] .rk-spin button { border-color: var(--line); }
+.rk-spin button[disabled] { opacity: .4; cursor: default; }
+.rk-spin button:focus-visible, .rk-n:focus-visible, .rk-select:focus-visible, .rk-ans:focus-visible { outline: 3px solid var(--spark); outline-offset: 2px; }
+.rk-n { width: 2.3em; height: 40px; text-align: center; font: inherit; font-weight: 800; font-size: 19px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.rk-n[readonly] { background: var(--card-2); }
+.rk-op { font-weight: 800; font-size: 20px; color: var(--muted); }
+.rk-arrow { font-weight: 800; font-size: 26px; color: var(--muted); padding: 0 6px; border-radius: 10px; }
+.rk-arrow.on { background: var(--spark); color: var(--ink); }
+@media (max-width: 520px) {
+  .rk-eq { gap: 2px 4px; padding: 4px; left: 4px; right: 4px; bottom: 4px; }
+  .rk-spin button { width: 34px; height: 34px; font-size: 18px; }
+  .rk-n { width: 2em; height: 34px; font-size: 17px; }
+  .rk-f { font-size: 15px; }
+  .rk-arrow { font-size: 22px; }
+}
+.rk-out { margin: 0; font-weight: 800; }
+.rk-out.ok { color: var(--ok); }
+.rk-out.no { color: var(--bad); }
+.rk-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .88rem; }
+.rk-select { min-height: 44px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); padding: 4px 8px; font-weight: 700; max-width: 100%; }
+.rk-ans { width: 8em; min-height: 42px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+.rk-ans.wide { width: 100%; box-sizing: border-box; }
+.rk-table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.rk-table th, .rk-table td { border-bottom: 1px solid var(--line); padding: 4px 3px; text-align: center; }
+.rk-table th { font-size: .75rem; color: var(--muted); }
+.rk-table td:first-child { text-align: start; font-weight: 700; }
+.rk-signs { display: flex; flex-wrap: wrap; gap: 6px; }
+.rk-sign { padding: 6px 10px; border-radius: 999px; background: var(--card); border: 2px dashed var(--line); color: var(--muted); font-weight: 700; font-size: .85rem; }
+.rk-sign.on { background: var(--spark); border: 2px solid var(--ink); color: var(--ink); }
+.rk-shelf { display: grid; gap: 6px; }
+.rk-shelfrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px; }
+.rk-shelfrow.head { font-size: .78rem; color: var(--muted); font-weight: 700; text-align: center; }
+.rk-shelfrow .rk-n { width: 1.8em; border: 0; background: transparent; }
+.rk-count { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .85rem; }
+/* (a long recipe name never widens the side panel past the screen) */
+.side > .panel, .rk-field, .rk-own { min-width: 0; }
+.rk-select { width: 100%; min-width: 0; }
+.rk-shelf .rk-spin { gap: 1px; }
+.rk-shelf .rk-spin button { width: 34px; height: 34px; font-size: 18px; }
+.rk-shelf .rk-f { font-size: 16px; overflow-wrap: anywhere; white-space: normal; }
+.rk-count > div { min-width: 0; overflow-wrap: anywhere; }

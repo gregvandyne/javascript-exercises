@@ -1,0 +1,111 @@
+{
+  "slug": "reaction-kitchen",
+  "title": "Reaction Kitchen",
+  "icon": "🥣",
+  "cover": "sunset",
+  "category": "learning",
+  "shelf": "learn",
+  "tags": "science,chemistry,chemical equations,balancing equations,chemical reactions,reactants,products,coefficients,subscripts,conservation of mass,atoms,molecules,chemical formulas,combustion,synthesis,decomposition,photosynthesis,grade 7,grade 8,grade 9,grade 10,MS-PS1-1,MS-PS1-2,MS-PS1-5,HS-PS1-7,6.NS.B.4,6.EE.B.5",
+  "description": "Chemical equations are recipes. Turn the dials in front of each substance until both trays hold the same atoms, with balances, bars or an atom ledger to help, and weigh both sides. Then cook from a recipe book of combining, breaking apart, burning and everyday reactions (or type your own), watch the atoms swap partners, and turn equations into molecule pictures and back. Thirteen challenges.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": false,
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry; parity plan docs/plans/lab-parity/reaction-kitchen.md), built by labkit/build.mjs from labkit/activities/reaction-kitchen with the Lab kit (labkit/core) and the model labkit/models/reactions.js (formulas with groups and hydrates, equations typed in, atom counts, balanced and simplest, solve() by exact fractions, molar masses from the IUPAC weights, the Watch it script, the strategy coach, kinds of reaction; shared with Leftover Lab: react, reactMoles, ratios). Screens: First dishes (three starters, dials 0-4, balances, bars, the atom ledger, weigh it, the subscript trap), Recipe book (combining, breaking apart, burning and everyday recipes, dials 0-12, simplest numbers, states, your own equation), Watch it (molecules break and rebuild, an atom counter, mass before and after, signs of a reaction) and Picture it (symbols to pictures and back). Thirteen challenges, two drawn fresh each time. The grades 9-12 screens (ions, the algebra method) come in step 8.",
+  "about": {
+    "topics": [
+      "Chemical equations as recipes",
+      "Reactants and products",
+      "Coefficients and subscripts",
+      "Counting atoms",
+      "Conservation of atoms and mass",
+      "Simplest whole-number ratios",
+      "Combining, breaking apart and burning",
+      "Signs that a reaction happened"
+    ],
+    "goals": [
+      "Count the atoms of each element on both sides of a chemical equation, using the formulas and the coefficients.",
+      "Balance an equation by changing only coefficients, and explain why changing a subscript makes a different substance.",
+      "Show with a model that atoms are rearranged, not made or destroyed, so the reactants and the products have the same mass.",
+      "Move between an equation and a picture of its molecules, in both directions.",
+      "Write the coefficients of a balanced equation in their simplest whole-number ratio.",
+      "Sort reactions as combining, breaking apart or burning, and name the signs that show a reaction happened."
+    ],
+    "grades": "7-10",
+    "minutes": 35
+  },
+  "lab": {
+    "screens": [
+      {
+        "id": "first-dishes",
+        "name": "First dishes"
+      },
+      {
+        "id": "recipe-book",
+        "name": "Recipe book"
+      },
+      {
+        "id": "watch-it",
+        "name": "Watch it"
+      },
+      {
+        "id": "picture-it",
+        "name": "Picture it"
+      }
+    ],
+    "challenges": [
+      {
+        "id": "firstBalance",
+        "name": "First balance"
+      },
+      {
+        "id": "noHelpers",
+        "name": "No helpers"
+      },
+      {
+        "id": "countAtoms",
+        "name": "Count the atoms"
+      },
+      {
+        "id": "subOrCoef",
+        "name": "Big or small number?"
+      },
+      {
+        "id": "threeTerms",
+        "name": "A three-part recipe"
+      },
+      {
+        "id": "fourTerms",
+        "name": "A four-part recipe"
+      },
+      {
+        "id": "simplest",
+        "name": "Simplest numbers"
+      },
+      {
+        "id": "burnIt",
+        "name": "Burn it"
+      },
+      {
+        "id": "bubbles",
+        "name": "Baking soda bubbles"
+      },
+      {
+        "id": "whichKind",
+        "name": "Which kind?"
+      },
+      {
+        "id": "weighProof",
+        "name": "Weigh the proof"
+      },
+      {
+        "id": "fillTrays",
+        "name": "Fill the trays"
+      },
+      {
+        "id": "readTrays",
+        "name": "Read the trays"
+      }
+    ]
+  }
+}
