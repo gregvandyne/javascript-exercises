@@ -422,14 +422,17 @@ test('a grown-up hosts an open room (at most 30 players, nicknames only); a fami
   assert.equal((await call('/api/live/join', { method: 'POST', body: { code: s.code }, user: mum })).status, 200);
 });
 
-test('the shutdown drain saves every session and tells devices to come back', async () => {
+test('the shutdown drain parks every session for the next instance and its devices come back (4503)', async () => {
+  // (the handoff itself, restore and expiry: tests/unit/live-handoff.test.js)
   const s = await open(teacher, { mode: 'battle', starter: 'geo', audience: 'open' });
   const h = await hostSocket(s, teacher); const a = await player(s);
   h.send({ t: 'h', a: 'start' }); a.send({ t: 'rdy' }); await a.next('q');
   const LSock = await import('../../server/services/classlive-socket.js');
   assert.equal(await LSock.drainLive(), 1);
-  assert.equal((await a.next('bye')).why, 'restart');
-  assert.ok(await q.get('SELECT 1 FROM live_runs WHERE id=?', s.id));
+  assert.equal(await a.closed, 4503);
+  assert.ok(await q.get('SELECT 1 FROM live_handoff WHERE sid=?', s.id));
+  assert.equal(await q.get('SELECT 1 FROM live_runs WHERE id=?', s.id), undefined, 'ended only if nobody brings it back');
+  await q.run('DELETE FROM live_handoff');
 });
 
 test('expiry: past its hours the session ends and its code dies', async () => {

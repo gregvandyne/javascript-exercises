@@ -1818,6 +1818,14 @@ export const MIGRATIONS = [
   // (scripts/pg-baseline.js UNLOGGED_TABLES).
   ['0168_rate_buckets', `CREATE TABLE IF NOT EXISTS rate_buckets (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS rate_buckets_reset ON rate_buckets(reset_at);`],
+  // A live room parked by a deploy (services/classlive-sessions.js park/resume; owner decision 4 of
+  // docs/plans/zero-downtime-deploys.md): the room as it was in memory, deleted when the next instance takes it (or
+  // ends it, at most 10 minutes on). Never backed up or exported (scripts/backup.js, export-data.js; UNLOGGED on
+  // Postgres: scripts/pg-baseline.js UNLOGGED_TABLES) and never logged.
+  ['0169_live_handoff', `CREATE TABLE IF NOT EXISTS live_handoff (sid TEXT PRIMARY KEY, code TEXT NOT NULL, host_id TEXT NOT NULL,
+      data TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS live_handoff_code ON live_handoff(code);
+    CREATE INDEX IF NOT EXISTS live_handoff_host ON live_handoff(host_id);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

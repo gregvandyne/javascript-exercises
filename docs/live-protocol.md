@@ -45,7 +45,8 @@ Frame token: `{ s, n, k, r, v: versionId, g: gameId, f: 'game'|'lobby', l: lang,
 Same origin only (the Origin header must be the site's). JSON text frames. The first message must be `hello` within
 5 s. Close codes: `4000` ended, `4400` wrong protocol version, `4401` no/bad hello or not the right sign-in, `4403`
 removed, `4404` no session/seat, `4409` replaced by another device, `4413` message too big, `4429` flood,
-`4503` server restarting, `1009` over 16 KB.
+`4503` server restarting (a deploy: the room is parked and comes back when the device reconnects, paused if it was in
+play; docs/decisions.md "Zero-downtime deploys: live handoff (5 Dec 2026)"), `1009` over 16 KB.
 
 ### Client → server
 
@@ -96,7 +97,7 @@ Everything else (unknown types, extra fields, out of range, host types from a pl
 | `lk` | `locked` | Host only: lock changed. |
 | `rp` | `n` | Host only: reports so far in this session. |
 | `res` | `id` | Host only: the session ended; results at `/live/results/<id>`. |
-| `bye` | `why` | `removed ended full locked replaced expired restart flood takenDown` (part 4: `cohostOff projectorBusy`); the socket closes. After a normal end the players' `bye ended` comes when the linger ends (up to 2 minutes; the end screen shows at `ph ended` as before). |
+| `bye` | `why` | `removed ended full locked replaced expired restart flood takenDown` (part 4: `cohostOff projectorBusy`); the socket closes. After a normal end the players' `bye ended` comes when the linger ends (up to 2 minutes; the end screen shows at `ph ended` as before). `restart` only when a room could not be parked at a deploy (it ended then); a parked room gets no bye, only the close `4503`. |
 | `wel` (more) | `teams` (the `tms` fields), `ts?` (rows), `settings` (players: `{ emotes, names, voices }`; hosts: all, with `late`, `maxPlayers`, `locked`), `eyes`, `lang` (the set's language, for read aloud), `me.acc: { time, read, simple }` (player; PRIVATE) · host: `view`; the dashboard also `dp`, `sup`, `dq?` and no `frame` | `players` and `nameMode` are per view. |
 | `tms` | `on, n, teams: [[k, p, size]], m: [[seat, k]], scoring, choose, locked` | Every team setup or membership change (one message, never a `pu` per seat). |
 | `tml` | `ok, uneven?: [sizes] | null` | Hosts: the answer to `tm last` (`ok: false` = no saved teams). |
