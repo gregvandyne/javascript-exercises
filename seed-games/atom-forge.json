@@ -5,13 +5,13 @@
   "cover": "ocean",
   "category": "learning",
   "shelf": "learn",
-  "tags": "science,chemistry,atoms,atomic structure,protons,neutrons,electrons,nucleus,elements,periodic table,atomic number,mass number,ions,charge,isotopes,electron shells,matter,grade 6,grade 7,grade 8,MS-PS1-1",
-  "description": "Build atoms from protons, neutrons and electrons. Drag particles into the atom and see which element you made, its net charge, its mass number and whether its nucleus is stable, light it up on the periodic table, and read its symbol. Eight challenges, from hydrogen to ions.",
+  "tags": "science,chemistry,atoms,atomic structure,protons,neutrons,electrons,nucleus,elements,periodic table,atomic number,mass number,ions,charge,isotopes,electron shells,valence electrons,isotope symbols,matter,grade 6,grade 7,grade 8,grade 9,grade 10,MS-PS1-1,HS-PS1-1",
+  "description": "Build atoms from protons, neutrons and electrons. Drag particles into the atom and see which element you made, its net charge, its mass number, its outer shell and whether its nucleus is stable, light it up on the periodic table, and read and write its symbol. Fifteen challenges: build, count and name, then questions drawn fresh each time (name the element, mass and charge, predict a change, fill in or write a symbol, build from a symbol, mixed).",
   "orientation": "any",
   "players_max": 1,
   "age_rating": "everyone",
   "featured": false,
-  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry), built by labkit/build.mjs from labkit/activities/atom-forge with the Lab kit (labkit/core) and the model labkit/models/atoms.js (the first 20 elements, their stable isotopes, shells of 2, 8, 8). Screens: Atom (three buckets, the nucleus, electrons in shells or as a cloud, the element, net charge with a meter, mass number, stable or unstable, neutral atom or ion, the periodic table) and Symbol (the same with the symbol card). Eight challenges: hydrogen, helium-4, count lithium-7's particles, name an element from its protons, carbon-13, F-, Mg2+ and a stable boron. Keys: P, N, E add one, Shift takes one away, 0 empties the atom.",
+  "notes": "A Science activity (docs/plans/science-and-math-lab.md, wave 2: Chemistry), built by labkit/build.mjs from labkit/activities/atom-forge with the Lab kit (labkit/core) and the model labkit/models/atoms.js (the first 20 elements, their stable isotopes, shells of 2, 8, 8, charges written 2+ or +2, a seeded random atom for the question challenges). Screens: Atom (three buckets, the nucleus, electrons in shells or as a cloud, the element, net charge with a meter, mass number, stable or unstable, neutral atom or ion, the outer shell, the isotopes found in nature, Show the math, Describe the atom, words to know, the periodic table) and Symbol (the same with the symbol card). Fifteen challenges: hydrogen, helium-4, count lithium-7's particles, name an element from its protons, carbon-13, F-, Mg2+, a stable boron, then seven drawn at random each time: name the element, mass and charge, predict a change, fill in the symbol, write the symbol, build from a symbol, mixed review. A challenge hides whatever it asks for. Keys: P, N, E add one, Shift takes one away, 0 empties the atom.",
   "about": {
     "topics": [
       "Protons, neutrons and electrons",
@@ -19,16 +19,19 @@
       "Elements and the periodic table",
       "Ions and net charge",
       "Mass number",
-      "Stable and unstable nuclei"
+      "Stable and unstable nuclei",
+      "Isotope and ion symbols",
+      "Outer-shell electrons"
     ],
     "goals": [
       "Build an atom from protons, neutrons and electrons, and name the element from its protons.",
-      "Explain why the number of protons, not neutrons or electrons, decides the element.",
+      "Predict how adding or taking away a proton, a neutron or an electron changes the element, the net charge and the mass number.",
       "Find the net charge of an atom or ion, and make a positive or a negative ion.",
       "Work out the mass number from the protons and neutrons, and read it from a symbol.",
-      "Read an element's symbol with its atomic number, mass number and charge, and build the atom it describes."
+      "Write an atom's or ion's symbol from its particles, and build the atom a symbol describes.",
+      "Count the electrons in the outer shell, and use the words proton, neutron, electron, nucleus, ion and isotope correctly."
     ],
-    "grades": "6-8",
+    "grades": "6-10",
     "minutes": 30
   },
   "lab": {
@@ -74,6 +77,34 @@
       {
         "id": "stable",
         "name": "A stable boron"
+      },
+      {
+        "id": "qelement",
+        "name": "Name that element"
+      },
+      {
+        "id": "qmass",
+        "name": "Mass and charge"
+      },
+      {
+        "id": "qpredict",
+        "name": "Predict the change"
+      },
+      {
+        "id": "qfill",
+        "name": "Fill in the symbol"
+      },
+      {
+        "id": "qwrite",
+        "name": "Write the symbol"
+      },
+      {
+        "id": "qbuild",
+        "name": "Build from a symbol"
+      },
+      {
+        "id": "qmixed",
+        "name": "Mixed review"
       }
     ]
   }

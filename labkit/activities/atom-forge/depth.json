@@ -18,7 +18,14 @@
         "stable or unstable nucleus",
         "neutral atom or ion",
         "empty the atom",
-        "show or hide each readout"
+        "show or hide each readout",
+        "the element's name under the atom",
+        "the outer shell lit, with its electron count",
+        "the isotopes found in nature, this one marked",
+        "show the math: mass number and net charge worked out, mass in atomic mass units",
+        "describe the atom in words",
+        "words to know, read aloud",
+        "charges written 2+ or +2"
       ]
     },
     {
@@ -36,6 +43,46 @@
     {
       "item": "elements past calcium (atomic number 20)",
       "why": "grade 6-8 needs the first 20; the shell model taught at this grade stops there"
+    },
+    {
+      "item": "a timer and best time on the challenges",
+      "why": "the shared challenge flow never times a student (labkit/core/lab.js): speed is not what these challenges assess, and a clock works against students who read aloud or use a screen reader"
+    },
+    {
+      "item": "several questions in a row inside one challenge, with a score out of five",
+      "why": "a challenge in the shared flow is one goal with one Check and stars; instead each question challenge draws a new atom every time it opens, so replaying gives new questions"
+    },
+    {
+      "item": "the other screens' tabs while a challenge is open",
+      "why": "the shell clears the screen tabs in a challenge so a lesson step stays on its goal; the challenge's own bench has every readout the question does not ask for, and Show the math, the words and the periodic table are on it"
+    },
+    {
+      "item": "a teacher choosing a set of challenges",
+      "why": "the shell's lesson step locks one challenge (?chapter=challenge&level=N&lock=1); a set is a lesson plan with one step per challenge"
+    },
+    {
+      "item": "a rising or falling tone as the charge changes",
+      "why": "the kit's sound goes through the player's sound effects (named sounds, the player's sound setting); the charge is spoken by Describe the atom and shown on the meter instead"
+    },
+    {
+      "item": "other languages",
+      "why": "English first in this wave; strings.js holds every word so the translations can follow"
+    },
+    {
+      "item": "orbitals and sublevels",
+      "why": "the shell model (2, 8, 8) is what grades 6-10 use; a note at potassium and calcium says a deeper model explains the fourth shell filling early"
     }
+  ],
+  "challenges": [
+    "build an atom with the readouts that would give it away hidden",
+    "count the particles with the counts hidden",
+    "name the element from its protons (typed or tapped on the periodic table)",
+    "a new atom each time: name the element, ignoring electrons and neutrons",
+    "a new atom each time: work out the mass number and the net charge",
+    "a new atom each time: predict what one more or one fewer particle changes",
+    "a new atom each time: fill in the missing parts of its symbol",
+    "a new atom each time: write its whole symbol",
+    "a new symbol each time: build the atom or ion it describes",
+    "a mixed review drawn from all of these"
   ]
 }

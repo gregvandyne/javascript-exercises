@@ -1,4 +1,4 @@
-/* Atom Forge: the particle rows, the charge meter, the periodic table and the answer boxes */
+/* Atom Forge: the particle rows, the charge meter, the periodic table, the words and the answer boxes */
 .af-prow { display: grid; grid-template-columns: 14px 1fr auto 2.2em auto; align-items: center; gap: 8px; font-weight: 700; }
 .af-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .af-pn { text-align: center; font-size: 1.15rem; }
@@ -9,11 +9,19 @@
 .af-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .5; }
 .af-mark { position: absolute; top: -6px; width: 6px; height: 22px; margin-left: -3px; border-radius: 3px; background: var(--text); transition: left .2s; }
 .af-table { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 2px; }
-.af-cell { aspect-ratio: 1; border-radius: 4px; background: var(--card-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; min-width: 0; overflow: hidden; }
+.af-cell { padding: 0; font: inherit; color: inherit; cursor: default; aspect-ratio: 1; border-radius: 4px; background: var(--card-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; min-width: 0; overflow: hidden; }
 .af-cell small { font-size: 7px; color: var(--muted); }
 .af-cell b { font-size: 10px; }
 .af-cell.on { background: #D9503F; color: #fff; border-color: #D9503F; }
 .af-cell.on small { color: #fff; }
 .af-field { display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: .85rem; }
 .af-ans { width: 8em; min-height: 40px; font: inherit; font-size: 1rem; padding: 4px 8px; border-radius: 10px; border: 2px solid var(--line); background: var(--card); color: var(--text); }
+
+.af-table.pick .af-cell { cursor: pointer; }
+.af-cell.picked { outline: 3px solid var(--text); outline-offset: 1px; }
+.af-chip { font-weight: 700; padding: 0 4px; border-radius: 6px; }
+.af-chip.on { background: #7B4FC9; color: #fff; }
+.af-outer { color: #3C7FC9; font-weight: 700; }
+.af-word { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: .88rem; padding: 6px 2px; min-height: 40px; cursor: pointer; }
+.af-word:first-of-type { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .af-mark { transition: none; } }

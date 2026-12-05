@@ -58,17 +58,67 @@ export function shells(e) {
   for (const cap of SHELLS) { if (left <= 0) break; out.push(Math.min(cap, left)); left -= cap; }
   return out;
 }
-/** The charge as written on a symbol: '', '+', '2+', '-', '3-'. */
-export function chargeText(q) {
+/** The charge as written on a symbol: '', '+', '2+', '-', '3-'; with style 'first', the sign first: '+', '+2', '-3'. */
+export function chargeText(q, style) {
   if (!q) return '';
-  const m = Math.abs(q);
-  return (m === 1 ? '' : String(m)) + (q > 0 ? '+' : '-');
+  const m = Math.abs(q), sign = q > 0 ? '+' : '-', num = m === 1 ? '' : String(m);
+  return style === 'first' ? sign + num : num + sign;
+}
+/** A typed charge back to a number: '0', '2+', '+2', '2-', '-2', '−2', '+', '-', '2' (no sign: positive). null if not a charge. */
+export function parseCharge(s) {
+  const t = String(s == null ? '' : s).trim().replace(/[−–]/g, '-').replace(/\s+/g, '');
+  if (t === '0') return 0;
+  if (t === '+' || t === '-') return t === '+' ? 1 : -1;
+  let m = t.match(/^([+-])?(\d+)$/);
+  if (m) return (m[1] === '-' ? -1 : 1) * +m[2];
+  m = t.match(/^(\d+)([+-])$/);
+  if (m) return (m[2] === '-' ? -1 : 1) * +m[1];
+  return null;
+}
+/** Which element a typed answer names (its symbol or English name, any case), or 0. names: z -> name (optional). */
+export function parseElement(s, names) {
+  const t = String(s == null ? '' : s).trim().toLowerCase();
+  if (!t) return 0;
+  for (let z = 1; z < ELEMENTS.length; z++) {
+    if (ELEMENTS[z].sym.toLowerCase() === t) return z;
+    if (names && names[z] && String(names[z]).toLowerCase() === t) return z;
+  }
+  return 0;
 }
 /** Everything a readout needs, for p protons, n neutrons and e electrons. */
 export function describe(p, n, e) {
   const el = elementOf(p);
   return { z: p, sym: el ? el.sym : '', mass: massNumber(p, n), charge: charge(p, e), chargeText: chargeText(charge(p, e)), kind: kind(p, n, e), stable: isStable(p, n), shells: shells(e), outer: shells(e).slice(-1)[0] || 0 };
 }
+/** What one more (d = 1) or one fewer (d = -1) proton, neutron or electron (k = 'p', 'n', 'e') does to the element, the
+ * charge and the mass number: { atom (after), element: 'same' | 'changes', charge: 1 | 0 | -1, mass: 1 | 0 | -1 }. */
+export function change(a, k, d) {
+  const b = { p: a.p + (k === 'p' ? d : 0), n: a.n + (k === 'n' ? d : 0), e: a.e + (k === 'e' ? d : 0) };
+  return { atom: b, element: b.p === a.p ? 'same' : 'changes', charge: Math.sign(charge(b.p, b.e) - charge(a.p, a.e)), mass: Math.sign(massNumber(b.p, b.n) - massNumber(a.p, a.n)) };
+}
+
+/** A seeded random number source (mulberry32): rng(seed)() gives 0 <= x < 1, the same run for the same seed. */
+export function rng(seed) {
+  let a = (seed >>> 0) || 1;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** A random atom for a question: an element from zMin to zMax, one of its stable isotopes, and a charge from -maxQ to
+ * maxQ (never fewer than 0 electrons or more than the bench holds). rand: rng(seed). */
+export function randomAtom(rand, o) {
+  const zMin = o.zMin || 1, zMax = Math.min(ELEMENTS.length - 1, o.zMax || 20), maxQ = o.maxQ || 0;
+  const z = zMin + Math.floor(rand() * (zMax - zMin + 1));
+  const st = ELEMENTS[z].stable, a = st[Math.floor(rand() * st.length)];
+  let q = maxQ ? Math.floor(rand() * (2 * maxQ + 1)) - maxQ : 0;
+  q = Math.max(z - MAX.e, Math.min(z, q));
+  return { p: z, n: a - z, e: z - q };
+}
+
 /** The particles of a neutral atom of the element's most common stable isotope (or the given mass number). */
 export function neutral(z, mass) {
   const el = ELEMENTS[z];
