@@ -71,7 +71,7 @@ export async function runTask(task, env = process.env, log = l => console.log(l)
       try { target = r2Backend({ env, ...(fetchFn ? { fetch: fetchFn } : {}) }); } catch (e) { summary = 'R2 is not set up'; keep(`refused: ${e.message}`); return (code = 1); }
       const t0 = Date.now();
       const r = await copyAll({ source: diskBackend(dataDir), target, copy: true });
-      for (const [kind, k] of Object.entries(r.byKind)) keep(`${kind}: ${k.files} files, ${(k.bytes / 1048576).toFixed(1)} MB; copied ${k.copied}, already there ${k.skipped}, failed ${k.failed}`);
+      for (const [kind, k] of Object.entries(r.byKind)) keep(`${kind}: ${k.files} files, ${(k.bytes / 1048576).toFixed(1)} MB; copied ${k.copied}, already there ${k.skipped}, failed ${k.failed}${k.reasons && k.reasons.length ? ` (${k.reasons.join('; ')})` : ''}`);
       summary = `${r.total.files} files: copied ${r.total.copied}, already there ${r.total.skipped}, failed ${r.total.failed} (${Date.now() - t0} ms)`;
       keep(summary);
       code = r.total.failed ? 1 : 0;
