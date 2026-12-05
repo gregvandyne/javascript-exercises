@@ -1,0 +1,53 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "intro",
+      "items": [
+        "two springs",
+        "a shelf of masses",
+        "three mystery masses",
+        "the natural length line",
+        "the rest line",
+        "a ruler",
+        "a marker line",
+        "a stiffness dial",
+        "friction",
+        "gravity: planets and a custom value",
+        "pause and step"
+      ]
+    },
+    {
+      "id": "forces",
+      "items": [
+        "an arrow for weight",
+        "an arrow for the spring's pull",
+        "an arrow for friction",
+        "an arrow for the total force",
+        "each force's value"
+      ]
+    },
+    {
+      "id": "energy",
+      "items": [
+        "a bar for motion energy",
+        "a bar for spring energy",
+        "a bar for height energy",
+        "a bar for heat",
+        "the total",
+        "a height zero line to move",
+        "clear the heat"
+      ]
+    },
+    {
+      "id": "lab",
+      "items": [
+        "any mass by a slider",
+        "a stopwatch",
+        "a trace of the bounce",
+        "the period"
+      ]
+    }
+  ],
+  "leftOut": []
+}

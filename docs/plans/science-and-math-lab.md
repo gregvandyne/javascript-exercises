@@ -208,6 +208,31 @@ layout.
 - The third-party-names test (section 0).
 - Depth parity (2d): every screen and item in `depth.json` is reached by the browser test.
 
+## 5a. Lessons from the pilot (5 Dec 2026)
+
+Playing the pilot end to end as a teacher and a student found these. Each wave keeps them; `tests/unit/lab-registry.test.js`
+checks the ones a test can, for every activity.
+
+- **One list.** An activity is listed once: `labkit/activities.json` (its collection and order) and its `activity.json`
+  (emoji, the chat's short words, teaches, search words, standards, what it reads aloud). `labkit/registry.js` feeds
+  Learn, the Hub groups, GAMES_META, LAB_LINE, the lab-activity how-to and read aloud from it. Nothing is written twice.
+- **Standards only from the activity.** Every standard is a real id and is in the seed's tags; the chat names standards
+  only from searchGames.
+- **Progress is honest.** Challenges passed out of all of them; done only when all are passed; a step locked to one
+  challenge is 1 of 1 (the shell does this: never report progress any other way).
+- **Start at.** Screens and challenges come from the seed's `lab` (the build writes it): give each screen and challenge
+  a clear name, "Challenge", never "Level". At least six challenges.
+- **Found by topic.** The subject, five topic tags or more and every grade in the tags, so Hub search and "More like this"
+  find it next to its neighbours.
+- **Its own icon** on cards and the student's To do.
+- **Fits a Chromebook.** The browser test plays it at 1366 x 768 in the desk player; nothing cut off.
+- **Saves at once.** Stars are flushed when a challenge is passed (the shell does this).
+- **The collection page's words** (learn.hubs.science, learn.hubs.mathLab) are updated in the same PR when a wave adds
+  new topics.
+- **Depth parity.** A `depth.json` for every activity; its screens are the activity's.
+- **The server ships the registry.** The Dockerfile copies `labkit/registry.js`, `labkit/activities.json` and
+  `labkit/activities/`.
+
 ## 6. Order
 
 Each step is one PR (or a few), with the Builder/chat guidance updated in the same PR (CLAUDE.md).

@@ -1,0 +1,38 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "one",
+      "items": [
+        "kits of atoms to build from",
+        "goal boxes that each take one molecule",
+        "the molecule's name and formula",
+        "a 3D view to turn",
+        "take a molecule apart",
+        "reset a kit"
+      ]
+    },
+    {
+      "id": "many",
+      "items": [
+        "goal boxes that need two or three of the same molecule",
+        "coefficients and subscripts kept apart",
+        "the molecule's name and formula",
+        "a 3D view to turn",
+        "take a molecule apart",
+        "reset a kit"
+      ]
+    },
+    {
+      "id": "free",
+      "items": [
+        "every atom, unlimited",
+        "more than 100 named molecules recognised",
+        "the molecule's name and formula",
+        "a 3D view to turn",
+        "take a molecule apart"
+      ]
+    }
+  ],
+  "leftOut": []
+}

@@ -65,6 +65,12 @@ COPY kit2/ART2D.json ./kit2/ART2D.json
 # The figure libraries' lock: server/services/figlibs.js reads it at start for the pinned JSXGraph, SmilesDrawer and
 # Oomba Figures tags; without it the server refuses to start.
 COPY figures/SHIPPED.json ./figures/SHIPPED.json
+# The Science and Math Lab registry: server/learn.js and the chat read labkit/registry.js, labkit/activities.json and each
+# labkit/activities/<slug>/activity.json at start (the built pages are in seed-games/); without them the server refuses
+# to start.
+COPY labkit/registry.js ./labkit/registry.js
+COPY labkit/activities.json ./labkit/activities.json
+COPY labkit/activities ./labkit/activities
 RUN chmod 0755 scripts/entrypoint.sh && mkdir -p /data && chown node:node /data
 EXPOSE 3000
 VOLUME ["/data"]

@@ -9,17 +9,16 @@
 // its how-to card's Read to me); none: it reads nothing aloud. The chat answers from it (searchGames readAloud), never
 // "I can't confirm it reads aloud" (the recheck on staging 1a767ee). tests/unit/companion-trust.test.js walks every game
 // against its seed.
+import { LABS } from '../../labkit/registry.js';
+
+// The Science and Math Lab activities come from their registry (labkit/registry.js: each activity.json's search words,
+// standards and aloud), so the chat and the activity never disagree (the pilot playthrough, 5 Dec 2026).
+const LAB_META = LABS.map(l => ({ slug: l.slug, subject: l.subject, grades: l.grades, topics: l.search, standards: l.standards, minutes: l.minutes, aloud: l.aloud }));
 export const GAMES_META = Object.freeze([
   { slug: 'fraction-factory', subject: 'math', grades: [3, 5], topics: ['fractions', 'number line', 'equivalent fractions', 'adding fractions', 'equal parts'], standards: ['3.NF.A.1', '3.NF.A.2', '3.NF.A.3', '4.NF.A.1', '4.NF.A.2', '4.NF.B.3', '5.NF.A.1'], minutes: 10, aloud: 'the host\'s lines (the instructions and the feedback)' },
   // Fraction Lab (seed-games/fraction-lab.json): fractions you can see, grades 3-5 like its Learn shelf; it reads nothing aloud.
   { slug: 'fraction-lab', subject: 'math', grades: [3, 5], topics: ['fractions', 'fraction of a number', 'equal groups', 'equal shares', 'unit fractions', 'multiplying fractions', 'mixed numbers', 'area model'], standards: ['3.NF.A.1', '4.NF.B.4', '5.NF.B.4'], minutes: 10 },
-  // Molecule Workshop (seed-games/molecule-workshop.json; docs/plans/science-and-math-lab.md): the first Science activity,
-  // grades 5-8 like its Learn shelf. Its topics and goals are its seed's about.
-  { slug: 'molecule-workshop', subject: 'science', grades: [5, 8], topics: ['atoms', 'molecules', 'chemical formulas', 'chemistry', 'bonds', 'valence', 'double bonds', 'coefficients', 'isomers', 'molecule shapes', '3D', 'matter'], standards: ['5-PS1-1', 'MS-PS1-1'], minutes: 30, aloud: 'each screen\'s description, each challenge\'s goal and hint, Check\'s messages, and the molecule\'s name when one is made' },
-  // Spring Street (seed-games/spring-street.json; docs/plans/science-and-math-lab.md): the second Science activity,
-  // grades 6-8 like its Learn shelf. Its topics and goals are its seed's about.
-  { slug: 'spring-street', subject: 'science', grades: [6, 8], topics: ['springs', "Hooke's law", 'forces', 'net force', 'balanced forces', 'weight', 'gravity', 'mass', 'friction', 'energy', 'kinetic energy', 'potential energy', 'elastic energy', 'energy conservation', 'period', 'oscillation', 'physics'], standards: ['MS-PS2-2', 'MS-PS3-1', 'MS-PS3-2', 'MS-PS3-5'], minutes: 30, aloud: 'each screen\'s description, and each challenge\'s goal, hint and Check\'s messages' },
-  { slug: 'slope-slide', subject: 'math', grades: [7, 8], topics: ['slope', 'algebra', 'lines', 'rise and run', 'rate of change', 'linear equations', 'slope-intercept form', 'y = mx + b', 'y-intercept', 'point-slope form', 'graphing lines', 'coordinate plane', 'parallel lines', 'linear functions'], standards: ['8.EE.B.5', '8.EE.B.6', '8.F.A.3', '8.F.B.4', '7.RP.A.2'], minutes: 30, aloud: 'each screen\'s description, and each challenge\'s goal, hint and Check\'s messages' },
+  ...LAB_META,
   { slug: 'mistake-hunt', subject: 'ela', grades: [2, 8], topics: ['proofreading', 'grammar', 'spelling', 'punctuation', 'editing'], standards: ['L.2.2', 'L.3.2', 'L.4.2', 'L.5.2'], minutes: 10 },
   { slug: 'balance-bridge', subject: 'math', grades: [1, 2], topics: ['equal sign', 'missing number', 'addition', 'subtraction', 'equations'], standards: ['1.OA.D.7', '1.OA.D.8', '1.OA.A.1', '2.OA.A.1', '2.OA.C.3', '2.OA.C.4'], minutes: 10, aloud: 'every instruction, by itself' },
   { slug: 'crate-stacker', subject: 'math', grades: [1, 1], topics: ['place value', 'tens and ones', 'compare numbers', 'two-digit numbers'], standards: ['1.NBT.A.1', '1.NBT.B.2', '1.NBT.B.3', '1.NBT.C.4', '1.NBT.C.5'], minutes: 10, aloud: 'every instruction, by itself' },

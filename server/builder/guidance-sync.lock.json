@@ -605,16 +605,20 @@
    "tools/fraction-lab/src/sounds/wrong.mp3": "8bc7ab6a6ac1a4df"
   },
   "labs": {
+   "labkit/activities.json": "6ac3831949874ead",
    "labkit/activities/molecule-workshop/activity.js": "c72c586d895ccb8b",
-   "labkit/activities/molecule-workshop/activity.json": "38da5f12e528eb04",
+   "labkit/activities/molecule-workshop/activity.json": "b04862ee1609d649",
+   "labkit/activities/molecule-workshop/depth.json": "0058b5b8aa2a2687",
    "labkit/activities/molecule-workshop/strings.js": "5504268ada36f773",
    "labkit/activities/slope-slide/activity.css": "b17f3dd0a3eed0fb",
    "labkit/activities/slope-slide/activity.js": "74e3e3f274fbb299",
-   "labkit/activities/slope-slide/activity.json": "66fb9c93dff9151f",
+   "labkit/activities/slope-slide/activity.json": "fec3a8e4105e5fc0",
+   "labkit/activities/slope-slide/depth.json": "e72fd44e880fce5b",
    "labkit/activities/slope-slide/strings.js": "83033b947474eb2f",
    "labkit/activities/spring-street/activity.css": "44234f769682d9e1",
    "labkit/activities/spring-street/activity.js": "b50d0a88889d0a11",
-   "labkit/activities/spring-street/activity.json": "358e2d20776b4a88",
+   "labkit/activities/spring-street/activity.json": "0ada534f5a625080",
+   "labkit/activities/spring-street/depth.json": "563c1df305d3319a",
    "labkit/activities/spring-street/strings.js": "a308c82580444497",
    "labkit/build.mjs": "4bb4b5f07753f8ea",
    "labkit/core/lab.css": "021c630a6c85908a",
@@ -622,6 +626,7 @@
    "labkit/models/line.js": "c4f7c8ffe5f4ccf7",
    "labkit/models/molecules.js": "ba4747f3f55a674f",
    "labkit/models/spring.js": "a32e34fd2c840597",
+   "labkit/registry.js": "ccb97d4f67e05d7c",
    "server/services/lab-starts.js": "e1a4d76ed4c079f6"
   },
   "seed-games": {
@@ -1078,12 +1083,12 @@
    "server/services/companion-build.js": "3a618a24cf8a9328",
    "server/services/companion-deck.js": "91a042fcb3a96b50",
    "server/services/companion-fluency.js": "31908f58b7aa3ead",
-   "server/services/companion-games.js": "c0b6068e7c2963b3",
-   "server/services/companion-help.js": "d0f041651bf2e846",
+   "server/services/companion-games.js": "1099896068499d65",
+   "server/services/companion-help.js": "d4bd3e0919409431",
    "server/services/companion-make.js": "d16f09cced991da6",
    "server/services/companion-settings.js": "b85a22305575c190",
    "server/services/companion-tools.js": "24ed8aa4353f2b07",
-   "server/services/companion.js": "9159242598e7700e"
+   "server/services/companion.js": "a991b2a08848a344"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "e72064b958f36c50",

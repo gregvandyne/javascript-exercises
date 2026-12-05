@@ -1,6 +1,12 @@
 {
   "title": "Slope Slide",
   "models": ["line"],
+  "emoji": "📐",
+  "short": "slope and y = mx + b",
+  "teaches": ["Slope", "Slope-intercept form", "Point-slope form", "Graphing lines", "Parallel lines"],
+  "search": ["slope", "algebra", "lines", "rise and run", "rate of change", "linear equations", "slope-intercept form", "y = mx + b", "y-intercept", "point-slope form", "graphing lines", "coordinate plane", "parallel lines", "linear functions"],
+  "standards": ["8.EE.B.5", "8.EE.B.6", "8.F.A.3", "8.F.B.4", "7.RP.A.2"],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
   "about": {
     "topics": ["Slope", "Rise and run", "Slope-intercept form", "Point-slope form", "Graphing lines", "Parallel lines"],
     "goals": [

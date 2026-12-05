@@ -1,6 +1,14 @@
 {
   "title": "Molecule Workshop",
   "models": ["molecules"],
+  "emoji": "⚛️",
+  "short": "atoms, bonds and molecule shapes",
+  "teaches": ["Atoms and molecules", "Chemical formulas", "Chemical bonds", "Isomers", "Molecular geometry"],
+  "search": ["atoms", "molecules", "chemical formulas", "chemistry", "bonds", "valence", "double bonds", "coefficients", "isomers", "molecule shapes", "3D", "matter"],
+  "standards": ["5-PS1-1", "MS-PS1-1"],
+  "aloud": "each screen's description, each challenge's goal and hint, Check's messages, and the molecule's name when one is made",
+  "spoken": "^(?:lead$|screen\\.\\w+\\.d$|goal\\.|hint\\.|check\\.|kit\\.done$|made$)",
+  "fills": "^mol\\.",
   "about": {
     "topics": ["Atoms and molecules", "Chemical formulas", "Bonds and valence", "Coefficients", "Isomers", "3D molecule shapes"],
     "goals": [

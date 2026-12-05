@@ -1,0 +1,30 @@
+{
+  "note": "Depth parity (docs/plans/science-and-math-lab.md 2d): each screen and what it has, in our own words. tests/unit/lab-registry.test.js checks the screens; the activity's browser test uses the items.",
+  "screens": [
+    {
+      "id": "slope",
+      "items": [
+        "two points to drag",
+        "the rise and run triangle",
+        "the slope worked out"
+      ]
+    },
+    {
+      "id": "intercept",
+      "items": [
+        "set m and b",
+        "the line y = mx + b",
+        "keep lines to compare",
+        "a point tool to read coordinates"
+      ]
+    },
+    {
+      "id": "point",
+      "items": [
+        "a point and a slope",
+        "the line y - y1 = m(x - x1)"
+      ]
+    }
+  ],
+  "leftOut": []
+}

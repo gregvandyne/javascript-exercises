@@ -1,6 +1,12 @@
 {
   "title": "Spring Street",
   "models": ["spring"],
+  "emoji": "🪀",
+  "short": "springs, forces and energy",
+  "teaches": ["Hooke's law", "Forces and balance", "Gravity and weight", "Elastic energy", "Energy conservation"],
+  "search": ["springs", "Hooke's law", "forces", "net force", "balanced forces", "weight", "gravity", "mass", "friction", "energy", "kinetic energy", "potential energy", "elastic energy", "energy conservation", "period", "oscillation", "physics"],
+  "standards": ["MS-PS2-2", "MS-PS3-1", "MS-PS3-2", "MS-PS3-5"],
+  "aloud": "each screen's description, and each challenge's goal, hint and Check's messages",
   "about": {
     "topics": ["Springs and Hooke's law", "Forces and balance", "Weight and gravity", "Elastic energy", "Energy conservation", "Period of a bounce"],
     "goals": [
