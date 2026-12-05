@@ -91,6 +91,9 @@ if (config.storyBuilder && config.storyWorker === 'inline') {
 }
 const stopJobs = startJobs();
 startSweeper();
+// The cutover's data tasks (CUTOVER_TASK: services/cutover-task.js, scripts/cutover-task.js): once, in the background,
+// in a child process; stopped with the process.
+(await import('./services/cutover-task.js')).startCutoverTask({ log });
 const shutdown = makeShutdown({
   server, graceMs: config.shutdownGraceMs, busy: () => busyCount() + manipDrafts.busy() + oombaChat.busy() + oombaJobs.busy(), drain, handOff: async () => (await handOff()) + (await manipDrafts.handOff()) + (await oombaChat.handOff()), log,
   // Open live mic sockets are closed first (their pages upload the clip instead), so they never hold server.close().
