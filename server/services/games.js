@@ -300,9 +300,14 @@ const tagsOf = g => String(g.tags || '').toLowerCase().split(',').map(x => x.tri
  *  (the pilot playthrough, 5 Dec 2026: Slope Slide's were whatever learning games were most played). */
 const alike = (a, b) => { const mine = new Set(tagsOf(a)); return tagsOf(b).reduce((n, x) => n + (mine.has(x) ? (/^grade /.test(x) ? 1 : 2) : 0), 0); };
 export async function similar(user, game, limit = 6, { official = false } = {}) {
-  // (with tags, every kind of game is weighed, Algebra Builder for Slope Slide; its own kind first when they tie)
-  const pool = (await listVisible(user, { ...(tagsOf(game).length ? {} : { category: game.category }), limit: tagsOf(game).length ? 120 : limit + 1, official })).filter(g => g.id !== game.id);
-  const rows = tagsOf(game).length ? pool.map((g, i) => ({ g, i, n: alike(game, g) + (g.category === game.category ? 0.5 : 0) })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.g).slice(0, limit) : pool;
+  const rows = (await listVisible(user, { category: game.category, limit: limit + 1, official })).filter(g => g.id !== game.id);
+  // Close kin first, of any kind (two topic tags or more in common: Algebra Builder for Slope Slide), at most half the row;
+  // the rest is its own kind as before.
+  if (tagsOf(game).length) {
+    const kin = (await listVisible(user, { limit: 120, official })).filter(g => g.id !== game.id)
+      .map((g, i) => ({ g, i, n: alike(game, g) })).filter(x => x.n >= 4).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, Math.floor(limit / 2)).map(x => x.g);
+    rows.splice(0, rows.length, ...kin, ...rows.filter(r => !kin.some(k => k.id === r.id)));
+  }
   if (rows.length < limit) (await listVisible(user, { limit: limit * 2, official })).forEach(g => { if (g.id !== game.id && !rows.find(r => r.id === g.id) && rows.length < limit) rows.push(g); });
   return rows.slice(0, limit);
 }

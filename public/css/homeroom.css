@@ -1085,7 +1085,7 @@ button.hr-tname:hover{background:var(--hover)}
   .hd-gameplay>.hr-player{position:fixed;left:0;right:0;top:0;bottom:0;height:100vh;height:100dvh;border-radius:0;z-index:1000;box-shadow:none}
   .hd-gameplay>.hd-notewrap{position:fixed;top:60px;z-index:1001}
   .hd-gameplay #hd-over>.hd-over{position:fixed;z-index:1002}
-  .hr-playtop{min-height:52px;padding:4px 10px}
+  .hd-gameplay>.hr-player>.hr-playtop{min-height:52px;padding:4px 10px}
 }
 
 /* ---- the day plan (public/js/homeroom-plan.js; docs/decisions.md "Homeroom: the day plan"): the plan pill in the shared
