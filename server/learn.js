@@ -184,12 +184,12 @@ export const BRAIN_BREAKS = ['swish-flick', 'beat-lanes', 'would-you-rather', 'b
 export const LEARN_FUN = ['atlas-quest', 'sum-racer', 'code-isle', 'tug-of-math'];
 /** Classroom tools on the Play shelf (the noise meters: Remi, Quiet Bounce, Popcorn Hush): never Play's hero or featured, still in search. */
 export const CLASS_TOOLS = ['remis-quiet-meadow', 'quiet-bounce', 'popcorn-hush'];
-/** The Science and Math Lab collections (docs/plans/science-and-math-lab.md section 1a): two cards under Classroom tools
- *  (the Learn page) and on Teaching tools (/tools), each opening its subject page (HUBS). Not games: never in Play's
+/** The Science and Math Lab collections (docs/plans/science-and-math-lab.md section 1a): a card at the front of its
+ *  own topic's section on Learn (topic: routes/discover.js TOPICS; the owner, 5 Dec 2026: Science under its own Science section) and on Teaching tools (/tools), each opening its subject page (HUBS). Not games: never in Play's
  *  hero, featured or popular rows. A collection with no visible activity is left out (game-focus.js openHubs). */
 export const COLLECTIONS = [
-  { hub: 'science', emoji: '🔬', cover: 'mint' },
-  { hub: 'math-lab', emoji: '📐', cover: 'ocean' }, // no page yet: left out until HUBS has math-lab
+  { hub: 'science', topic: 'science', emoji: '🔬', cover: 'mint' },
+  { hub: 'math-lab', topic: 'math', emoji: '📐', cover: 'ocean' }, // no page yet: left out until HUBS has math-lab
 ];
 /** Every Science and Math Lab activity (the Hub's two groups, the chat's knowledge). */
 export const LAB_ACTIVITIES = { science: ['molecule-workshop'], 'math-lab': [] };

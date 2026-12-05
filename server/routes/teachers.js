@@ -933,18 +933,20 @@ export async function learnPage(req, res, { landing = false } = {}) {
   const gradeFits = g => !f.grade || !SHELF_INFO[g.slug] || fits({ ...SHELF_INFO[g.slug], subject: '' }, { grade: f.grade });
   // A game already shown as a course card above (Typing Zoo) is not listed again in a topic row.
   const inCourses = new Set(learnCourses.some(c => c.id === 'typing') ? [TYPING_SLUG] : []);
-  // Science and Math Lab (learn.js COLLECTIONS; docs/plans/science-and-math-lab.md 1a): a card each at the front of
-  // Classroom tools, opening its subject page, once that page has an activity to show (game-focus.js openHubs).
+  // Science and Math Lab (learn.js COLLECTIONS; docs/plans/science-and-math-lab.md 1a): a card at the front of its own
+  // topic's section (Science under Science), opening its subject page, once that page has an activity to show
+  // (game-focus.js openHubs). A section left empty by the grade chosen still shows for its card, in its own place.
   const open = focus.openHubs(HUBS);
   const collections = COLLECTIONS.map(c => ({ ...c, hub: hubBySlug(c.hub) })).filter(c => c.hub && open.includes(c.hub));
-  const collectionCards = collections.map(c => collectionCard({ href: lp(req, `/learn/${c.hub.slug}`), title: t(`learn.hubs.${c.hub.key}.name`), emoji: c.emoji, cover: c.cover, meta: t(`learn.hubs.${c.hub.key}.short`) }));
+  const leadOf = id => collections.filter(c => c.topic === id).map(c => collectionCard({ href: lp(req, `/learn/${c.hub.slug}`), title: t(`learn.hubs.${c.hub.key}.name`), emoji: c.emoji, cover: c.cover, meta: t(`learn.hubs.${c.hub.key}.short`) }));
   let topicSecs = gridView ? [] : (await focusSections(u)).sections.map(sec => ({ ...sec, games: sec.games.filter(g => gradeFits(g) && !inCourses.has(g.slug)) }));
-  // With no noise meter in the grade chosen, Classroom tools still shows for the two cards, in its own place.
-  if (!gridView && collectionCards.length && !topicSecs.some(sec => sec.id === 'tools')) {
-    const order = id => TOPICS.findIndex(x => x.id === id), after = topicSecs.findIndex(sec => order(sec.id) > order('tools'));
-    topicSecs.splice(after < 0 ? topicSecs.length : after, 0, { ...TOPICS.find(x => x.id === 'tools'), games: [] });
+  const order = id => TOPICS.findIndex(x => x.id === id);
+  for (const id of gridView ? [] : [...new Set(collections.map(c => c.topic))]) {
+    if (topicSecs.some(sec => sec.id === id)) continue;
+    const after = topicSecs.findIndex(sec => order(sec.id) > order(id));
+    topicSecs.splice(after < 0 ? topicSecs.length : after, 0, { ...TOPICS.find(x => x.id === id), games: [] });
   }
-  topicSecs = topicSecs.filter(sec => sec.games.length || (sec.id === 'tools' && collectionCards.length));
+  topicSecs = topicSecs.filter(sec => sec.games.length || leadOf(sec.id).length);
   if (liveFirst) topicSecs.sort((a, b) => (b.id === 'live') - (a.id === 'live'));
   // My favorites: the games this player tapped Favorite on (students too), that they may still open. No section until there is one.
   const favs = gridView || out ? [] : (await games.favorites(u, u.id, 16)).filter(g => !courseOwned(g));
@@ -998,7 +1000,7 @@ export async function learnPage(req, res, { landing = false } = {}) {
   const topicMarkup = html`${learnCoursesMarkup}${favs.length ? await rail({ title: t('home.rails.favorites'), emoji: '❤️', games: favs, user: u, id: 'favorites', more: '/favorites' }) : ''}
     ${courseMarkup}
     ${await Promise.all(
-    topicSecs.map(async sec => await rail({ title: t(sec.key), emoji: sec.emoji, games: sec.games, user: u, id: `sec-${sec.id}`, lead: sec.id === 'tools' ? collectionCards : [] }))
+    topicSecs.map(async sec => await rail({ title: t(sec.key), emoji: sec.emoji, games: sec.games, user: u, id: `sec-${sec.id}`, lead: leadOf(sec.id) }))
   )}
     ${!topicSecs.length ? html`<p class="notice">${t('learn.tab.none')} <a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}">${t('learn.tab.clear')}</a></p>` : ''}
     ${buildBanner(req)}

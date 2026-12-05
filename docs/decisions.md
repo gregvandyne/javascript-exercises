@@ -22207,7 +22207,7 @@ PR 5 of docs/plans/zero-downtime-deploys.md. Nothing here changes what productio
   measured against, a bond can be cut on its own (Cut bonds, or Cut beside the bond in the side panel), and a molecule
   goes back out of its box (tap the box, or Take one out). Everything the pointer does, the side panel does too.
 - **Where they live.** A new Learn subject `science` (learn.js SUBJECTS, SHELF_INFO) and a Science topic on Learn
-  (routes/discover.js TOPICS). The collection cards (learn.js COLLECTIONS) lead Classroom tools on Learn and are on
+  (routes/discover.js TOPICS). The collection cards (learn.js COLLECTIONS) lead their own section on Learn (Science under Science: the owner, 5 Dec 2026) and are on
   Make (/tools); each opens its subject page (/learn/science), shown only once it has an activity (game-focus.js
   openHubs). Math Lab's card and page join with its first activity, so nothing points at an empty page. In the Hub they
   are ordinary activities under their subject's group (🔬 Science): hand out, assign, Open in Hub, lesson-plan steps.

@@ -108,8 +108,9 @@ test('Learn is by topic: sections, each kept game once, no Popular / Top rated /
       assert.deepEqual(cardSlugs(section(r.text, sec)).sort(), [...slugs].sort(), sec);
     }
     for (const name of ['Math', 'Reading and words', 'Geography', 'Science', 'Live class activities', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
-    // Classroom tools starts with the Science collection's card (learn.js COLLECTIONS), opening its subject page
-    assert.match(section(r.text, 'sec-tools'), /class="gcard gcard-collection" href="\/learn\/science"/, 'the Science card');
+    // the Science section starts with the Science collection's card (learn.js COLLECTIONS), opening its subject page
+    assert.match(section(r.text, 'sec-science'), /class="gcard gcard-collection" href="\/learn\/science"/, 'the Science card');
+    assert.doesNotMatch(section(r.text, 'sec-tools'), /gcard-collection/, 'not under Classroom tools');
     assert.ok(!r.text.includes('id="sec-more-h"'), 'no leftover section: Typing Zoo is under Courses');
     assert.ok(r.text.includes('id="learn-course-typing"'));
   }
