@@ -22305,3 +22305,12 @@ never backed up"). Until now a deploy ended every live room (saved, `bye restart
   park, the restart, the restore, the takers, draining and expiry. docs/legal-review.md has the item.
 - No user-visible strings; no Builder or Oomba chat guidance change (the chat's hostLive opens rooms as before).
 
+
+### Postgres schema changes are new migration files, never only the baseline (5 Dec 2026)
+PR 4b added its columns (`owner_instance`, `lease_until`) and `rate_buckets` by regenerating
+server/migrations-pg/0000_baseline.sql. Staging and production had already run the baseline, so they never got them:
+staging's sign-in failed on `rate_buckets` and the lease sweep on `owner_instance` (production was not deployed; the
+release stops at staging's smoke). `0002_multi_instance.sql` adds them with `IF NOT EXISTS`, so it is a no-op on a
+database built from today's baseline. From now on a Postgres schema change is a new numbered file in
+server/migrations-pg/ (the baseline header already said so); the test suite builds a fresh database, so only an
+upgrade from an older database shows the gap.
