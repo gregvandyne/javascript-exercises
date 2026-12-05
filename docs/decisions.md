@@ -22206,3 +22206,10 @@ past it: a named table that Postgres lacks stays in the SQLite file and its back
 its rows), and `verify` skips it the same way. A name Postgres also has is never left out, so the option cannot hide
 a real difference in a table the app uses. Why not copy them: Postgres would need a schema for tables nothing uses;
 why not drop them first: the SQLite file and its disk snapshots stay the rollback, and should keep everything.
+
+### Maintenance pauses the jobs (5 Dec 2026)
+The second production `sqlite-to-pg` copied and verified every table, then found drift in `billing_subscriptions` and
+`email_prefs`: the billing reconcile job runs 2 minutes after every start, and `MAINTENANCE_MODE=1` only stopped
+requests, not the scheduled jobs. A start with `MAINTENANCE_MODE=1` now starts no scheduled job and no screenshot
+sweeper (a warning says so); the next start without it runs them as before, including each job's first run after
+start-up. The drift check stays as the safety net for anything else that writes.

@@ -394,6 +394,16 @@ test('index.js: SESSION_SECRET warning in production, REQUIRE_SESSION_SECRET ref
   s.child.kill('SIGTERM'); await s.exited;
 });
 
+test('MAINTENANCE_MODE=1 at start: the scheduled jobs and the sweeper are paused (nothing writes while data moves)', async () => {
+  const paused = s => lines(s.out()).some(l => l.level === 'warn' && /scheduled jobs and the screenshot sweeper are paused/.test(l.msg));
+  let s = await startServer({ MAINTENANCE_MODE: '1' });
+  assert.ok(paused(s), 'paused in maintenance');
+  s.child.kill('SIGTERM'); await s.exited;
+  s = await startServer({});
+  assert.ok(!paused(s), 'running otherwise');
+  s.child.kill('SIGTERM'); await s.exited;
+});
+
 test('BRB_JOURNAL_MODE: WAL by default, DELETE for network file systems', async () => {
   for (const [mode, want] of [[undefined, 'wal'], ['DELETE', 'delete'], ['delete', 'delete']]) {
     const s = await startServer(mode ? { BRB_JOURNAL_MODE: mode } : {});

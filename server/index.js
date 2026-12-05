@@ -89,8 +89,11 @@ if (config.storyBuilder && config.storyWorker === 'inline') {
     storyLoop = (await import('./stories/loop.js')).startStoryLoop();
   } catch (e) { log('error', 'story worker did not start', { error: e.message }); }
 }
-const stopJobs = startJobs();
-startSweeper();
+// MAINTENANCE_MODE=1 is for moving data: nothing may write meanwhile, so the scheduled jobs (the billing reconcile, the
+// sweeps) and the screenshot sweeper wait for the next start without it (docs/decisions.md "Maintenance pauses the jobs").
+const stopJobs = config.maintenance ? () => {} : startJobs();
+if (config.maintenance) log('warn', 'MAINTENANCE_MODE=1: scheduled jobs and the screenshot sweeper are paused until a start without it');
+else startSweeper();
 // The cutover's data tasks (CUTOVER_TASK: services/cutover-task.js, scripts/cutover-task.js): once, in the background,
 // in a child process; stopped with the process.
 (await import('./services/cutover-task.js')).startCutoverTask({ log });
