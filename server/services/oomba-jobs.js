@@ -162,7 +162,9 @@ export async function retry(ownerId, jobId) {
     if (!kinds.has(r.kind)) return false;
     await q.run("UPDATE oomba_jobs SET state='queued', retried=retried+1, attempt=0, error=NULL, result=NULL, started_at=NULL, ended_at=NULL, created_at=? WHERE id=?", now(), r.id);
     await setCard(r, { state: 'queued', error: null, retried: true });
-    setImmediate(pump);
+    // Once the transaction has committed (as enqueue): on Postgres a pump started inside it reads the queue on another
+    // connection, before the job is queued there, and Try again then waited for the next pump.
+    afterCommit(pump);
     return true;
   });
 }
