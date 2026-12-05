@@ -13,7 +13,7 @@ import { EventEmitter } from 'node:events';
 import Database from 'better-sqlite3';
 import pg from 'pg';
 import { startCutoverTask } from '../../server/services/cutover-task.js';
-import { runTask, readStatus } from '../../scripts/cutover-task.js';
+import { runTask, readStatus, leaveList } from '../../scripts/cutover-task.js';
 import * as DC from '../../server/db/data-copy.js';
 import { R2_ENV, fakeS3 } from './_fake-s3.js';
 
@@ -151,4 +151,10 @@ test('sqlite-to-pg, verify and pg-to-sqlite as tasks: copied, checked, no drift,
   db.close();
   assert.ok(fs.readdirSync(path.join(d, 'cutover')).some(f => /^brb-before-rollback-.*\.db$/.test(f)), 'the old file kept');
   for (const lines of [log.lines, back.lines, out.split('\n')]) assert.doesNotMatch(lines.join('\n'), /Zelda|postgres:\/\/|Ada after/);
+});
+
+test('CUTOVER_LEAVE_TABLES: a comma list of plain table names; anything else is dropped', () => {
+  assert.deepEqual(leaveList({}), []);
+  assert.deepEqual(leaveList({ CUTOVER_LEAVE_TABLES: ' ad_impressions, earnings ,payouts,' }), ['ad_impressions', 'earnings', 'payouts']);
+  assert.deepEqual(leaveList({ CUTOVER_LEAVE_TABLES: 'users;drop,"x",Payouts,a b,ok_1' }), ['ok_1']);
 });

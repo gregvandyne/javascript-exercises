@@ -128,8 +128,12 @@ export function fkOrder(names, fks) {
 
 /** What to copy: { tables: [{ name, cols: [{ name, kind, rowid, identity, notNull, sqliteType }], rowidAlias,
  *  autoincrement }], problems: [line] }. Both schemas must match exactly (the stand-in rowid column aside). */
-export function makePlan(sq, pgs) {
-  const problems = [];
+export function makePlan(sq, pgs, leave = []) {
+  const problems = [], left = [];
+  // Tables named to be left behind (CUTOVER_LEAVE_TABLES: leftovers of an old feature that no code uses) are not
+  // copied when Postgres has no such table; they stay in the SQLite file and its backups. Only an explicit list, so a
+  // table that is missing by mistake still stops the copy.
+  if (leave.length) { sq = new Map(sq); for (const n of leave) if (sq.has(n) && !pgs.tables.has(n)) { sq.delete(n); left.push(n); } }
   const sqNames = [...sq.keys()], pgNames = [...pgs.tables.keys()];
   for (const n of sqNames) if (!pgs.tables.has(n)) problems.push(`table ${n} is in SQLite but not in Postgres`);
   for (const n of pgNames) if (!sq.has(n)) problems.push(`table ${n} is in Postgres but not in SQLite`);
@@ -155,7 +159,7 @@ export function makePlan(sq, pgs) {
     if (s.withoutRowid && p.cols.some(pc => pc.name === 'rowid') && !sCols.has('rowid')) problems.push(`${name}: Postgres has a rowid column, SQLite's table is WITHOUT ROWID`);
     tables.push({ name, cols, rowidAlias: s.rowidAlias, autoincrement: s.autoincrement });
   }
-  return { tables, problems };
+  return { tables, problems, left };
 }
 
 // ---------------------------------------------------------------- values
@@ -370,7 +374,7 @@ function sqliteSequences(db) {
  * there first), replaceNul, log(line), batchRows, batchBytes. -> { ok, tables, problems, ms }. Throws CopyError on a
  * refusal (nothing written).
  */
-export async function sqliteToPg({ sqliteFile, pgUrl, forceEmptyTarget = false, replaceNul = false, log = () => {}, batchRows = 500, batchBytes = 8 * 1048576 }) {
+export async function sqliteToPg({ sqliteFile, pgUrl, forceEmptyTarget = false, replaceNul = false, leaveTables = [], log = () => {}, batchRows = 500, batchBytes = 8 * 1048576 }) {
   const T0 = Date.now();
   const src = new Database(sqliteFile, { readonly: true, fileMustExist: true });
   let c = null;
@@ -378,8 +382,9 @@ export async function sqliteToPg({ sqliteFile, pgUrl, forceEmptyTarget = false, 
     c = await connectPg(pgUrl);
     const applied = await migratePg(c);
     log(`schema: ${applied.length ? `applied ${applied.join(', ')}` : 'up to date'}`);
-    const plan = makePlan(sqliteSchema(src), await pgSchema(c));
+    const plan = makePlan(sqliteSchema(src), await pgSchema(c), leaveTables);
     if (plan.problems.length) throw new CopyError('The two schemas differ', plan.problems);
+    for (const n of plan.left) log(`left in SQLite (not copied): ${n} ${src.prepare(`SELECT COUNT(*) AS n FROM ${qi(n)}`).get().n} rows`);
     const census = sqliteCensus(src, plan);
     if (census.length) throw new CopyError('Values that Postgres would refuse or change', census);
     const full = await nonEmpty(c, plan);
@@ -476,13 +481,13 @@ function toPg(col, v) {
 
 // ---------------------------------------------------------------- verification alone
 /** Counts and checksums of a SQLite file and a Postgres database, from scratch. -> { ok, tables, problems } */
-export async function verifyCopy({ sqliteFile, pgUrl, replaceNul = false, log = () => {} }) {
+export async function verifyCopy({ sqliteFile, pgUrl, replaceNul = false, leaveTables = [], log = () => {} }) {
   const T0 = Date.now();
   const src = new Database(sqliteFile, { readonly: true, fileMustExist: true });
   let c = null;
   try {
     c = await connectPg(pgUrl);
-    const plan = makePlan(sqliteSchema(src), await pgSchema(c));
+    const plan = makePlan(sqliteSchema(src), await pgSchema(c), leaveTables);
     if (plan.problems.length) throw new CopyError('The two schemas differ', plan.problems);
     const issues = new Map();
     const a = sqliteChecksums(src, plan, { replaceNul, issues });
